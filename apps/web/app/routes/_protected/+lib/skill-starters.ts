@@ -15,6 +15,12 @@ export type SkillStarter = {
 
 const REPOSITORY = 'artifactshare/skills'
 
+const SHOWCASE_URLS: Record<SkillStarterId, string> = {
+  carbon: 'https://yigcljr4gc.artifactshare.link/',
+  fluent: 'https://27rkyva7v2.artifactshare.link/',
+  dads: 'https://gf9ldfzkjq.artifactshare.link/',
+}
+
 function designSystemSkill(id: SkillStarterId): SkillStarter {
   const path = `skills/${id}`
   return {
@@ -23,7 +29,7 @@ function designSystemSkill(id: SkillStarterId): SkillStarter {
     path,
     url: `https://github.com/${REPOSITORY}/tree/main/${path}`,
     preview: `/skills/official/${id}.webp`,
-    sample: `/skills/official/${id}-sample.webp`,
+    sample: SHOWCASE_URLS[id],
     title: `skills.starter.${id}.title`,
     description: `skills.starter.${id}.body`,
   }
