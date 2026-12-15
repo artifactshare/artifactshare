@@ -53,6 +53,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   sqliteRef.current?.close()
   sqliteRef.current = null
 })
@@ -90,6 +91,7 @@ function setDefault(
   user: SessionUser,
   body: { skill_id: string | null; project_id?: string; workspace?: true },
 ) {
+  vi.setSystemTime(Date.now() + 1)
   return setDefaultAction(
     actionArgs({
       request: new Request(

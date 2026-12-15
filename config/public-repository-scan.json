@@ -84,8 +84,8 @@
     {
       "category": "private-reference",
       "path": "^apps/web/app/routes/_protected/\\+lib/skill-starters\\.ts$",
-      "pattern": "^(?:yigcljr4gc|27rkyva7v2|gf9ldfzkjq)\\.artifactshare\\.link(?:/.*)?$",
-      "reason": "link-shared showcase pages of the official skills, opened from the settings cards"
+      "pattern": "^(?:yigcljr4gc|27rkyva7v2|gf9ldfzkjq|m5w094undm|8lkt164q0h|404zdk0982)\\.artifactshare\\.link(?:/.*)?$",
+      "reason": "link-shared English and Japanese showcase pages of the official skills, opened from the app"
     },
     {
       "category": "credential",
