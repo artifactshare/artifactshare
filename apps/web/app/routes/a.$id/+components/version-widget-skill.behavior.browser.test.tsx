@@ -50,10 +50,12 @@ async function render(
     width = 1024,
     skill = versions.find((version) => version.isDisplayed)?.skill ?? null,
     canViewHistory = true,
+    artifactId = 'doc0000001',
   }: {
     width?: number
     skill?: VersionSkillLabel | null
     canViewHistory?: boolean
+    artifactId?: string
   } = {},
 ) {
   await page.viewport(width, 768)
@@ -66,6 +68,7 @@ async function render(
         <VersionWidget
           versions={versions}
           skill={skill}
+          artifactId={artifactId}
           canViewHistory={canViewHistory}
           onOpenHistory={() => {}}
         />
@@ -174,6 +177,24 @@ test('an official skill is named as official and offers its examples and a way t
     .toHaveAttribute('href', '/skills/early-access')
   await expect
     .element(page.getByText(/redo it with another skill/))
+    .not.toBeInTheDocument()
+})
+
+test('the official skill showcase does not offer a link back to itself', async () => {
+  const showcaseId = new URL(SKILL_SHOWCASE_URLS.carbon).hostname.split('.')[0]
+  await render([], {
+    skill: officialSkill,
+    canViewHistory: false,
+    artifactId: showcaseId,
+  })
+  await userEvent.click(
+    page.getByRole('button', { name: 'Skill: Official · Carbon' }),
+  )
+  await expect
+    .element(page.getByRole('link', { name: 'Use this skill' }))
+    .toBeVisible()
+  await expect
+    .element(page.getByRole('link', { name: /^See examples/ }))
     .not.toBeInTheDocument()
 })
 
