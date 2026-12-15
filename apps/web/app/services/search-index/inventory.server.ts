@@ -50,6 +50,7 @@ export function inventory(
       'v.sha256',
     ])
     .where('s.workspace_id', '=', workspaceId)
+    .where('s.artifact_kind', '!=', 'skill')
     .where('v.status', '=', 'published')
 }
 export function fingerprint(row: Source): string {

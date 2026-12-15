@@ -35,7 +35,7 @@ import {
   currentVersionNumberSelect,
 } from '~/services/home/home.server'
 import { createDb } from '~/services/db.server'
-import { visibleShareables, workspaceAccessRevokedSql } from '~/modules/access'
+import { visibleFiles, workspaceAccessRevokedSql } from '~/modules/access'
 import { recentQuery } from '~/lib/recent-query'
 import { Button } from '~/components/ui/button'
 import { PlusIcon } from '@phosphor-icons/react'
@@ -75,7 +75,7 @@ export async function loader({
   })
   if (`${url.pathname}${url.search}` !== canonical) throw redirect(canonical)
   const db = createDb()
-  const base = visibleShareables(
+  const base = visibleFiles(
     db,
     { kind: 'workspace', viewerUserId: user.id, workspaceId: user.workspaceId },
     nowIso(),

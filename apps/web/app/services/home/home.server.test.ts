@@ -56,6 +56,18 @@ describe('listMyArtifactsLimited', () => {
     expect(await listMyArtifactsLimited(db, 'u1', 'ws-a', 2)).toHaveLength(2)
   })
 
+  test('leaves out a skill the user owns, which lives in the skills menu', async () => {
+    await db
+      .updateTable('shareables')
+      .set({ artifact_kind: 'skill' })
+      .where('id', '=', 's-inbox-older')
+      .execute()
+
+    const rows = await listMyArtifactsLimited(db, 'u1', 'ws-a', 10)
+
+    expect(rows.map((r) => r.id)).toEqual(['s-inbox-newer', 's-project-recent'])
+  })
+
   test('includes project_name and project_kind on each row', async () => {
     const rows = await listMyArtifactsLimited(db, 'u1', 'ws-a', 10)
     const inboxRow = rows.find((r) => r.id === 's-inbox-newer')
@@ -251,17 +263,20 @@ describe('listUnopenedOwnedArtifactsLimited', () => {
     expect(result.rows.map((row) => row.id)).not.toContain('s-inbox-newer')
   })
 
-  test('excludes published artifact kinds without a working viewer', async () => {
-    await db
-      .updateTable('shareables')
-      .set({ artifact_kind: 'workspace_app' })
-      .where('id', '=', 's-inbox-newer')
-      .execute()
+  test.each(['workspace_app', 'skill'] as const)(
+    'excludes a published %s, which is not opened as a file',
+    async (kind) => {
+      await db
+        .updateTable('shareables')
+        .set({ artifact_kind: kind })
+        .where('id', '=', 's-inbox-newer')
+        .execute()
 
-    const result = await listUnopenedOwnedArtifactsLimited(db, 'u1', 'ws-a')
+      const result = await listUnopenedOwnedArtifactsLimited(db, 'u1', 'ws-a')
 
-    expect(result.rows.map((row) => row.id)).not.toContain('s-inbox-newer')
-  })
+      expect(result.rows.map((row) => row.id)).not.toContain('s-inbox-newer')
+    },
+  )
 })
 
 describe('listMyProjects', () => {
@@ -338,6 +353,20 @@ describe('listRecentArtifactsLimited unread counts', () => {
     emailVerified: true,
     hd: 'example.com',
   }
+
+  test('leaves a skill the viewer opened out of Recents and their count', async () => {
+    const before = await countRecentArtifacts(db, viewer)
+    await db
+      .updateTable('shareables')
+      .set({ artifact_kind: 'skill' })
+      .where('id', '=', 's-unread')
+      .execute()
+
+    const rows = await listRecentArtifactsLimited(db, viewer, 10)
+
+    expect(rows.map((r) => r.id)).not.toContain('s-unread')
+    expect(await countRecentArtifacts(db, viewer)).toBe(before - 1)
+  })
 
   test('counts published versions after last_viewed_at as unread', async () => {
     const rows = await listRecentArtifactsLimited(db, viewer, 10)

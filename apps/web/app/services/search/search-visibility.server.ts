@@ -2,7 +2,7 @@ import { sql } from 'kysely'
 import type { Db } from '../db.server'
 import { grantMatchEmail } from '../access.server'
 import { lowerEmail } from '~/lib/grant-emails.server'
-import { visibleShareables } from '~/modules/access'
+import { visibleFiles } from '~/modules/access'
 import {
   loadDiscoveryViewer,
   type DiscoveryViewer,
@@ -30,7 +30,7 @@ export async function searchVisibilitySources(
       .where('actor_id', '=', actor)
       .where('file_count', '>', 0)
       .execute(),
-    visibleShareables(db, { kind: 'discoverable', viewerUserId: actor }, now)
+    visibleFiles(db, { kind: 'discoverable', viewerUserId: actor }, now)
       .innerJoin('shareable_grants as g', 'g.shareable_id', 'shareables.id')
       .select(['shareables.workspace_id', 'shareables.id'])
       .where(sql<boolean>`${lowerEmail('g.granted_email')}=${email}`)
@@ -41,7 +41,7 @@ export async function searchVisibilitySources(
       .select(['c.workspace_id', 'c.id'])
       .where(sql<boolean>`${lowerEmail('d.email')}=${email}`)
       .execute(),
-    visibleShareables(db, { kind: 'viewed', viewerUserId: actor }, now)
+    visibleFiles(db, { kind: 'viewed', viewerUserId: actor }, now)
       .innerJoin(
         'shareable_viewer_recency as r',
         'r.shareable_id',

@@ -163,6 +163,10 @@ export function shareableUrl(
   return new URL(`/a/${shareableId}`, baseUrl).toString()
 }
 
+export function skillPageUrl(baseUrl: string, skillId: string): string {
+  return new URL(`/skills/${skillId}`, baseUrl).toString()
+}
+
 export function linkShareableIdFromHostname(
   hostname: string,
   env: { APP_ENV: string },

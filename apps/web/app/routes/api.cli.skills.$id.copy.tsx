@@ -3,7 +3,6 @@ import {
   SkillCopyRequestSchema,
   SkillCopyResponseSchema,
 } from '@artifactshare/contract'
-import { env } from 'cloudflare:workers'
 import {
   errorResponse,
   keyConflictResponse,
@@ -12,7 +11,7 @@ import {
 } from '~/lib/api-errors'
 import { assertNever } from '~/lib/assert-never'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
-import { devAppPort, isProduction, shareableUrl } from '~/lib/hosts'
+import { skillPageUrl } from '~/lib/hosts'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { withDb } from '~/services/db.server'
@@ -57,13 +56,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
         SkillCopyResponseSchema.parse({
           id: result.id,
           name: result.name,
-          url: shareableUrl(
-            new URL(request.url).origin,
-            result.id,
-            result.visibility,
-            isProduction(env),
-            devAppPort(env),
-          ),
+          url: skillPageUrl(request.url, result.id),
           visibility: result.visibility,
           version_id: result.versionId,
           version_number: result.number,

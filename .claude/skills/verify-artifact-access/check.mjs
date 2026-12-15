@@ -37,7 +37,7 @@ const LISTED_COVERS = [
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..')
 const ACCESS_DECISIONS =
-  /^(visibleShareables|viewedShareables|canListSql|canOpenSql|userCanOpenShareableSql|viewerAccessAllowed|projectAccessAllowedSql|projectAccessAllowed|projectActionAllowedSql|projectRoleRankSql|projectActionReaches|workspaceAccessRevokedSql|anonymousLinkAllowedSql|activeLinkExpiry)$/
+  /^(visibleShareables|visibleFiles|viewedShareables|canListSql|canOpenSql|userCanOpenShareableSql|viewerAccessAllowed|projectAccessAllowedSql|projectAccessAllowed|projectActionAllowedSql|projectRoleRankSql|projectActionReaches|workspaceAccessRevokedSql|anonymousLinkAllowedSql|activeLinkExpiry)$/
 const ACCESS_IMPORT =
   /import\s*\{([^}]*)\}\s*from\s*'(?:~\/modules\/access|(?:\.\.\/)+modules\/access)(?:\/[^']*)?'/g
 

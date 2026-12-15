@@ -150,12 +150,14 @@ export function FileRowDialogs({
   return <ListRemoveDialog file={file} onOpenChange={handleOpenChange} />
 }
 
-function RenameDialog({
+export function RenameDialog({
   file,
+  labels = { input: 'vw.editTitleInputLabel', hint: 'titleForm.hint' },
   opener,
   onClose,
 }: {
-  file: FileRowData
+  file: Pick<FileRowData, 'id' | 'fileName' | 'derivedTitle' | 'titleOverride'>
+  labels?: { input: TKey; hint: TKey }
   opener: HTMLElement | null
   onClose: () => void
 }) {
@@ -241,9 +243,7 @@ function RenameDialog({
         </DialogHeader>
         <form {...submission.formProps(form.props)}>
           <Field data-invalid={fieldError ? true : undefined}>
-            <FieldLabel htmlFor={field.id}>
-              {t('vw.editTitleInputLabel')}
-            </FieldLabel>
+            <FieldLabel htmlFor={field.id}>{t(labels.input)}</FieldLabel>
             <Input
               ref={inputRef}
               id={field.id}
@@ -260,7 +260,7 @@ function RenameDialog({
             />
             <div className="flex items-start justify-between gap-3">
               <FieldDescription id={field.descriptionId}>
-                {t('titleForm.hint')}
+                {t(labels.hint)}
               </FieldDescription>
               {showCount ? (
                 <CharacterCounter

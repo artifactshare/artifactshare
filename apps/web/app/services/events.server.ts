@@ -10,7 +10,7 @@ import {
 import type { DB } from '~/types/db'
 import type { Visibility } from '~/lib/shareable-types'
 import {
-  visibleShareables,
+  visibleFiles,
   workspaceAccessRevokedSql,
   type ProjectAccess,
   type ShareableScope,
@@ -85,7 +85,7 @@ export type FeedEventsResult = {
 }
 
 function feedShareables(db: EventDb, scope: ShareableScope, now: string) {
-  return visibleShareables(db, scope, now).selectAll().as('shareables')
+  return visibleFiles(db, scope, now).selectAll().as('shareables')
 }
 
 function workspaceScope(user: FeedUser): ShareableScope {
@@ -866,7 +866,7 @@ export async function listProjectViewRanking(
   return await db
     .selectFrom('activities')
     .innerJoin(
-      visibleShareables(db, { kind: 'project', project }, now)
+      visibleFiles(db, { kind: 'project', project }, now)
         .selectAll()
         .as('shareables'),
       'shareables.id',

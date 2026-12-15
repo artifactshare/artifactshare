@@ -62,7 +62,12 @@ export async function authorizeSandboxDelivery(
   const shareable = opened.kind === 'not-found' ? undefined : opened.shareable
   const artifactKind = shareable?.version_artifact_kind
   const renderType = artifactKind ? renderTypeFromKind(artifactKind) : null
-  if (!shareable?.r2_key || !shareable.current_version_id || !renderType) {
+  if (
+    !shareable?.r2_key ||
+    !shareable.current_version_id ||
+    !renderType ||
+    shareable.artifact_kind === 'skill'
+  ) {
     return { ok: false, error: 'not-found', status: 404 } as const
   }
 

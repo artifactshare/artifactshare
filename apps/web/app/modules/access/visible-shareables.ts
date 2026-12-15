@@ -97,6 +97,8 @@ export function visibleShareableSql(
   }
 }
 
+const fileSql = sql<boolean>`shareables.artifact_kind <> 'skill'`
+
 export function viewedShareables(
   db: Kysely<DB>,
   input: { viewerUserId: string; now: string; shown: RawBuilder<boolean> },
@@ -109,6 +111,7 @@ export function viewedShareables(
     .selectFrom('shareable_viewer_recency as recency')
     .innerJoin('shareables', 'shareables.id', 'recency.shareable_id')
     .where('recency.viewer_user_id', '=', input.viewerUserId)
+    .where(fileSql)
     .select(
       sql<boolean>`(
         ${visibleShareableSql(
@@ -132,4 +135,12 @@ export function visibleShareables<Source extends DB>(
     'shareables',
     {}
   >
+}
+
+export function visibleFiles<Source extends DB>(
+  source: QueryCreator<Source>,
+  scope: ShareableScope,
+  now: string,
+): SelectQueryBuilder<Source, 'shareables', {}> {
+  return visibleShareables(source, scope, now).where(fileSql)
 }

@@ -124,6 +124,7 @@ const CLI_ERROR_CODES_BY_API_CODE = {
   'skill-not-shared-with-project': ['skill_not_shared_with_project'],
   'skill-not-shared-with-workspace': ['skill_not_shared_with_workspace'],
   'skill-has-no-source': ['service_error', 'validation_failed'],
+  'skill-link-unavailable': ['validation_failed'],
   'skill-source-invalid': ['skill_source_invalid'],
   'skill-source-unavailable': ['skill_source_unavailable'],
   skill_maintainer_cannot_open: ['skill_maintainer_cannot_open'],

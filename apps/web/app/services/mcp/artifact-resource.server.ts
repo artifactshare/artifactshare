@@ -12,7 +12,7 @@ import { displayTitle } from '~/lib/display-title'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { grantMatchEmail } from '~/services/access.server'
 import {
-  visibleShareables,
+  visibleFiles,
   workspaceAccessRevokedSql,
   isHomeWorkspaceAdmin,
 } from '~/modules/access'
@@ -118,7 +118,7 @@ export function registerArtifactResource(
           resources.length < ARTIFACT_RESOURCE_LIST_LIMIT &&
           scannedCount < ARTIFACT_RESOURCE_SCAN_LIMIT
         ) {
-          let query = visibleShareables(
+          let query = visibleFiles(
             ctx.db,
             { kind: 'everywhere', viewerUserId: viewer.id },
             nowIso(),

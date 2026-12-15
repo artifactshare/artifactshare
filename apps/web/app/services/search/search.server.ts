@@ -12,7 +12,7 @@ import {
 } from './search-logs.server'
 import { sql } from 'kysely'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
-import { visibleShareables } from '~/modules/access'
+import { visibleFiles } from '~/modules/access'
 import type { Db } from '../db.server'
 import { isArtifactKind } from '~/lib/shareable-types'
 import type { SessionUser } from '~/lib/user'
@@ -122,7 +122,7 @@ async function metadata(
   if (!ids.length) return []
   const rows = await db
     .selectFrom(
-      visibleShareables(db, { kind: 'discoverable', viewerUserId: actor }, now)
+      visibleFiles(db, { kind: 'discoverable', viewerUserId: actor }, now)
         .selectAll()
         .as('s'),
     )
@@ -1018,7 +1018,7 @@ async function recentSuggestions(
   const now = discoveryInput.now ?? new Date().toISOString()
   const recent: Metadata[] = []
   for (let offset = 0; offset < 500 && recent.length < 6; offset += 50) {
-    const candidates = await visibleShareables(
+    const candidates = await visibleFiles(
       db,
       { kind: 'viewed', viewerUserId: viewerId },
       now,
@@ -1150,7 +1150,7 @@ export async function searchGroup(
     new Date(handle.log.created_at),
   )
   if ('error' in input) return input
-  const representative = await visibleShareables(
+  const representative = await visibleFiles(
     db,
     { kind: 'discoverable', viewerUserId: actor },
     now,

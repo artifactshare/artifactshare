@@ -413,7 +413,6 @@ function TrackedArtifactView({
         appOrigin={loaderData.appOrigin}
         analyticsMode={shouldLoadAnalytics ? 'enabled' : 'disabled'}
         linkSafety={loaderData.linkSafety}
-        skillDetailsHref={staticSite ? loaderData.skillDetailsHref : null}
       />
       <ArtifactViewTracker
         artifactId={loaderData.artifact.id}

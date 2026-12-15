@@ -116,6 +116,8 @@ CLI のコマンドやオプションを変更したら、CLI をビルドして
 
 `ai-tools` は旧名 `skills` から改名した（CLI 0.29.0）。`skills <サブコマンド>` は help に出さない別名として残り、`ai-tools <サブコマンド>` と同じ処理を行い、JSON の `command` も `ai-tools <サブコマンド>` を返す。導入済みの同梱 Skill や既存のスクリプトが書く `skills ensure` などはそのまま動く。ワークスペースのスキルを読む・公開する・既定を決めるのは `skill`。
 
+`skill` の結果の `url` はスキルのページ（`https://<app>/skills/<id>`）で、`<skill>` にはこの URL も ID も渡せる。スキルはファイルとして開かないので、`/a/<id>` はスキルのページへ転送し、リンクで共有することもできない。
+
 生成 snapshot の public command path は次のとおりである。command の追加・削除時は実 help から JSON を再生成し、この一覧と README の一覧を同時に更新する。
 
 `ai-tools`、`ai-tools ensure`、`ai-tools install`、`ai-tools list`、`ai-tools remove`、`ai-tools update`、`append`、`artifacts`、`artifacts delete`、`artifacts get`、`artifacts list`、`changelog`、`comments`、`comments delete`、`comments edit`、`comments list`、`comments post`、`comments reopen`、`comments resolve`、`config`、`config get`、`config set`、`config unset`、`delete`、`doctor`、`download`、`edit`、`init`、`login`、`logout`、`move`、`open`、`preview`、`preview done`、`preview next`、`preview reply`、`preview start`、`preview stop`、`profiles`、`profiles delete`、`profiles import-token`、`profiles list`、`profiles use`、`projects`、`projects create`、`projects edit`、`projects list`、`resolve`、`share`、`skill`、`skill copy`、`skill default`、`skill file`、`skill get`、`skill init`、`skill list`、`skill maintainers`、`skill path`、`skill publish`、`skill restore`、`skill show`、`skill transfer`、`update`、`whoami`

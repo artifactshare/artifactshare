@@ -697,11 +697,11 @@ function SkillPopover({
               version: skill.version,
             })}
       </p>
-      {skill.kind === 'catalog' ? (
+      {skill.kind === 'official' ? null : (
         <p className="text-muted-foreground m-0 px-2 text-xs">
           {t('vw.skillRedoHint')}
         </p>
-      ) : null}
+      )}
       {links.map((link) => (
         <Button
           key={link.label}

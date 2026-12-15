@@ -5,7 +5,7 @@ import { displayTitle } from '~/lib/display-title'
 import type { ArtifactKind, Visibility } from '~/lib/shareable-types'
 import { listWorkspaceProjects } from '~/modules/organize'
 import { nowIso } from '~/lib/datetime'
-import { visibleShareables } from '~/modules/access'
+import { visibleFiles } from '~/modules/access'
 import type { DB } from '~/types/db'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
 
@@ -187,7 +187,7 @@ export async function resolveCliCandidates(
 }
 
 function workspaceShareables(db: Kysely<DB>, user: UserContext) {
-  return visibleShareables(
+  return visibleFiles(
     db,
     { kind: 'workspace', viewerUserId: user.id, workspaceId: user.workspaceId },
     nowIso(),

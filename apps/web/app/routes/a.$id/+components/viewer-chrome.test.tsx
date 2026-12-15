@@ -661,41 +661,6 @@ describe('ViewerChrome', () => {
   })
 })
 
-describe('skill entry', () => {
-  const signedInUser = {
-    id: 'u1',
-    email: 'coji@example.com',
-    name: 'Coji',
-    image: null,
-    initial: 'C',
-  }
-  const skillLinks = (html: string) =>
-    html.match(/<a[^>]*href="\/skills\/s1"[^>]*>/g) ?? []
-
-  test('a skill the viewer can use links to its detail page from the top bar', () => {
-    const html = renderChrome({
-      artifact,
-      user: signedInUser,
-      renderType: 'static_site',
-      skillDetailsHref: '/skills/s1',
-    })
-
-    expect(skillLinks(html).length).toBeGreaterThan(0)
-    expect(html).toContain('Go to skill details')
-  })
-
-  test('other files have no skill entry', () => {
-    const html = renderChrome({
-      artifact,
-      user: signedInUser,
-      renderType: 'static_site',
-    })
-
-    expect(skillLinks(html)).toEqual([])
-    expect(html).not.toContain('Go to skill details')
-  })
-})
-
 describe('viewer list entry', () => {
   const signedInUser = {
     id: 'u1',

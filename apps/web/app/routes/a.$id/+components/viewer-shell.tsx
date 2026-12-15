@@ -120,7 +120,6 @@ type ViewerShellProps = {
   appOrigin?: string
   analyticsMode?: 'enabled' | 'disabled'
   linkSafety?: { lowTrust: boolean } | null
-  skillDetailsHref?: string | null
 }
 export function ViewerShell(props: ViewerShellProps) {
   const controller = useViewerShellController(props)
@@ -144,7 +143,6 @@ function useViewerShellController({
   appOrigin,
   analyticsMode = 'disabled',
   linkSafety,
-  skillDetailsHref = null,
 }: ViewerShellProps) {
   const { t } = useT()
   const routerLocation = useLocation()
@@ -592,7 +590,6 @@ function useViewerShellController({
     handleDrop,
     setFrameExportPath,
     handleCommentLocationChange,
-    skillDetailsHref,
   }
 }
 
@@ -656,7 +653,6 @@ function ViewerShellView(controller: ViewerShellController) {
     appOrigin,
     analyticsMode,
     linkSafety,
-    skillDetailsHref,
   } = controller
 
   const { t } = useT()
@@ -694,7 +690,6 @@ function ViewerShellView(controller: ViewerShellController) {
         onViewerListEntrySelect={
           viewerListAvailable ? handleViewerListEntrySelect : undefined
         }
-        skillDetailsHref={skillDetailsHref}
         versionSkill={artifact.displayedVersionSkill}
         accessRequestsOpen={state.openPanel === 'access-requests'}
         onAccessRequestsOpenChange={(open) => {

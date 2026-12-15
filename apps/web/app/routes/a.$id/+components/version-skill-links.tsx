@@ -30,17 +30,7 @@ export function versionSkillLinks(
 ): VersionSkillLink[] {
   if (skill.kind !== 'official')
     return [
-      skill.kind === 'catalog'
-        ? {
-            label: 'vw.skillOpen',
-            href: `/skills/${skill.id}`,
-            target: 'route',
-          }
-        : {
-            label: 'vw.skillOpenFile',
-            href: `/a/${skill.id}`,
-            target: 'route',
-          },
+      { label: 'vw.skillOpen', href: `/skills/${skill.id}`, target: 'route' },
     ]
   const starter = skillStarter(skill.starter)
   const use: VersionSkillLink = {

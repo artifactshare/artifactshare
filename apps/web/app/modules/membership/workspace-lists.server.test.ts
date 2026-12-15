@@ -21,6 +21,7 @@ import {
   NOW,
   describeCase,
   seedAccessMatrix,
+  seedSkillTwins,
 } from '~/test/access-matrix-fixture'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
@@ -64,6 +65,7 @@ function seed(sqlite: ReturnType<typeof createMigratedInMemoryDb>['sqlite']) {
     artifactsInContainerWorkspace: true,
     viewerIds: VIEWER_SAMPLE,
   })
+  seedSkillTwins(sqlite)
   const viewer = `substr(c.id, 1, instr(c.id, '/') - 1)`
   const containerNumber = `CAST(substr(c.id, instr(c.id, '/') + 1) AS INTEGER)`
   sqlite.exec(`
@@ -140,6 +142,7 @@ async function viewerFiles(db: Db, user: SessionUser): Promise<File[]> {
         'active_link',
       ),
     ])
+    .where('shareables.artifact_kind', '!=', 'skill')
     .where('shareables.id', '>', `${user.id}/`)
     .where('shareables.id', '<', `${user.id}0`)
     .execute()
@@ -193,7 +196,7 @@ const agentAuthority = (user: SessionUser) =>
     agentProfileId: 'profile',
   }) satisfies Extract<CliAuthority, { kind: 'agent' }>
 
-test('every workspace and global list shows the files canListSql lists, plus the narrowing each list keeps', async () => {
+test('every workspace and global list shows the files canListSql lists, never a skill, plus the narrowing each list keeps', async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(NOW))
   const { db, sqlite } = createMigratedInMemoryDb()

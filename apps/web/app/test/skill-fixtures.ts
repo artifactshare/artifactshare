@@ -60,6 +60,21 @@ export function seedSkillWorkspaces(sqlite: DatabaseSync) {
   `)
 }
 
+export function shareSkill(
+  sqlite: DatabaseSync,
+  skillId: string,
+  emails: readonly string[] = [`${SKILL_USERS.outsider.id}@example.test`],
+) {
+  sqlite
+    .prepare("UPDATE shareables SET visibility = 'workspace' WHERE id = ?")
+    .run(skillId)
+  const grant = sqlite.prepare(
+    `INSERT INTO shareable_grants (shareable_id, granted_email, granted_at, granted_by)
+     SELECT id, ?, '${AT}', owner_user_id FROM shareables WHERE id = ?`,
+  )
+  for (const email of emails) grant.run(email, skillId)
+}
+
 export async function publishSkillFolder(
   user: SessionUser,
   folder: Record<string, string> = SKILL_FOLDER,

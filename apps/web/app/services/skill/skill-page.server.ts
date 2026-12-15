@@ -1,11 +1,20 @@
 import { sql, type Kysely } from 'kysely'
+import { displayTitleSql } from '~/lib/display-title-sql.server'
 import {
   parseFollowProblem,
   type FollowProblem,
   type SkillSourceName,
 } from '~/lib/skill-source-form'
+import {
+  availableVisibilitiesFor,
+  allowsVisibility,
+  type EditableVisibility,
+  type ProjectBaseVisibility,
+} from '~/lib/shareable-types'
+import { officialStarterOf, type SkillStarterId } from '~/lib/skill-starters'
 import { displayName } from '~/lib/team-management'
-import type { SessionUser } from '~/lib/user'
+import type { StoredTitle } from '~/lib/title-override'
+import { getOwnerInitial, isOrgWorkspace, type SessionUser } from '~/lib/user'
 import { nowIso } from '~/lib/datetime'
 import {
   findWritableShareable,
@@ -14,6 +23,7 @@ import {
   projectActionAllowedSql,
   userCanOpenShareableSql,
 } from '~/modules/access'
+import { listGrants, type GrantEntry } from '~/modules/sharing'
 import type { DB } from '~/types/db'
 import {
   gitHubCommitUrl,
@@ -28,6 +38,8 @@ import {
   skillMaintainersOf,
   type SkillMaintainers,
 } from './skill-maintainers.server'
+import { visibleSkills } from './skill-default-chain.server'
+import { readSkillFile } from './skill-read.server'
 import { isSkillScript } from './skill-run-policy.server'
 import { commitInUrl } from './skill-source.server'
 
@@ -63,6 +75,21 @@ export type SkillPageOrigin = {
   number: number
 }
 
+export type SkillPageOwnerSettings = {
+  stored: StoredTitle
+  availableVisibilities: EditableVisibility[]
+  projectBaseVisibility: ProjectBaseVisibility | null
+  workspaceHd: string | null
+  grants: GrantEntry[]
+  owner: {
+    id: string
+    email: string | null
+    name: string | null
+    image: string | null
+    initial: string
+  }
+}
+
 export type SkillPageDetails = {
   name: string
   description: string
@@ -77,6 +104,8 @@ export type SkillPageDetails = {
   versions: { shown: SkillPageVersion[]; total: number }
   copiedFrom: SkillPageOrigin | null
   canCopy: boolean
+  canDelete: boolean
+  ownerSettings: SkillPageOwnerSettings | null
 }
 
 export async function skillPageDetails(
@@ -173,8 +202,12 @@ export async function skillPageDetails(
           )
           .select([
             'shareables.visibility',
+            'shareables.title_override',
+            'shareables.derived_title',
+            'skill_owner.image as owner_image',
             'workspace_skill_settings.default_skill_shareable_id',
             'place.kind as place_kind',
+            'place.base_visibility as place_base_visibility',
             'skill_copies.source_shareable_id',
             'skill_copies.source_name',
             'skill_copies.source_number',
@@ -229,6 +262,10 @@ export async function skillPageDetails(
   ])
   const first = files[0]
   if (!first || first.number === null) return null
+  const ownerSettings =
+    shared?.owner_id === user.id
+      ? await skillOwnerSettings(db, user, skill.id, shared)
+      : null
   return {
     name: first.name,
     description: first.description,
@@ -260,6 +297,8 @@ export async function skillPageDetails(
     canCopy:
       shared !== null &&
       !(shared.owner_id === user.id && shared.place_kind === 'inbox'),
+    canDelete: writable !== null,
+    ownerSettings,
     versions: {
       shown: versions.flatMap((version) =>
         version.number === null
@@ -315,5 +354,112 @@ export async function skillPageDetails(
             : null,
         }
       : null,
+  }
+}
+
+async function skillOwnerSettings(
+  db: Kysely<DB>,
+  user: SessionUser,
+  skillId: string,
+  shared: {
+    title_override: string | null
+    derived_title: string | null
+    place_kind: 'project' | 'inbox' | null
+    place_base_visibility: ProjectBaseVisibility | null
+    owner_id: string
+    owner_name: string | null
+    owner_email: string
+    owner_image: string | null
+  },
+): Promise<SkillPageOwnerSettings | null> {
+  const grants = await listGrants(db, user, skillId)
+  if (grants.kind !== 'ok') return null
+  const inProject = shared.place_kind === 'project'
+  return {
+    stored: {
+      titleOverride: shared.title_override,
+      derivedTitle: shared.derived_title,
+    },
+    availableVisibilities: availableVisibilitiesFor(
+      isOrgWorkspace(user),
+      inProject ? 'project' : 'inbox',
+    ).filter((visibility) => allowsVisibility('skill', visibility)),
+    projectBaseVisibility: inProject ? shared.place_base_visibility : null,
+    workspaceHd: user.hd,
+    grants: grants.grants,
+    owner: {
+      id: shared.owner_id,
+      email: shared.owner_email,
+      name: shared.owner_name,
+      image: shared.owner_image,
+      initial: getOwnerInitial(shared.owner_name, shared.owner_email),
+    },
+  }
+}
+
+const SKILL_FILE_SHOWN_BYTES = 1024 * 1024
+
+export type SkillFileView = {
+  skill: { id: string; title: string; official: SkillStarterId | null }
+  version: { number: number; current: boolean }
+  files: SkillPageDetails['files']
+  path: string
+  size: number
+  content:
+    | { kind: 'text'; text: string }
+    | { kind: 'binary' }
+    | { kind: 'too-large' }
+}
+
+export async function skillFileView(
+  db: Kysely<DB>,
+  user: SessionUser,
+  skillId: string,
+  path: string,
+  versionNumber: number | null,
+): Promise<SkillFileView | null> {
+  const reader = { user, agent: null }
+  const [skill, read] = await Promise.all([
+    visibleSkills(db, reader, nowIso())
+      .select([
+        'shareables.id',
+        'shareables.current_version_id',
+        displayTitleSql('shareables').as('title'),
+        'skill_versions.source_url',
+      ])
+      .where('shareables.id', '=', skillId)
+      .executeTakeFirst(),
+    readSkillFile(db, reader, skillId, path, versionNumber),
+  ])
+  if (!skill || read.kind !== 'ok') return null
+  return {
+    skill: {
+      id: skill.id,
+      title: skill.title,
+      official: officialStarterOf(skill.source_url)?.id ?? null,
+    },
+    version: {
+      number: read.skill.version.number,
+      current: read.skill.version.id === skill.current_version_id,
+    },
+    files: read.skill.files.map((file) => ({
+      path: file.path,
+      script: file.script,
+    })),
+    path: read.file.path,
+    size: read.file.size,
+    content: fileContent(read.bytes),
+  }
+}
+
+function fileContent(bytes: ArrayBuffer): SkillFileView['content'] {
+  if (bytes.byteLength > SKILL_FILE_SHOWN_BYTES) return { kind: 'too-large' }
+  try {
+    return {
+      kind: 'text',
+      text: new TextDecoder('utf-8', { fatal: true }).decode(bytes),
+    }
+  } catch {
+    return { kind: 'binary' }
   }
 }

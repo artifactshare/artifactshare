@@ -15,6 +15,7 @@ import {
   NOW,
   describeCase,
   seedAccessMatrix,
+  seedSkillTwins,
 } from '~/test/access-matrix-fixture'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
@@ -60,6 +61,7 @@ function seed(sqlite: DatabaseSync) {
     artifactsInContainerWorkspace: true,
     viewerIds: VIEWER_SAMPLE,
   })
+  seedSkillTwins(sqlite)
   const viewer = `substr(c.id, 1, instr(c.id, '/') - 1)`
   const containerNumber = `CAST(substr(c.id, instr(c.id, '/') + 1) AS INTEGER)`
   sqlite.exec(`
@@ -111,6 +113,7 @@ async function viewerFiles(db: Db, id: string): Promise<File[]> {
         'audience',
       ),
     ])
+    .where('shareables.artifact_kind', '!=', 'skill')
     .where('shareables.id', '>', `${id}/`)
     .where('shareables.id', '<', `${id}0`)
     .execute()
@@ -238,7 +241,7 @@ const agentAuthority = (workspaceId: string) =>
     agentProfileId: 'profile',
   }) satisfies Extract<CliAuthority, { kind: 'agent' }>
 
-test('every search path returns the files canListSql lists or the viewer viewed and can open, plus the narrowing each path keeps', async () => {
+test('every search path returns the files canListSql lists or the viewer viewed and can open, never a skill, plus the narrowing each path keeps', async () => {
   const { db, sqlite } = createMigratedInMemoryDb()
   seed(sqlite)
   const local = localIndexes(sqlite)

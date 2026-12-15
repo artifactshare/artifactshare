@@ -78,6 +78,7 @@ import {
 } from './visibility-save-request'
 
 interface VisibilityDialogProps {
+  title?: string
   open: boolean
   onOpenChange: (open: boolean) => void
   onSavingChange?: (saving: boolean) => void
@@ -121,6 +122,7 @@ function useSaveFeedback() {
 type SaveFeedback = ReturnType<typeof useSaveFeedback>
 
 function ScopedVisibilityDialog({
+  title,
   open,
   onOpenChange,
   onSavingChange,
@@ -211,7 +213,7 @@ function ScopedVisibilityDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle>{t('visibilityDialog.title')}</DialogTitle>
+          <DialogTitle>{title ?? t('visibilityDialog.title')}</DialogTitle>
           <DialogDescription className="sr-only">
             {t('upload.visibility.label')}
           </DialogDescription>

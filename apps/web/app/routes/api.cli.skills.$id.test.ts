@@ -17,6 +17,7 @@ import {
   SKILL_FOLDER,
   publishSkillFolder,
   seedSkillWorkspaces,
+  shareSkill,
 } from '~/test/skill-fixtures'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 
@@ -242,7 +243,7 @@ test('reads one file of the skill without recording another read', async () => {
 
 test("serves a skill's scripts only to its own workspace", async () => {
   const published = await publishSkillFolder(owner)
-  share(published.id, 'link')
+  shareSkill(sqliteRef.current!, published.id)
 
   const outsiderGet = await getSkill(outsider, published.id)
   const outsiderReference = await readFile(
@@ -277,7 +278,7 @@ test("serves a skill's scripts only to its own workspace", async () => {
 
 test("a download leaves a skill's scripts out for another workspace", async () => {
   const published = await publishSkillFolder(owner)
-  share(published.id, 'link')
+  shareSkill(sqliteRef.current!, published.id)
   const manifestPaths = async (user: SessionUser) => {
     const response = await downloadLoader(
       loaderArgs({

@@ -207,6 +207,18 @@ export async function transferSkillOwner(
   )
 }
 
+export async function deleteSkill(skillId: string): Promise<boolean> {
+  try {
+    const response = await fetch(
+      `/api/shareables/${encodeURIComponent(skillId)}`,
+      { method: 'DELETE' },
+    )
+    return response.ok
+  } catch {
+    return false
+  }
+}
+
 async function postSkillPeople(
   url: string,
   body: unknown,

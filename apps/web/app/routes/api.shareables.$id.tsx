@@ -98,6 +98,9 @@ async function patchAction(
   if (result.kind === 'link-sharing-disabled') {
     return refusalResponse('link-sharing-disabled')
   }
+  if (result.kind === 'skill-link-unavailable') {
+    return refusalResponse('skill-link-unavailable')
+  }
   if (result.kind === 'link-publish-rate-limited') {
     return linkPublishRateLimitedResponse(result)
   }

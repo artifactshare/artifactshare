@@ -6,7 +6,6 @@ import {
   ArrowRightIcon,
   ArrowSquareOutIcon,
   BuildingIcon,
-  LinkIcon,
   LockIcon,
   StackIcon,
   UserIcon,
@@ -80,8 +79,6 @@ function audienceView(
             : 'skills.audience.onlyOwner',
         ),
       }
-    case 'link':
-      return { icon: LinkIcon, label: t('skills.audience.link') }
   }
 }
 
@@ -493,7 +490,26 @@ export function AskRow({
   )
 }
 
-export function SkillsBreadcrumb({ current }: { current: string }) {
+export function skillFileHref(
+  skillId: string,
+  path: string,
+  version: number | null = null,
+): string {
+  const segments = path
+    .replace(/^\//u, '')
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+  const query = version === null ? '' : `?version=${version}`
+  return `/skills/${skillId}/files/${segments.join('/')}${query}`
+}
+
+export function SkillsBreadcrumb({
+  skill,
+  current,
+}: {
+  skill?: { id: string; title: string }
+  current: string
+}) {
   const { t } = useT()
   return (
     <PageBreadcrumb aria-label={t('project.location')}>
@@ -504,6 +520,18 @@ export function SkillsBreadcrumb({ current }: { current: string }) {
           </BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator />
+        {skill ? (
+          <>
+            <BreadcrumbItem className="min-w-0">
+              <BreadcrumbLink asChild>
+                <Link to={`/skills/${skill.id}`} className="truncate">
+                  {skill.title}
+                </Link>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+          </>
+        ) : null}
         <BreadcrumbItem>
           <BreadcrumbPage>{current}</BreadcrumbPage>
         </BreadcrumbItem>

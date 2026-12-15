@@ -156,6 +156,7 @@ export const ApiErrorCodeSchema = z.enum([
   'skill-not-shared-with-project',
   'skill-not-shared-with-workspace',
   'skill-has-no-source',
+  'skill-link-unavailable',
   'skill-source-invalid',
   'skill-source-unavailable',
   'skill_maintainer_cannot_open',
@@ -1920,10 +1921,14 @@ export const SkillSourceSchema = z.object({
 export type SkillSource = z.infer<typeof SkillSourceSchema>
 export type SkillPublishForm = z.infer<typeof SkillPublishFormSchema>
 
+const skillPageUrl = url.describe(
+  'The skill page in the skills menu, https://<app>/skills/<id>. A skill never opens as a file.',
+)
+
 export const SkillPublishResponseSchema = z.object({
   id: stringId,
   name: stringId,
-  url,
+  url: skillPageUrl,
   version_id: stringId,
   version_number: z.number().int().positive(),
   folder_sha256: stringId,
@@ -1966,7 +1971,7 @@ export const SkillGetResponseSchema = z.object({
   id: ArtifactIdSchema,
   name: stringId,
   description: stringId,
-  url,
+  url: skillPageUrl,
   version: z.object({
     id: stringId,
     number: z.number().int().positive(),
@@ -2054,10 +2059,9 @@ export const SkillAudienceSchema = z
     }),
     z.object({ kind: z.literal('people') }),
     z.object({ kind: z.literal('only_owner'), mine: z.boolean() }),
-    z.object({ kind: z.literal('link') }),
   ])
   .describe(
-    'Who can use the skill: everyone in the workspace, the members of a project (null when you cannot see the project), specific people, only the person who published it, or anyone with the link.',
+    'Who can use the skill: everyone in the workspace, the members of a project (null when you cannot see the project), specific people, or only the person who published it. A skill is never shared by link.',
   )
 export type SkillAudience = z.infer<typeof SkillAudienceSchema>
 
@@ -2070,7 +2074,7 @@ export type SkillDefaultPlace = z.infer<typeof SkillDefaultPlaceSchema>
 
 export const SkillListEntrySchema = SkillListRefSchema.extend({
   description: z.string(),
-  url,
+  url: skillPageUrl,
   version: z.number().int().positive(),
   updated_at: stringId,
   audience: SkillAudienceSchema,
@@ -2269,7 +2273,7 @@ export type SkillRestoreRequest = z.infer<typeof SkillRestoreRequestSchema>
 export const SkillRestoreResponseSchema = z.object({
   id: stringId,
   name: stringId,
-  url,
+  url: skillPageUrl,
   version_id: stringId,
   version_number: z
     .number()
@@ -2308,7 +2312,7 @@ export type SkillCopyRequest = z.infer<typeof SkillCopyRequestSchema>
 export const SkillCopyResponseSchema = z.object({
   id: stringId,
   name: stringId,
-  url,
+  url: skillPageUrl,
   visibility: VisibilitySchema,
   version_id: stringId,
   version_number: z.number().int().positive(),

@@ -8,7 +8,7 @@ import {
 } from '../errors.js'
 import { createUploadForm, prepareUploadPayload } from '../files.js'
 import { writeFailure, writeSuccess } from '../output.js'
-import { resolveArtifactId, targetResolutionError } from '../shared.js'
+import { resolveSkillId, targetResolutionError } from '../shared.js'
 import type { FetchInit, OutputMode, ParsedArgs } from '../types.js'
 import { isContract } from '../validators.js'
 import {
@@ -48,7 +48,7 @@ export async function runSkillPublish(
       mode,
     )
   }
-  const skillId = to === undefined ? null : resolveArtifactId(to)
+  const skillId = to === undefined ? null : resolveSkillId(to)
   if (to !== undefined && !skillId)
     return writeFailure(
       command,

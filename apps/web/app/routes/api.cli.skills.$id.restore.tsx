@@ -3,7 +3,6 @@ import {
   SkillRestoreRequestSchema,
   SkillRestoreResponseSchema,
 } from '@artifactshare/contract'
-import { env } from 'cloudflare:workers'
 import {
   errorResponse,
   methodNotAllowed,
@@ -11,7 +10,7 @@ import {
 } from '~/lib/api-errors'
 import { assertNever } from '~/lib/assert-never'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
-import { devAppPort, isProduction, shareableUrl } from '~/lib/hosts'
+import { skillPageUrl } from '~/lib/hosts'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
 import { withDb } from '~/services/db.server'
@@ -59,13 +58,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
         SkillRestoreResponseSchema.parse({
           id: result.id,
           name: result.name,
-          url: shareableUrl(
-            new URL(request.url).origin,
-            result.id,
-            result.visibility,
-            isProduction(env),
-            devAppPort(env),
-          ),
+          url: skillPageUrl(request.url, result.id),
           version_id: result.versionId,
           version_number: result.number,
           folder_sha256: result.folderSha256,

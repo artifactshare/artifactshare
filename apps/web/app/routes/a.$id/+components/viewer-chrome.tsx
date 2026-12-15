@@ -185,7 +185,6 @@ interface ViewerChromeProps {
   commentCount?: number
   presence?: ReadonlyArray<ViewerPresence>
   onCommentsOpen?: (returnFocusTo?: HTMLElement | null) => void
-  skillDetailsHref?: string | null
   versionSkill?: VersionSkillLabel | null
   viewerListOpen?: boolean
   onViewerListEntrySelect?: (
@@ -273,7 +272,6 @@ export function ViewerChrome({
   commentCount = 0,
   presence = emptyPresence,
   onCommentsOpen,
-  skillDetailsHref = null,
   versionSkill = null,
   viewerListOpen = false,
   onViewerListEntrySelect,
@@ -398,7 +396,6 @@ export function ViewerChrome({
           presence={presence}
           canMove={canMove}
           onCommentsOpen={onCommentsOpen}
-          skillDetailsHref={skillDetailsHref}
           versionSkill={versionSkill}
           showViewerListMenuItem={showViewerListEntry}
           onViewerListEntrySelect={onViewerListEntrySelect}
@@ -765,7 +762,6 @@ interface ViewerActionsProps {
   historyLabel: string
   moreButtonRef: RefObject<HTMLButtonElement | null>
   onCommentsOpen?: (returnFocusTo?: HTMLElement | null) => void
-  skillDetailsHref: string | null
   versionSkill: VersionSkillLabel | null
   showViewerListMenuItem: boolean
   onViewerListEntrySelect?: (
@@ -808,7 +804,6 @@ function ViewerActions(props: ViewerActionsProps) {
     historyLabel,
     moreButtonRef,
     onCommentsOpen,
-    skillDetailsHref,
     showViewerListMenuItem,
     onViewerListEntrySelect,
     onHistoryOpenChange,
@@ -881,7 +876,6 @@ function ViewerActions(props: ViewerActionsProps) {
           onClick={canChangeVisibility ? onVisibilityOpen : undefined}
         />
       ) : null}
-      <SkillDetailsLink href={skillDetailsHref} translator={translator} />
       {user && commentsAvailable ? (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -1117,29 +1111,6 @@ function ViewerFilingLocation({
   )
 }
 
-function SkillDetailsLink({
-  href,
-  translator: { t },
-}: {
-  href: string | null
-  translator: ReturnType<typeof useT>
-}) {
-  if (!href) return null
-  return (
-    <Button
-      asChild
-      variant="ghost"
-      size="sm"
-      className={cn(panelEntryClassName, 'max-phone:hidden')}
-    >
-      <Link to={href}>
-        <PuzzlePieceIcon aria-hidden="true" />
-        <span>{t('skill.detailsLink')}</span>
-      </Link>
-    </Button>
-  )
-}
-
 function ViewerOverflowMenu(props: ViewerActionsProps) {
   const { user, bodyHref, versionSkill, moreButtonRef, translator } = props
   const { t } = translator
@@ -1153,10 +1124,7 @@ function ViewerOverflowMenu(props: ViewerActionsProps) {
       appOrigin={props.appOrigin}
       separatedBefore={!onlyTabletItems}
       separatedAfter={
-        user !== null &&
-        (props.skillDetailsHref !== null ||
-          props.showViewerListMenuItem ||
-          props.canMove)
+        user !== null && (props.showViewerListMenuItem || props.canMove)
       }
       translator={translator}
     />
@@ -1222,7 +1190,6 @@ function ViewerMemberMenuItems({
   onVisibilityOpen,
   historyLabel,
   onHistoryOpenChange,
-  skillDetailsHref,
   showViewerListMenuItem,
   onViewerListEntrySelect,
   canMove,
@@ -1261,11 +1228,6 @@ function ViewerMemberMenuItems({
         {historyLabel}
       </DropdownMenuItem>
       {skillItems}
-      {skillDetailsHref ? (
-        <DropdownMenuItem asChild className="phone:hidden">
-          <Link to={skillDetailsHref}>{t('skill.detailsLink')}</Link>
-        </DropdownMenuItem>
-      ) : null}
       {showViewerListMenuItem ? (
         <DropdownMenuItem
           data-viewer-list-menu-item

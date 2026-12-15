@@ -18,7 +18,7 @@ import {
   listProjectShareDefaults,
   type ProjectShareDefault,
 } from '~/modules/organize'
-import { visibleShareables, type ProjectAccess } from '~/modules/access'
+import { visibleFiles, type ProjectAccess } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 
 export function projectFileRowsQuery(
@@ -26,7 +26,7 @@ export function projectFileRowsQuery(
   project: ProjectAccess,
   user: { id: string; email?: string | null },
 ) {
-  return visibleShareables(db, { kind: 'project', project }, nowIso())
+  return visibleFiles(db, { kind: 'project', project }, nowIso())
     .innerJoin('users', 'users.id', 'shareables.owner_user_id')
     .select((eb) => [
       directGrantsSelect(user.id, user.email),

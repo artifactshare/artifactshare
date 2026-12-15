@@ -74,11 +74,17 @@ import {
 export const SKILL_INSTRUCTIONS =
   "A skill is the instructions an AI follows when it makes a document: a SKILL.md with the workspace's rules for look, structure, and wording, plus reference files, templates, and scripts. Skills live on Artifact Share, so every AI reads the same one. Before writing a document, call get_skill with the destination project_id (or with no project_id for your own default skill; when updating a file, with its artifact_id) and follow the SKILL.md it returns. When the user names a skill, pass that name; when the user says to write without a skill, pass none true. Read only the reference files it needs with read_skill_file. Run the skill's scripts with run_skill_script, and share a file a script wrote by passing its output_ref to share_artifact instead of copying the content. When a script cannot run here, the result names what it needed and gives local_command to run it on the user's machine; if you cannot run commands there, follow SKILL.md's fallback for that step and tell the user the step was skipped. When the user asks which skills there are or which skill their AI uses, call list_skills. When the user asks to change a default skill, call set_default_skill."
 
+const SKILL_PAGE_URL = z
+  .string()
+  .describe(
+    'The skill page in the skills menu, <app>/skills/<id>. Give this to a person; a skill never opens as a file.',
+  )
+
 const SKILL_OUTPUT = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string(),
-  url: z.string(),
+  url: SKILL_PAGE_URL,
   version: z.object({
     id: z.string(),
     number: z.number(),
@@ -139,7 +145,7 @@ const SKILL_CHAIN_OUTPUT = z.object({
 const SKILL_ENTRY_OUTPUT = mcpOutputField(
   SKILL_REF_OUTPUT.extend({
     description: z.string(),
-    url: z.string(),
+    url: SKILL_PAGE_URL,
     version: z.number(),
     updated_at: z.string(),
     audience: z.discriminatedUnion('kind', [
@@ -150,7 +156,6 @@ const SKILL_ENTRY_OUTPUT = mcpOutputField(
       }),
       z.object({ kind: z.literal('people') }),
       z.object({ kind: z.literal('only_owner'), mine: z.boolean() }),
-      z.object({ kind: z.literal('link') }),
     ]),
     defaults: z.array(
       z.discriminatedUnion('kind', [

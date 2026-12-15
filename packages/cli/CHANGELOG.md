@@ -3,6 +3,11 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.35.0 - 2026-12-15
+
+- A skill's `url` in `skill list`, `skill show`, `skill get`, `skill publish`, `skill restore`, and `skill copy` is now its page in the skills menu, `https://<app>/skills/<id>`. Skill commands take that URL as well as the ID; an older `/a/<id>` URL still works. A skill no longer opens as a file: `/a/<id>` sends people to the skill page.
+- A skill cannot be shared by link. `edit <skill> --visibility link` fails with `validation_failed` (server code `skill-link-unavailable`); share it with the workspace, a project, or people by name with `--grant-email`. Skills that were shared by link are now shared with the workspace, and `audience` no longer has the `link` kind. Update the bundled skill to version 82.
+
 ## 0.34.0 - 2026-12-13
 
 - Make your own copy of a skill you can open with `skill copy <skill>`. The copy is a new skill you own, with the name in its SKILL.md, and starts with the files of the original's current version; nothing is uploaded again, so `data.folder_sha256` matches. It goes in your own space, where only you can open it, or in a project you can post to with `--project <id|name>`. `data.copied_from` names the original and the version copied. The copy does not follow GitHub, and later versions of the original do not reach it. Copying the same skill again returns the copy you already made (`data.created: false`). When you already have a different skill with that name there, the command fails with `skill_name_taken` and `details.skill`. Agent credentials are refused with `scope-denied`.

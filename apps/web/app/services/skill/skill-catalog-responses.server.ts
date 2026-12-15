@@ -5,7 +5,12 @@ import type {
   SkillShowResponse,
 } from '@artifactshare/contract'
 import { env } from 'cloudflare:workers'
-import { devAppPort, isProduction, shareableUrl } from '~/lib/hosts'
+import {
+  devAppPort,
+  isProduction,
+  shareableUrl,
+  skillPageUrl,
+} from '~/lib/hosts'
 import { MESSAGES } from '~/i18n/messages'
 import { skillStarter } from '~/lib/skill-starters'
 import { officialSkillsOf } from './skill-official.server'
@@ -31,7 +36,7 @@ function entryBody(entry: SkillCatalogEntry, origin: string): SkillListEntry {
     name: entry.name,
     title: entry.title,
     description: entry.description,
-    url: urlOf(origin, entry.id, entry.visibility),
+    url: skillPageUrl(origin, entry.id),
     version: entry.version,
     updated_at: entry.updatedAt,
     audience: entry.audience,

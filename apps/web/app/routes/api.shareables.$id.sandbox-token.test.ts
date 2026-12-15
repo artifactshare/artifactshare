@@ -227,6 +227,18 @@ describe('/api/shareables/:id/sandbox-token', () => {
     },
   )
 
+  test('does not sign a skill folder for a workspace member who can use it', async () => {
+    seedArtifact({ name: 'SKILL.md', entrypoint: '/SKILL.md' })
+    fixture.sqlite.exec(
+      "UPDATE shareables SET artifact_kind = 'skill' WHERE id = 'abc123def4'",
+    )
+
+    const response = await loader(loaderArgs())
+
+    expect(response.status).toBe(404)
+    expect(await response.json()).toEqual({ error: 'not-found' })
+  })
+
   test('does not return a token to a viewer who cannot open the artifact', async () => {
     seedArtifact({ visibility: 'private' })
 

@@ -13,7 +13,7 @@ import { displayTitle } from '~/lib/display-title'
 import { decodeJsonCursor, encodeJsonCursor } from '~/lib/json-cursor'
 import { shareUrl } from '~/services/artifact/artifact-readback.server'
 import { findProjectPage } from '~/modules/organize'
-import { visibleShareables } from '~/modules/access'
+import { visibleFiles } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 import { listOwnedShareables } from '~/services/owned-shareables.server'
 import type { DB } from '~/types/db'
@@ -89,7 +89,7 @@ export async function listCliArtifacts(
     const page = await findProjectPage(db, user, projectId)
     if (!page) return { kind: 'invalid-project' }
 
-    let qb = visibleShareables(
+    let qb = visibleFiles(
       db,
       { kind: 'project', project: page.access },
       nowIso(),
@@ -242,7 +242,7 @@ export async function listAgentReadableArtifacts(
           .where('id', '=', user.id),
     )
     .with('artifact_page', (cteDb) => {
-      let query = visibleShareables(
+      let query = visibleFiles(
         cteDb,
         { kind: 'agent', viewerUserId: user.id, authority },
         nowIso(),
@@ -414,7 +414,7 @@ export async function searchCliArtifacts(
   if ('error' in result) return { kind: 'invalid-cursor' }
   const ids = result.items.map((item) => item.id)
   const rows = ids.length
-    ? await visibleShareables(
+    ? await visibleFiles(
         db,
         { kind: 'discoverable', viewerUserId: user.id },
         nowIso(),

@@ -5,7 +5,7 @@ import type { DB } from '~/types/db'
 import { recentShownSql } from '../home/home.server'
 import { nowIso } from '~/lib/datetime'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
-import { visibleShareables, workspaceAccessRevokedSql } from '~/modules/access'
+import { visibleFiles, workspaceAccessRevokedSql } from '~/modules/access'
 
 function normalizePaletteQuery(value: string | null) {
   return (value ?? '').trim().replace(/\s+/g, ' ').slice(0, 100)
@@ -19,7 +19,7 @@ export async function searchPalette(
 ) {
   const q = normalizePaletteQuery(rawQuery)
   const title = displayTitleSql('shareables')
-  const ownQuery = visibleShareables(
+  const ownQuery = visibleFiles(
     db,
     { kind: 'everywhere', viewerUserId: user.id },
     now,
@@ -43,7 +43,7 @@ export async function searchPalette(
     .orderBy('shareables.created_at', 'desc')
     .orderBy('shareables.id', 'desc')
     .limit(5)
-  const recentQuery = visibleShareables(
+  const recentQuery = visibleFiles(
     db,
     { kind: 'viewed', viewerUserId: user.id },
     now,

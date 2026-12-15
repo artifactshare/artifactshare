@@ -6,7 +6,7 @@ import { DEFAULT_LOCALE, isSupportedLocale, MESSAGES } from '~/i18n/messages'
 import type { DB } from '~/types/db'
 import { escapeSlackText } from '~/lib/slack-escape'
 import { displayTitle } from '~/lib/display-title'
-import { visibleShareables } from '~/modules/access'
+import { visibleFiles } from '~/modules/access'
 
 export async function getContainerSlackChannel(
   db: Kysely<DB>,
@@ -179,7 +179,7 @@ export async function processSlackNotificationOutbox(
       'o.container_id',
     )
     .innerJoin(
-      visibleShareables(db, { kind: 'projectChannel' }, now)
+      visibleFiles(db, { kind: 'projectChannel' }, now)
         .selectAll()
         .as('shareables'),
       (join) =>

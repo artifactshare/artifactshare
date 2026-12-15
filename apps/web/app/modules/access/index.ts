@@ -51,6 +51,7 @@ export {
 export { workspaceAccessRevokedSql } from './revocation'
 export {
   viewedShareables,
+  visibleFiles,
   visibleShareableSql,
   visibleShareables,
 } from './visible-shareables'

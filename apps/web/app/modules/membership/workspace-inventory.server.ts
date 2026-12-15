@@ -95,6 +95,7 @@ export async function loadWorkspaceInventoryArtifactsPage(
         .on('c.workspace_id', '=', workspaceId),
     )
     .where('s.workspace_id', '=', workspaceId)
+    .where('s.artifact_kind', '!=', 'skill')
   const filtered =
     filters.visibility === 'all'
       ? base

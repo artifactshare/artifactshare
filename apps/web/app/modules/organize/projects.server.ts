@@ -9,7 +9,7 @@ import {
   canActOnUnarchivedProject,
   projectAccessAllowedSql,
   projectActionAllowedSql,
-  visibleShareables,
+  visibleFiles,
   workspaceAccessRevokedSql,
   type ProjectAccess,
 } from '~/modules/access'
@@ -224,7 +224,7 @@ export function projectSummaryQuery(
   viewer: ShareableViewer,
   archived: boolean | 'any' = false,
 ) {
-  const files = visibleShareables(
+  const files = visibleFiles(
     db,
     { kind: 'listedProject', viewerUserId: viewer.id, container: 'c.id' },
     nowIso(),
@@ -273,7 +273,7 @@ export async function listWorkspaceProjects(
 ): Promise<(ProjectSummary & { fileMutationAt: string | null })[]> {
   const rows = await projectSummaryQuery(db, workspaceId, viewer)
     .select(
-      visibleShareables(
+      visibleFiles(
         db,
         { kind: 'listedProject', viewerUserId: viewer.id, container: 'c.id' },
         nowIso(),
@@ -358,7 +358,7 @@ export async function findWorkspaceProjectAnyState(
 }
 
 function sharedProjectSummaryQuery(db: Kysely<DB>, viewer: ShareableViewer) {
-  const files = visibleShareables(
+  const files = visibleFiles(
     db,
     { kind: 'listedProject', viewerUserId: viewer.id, container: 'c.id' },
     nowIso(),

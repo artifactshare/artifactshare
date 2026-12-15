@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'vitest'
-import { resolveArtifactId } from './shared.js'
+import {
+  resolveArtifactId,
+  resolveSkillId,
+  targetResolutionError,
+} from './shared.js'
 
 describe('execution URL resolution', () => {
   test.each(['a', 'l'])(
@@ -36,5 +40,39 @@ describe('execution URL resolution', () => {
     expect(
       resolveArtifactId(`https://${label}.artifactshareusercontent.com/`),
     ).toBeNull()
+  })
+})
+
+describe('skill target resolution', () => {
+  test.each([
+    'abc123def4',
+    'https://artifactshare.com/skills/abc123def4',
+    'https://artifactshare.com/skills/abc123def4/',
+    'https://artifactshare.com/skills/abc123def4/files/references/style.md',
+    'https://artifactshare.com/a/abc123def4',
+  ])('resolves the skill in %s', (input) => {
+    expect(resolveSkillId(input)).toBe('abc123def4')
+  })
+
+  test.each([
+    'https://artifactshare.com/skills',
+    'https://artifactshare.com/skills/official/carbon',
+    'https://artifactshare.com/skills/about',
+    'weekly report',
+  ])('refuses %s', (input) => {
+    expect(resolveSkillId(input)).toBeNull()
+  })
+
+  test('only skill commands take a skill page URL', () => {
+    expect(
+      resolveArtifactId('https://artifactshare.com/skills/abc123def4'),
+    ).toBeNull()
+    expect(targetResolutionError('x', 'skill show')).toMatchObject({
+      message: 'Skill target could not be resolved.',
+      why: 'Skill show only accepts a skill ID or its /skills/<id> URL.',
+    })
+    expect(targetResolutionError('x', 'skill get', 'artifact')).toMatchObject({
+      message: 'Artifact target could not be resolved.',
+    })
   })
 })

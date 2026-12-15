@@ -11,7 +11,6 @@ import {
   MaxFileSizeExceededError,
   MaxTotalSizeExceededError,
 } from '@remix-run/multipart-parser'
-import { env } from 'cloudflare:workers'
 import {
   errorResponse,
   keyConflictResponse,
@@ -21,7 +20,7 @@ import {
 import { assertNever } from '~/lib/assert-never'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import { cliAgentAuthority } from '~/lib/cli-authority-policy'
-import { devAppPort, isProduction, shareableUrl } from '~/lib/hosts'
+import { skillPageUrl } from '~/lib/hosts'
 import { SKILL_UPLOAD_LIMITS } from '~/lib/product-contracts'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
@@ -206,13 +205,7 @@ function skillPublishResponse(
         SkillPublishResponseSchema.parse({
           id: result.id,
           name: result.name,
-          url: shareableUrl(
-            new URL(request.url).origin,
-            result.id,
-            result.visibility,
-            isProduction(env),
-            devAppPort(env),
-          ),
+          url: skillPageUrl(request.url, result.id),
           version_id: result.versionId,
           version_number: result.number,
           folder_sha256: result.folderSha256,

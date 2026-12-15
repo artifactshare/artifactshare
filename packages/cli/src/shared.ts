@@ -58,6 +58,21 @@ export function resolveArtifactId(input: string): string | null {
   return null
 }
 
+export function resolveSkillId(input: string): string | null {
+  const id = resolveArtifactId(input)
+  if (id) return id
+  let url
+  try {
+    url = new URL(input.trim())
+  } catch {
+    return null
+  }
+  return (
+    url.pathname.match(/^\/skills\/([a-z0-9]{10})(?:\/files\/.+)?\/?$/)?.[1] ??
+    null
+  )
+}
+
 const TARGET_COMMAND_LABELS = {
   append: 'Append',
   update: 'Update',
@@ -89,13 +104,23 @@ const TARGET_COMMAND_LABELS = {
 export function targetResolutionError(
   input: string,
   command: keyof typeof TARGET_COMMAND_LABELS,
+  target: 'artifact' | 'skill' = command.startsWith('skill ')
+    ? 'skill'
+    : 'artifact',
 ): CliError {
-  const why = `${TARGET_COMMAND_LABELS[command]} only accepts an artifact ID, share URL, or sandbox URL.`
+  const skill = target === 'skill'
+  const why = skill
+    ? `${TARGET_COMMAND_LABELS[command]} only accepts a skill ID or its /skills/<id> URL.`
+    : `${TARGET_COMMAND_LABELS[command]} only accepts an artifact ID, share URL, or sandbox URL.`
   return cliError({
     code: 'target_not_found',
-    message: 'Artifact target could not be resolved.',
+    message: skill
+      ? 'Skill target could not be resolved.'
+      : 'Artifact target could not be resolved.',
     why,
-    hint: 'Retry with an artifact ID, /a/<id> share URL, artifactshare.link viewer URL, artifactshareusercontent.com execution URL, or legacy sandbox URL. If you only have a title, resolve it to an ID first.',
+    hint: skill
+      ? 'Retry with the id or url that skill list returns. If you only have a name, run skill list first.'
+      : 'Retry with an artifact ID, /a/<id> share URL, artifactshare.link viewer URL, artifactshareusercontent.com execution URL, or legacy sandbox URL. If you only have a title, resolve it to an ID first.',
     agentRecoverable: true,
     requiresHuman: false,
     recovery: { kind: 'change_input' },
