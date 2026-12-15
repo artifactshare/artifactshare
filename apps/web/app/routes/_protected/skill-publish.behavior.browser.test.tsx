@@ -23,7 +23,6 @@ import '~/app.css'
 const BLOB_URL =
   'https://github.com/acme/skills/blob/main/skills/minutes/SKILL.md'
 const FOLDER = 'https://github.com/acme/skills/tree/main/skills/minutes'
-const STARTER = 'https://github.com/artifactshare/skills/tree/main/skills'
 const FOUND: Extract<SkillSourceCheck, { ok: true }> = {
   ok: true,
   skill: {
@@ -47,6 +46,8 @@ const EMPTY: SkillsPageData = {
     skills: [],
     chain: { project: null, user: null, workspace: null, effective: null },
   },
+  officials: [],
+  canAdd: true,
 }
 
 type Check = (source: string) => Promise<SkillSourceCheck | Response>
@@ -543,28 +544,13 @@ test('a field error from the server marks the URL field and a refusal stays a me
 })
 
 test('closing returns focus to the button that opened the dialog, even when the click did not focus it', async () => {
-  const { checked } = await mount()
+  await mount()
   clickWithoutFocus(opener())
   await expect.element(dialog()).toBeVisible()
   await expect.element(urlField()).toHaveFocus()
   await userEvent.keyboard('{Escape}')
   await expect.element(dialog()).not.toBeInTheDocument()
   await expect.element(opener()).toHaveFocus()
-
-  const starter = page.getByRole('button', {
-    name: copy('skills.starter.copyNamed', {
-      title: copy('skills.starter.carbon.title'),
-    }),
-  })
-  clickWithoutFocus(starter)
-  await expect.element(dialog()).toBeVisible()
-  await expect.element(urlField()).toHaveFocus()
-  await expect.element(urlField()).toHaveValue(`${STARTER}/carbon`)
-  await expect.element(found()).toBeVisible()
-  expect(checked).toEqual([`${STARTER}/carbon`])
-  await cancelButton().click()
-  await expect.element(dialog()).not.toBeInTheDocument()
-  await expect.element(starter).toHaveFocus()
 })
 
 const DOCS = { id: 'p1', name: 'Docs team' }

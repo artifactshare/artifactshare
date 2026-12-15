@@ -72,7 +72,6 @@ import {
   skillPublishPlan,
   type SkillPublishPlan,
 } from '../+lib/skill-publish-plan'
-import { SKILL_STARTERS } from '~/lib/skill-starters'
 import { skillLinkClassName } from './skill-catalog'
 import {
   joinSentences,
@@ -373,14 +372,7 @@ function GitHubSourceForm({
         focusRef={focus === 'field' ? focusNode : undefined}
       />
       <CheckAnnouncement text={spoken} />
-      {typed.trim() === '' ? (
-        <StarterPicker
-          onPick={(url) => {
-            intent.update({ name: SOURCE_FIELD, value: url })
-            sourceInput()?.focus()
-          }}
-        />
-      ) : (
+      {typed.trim() === '' ? null : (
         <SourceStatus
           shown={shown}
           focus={focus}
@@ -1037,37 +1029,6 @@ function DescriptionLead({ description }: { description: string }) {
         {characters.slice(DESCRIPTION_LEAD_CHARS).join('')}
       </span>
     </>
-  )
-}
-
-function StarterPicker({ onPick }: { onPick: (url: string) => void }) {
-  const { t } = useT()
-  return (
-    <section
-      aria-labelledby="skill-starters-dialog"
-      className="flex flex-col gap-2"
-    >
-      <h3
-        id="skill-starters-dialog"
-        className="text-muted-foreground m-0 text-xs font-medium"
-      >
-        {t('skills.starter.title')}
-      </h3>
-      <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-        {SKILL_STARTERS.map((starter) => (
-          <li key={starter.id}>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => onPick(starter.url)}
-            >
-              {t(starter.title)}
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </section>
   )
 }
 

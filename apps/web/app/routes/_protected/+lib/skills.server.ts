@@ -48,8 +48,22 @@ import {
 } from '~/services/skill/skill-source.server'
 import type { SkillManifestReason } from '~/services/skill/skill-manifest.server'
 import { followsSourcesByDefault } from '~/services/skill/workspace-skill-settings.server'
+import {
+  chooseOfficialSkill,
+  officialSkillsOf,
+  type OfficialSkill,
+} from '~/services/skill/skill-official.server'
+import { SKILL_STARTERS } from '~/lib/skill-starters'
+import {
+  OFFICIAL_SKILL_INTENT,
+  type OfficialSkillRefusal,
+} from './skill-starters'
 
-export type SkillsPageData = { catalog: SkillCatalog }
+export type SkillsPageData = {
+  catalog: SkillCatalog
+  officials: OfficialSkill[]
+  canAdd: boolean
+}
 
 export type SkillDetailPageData = {
   skill: SkillCatalogEntry
@@ -72,7 +86,52 @@ export async function loadSkillsPage(
   context: Readonly<RouterContextProvider>,
 ): Promise<SkillsPageData> {
   const user = await requireSkills(context)
-  return { catalog: await skillCatalog(createDb(), { user, agent: null }) }
+  const catalog = await skillCatalog(createDb(), { user, agent: null })
+  const { officials, others } = officialSkillsOf(catalog)
+  return {
+    catalog: { ...catalog, skills: others },
+    officials,
+    canAdd: user.selfUploadEnabled === true,
+  }
+}
+
+const OFFICIAL_REFUSALS = {
+  'self-upload-disabled': 403,
+  'official-failed': 409,
+  failed: 409,
+} as const satisfies Record<OfficialSkillRefusal, number>
+
+export async function applyOfficialSkill(
+  context: Readonly<RouterContextProvider>,
+  form: FormData,
+) {
+  const user = await requireSkills(context)
+  const starter = SKILL_STARTERS.find(
+    (candidate) => candidate.id === form.get('starter'),
+  )
+  if (!starter) throw new Response('Bad request', { status: 400 })
+  const ctx = context.get(ctxContext)
+  const result = await chooseOfficialSkill(
+    createDb(),
+    user,
+    starter,
+    (promise) => ctx.waitUntil(promise),
+  )
+  if (result.kind === 'ok')
+    return data({
+      ok: true as const,
+      intent: OFFICIAL_SKILL_INTENT,
+      code: 'used' as const,
+      created: result.created,
+    })
+  const code: OfficialSkillRefusal =
+    result.kind === 'self-upload-disabled' || result.kind === 'official-failed'
+      ? result.kind
+      : 'failed'
+  return data(
+    { ok: false as const, intent: OFFICIAL_SKILL_INTENT, code },
+    { status: OFFICIAL_REFUSALS[code] },
+  )
 }
 
 function postedHere(

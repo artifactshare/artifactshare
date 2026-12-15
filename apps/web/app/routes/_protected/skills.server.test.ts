@@ -2,7 +2,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { sessionUser } from '~/test/auth-fixtures'
 import { r2OnMemory } from '~/test/r2-on-memory'
-import { loaderArgs } from '~/test/route-args'
+import { fakeGitHub } from '~/test/github-fixtures'
+import { actionArgs, loaderArgs } from '~/test/route-args'
 import { publishSkillFolder, seedSkillWorkspaces } from '~/test/skill-fixtures'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 
@@ -26,7 +27,7 @@ vi.mock('cloudflare:workers', async () => {
     },
   }
 })
-import { loader as listLoader } from './skills'
+import { action as listAction, loader as listLoader } from './skills'
 import { loader as detailLoader } from './skills.$id'
 import { loader as aboutLoader } from './skills.about'
 
@@ -60,6 +61,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   sqliteRef.current?.close()
   sqliteRef.current = null
 })
@@ -121,4 +123,83 @@ test('the skill page carries the catalog entry, the asks and the default control
     '/scripts/check.py',
   )
   expect(page).not.toHaveProperty('versionId')
+})
+
+function applyOfficial(starter: string, user = member) {
+  return listAction(
+    actionArgs({
+      user,
+      request: new Request('https://artifactshare.test/skills', {
+        method: 'POST',
+        body: new URLSearchParams({ intent: 'use-official-skill', starter }),
+      }),
+    }) as never,
+  )
+}
+
+test('using an official skill from the list makes it the member’s default once, and the list shows it only among the official skills', async () => {
+  const commit = 'c'.repeat(40)
+  vi.stubGlobal(
+    'fetch',
+    fakeGitHub({
+      'artifactshare/skills': {
+        head: commit,
+        refs: { 'refs/heads/main': commit },
+        commits: {
+          [commit]: [
+            {
+              path: 'skills/fluent/SKILL.md',
+              content:
+                '---\nname: fluent\ndescription: Fluent look.\n---\n\n# Fluent\n',
+            },
+          ],
+        },
+      },
+    }).fetcher,
+  )
+  const before = await list()
+  expect(before.canAdd).toBe(true)
+  expect(before.officials.map((official) => official.instance)).toEqual([
+    null,
+    null,
+    null,
+  ])
+
+  expect(await applyOfficial('fluent')).toMatchObject({
+    data: { ok: true, code: 'used', created: true },
+  })
+  expect(await applyOfficial('fluent', owner)).toMatchObject({
+    data: { ok: true, code: 'used', created: false },
+  })
+
+  for (const user of [member, owner]) {
+    const after = await list(user)
+    expect(after.catalog.skills).toEqual([])
+    expect(after.catalog.chain.effective).toBe('user')
+    expect(after.officials[1]).toMatchObject({
+      starter: 'fluent',
+      instance: { name: 'fluent' },
+      myDefault: true,
+    })
+  }
+})
+
+test('using an official skill is refused, without touching GitHub, when the member cannot add one, says so when GitHub cannot be read, and a starter that is not official is a bad request', async () => {
+  vi.stubGlobal('fetch', () => {
+    throw new Error('no fetch expected')
+  })
+  const blocked = { ...member, selfUploadEnabled: false }
+  expect((await list(blocked)).canAdd).toBe(false)
+  expect(await applyOfficial('carbon', blocked)).toMatchObject({
+    data: { ok: false, code: 'self-upload-disabled' },
+    init: { status: 403 },
+  })
+  expect(await status(() => applyOfficial('acme'))).toBe(400)
+  vi.stubGlobal('fetch', fakeGitHub({}).fetcher)
+  expect(await applyOfficial('carbon')).toMatchObject({
+    data: { ok: false, code: 'official-failed' },
+    init: { status: 409 },
+  })
+  state.devFlags = ''
+  expect(await status(() => applyOfficial('carbon'))).toBe(404)
 })

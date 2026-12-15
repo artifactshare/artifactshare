@@ -51,16 +51,6 @@ export function starterOfValue(value: string): SkillStarter | undefined {
     : undefined
 }
 
-export function isCopyOf(
-  skill: { sourceRepository: string | null; sourcePath: string | null },
-  starter: SkillStarter,
-): boolean {
-  return (
-    skill.sourceRepository?.toLowerCase() === starter.repository &&
-    skill.sourcePath === starter.path
-  )
-}
-
 const IMPORTED_TREE =
   /^https:\/\/github\.com\/([^/]+\/[^/]+)\/tree\/[0-9a-f]{40}\/(.+)$/u
 

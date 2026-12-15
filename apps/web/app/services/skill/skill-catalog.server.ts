@@ -3,6 +3,7 @@ import { daysBefore } from '~/lib/bot-inventory'
 import { nowIso } from '~/lib/datetime'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
 import type { Visibility } from '~/lib/shareable-types'
+import { officialStarterOf, type SkillStarterId } from '~/lib/skill-starters'
 import { projectActionAllowedSql } from '~/modules/access'
 import type { DB } from '~/types/db'
 import {
@@ -43,6 +44,7 @@ export type SkillCatalogEntry = SkillRef & {
   defaults: SkillDefaultPlace[]
   madeCount: number
   recentUserCount: number
+  official: SkillStarterId | null
 }
 
 export type SkillCatalog = {
@@ -155,6 +157,7 @@ async function loadCatalog(
         'skill_versions.name',
         displayTitleSql('shareables').as('title'),
         'skill_versions.description',
+        'skill_versions.source_url',
         'shareables.visibility',
         'shareables.owner_user_id',
         'owner.name as owner_name',
@@ -229,6 +232,7 @@ async function loadCatalog(
         defaults,
         madeCount: made.get(row.id) ?? 0,
         recentUserCount: readers.get(row.id) ?? 0,
+        official: officialStarterOf(row.source_url)?.id ?? null,
       },
     ]
   })

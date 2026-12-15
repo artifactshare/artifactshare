@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Journey: a workspace with no skills starts one. The Skills page offers the
-// starters and a Post a skill button; the dialog reads a public GitHub folder
+// Journey: a workspace with no skills starts one. The Skills page lists the
+// official skills, and Use makes one the poster's default without a copy; the
+// Post a skill dialog reads a public GitHub folder
 // without publishing it, says what posting it does (a new skill, a new version
 // of the poster's skill of that name, or nothing new), posts it for the poster
 // alone and pinned, and opens the skill's page with a note of what happened.
@@ -9,10 +10,7 @@
 //
 //   node .claude/skills/verify-artifactshare/scripts/journeys/skills-create.mjs [--run <id>]
 //
-// The GitHub tab reads github.com, so this journey needs the network. The
-// starter folders come from a separate change to the public skills repository;
-// until it lands, the starter shows the "no files" problem, which the journey
-// records instead of failing.
+// Use and the GitHub tab read github.com, so this journey needs the network.
 //
 // Evidence: .verify-artifactshare/runs/<id>/evidence/skills-create/
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -70,39 +68,35 @@ try {
   await page.getByRole('heading', { level: 1, name: 'スキル' }).waitFor()
   const dialog = page.getByRole('dialog')
   await page.waitForLoadState('networkidle')
-  if (await page.getByText('このワークスペースにはまだスキルがありません').count()) {
-    const starters = page.getByRole('button', { name: /をコピーして投稿$/u })
-    if ((await starters.count()) !== 3)
-      throw new Error('the empty Skills page does not offer three starters')
-    await capture(run, FEATURE, '01-empty-starters', page)
-    step('the empty Skills page offers three starters and Post a skill')
+  await page.getByRole('heading', { level: 2, name: '公式スキル' }).waitFor()
+  if ((await page.getByRole('link', { name: /^作例を見る/u }).count()) !== 3)
+    throw new Error('the Skills page does not list three official skills')
+  await capture(run, FEATURE, '01-official-skills', page)
+  step('the Skills page lists the three official skills, each with its examples')
+  const carbon = page
+    .getByRole('listitem')
+    .filter({ hasText: 'Carbon Design System' })
+  const mine = carbon.getByText('あなたの既定', { exact: true })
+  if (!(await mine.count()))
     await actUntil(
       page,
       () =>
-        page.getByRole('button', { name: '「Carbon Design System」をコピーして投稿' }).click(),
-      dialog,
+        carbon
+          .getByRole('button', { name: '「Carbon Design System」を使う' })
+          .click(),
+      mine,
+      { timeout: 60_000 },
     )
-  } else {
-    await actUntil(
-      page,
-      () => page.getByRole('button', { name: 'スキルを投稿' }).click(),
-      dialog,
-    )
-    await dialog.getByRole('button', { name: 'Carbon Design System', exact: true }).click()
-    step('the workspace already has skills: the dialog offers the starters')
-  }
+  await capture(run, FEATURE, '02-official-used', page)
+  step('Use makes an official skill the poster’s default with no copy to post')
+  await actUntil(
+    page,
+    () => page.getByRole('button', { name: 'スキルを投稿' }).click(),
+    dialog,
+  )
   const url = dialog.getByLabel('GitHub のスキルの URL')
-  if (!(await url.inputValue()).endsWith('/skills/carbon'))
-    throw new Error('the starter did not fill in its URL')
-  const problem = dialog.locator('[data-slot="field-error"]')
   const found = dialog.getByRole('heading', {
     name: 'この URL のスキルを読み込みました',
-  })
-  const starterOutcome = found.or(problem)
-  await starterOutcome.waitFor({ timeout: 60_000 })
-  await capture(run, FEATURE, '02-starter-prefilled', page, dialog)
-  step('a starter opens the GitHub tab with its URL and reads it', {
-    result: (await problem.count()) ? await problem.innerText() : 'found',
   })
 
   await url.fill(SOURCE)

@@ -9,5 +9,5 @@ export async function loader({ context }: Route.LoaderArgs) {
   const canUseSkills =
     user?.kind === 'human' &&
     (await isFlagOn('skills', { workspaceId: user.workspaceId }))
-  return redirect(canUseSkills ? '/settings/skills' : EARLY_ACCESS_PATH)
+  return redirect(canUseSkills ? '/skills' : EARLY_ACCESS_PATH)
 }

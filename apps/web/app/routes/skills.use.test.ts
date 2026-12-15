@@ -35,9 +35,9 @@ test('a signed-out visitor is sent to the early access page', async () => {
   expect(await destination()).toBe('/skills/early-access')
 })
 
-test('a member whose workspace has skills is sent to the skill settings', async () => {
+test('a member whose workspace has skills is sent to the skills list', async () => {
   context.set(userContext, sessionUser())
-  expect(await destination()).toBe('/settings/skills')
+  expect(await destination()).toBe('/skills')
 })
 
 test('a member whose workspace has no skills yet is sent to the early access page', async () => {
