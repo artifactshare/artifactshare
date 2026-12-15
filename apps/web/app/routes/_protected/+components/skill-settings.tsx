@@ -10,6 +10,7 @@ import { useT } from '~/hooks/use-t'
 import { useRelativeTime } from '~/components/app/render-clock'
 import { useHydrated } from '~/hooks/use-hydrated'
 import type { TKey } from '~/i18n/messages'
+import type { FollowProblem } from '~/lib/skill-source-form'
 import {
   saveSkillSource,
   type SaveDefaultSkillResult,
@@ -105,28 +106,55 @@ export function SourceSection({
           </p>
         </Notice>
       ) : null}
-      {source.problem ? (
-        <Stack gap="1">
-          <Inline gap="1" align="start">
-            <WarningIcon
-              size={16}
-              aria-hidden="true"
-              className="text-warning mt-0.5 shrink-0"
-            />
-            <p className="text-warning m-0 text-sm font-medium">
-              {t('skill.panel.sourceProblem')}
-            </p>
-          </Inline>
-          <p
-            lang="en"
-            className="text-muted-foreground m-0 text-xs leading-5 text-pretty"
-          >
-            {source.problem}
-          </p>
-        </Stack>
+      {source.problem && source.problem !== 'rolled-back' ? (
+        <SourceProblemNote problem={source.problem} />
       ) : null}
       <SourceMode skillId={skillId} source={source} canChange={canChange} />
     </PanelSection>
+  )
+}
+
+const FOLLOW_PROBLEM_KEYS = {
+  'github-unreachable': 'skill.panel.problem.githubUnreachable',
+  'repository-unavailable': 'skill.panel.problem.repositoryUnavailable',
+  'ref-not-found': 'skill.panel.problem.refNotFound',
+  'folder-not-found': 'skill.panel.problem.folderNotFound',
+  'folder-too-large': 'skill.panel.problem.folderTooLarge',
+  'invalid-skill': 'skill.panel.problem.invalidSkill',
+  'follower-lost-access': 'skill.panel.problem.followerLostAccess',
+  'publish-failed': 'skill.panel.problem.publishFailed',
+  'check-failed': 'skill.panel.problem.checkFailed',
+} as const satisfies Record<Exclude<FollowProblem, 'rolled-back'>, TKey>
+
+// These resolve on their own at a later check, so they read as information,
+// not as something the reader has to fix.
+const RETRIES_ON_ITS_OWN: ReadonlySet<FollowProblem> = new Set([
+  'github-unreachable',
+  'publish-failed',
+  'check-failed',
+])
+
+function SourceProblemNote({
+  problem,
+}: {
+  problem: Exclude<FollowProblem, 'rolled-back'>
+}) {
+  const { t } = useT()
+  const warning = !RETRIES_ON_ITS_OWN.has(problem)
+  const Icon = warning ? WarningIcon : InfoIcon
+  return (
+    <Inline gap="1" align="start">
+      <Icon
+        size={16}
+        aria-hidden="true"
+        className={`${warning ? 'text-warning' : 'text-muted-foreground'} mt-0.5 shrink-0`}
+      />
+      <p
+        className={`${warning ? 'text-foreground' : 'text-muted-foreground'} m-0 text-sm text-pretty`}
+      >
+        {t(FOLLOW_PROBLEM_KEYS[problem])}
+      </p>
+    </Inline>
   )
 }
 

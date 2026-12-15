@@ -288,11 +288,12 @@ test('shows the GitHub folder the skill follows and the commit it is on', () => 
   const stuck = renderPage({
     source: {
       ...SOURCE,
-      problem: 'The repository has no files in that folder.',
+      problem: 'folder-not-found',
     },
   })
-  expect(stuck).toContain('The last check could not bring in the new commit.')
-  expect(stuck).toContain('The repository has no files in that folder.')
+  expect(stuck).toContain(
+    "The new commit has no files in this skill&#x27;s folder.",
+  )
 })
 
 test('says when the skill went back to the version before a commit whose scripts failed', () => {
