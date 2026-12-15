@@ -4,7 +4,13 @@ import { TooltipProvider } from '~/components/ui/tooltip'
 import { describe, expect, test, vi } from 'vitest'
 import type { SkillCatalogEntry } from '~/services/skill/skill-catalog.server'
 import en from '~/i18n/en.json'
-import { SKILL_STARTERS } from '~/lib/skill-starters'
+import {
+  SKILL_STARTERS,
+  skillStarter,
+  type SkillStarterId,
+} from '~/lib/skill-starters'
+import { SKILL_SHOWCASE_URLS } from './+lib/skill-starters'
+import type { OfficialSkill } from '~/services/skill/skill-official.server'
 import type { SkillsPageData } from './+lib/skills.server'
 import type { Route } from './+types/skills'
 import SkillsPage from './skills'
@@ -77,7 +83,15 @@ function render(url: string, data: SkillsPageData) {
   )
 }
 
+const NOT_ADDED: OfficialSkill[] = SKILL_STARTERS.map((starter) => ({
+  starter: starter.id,
+  instance: null,
+  myDefault: false,
+}))
+
 const withSkills: SkillsPageData = {
+  officials: NOT_ADDED,
+  canAdd: true,
   catalog: {
     skills: SKILLS,
     chain: {
@@ -90,6 +104,8 @@ const withSkills: SkillsPageData = {
 }
 
 const empty: SkillsPageData = {
+  officials: NOT_ADDED,
+  canAdd: true,
   catalog: {
     skills: [],
     chain: { project: null, user: null, workspace: null, effective: null },
@@ -133,6 +149,7 @@ describe('/skills', () => {
 
     const owner = (ownerName: string | null) =>
       render('/skills', {
+        ...withSkills,
         catalog: {
           ...withSkills.catalog,
           skills: [entry({ id: 'orphan', ownerName })],
@@ -153,11 +170,15 @@ describe('/skills', () => {
       effective: 'user' as const,
     }
     const text = (data: SkillsPageData['catalog']) =>
-      render('/skills', { catalog: data }).replace(/<[^>]+>/gu, ' ')
+      render('/skills', { ...withSkills, catalog: data }).replace(
+        /<[^>]+>/gu,
+        ' ',
+      )
     const skills = [entry({ id: 'plain', defaults: [] })]
     expect(text({ chain, skills })).not.toMatch(/\bNone\b/)
     const blocks = (defaults: SkillCatalogEntry['defaults']) =>
       render('/skills', {
+        ...withSkills,
         catalog: { chain, skills: [entry({ id: 'plain', defaults })] },
       }).match(/<dl[^>]*>.*?<\/dl>/su)?.[0] ?? ''
     expect(blocks([])).not.toContain('>Default<')
@@ -183,19 +204,58 @@ describe('/skills', () => {
     )
   })
 
-  test('with no skills, says what a skill is, offers the starters and leaves the explainer to the guide', () => {
+  test('with no skills of its own, offers the official skills to use and points to posting', () => {
     const html = render('/skills', empty)
     expect(html).toContain(en['skills.definition'])
-    expect(html).toContain('This workspace has no skills yet')
     expect(html).toContain('href="/skills/about"')
-    expect(html).not.toContain('skill publish')
-    expect(html).not.toContain(en['skills.about.compare.title'])
-    expect(html).not.toContain(en['skills.about.steps.title'])
+    expect(html).toContain(en['skills.official.title'])
+    expect(html).toContain(en['skills.workspace.title'])
+    expect(html).toContain(en['skills.workspace.empty'])
     expect(html).not.toContain('Workspace default')
-    for (const starter of SKILL_STARTERS)
-      expect(html).toContain(`aria-label="Copy and post ${en[starter.title]}"`)
-    expect(html.match(/>Copy and post</g)).toHaveLength(SKILL_STARTERS.length)
-    expect(html).not.toContain(en['skills.about.examples.title'])
+    expect(html).not.toContain(en['skills.about.steps.title'])
+    for (const starter of SKILL_STARTERS) {
+      expect(html).toContain(`aria-label="Use ${en[starter.title]}"`)
+      expect(html).toContain(`href="${SKILL_SHOWCASE_URLS[starter.id]}"`)
+    }
+    expect(html.match(/>Use</g)).toHaveLength(SKILL_STARTERS.length)
+    expect(html.match(/\(opens in a new tab\)/g)).toHaveLength(
+      SKILL_STARTERS.length,
+    )
+    expect(html).not.toContain('Copy and post')
+  })
+
+  test('each official skill shows one action for where the member stands', () => {
+    const html = render('/skills', {
+      ...withSkills,
+      canAdd: false,
+      officials: [
+        {
+          starter: 'carbon',
+          instance: { id: 'c1', name: 'carbon', title: 'Carbon here' },
+          myDefault: true,
+        },
+        {
+          starter: 'fluent',
+          instance: { id: 'f1', name: 'fluent', title: 'Fluent here' },
+          myDefault: false,
+        },
+        { starter: 'dads', instance: null, myDefault: false },
+      ],
+    })
+    const row = (id: SkillStarterId) =>
+      html.match(
+        new RegExp(
+          `<li[^>]*>(?:(?!</li>).)*${en[skillStarter(id).title]}.*?</li>`,
+          's',
+        ),
+      )?.[0] ?? ''
+    expect(row('carbon')).toContain('Your default')
+    expect(row('carbon')).not.toContain('<button')
+    expect(row('carbon')).toMatch(/href="\/skills\/c1"[^>]*>Carbon here</)
+    expect(row('fluent')).toContain('aria-label="Use Fluent 2 Design System"')
+    expect(row('fluent')).toMatch(/href="\/skills\/f1"[^>]*>Fluent here</)
+    expect(row('dads')).not.toContain('<button')
+    expect(row('dads')).toContain(en['skills.official.notAllowed'])
   })
 
   test('offers to post a skill from the header, with or without skills', () => {
@@ -206,6 +266,5 @@ describe('/skills', () => {
       )
       expect(html).not.toContain('role="dialog"')
     }
-    expect(render('/skills', withSkills)).not.toContain('Copy and post')
   })
 })
