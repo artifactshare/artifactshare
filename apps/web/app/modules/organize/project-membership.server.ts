@@ -2,7 +2,7 @@ import { sql, type Kysely, type RawBuilder } from 'kysely'
 import {
   projectAccessAllowedSql,
   projectActionAllowedSql,
-  visibleShareables,
+  visibleFiles,
 } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 import { externalAudienceSql } from './project-share-defaults.server'
@@ -73,7 +73,7 @@ function projectFileCounts(
   lastSeenAt: RawBuilder<string | null>,
   now: string,
 ) {
-  const files = visibleShareables(
+  const files = visibleFiles(
     db,
     { kind: 'listedProject', viewerUserId, container: 'c.id' },
     now,

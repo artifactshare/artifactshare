@@ -18,6 +18,7 @@ import {
   describeCase,
   NOW,
   seedAccessMatrix,
+  seedSkillTwins,
 } from '~/test/access-matrix-fixture'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
@@ -165,7 +166,7 @@ function seedProjectActivity(
   `)
 }
 
-test('every project list and count shows the files canOpenSql opens in that project, except link files an outsider or a revoked member only holds the link to', async () => {
+test('every project list and count shows the files canOpenSql opens in that project, never a skill, except link files an outsider or a revoked member only holds the link to', async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(NOW))
   const { db, sqlite } = createMigratedInMemoryDb()
@@ -173,6 +174,7 @@ test('every project list and count shows the files canOpenSql opens in that proj
     artifactsInContainerWorkspace: true,
     viewerIds: VIEWER_SAMPLE,
   })
+  seedSkillTwins(sqlite)
   seedProjectActivity(sqlite)
 
   const mismatches: string[] = []
@@ -209,6 +211,7 @@ test('every project list and count shows the files canOpenSql opens in that proj
       )
       .select(['shareables.id', 'artifact_containers.id as container_id'])
       .where('artifact_containers.kind', '=', 'project')
+      .where('shareables.artifact_kind', '!=', 'skill')
       .where('shareables.id', '>', `${id}/`)
       .where('shareables.id', '<', `${id}0`)
       .where(canOpenSql({ viewerUserId: id, now: NOW }))

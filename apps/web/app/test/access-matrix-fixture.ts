@@ -340,3 +340,18 @@ export function seedAccessMatrix(
       .run(JSON.stringify(rows[table]))
   return viewers
 }
+
+export function seedSkillTwins(
+  sqlite: ReturnType<typeof createMigratedInMemoryDb>['sqlite'],
+) {
+  sqlite.exec(`
+    INSERT INTO shareables (id, workspace_id, owner_user_id, name, artifact_kind, visibility, created_at, updated_at, container_id)
+      SELECT id || '/skill', workspace_id, owner_user_id, name, 'skill',
+        CASE visibility WHEN 'link' THEN 'workspace' ELSE visibility END,
+        created_at, updated_at, container_id
+      FROM shareables;
+    INSERT INTO shareable_grants (shareable_id, granted_email, granted_at, granted_by)
+      SELECT shareable_id || '/skill', granted_email, granted_at, granted_by
+      FROM shareable_grants;
+  `)
+}

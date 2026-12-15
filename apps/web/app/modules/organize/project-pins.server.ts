@@ -1,6 +1,6 @@
 import { sql, type Kysely } from 'kysely'
 import type { DB } from '~/types/db'
-import { visibleShareables, type ProjectAccess } from '~/modules/access'
+import { visibleFiles, type ProjectAccess } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 import { findProjectPage, type ShareableViewer } from './projects.server'
 
@@ -14,7 +14,7 @@ export async function listProjectPins(
   const rows = await db
     .selectFrom('project_pins')
     .innerJoin(
-      visibleShareables(db, { kind: 'project', project }, now)
+      visibleFiles(db, { kind: 'project', project }, now)
         .selectAll()
         .as('shareables'),
       'shareables.id',
@@ -130,7 +130,7 @@ export async function setProjectPin(
   const page = await findProjectPage(db, viewer, input.projectId)
   if (!page) return 'not-found'
   if (page.kind !== 'member' || page.project.archivedAt) return 'forbidden'
-  const target = await visibleShareables(
+  const target = await visibleFiles(
     db,
     { kind: 'project', project: page.access },
     nowIso(),

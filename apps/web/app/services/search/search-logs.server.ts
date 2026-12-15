@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { sql } from 'kysely'
 import { searchHistoryParams } from '~/lib/search-query'
 import type { Db } from '../db.server'
-import { visibleShareables } from '~/modules/access'
+import { visibleFiles } from '~/modules/access'
 import {
   discoverCandidates,
   resolveSearchSelections,
@@ -38,11 +38,7 @@ export async function readSearchLogs(
         .as('o'),
     )
     .innerJoin(
-      visibleShareables(
-        db,
-        { kind: 'discoverable', viewerUserId: actorId },
-        now,
-      )
+      visibleFiles(db, { kind: 'discoverable', viewerUserId: actorId }, now)
         .select(['shareables.id', 'shareables.workspace_id'])
         .as('s'),
       's.id',
@@ -124,7 +120,7 @@ export async function recordSearchOpen(
     token.payload.rank <= 0
   )
     return false
-  const row = await visibleShareables(
+  const row = await visibleFiles(
     db,
     { kind: 'discoverable', viewerUserId: actorId },
     now,

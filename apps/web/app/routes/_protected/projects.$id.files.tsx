@@ -38,7 +38,7 @@ import {
   projectFileRowsQuery,
   type ProjectSubpageContext,
 } from './+lib/project-subpage.server'
-import { visibleShareables } from '~/modules/access'
+import { visibleFiles } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 import { groupByDay } from '~/lib/datetime'
 import { useViewerCalendar } from '~/hooks/use-viewer-calendar'
@@ -106,7 +106,7 @@ export async function loader({
       .orderBy('shareables.id', 'desc')
       .limit(PAGE_SIZE)
       .execute(),
-    visibleShareables(db, { kind: 'project', project }, nowIso())
+    visibleFiles(db, { kind: 'project', project }, nowIso())
       .select((eb) => eb.fn.count<number>('shareables.id').as('count'))
       .executeTakeFirst(),
   ])

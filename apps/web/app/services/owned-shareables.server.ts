@@ -1,6 +1,7 @@
 import { type Kysely, sql } from 'kysely'
 import type { DB } from '~/types/db'
 import {
+  visibleFiles,
   visibleShareables,
   ownedShareables,
   writableShareables,
@@ -70,12 +71,9 @@ const OWNED_SHAREABLE_LIST_LIMIT = 50
 function ownedShareableSummaryQuery(
   db: Kysely<DB>,
   user: { id: string; workspaceId: string },
+  visible: typeof visibleShareables,
 ) {
-  return visibleShareables(
-    db,
-    { kind: 'owned', viewerUserId: user.id },
-    nowIso(),
-  )
+  return visible(db, { kind: 'owned', viewerUserId: user.id }, nowIso())
     .leftJoin('artifact_containers as c', 'c.id', 'shareables.container_id')
     .select([
       'shareables.id as id',
@@ -137,7 +135,7 @@ export async function listOwnedShareables(
     OwnedShareableSummary & { versionSummarySource: VersionSummaryArtifact }
   >
 > {
-  let qb = ownedShareableSummaryQuery(db, user)
+  let qb = ownedShareableSummaryQuery(db, user, visibleFiles)
   if (opts.projectId !== undefined) {
     qb = opts.projectId
       ? qb
@@ -176,7 +174,7 @@ export async function getOwnedShareableSummary(
   user: { id: string; workspaceId: string },
   shareableId: string,
 ): Promise<OwnedShareableSummary | null> {
-  const row = await ownedShareableSummaryQuery(db, user)
+  const row = await ownedShareableSummaryQuery(db, user, visibleShareables)
     .where('shareables.id', '=', shareableId)
     .executeTakeFirst()
   return row ? toOwnedShareableSummary(row) : null

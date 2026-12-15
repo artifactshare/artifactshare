@@ -13,7 +13,7 @@ import {
   anonymousLinkAllowedSql,
   viewedShareables,
   visibleShareableSql,
-  visibleShareables,
+  visibleFiles,
   workspaceAccessRevokedSql,
 } from '~/modules/access'
 import { normalizeGrantEmail } from '~/lib/grant-emails'
@@ -210,7 +210,7 @@ function artifactSelectQuery(
   userId: string,
   ownerEmail?: string | null,
 ) {
-  return visibleShareables(
+  return visibleFiles(
     db,
     { kind: 'workspace', viewerUserId: userId, workspaceId },
     nowIso(),
@@ -286,7 +286,6 @@ export function unopenedOwnedPredicate(userId: string) {
       'static_site',
       'pdf',
       'video',
-      'skill',
     ]),
     eb.not(
       eb.exists(

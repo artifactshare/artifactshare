@@ -7,7 +7,7 @@ import {
   type Selectable,
 } from 'kysely'
 import { lowerEmail } from '~/lib/grant-emails.server'
-import { visibleShareables } from '~/modules/access'
+import { visibleFiles } from '~/modules/access'
 import type { DB } from '~/types/db'
 import type { DiscoveryFilters } from '~/lib/search-input'
 import { agentReadableShareableSql } from '~/modules/access'
@@ -82,7 +82,7 @@ function discoveryQuery(
 ): DiscoveryQuery {
   let query = db
     .selectFrom(
-      visibleShareables(db, { kind: 'discoverable', viewerUserId }, now)
+      visibleFiles(db, { kind: 'discoverable', viewerUserId }, now)
         .selectAll()
         .as('s'),
     )
