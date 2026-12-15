@@ -30,6 +30,7 @@ import {
   markOfficial,
   officialIdsOf,
   officialSkillsOf,
+  outlastRequest,
   resolveSkillId,
 } from '~/services/skill/skill-official.server'
 import { skillStarter } from '~/lib/skill-starters'
@@ -82,6 +83,7 @@ export async function loader({
         title: starter.title,
         description: starter.description,
         canChoose: instance !== null || user.selfUploadEnabled === true,
+        added: instance !== null,
       }
     }),
     selected: selected
@@ -123,19 +125,21 @@ async function respond({ request, context }: Route.ActionArgs) {
       { status: 400 },
     )
   const db = createDb()
-  const resolved =
-    value.skillId === NO_SKILL
-      ? null
-      : await resolveSkillId(db, user, value.skillId, (promise) =>
-          context.get(ctxContext).waitUntil(promise),
-        )
-  const result =
-    resolved && resolved.kind !== 'ok'
+  const waitUntil = (promise: Promise<unknown>) =>
+    context.get(ctxContext).waitUntil(promise)
+  const choose = async () => {
+    const resolved =
+      value.skillId === NO_SKILL
+        ? null
+        : await resolveSkillId(db, user, value.skillId, waitUntil)
+    return resolved && resolved.kind !== 'ok'
       ? resolved
       : await setDefaultSkill(db, user, {
           projectId: null,
           skillId: resolved?.id ?? null,
         })
+  }
+  const result = await outlastRequest(choose(), waitUntil)
   if (result.kind === 'ok')
     return data(
       { ok: true as const, intent, code: 'saved' as const },

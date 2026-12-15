@@ -5,10 +5,12 @@ import { toast } from 'sonner'
 import { Inline } from '~/components/layout/inline'
 import { Stack } from '~/components/layout/stack'
 import { Badge } from '~/components/ui/badge'
+import { PendingLabel } from '~/components/form/submit-button'
 import { Button } from '~/components/ui/button'
 import { useT } from '~/hooks/use-t'
 import { useRelativeTime } from '~/components/app/render-clock'
 import type { TKey } from '~/i18n/messages'
+import { lockedClassName } from '~/lib/locked-class-name'
 import type { FollowProblem } from '~/lib/skill-source-form'
 import {
   saveSkillSource,
@@ -202,6 +204,7 @@ export type DefaultLabels = {
   clear: TKey
   setDone: TKey
   clearDone: TKey
+  saving?: TKey
 }
 
 export function DefaultRow({
@@ -264,13 +267,21 @@ export function DefaultControl({
             type="button"
             variant="outline"
             size="sm"
-            disabled={saving}
-            onClick={() => void toggle()}
+            aria-disabled={saving || undefined}
+            className={lockedClassName}
+            onClick={saving ? undefined : () => void toggle()}
           >
-            {t(isDefault ? labels.clear : labels.set)}
+            <PendingLabel
+              label={t(isDefault ? labels.clear : labels.set)}
+              pendingLabel={t(labels.saving ?? 'settings.saving')}
+              pending={saving}
+            />
           </Button>
         ) : null}
       </Inline>
+      <p role="status" className="sr-only">
+        {saving ? t(labels.saving ?? 'settings.saving') : null}
+      </p>
       {errorKey ? (
         <p role="alert" className="text-destructive m-0 text-xs">
           {t(errorKey)}

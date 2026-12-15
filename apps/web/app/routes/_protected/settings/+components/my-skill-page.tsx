@@ -10,7 +10,7 @@ import { InlineFields } from '~/components/form/inline-fields'
 import { SettingsPage } from '~/components/form/settings-page'
 import { SettingsSection } from '~/components/form/settings-section'
 import { inlineLinkClassName } from '~/components/form/settings-text-styles'
-import { SubmitButton } from '~/components/form/submit-button'
+import { PendingLabel, SubmitButton } from '~/components/form/submit-button'
 import { Button } from '~/components/ui/button'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import {
@@ -25,6 +25,7 @@ import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import { mySkillFormSchema, NO_SKILL } from '~/lib/default-skill-form'
+import { stringValue } from '~/lib/form'
 import { useForm } from '~/lib/forms'
 import { showcaseUrl } from '~/routes/_protected/+lib/skill-starters'
 import {
@@ -48,6 +49,7 @@ type OfficialSkill = {
   title: TKey
   description: TKey
   canChoose: boolean
+  added: boolean
 }
 
 export interface MySkillLoaderData {
@@ -195,6 +197,11 @@ function MySkillForm({
           officials={officials}
           current={selected}
           disabled={pending}
+          choosing={
+            pending
+              ? stringValue(fetcher.formData?.get(field.name) ?? null)
+              : null
+          }
           onChoose={(value) => {
             intent.update({ name: field.name, value })
             void fetcher.submit(
@@ -212,11 +219,13 @@ function OfficialSkills({
   officials,
   current,
   disabled,
+  choosing,
   onChoose,
 }: {
   officials: OfficialSkill[]
   current: string
   disabled: boolean
+  choosing: string | null
   onChoose: (value: string) => void
 }) {
   const { t, locale } = useT()
@@ -274,12 +283,21 @@ function OfficialSkills({
                       aria-label={t('settings.mySkill.officialChooseNamed', {
                         title,
                       })}
+                      aria-busy={choosing === official.value || undefined}
                       className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-sm:min-h-11"
                       onClick={
                         disabled ? undefined : () => onChoose(official.value)
                       }
                     >
-                      {t('settings.mySkill.officialChoose')}
+                      <PendingLabel
+                        label={t('settings.mySkill.officialChoose')}
+                        pendingLabel={t(
+                          official.added
+                            ? 'settings.saving'
+                            : 'settings.mySkill.officialAdding',
+                        )}
+                        pending={choosing === official.value}
+                      />
                     </Button>
                   ) : (
                     <p className="text-muted-foreground m-0 w-full text-xs leading-5 text-pretty">

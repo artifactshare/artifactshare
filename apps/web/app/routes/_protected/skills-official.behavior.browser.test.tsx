@@ -155,8 +155,11 @@ test('the list shows every official skill as already there, with no button, each
 test('making an official skill my default from its page adds it and moves to the workspace’s skill', async () => {
   const officials = notAdded()
   const sent: unknown[] = []
+  let release: () => void = () => {}
+  const released = new Promise<void>((resolve) => (release = resolve))
   vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
     sent.push(JSON.parse(String(init.body)))
+    await released
     officials[1] = {
       starter: 'fluent',
       instance: { id: 's2', name: 'fluent', title: 'fluent' },
@@ -182,6 +185,19 @@ test('making an official skill my default from its page adds it and moves to the
     )
     .toBeVisible()
   await page.getByRole('button', { name: '自分の既定にする' }).click()
+  const adding = page.getByRole('button', {
+    name: '公式スキルを追加しています…',
+  })
+  await expect.element(adding).toHaveAttribute('aria-disabled', 'true')
+  await expect
+    .element(
+      page
+        .getByRole('status')
+        .filter({ hasText: '公式スキルを追加しています…' }),
+    )
+    .toBeInTheDocument()
+  await adding.click({ force: true })
+  release()
   await expect
     .element(page.getByRole('heading', { name: 'skill page' }))
     .toBeVisible()

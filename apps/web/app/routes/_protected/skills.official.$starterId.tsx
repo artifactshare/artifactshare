@@ -95,6 +95,7 @@ export default function OfficialSkillPage({
                   clear: 'skill.panel.clearMine',
                   setDone: 'skill.panel.mineSet',
                   clearDone: 'skill.panel.mineCleared',
+                  saving: 'skills.officialPage.adding',
                 }}
               />
               {loaderData.canAdd ? null : (
