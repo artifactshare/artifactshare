@@ -1124,8 +1124,7 @@ function ViewerOverflowMenu(props: ViewerActionsProps) {
       appOrigin={props.appOrigin}
       separatedBefore={!onlyTabletItems}
       separatedAfter={
-        user !== null &&
-        (props.showViewerListMenuItem || props.canMove)
+        user !== null && (props.showViewerListMenuItem || props.canMove)
       }
       translator={translator}
     />
