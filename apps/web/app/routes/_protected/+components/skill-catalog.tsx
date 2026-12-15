@@ -15,6 +15,7 @@ import {
 } from '@phosphor-icons/react'
 import { Link } from 'react-router'
 import { CopyableCodeBlock } from '~/components/app/copyable-code-block'
+import { OfficialSkillBadge } from '~/components/app/official-skill-badge'
 import { PageBreadcrumb } from '~/components/app/page-breadcrumb'
 import { Stack } from '~/components/layout/stack'
 import { Badge } from '~/components/ui/badge'
@@ -179,6 +180,7 @@ type ChainStep = {
   icon: PhosphorIcon
   label: TKey
   value: string
+  official: boolean
   applies: boolean
 }
 
@@ -190,6 +192,7 @@ export function SkillDefaultChainBand({ chain }: { chain: SkillDefaultChain }) {
       icon: StackIcon,
       label: 'skills.chain.project',
       value: t('skills.chain.projectValue'),
+      official: false,
       applies: false,
     },
     {
@@ -199,6 +202,7 @@ export function SkillDefaultChainBand({ chain }: { chain: SkillDefaultChain }) {
       value: chain.user
         ? shownSkillTitle(t, chain.user)
         : t('skills.chain.none'),
+      official: Boolean(chain.user?.official),
       applies: chain.effective === 'user',
     },
     {
@@ -208,6 +212,7 @@ export function SkillDefaultChainBand({ chain }: { chain: SkillDefaultChain }) {
       value: chain.workspace
         ? shownSkillTitle(t, chain.workspace)
         : t('skills.chain.none'),
+      official: Boolean(chain.workspace?.official),
       applies: chain.effective === 'workspace',
     },
   ]
@@ -266,6 +271,7 @@ export function SkillDefaultChainBand({ chain }: { chain: SkillDefaultChain }) {
                 >
                   {step.value}
                 </strong>
+                {step.official ? <OfficialSkillBadge /> : null}
                 {step.applies ? (
                   <span className="sr-only">
                     {` (${t('skills.chain.applies')})`}

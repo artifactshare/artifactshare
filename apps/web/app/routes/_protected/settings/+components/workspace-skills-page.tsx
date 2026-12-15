@@ -4,6 +4,7 @@ import type { SettingsLayoutContext } from '../_layout'
 import { useSettingsFormResult } from '../+lib/settings-form-result'
 import { SavedStatus, SettingsBanner } from './settings-banner'
 import { SkillSelect } from './skill-select'
+import { OfficialSkillBadge } from '~/components/app/official-skill-badge'
 import { FormProblem } from '~/components/form/form-problem'
 import { SettingsPage } from '~/components/form/settings-page'
 import { SettingsSection } from '~/components/form/settings-section'
@@ -109,6 +110,7 @@ function SkillSettingsForm({ skills }: { skills: WorkspaceSkillsLoaderData }) {
           choices={skills.choices.map((choice) => ({
             id: choice.id,
             title: shownSkillTitle(t, choice),
+            official: choice.official,
           }))}
           noneLabel={t('settings.skills.none')}
           pending={pending}
@@ -206,8 +208,9 @@ function SkillSettingsSummary({
         <dt className="text-muted-foreground text-xs">
           {t('settings.skills.default')}
         </dt>
-        <dd className="text-foreground m-0">
+        <dd className="text-foreground m-0 flex flex-wrap items-center gap-2">
           {current ? shownSkillTitle(t, current) : t('settings.skills.none')}
+          {current?.official ? <OfficialSkillBadge /> : null}
         </dd>
       </div>
       <div className="flex flex-col gap-0.5">

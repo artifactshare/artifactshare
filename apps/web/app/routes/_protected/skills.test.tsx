@@ -210,6 +210,37 @@ describe('/skills', () => {
     expect(html).not.toContain('SKILL.md heading')
   })
 
+  test('marks an official skill in the default order as official, and leaves a skill of the workspace unmarked', () => {
+    const html = render('/skills', {
+      ...withSkills,
+      catalog: {
+        skills: SKILLS,
+        chain: {
+          project: null,
+          user: {
+            id: 'official-carbon',
+            name: 'carbon',
+            title: 'carbon',
+            official: 'carbon',
+          },
+          workspace: { id: 'house', name: 'house', title: 'House HTML' },
+          effective: 'user',
+        },
+      },
+    })
+    const steps = html.slice(
+      html.indexOf(`<ol aria-label="${en['skills.chain.label']}"`),
+      html.indexOf('</ol>'),
+    )
+    const [, project, user, workspace] = steps.split('<li')
+    expect(user).toMatch(
+      /Carbon Design System<\/strong><span data-slot="badge"[^>]*>Official<\/span>/u,
+    )
+    expect(project).not.toContain('Official')
+    expect(workspace).toContain('House HTML')
+    expect(workspace).not.toContain('Official')
+  })
+
   test('the filters and the search narrow the list from the URL', () => {
     const mine = render('/skills?show=mine', withSkills)
     expect(mine).not.toContain('href="/skills/house"')
