@@ -690,6 +690,7 @@ function ViewerShellView(controller: ViewerShellController) {
         onViewerListEntrySelect={
           viewerListAvailable ? handleViewerListEntrySelect : undefined
         }
+        versionSkill={artifact.displayedVersionSkill}
         accessRequestsOpen={state.openPanel === 'access-requests'}
         onAccessRequestsOpenChange={(open) => {
           if (open) openViewerPanel('access-requests')

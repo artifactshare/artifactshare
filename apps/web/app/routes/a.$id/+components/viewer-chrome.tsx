@@ -8,9 +8,10 @@ import {
   DotsThreeIcon,
   FolderDashedIcon,
   ChatTextIcon,
+  PuzzlePieceIcon,
   StackIcon,
 } from '@phosphor-icons/react'
-import { type RefObject, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { useT } from '~/hooks/use-t'
@@ -23,6 +24,7 @@ import { SuspendedLinkBanner } from './suspended-link-banner'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -71,6 +73,9 @@ import { ViewerTitle } from './viewer-title'
 import { buildShareableUrl } from '~/lib/share-url'
 import { useSharingRecoverySignal } from '~/hooks/use-sharing-recovery-signal'
 import { AnonymousViewerSignInControl } from './anonymous-viewer-sign-in'
+import type { VersionSkillLabel } from '~/services/skill/skill-read.server'
+import { SkillLinkAnchor, versionSkillLinks } from './version-skill-links'
+import { skillText } from './version-rows'
 
 interface ViewerPresence {
   id: string
@@ -180,6 +185,7 @@ interface ViewerChromeProps {
   commentCount?: number
   presence?: ReadonlyArray<ViewerPresence>
   onCommentsOpen?: (returnFocusTo?: HTMLElement | null) => void
+  versionSkill?: VersionSkillLabel | null
   viewerListOpen?: boolean
   onViewerListEntrySelect?: (
     from: 'meta' | 'menu',
@@ -266,6 +272,7 @@ export function ViewerChrome({
   commentCount = 0,
   presence = emptyPresence,
   onCommentsOpen,
+  versionSkill = null,
   viewerListOpen = false,
   onViewerListEntrySelect,
   onCopyMarkdown,
@@ -389,6 +396,7 @@ export function ViewerChrome({
           presence={presence}
           canMove={canMove}
           onCommentsOpen={onCommentsOpen}
+          versionSkill={versionSkill}
           showViewerListMenuItem={showViewerListEntry}
           onViewerListEntrySelect={onViewerListEntrySelect}
           onHistoryOpenChange={onHistoryOpenChange}
@@ -754,6 +762,7 @@ interface ViewerActionsProps {
   historyLabel: string
   moreButtonRef: RefObject<HTMLButtonElement | null>
   onCommentsOpen?: (returnFocusTo?: HTMLElement | null) => void
+  versionSkill: VersionSkillLabel | null
   showViewerListMenuItem: boolean
   onViewerListEntrySelect?: (
     from: 'meta' | 'menu',
@@ -1102,27 +1111,25 @@ function ViewerFilingLocation({
   )
 }
 
-function ViewerOverflowMenu({
-  user,
-  bodyHref,
-  moreButtonRef,
-  onCopyMarkdown,
-  onDownloadHtml,
-  onDownloadMarkdown,
-  canChangeVisibility,
-  onVisibilityOpen,
-  historyLabel,
-  onHistoryOpenChange,
-  showViewerListMenuItem,
-  onViewerListEntrySelect,
-  canMove,
-  onMoveOpen,
-  onRemoveOpen,
-  translator,
-}: ViewerActionsProps) {
+function ViewerOverflowMenu(props: ViewerActionsProps) {
+  const { user, bodyHref, versionSkill, moreButtonRef, translator } = props
   const { t } = translator
   const panelOpeningRef = useRef(false)
-  if (!user && !bodyHref) return null
+  const onlyTabletItems = !user && !bodyHref
+  if (onlyTabletItems && !versionSkill) return null
+  const skillItems = versionSkill ? (
+    <VersionSkillMenuItems
+      skill={versionSkill}
+      artifactId={props.artifactId}
+      appOrigin={props.appOrigin}
+      separatedBefore={!onlyTabletItems}
+      separatedAfter={
+        user !== null &&
+        (props.showViewerListMenuItem || props.canMove)
+      }
+      translator={translator}
+    />
+  ) : null
   return (
     <DropdownMenu>
       <Tooltip>
@@ -1133,7 +1140,10 @@ function ViewerOverflowMenu({
               type="button"
               icon={DotsThreeIcon}
               size="md"
-              className={compactActionClassName}
+              className={cn(
+                compactActionClassName,
+                onlyTabletItems && 'tablet:hidden',
+              )}
               data-viewer-more-menu-trigger
               aria-label={t('vw.more')}
             />
@@ -1159,55 +1169,124 @@ function ViewerOverflowMenu({
           </DropdownMenuItem>
         ) : null}
         {user ? (
-          <>
-            <ViewerExportItems
-              onCopyMarkdown={onCopyMarkdown}
-              onDownloadHtml={onDownloadHtml}
-              onDownloadMarkdown={onDownloadMarkdown}
-              translator={translator}
-            />
-            {canChangeVisibility ? (
-              <DropdownMenuItem onSelect={() => onVisibilityOpen()}>
-                {t('vw.changeVisibility')}
-              </DropdownMenuItem>
-            ) : null}
-            <DropdownMenuItem
-              data-viewer-history-menu-item
-              onSelect={() => {
-                panelOpeningRef.current = true
-                onHistoryOpenChange?.(true, {
-                  returnFocusTo: moreButtonRef.current,
-                })
-              }}
-            >
-              {historyLabel}
-            </DropdownMenuItem>
-            {showViewerListMenuItem ? (
-              <DropdownMenuItem
-                data-viewer-list-menu-item
-                onSelect={() =>
-                  onViewerListEntrySelect?.('menu', moreButtonRef.current)
-                }
-              >
-                {t('vw.viewerListMenuItem')}
-              </DropdownMenuItem>
-            ) : null}
-            {canMove ? (
-              <DropdownMenuItem onSelect={() => onMoveOpen()}>
-                {t('vw.move')}
-              </DropdownMenuItem>
-            ) : null}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => onRemoveOpen()}
-              className="text-destructive focus:text-destructive"
-            >
-              {t('menu.remove')}
-            </DropdownMenuItem>
-          </>
-        ) : null}
+          <ViewerMemberMenuItems
+            {...props}
+            panelOpeningRef={panelOpeningRef}
+            skillItems={skillItems}
+          />
+        ) : (
+          skillItems
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+function ViewerMemberMenuItems({
+  moreButtonRef,
+  onCopyMarkdown,
+  onDownloadHtml,
+  onDownloadMarkdown,
+  canChangeVisibility,
+  onVisibilityOpen,
+  historyLabel,
+  onHistoryOpenChange,
+  showViewerListMenuItem,
+  onViewerListEntrySelect,
+  canMove,
+  onMoveOpen,
+  onRemoveOpen,
+  translator,
+  panelOpeningRef,
+  skillItems,
+}: ViewerActionsProps & {
+  panelOpeningRef: RefObject<boolean>
+  skillItems: ReactNode
+}) {
+  const { t } = translator
+  return (
+    <>
+      <ViewerExportItems
+        onCopyMarkdown={onCopyMarkdown}
+        onDownloadHtml={onDownloadHtml}
+        onDownloadMarkdown={onDownloadMarkdown}
+        translator={translator}
+      />
+      {canChangeVisibility ? (
+        <DropdownMenuItem onSelect={() => onVisibilityOpen()}>
+          {t('vw.changeVisibility')}
+        </DropdownMenuItem>
+      ) : null}
+      <DropdownMenuItem
+        data-viewer-history-menu-item
+        onSelect={() => {
+          panelOpeningRef.current = true
+          onHistoryOpenChange?.(true, {
+            returnFocusTo: moreButtonRef.current,
+          })
+        }}
+      >
+        {historyLabel}
+      </DropdownMenuItem>
+      {skillItems}
+      {showViewerListMenuItem ? (
+        <DropdownMenuItem
+          data-viewer-list-menu-item
+          onSelect={() =>
+            onViewerListEntrySelect?.('menu', moreButtonRef.current)
+          }
+        >
+          {t('vw.viewerListMenuItem')}
+        </DropdownMenuItem>
+      ) : null}
+      {canMove ? (
+        <DropdownMenuItem onSelect={() => onMoveOpen()}>
+          {t('vw.move')}
+        </DropdownMenuItem>
+      ) : null}
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        onSelect={() => onRemoveOpen()}
+        className="text-destructive focus:text-destructive"
+      >
+        {t('menu.remove')}
+      </DropdownMenuItem>
+    </>
+  )
+}
+
+function VersionSkillMenuItems({
+  skill,
+  artifactId,
+  appOrigin,
+  separatedBefore,
+  separatedAfter,
+  translator: { t, locale },
+}: {
+  skill: VersionSkillLabel
+  artifactId: string
+  appOrigin: string | undefined
+  separatedBefore: boolean
+  separatedAfter: boolean
+  translator: ReturnType<typeof useT>
+}) {
+  const links = versionSkillLinks(skill, { artifactId, appOrigin, locale })
+  return (
+    <DropdownMenuGroup className="tablet:hidden" data-viewer-skill-menu-group>
+      {separatedBefore ? <DropdownMenuSeparator /> : null}
+      <DropdownMenuLabel className="flex items-center gap-1.5">
+        <PuzzlePieceIcon size={14} aria-hidden="true" className="shrink-0" />
+        <span className="min-w-0 truncate">
+          {skillText(skill, t).chipLabel}
+        </span>
+      </DropdownMenuLabel>
+      {links.map((link) => (
+        <DropdownMenuItem key={link.label} asChild>
+          <SkillLinkAnchor link={link} placement="menu" />
+        </DropdownMenuItem>
+      ))}
+      {separatedAfter ? <DropdownMenuSeparator /> : null}
+    </DropdownMenuGroup>
   )
 }
 

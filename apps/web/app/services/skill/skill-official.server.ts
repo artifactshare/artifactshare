@@ -213,11 +213,11 @@ export async function ensureOfficialSkill(
     })
     return { kind: 'official-failed' }
   }
-  if (isOrgWorkspace(user))
+  if (published.created && isOrgWorkspace(user))
     await commitSharingChanges(db, user, published.id, {
       visibility: 'workspace',
     })
-  return { kind: 'ok', id: published.id, created: true }
+  return { kind: 'ok', id: published.id, created: published.created }
 }
 
 export async function resolveSkillId(
