@@ -1,6 +1,11 @@
+import { existsSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { t, type Locale, type TKey } from '~/lib/i18n'
-import { shownSkillDescription, shownSkillTitle } from './skill-starters'
+import {
+  SKILL_STARTERS,
+  shownSkillDescription,
+  shownSkillTitle,
+} from './skill-starters'
 
 const translate = (locale: Locale) => (key: TKey) => t(locale, key)
 
@@ -32,4 +37,15 @@ test('any other skill keeps the title and description it was posted with', () =>
       fromSkillMd.description,
     )
   }
+})
+
+test('each official skill has its own preview for each language', () => {
+  const previews = SKILL_STARTERS.flatMap((starter) =>
+    Object.values(starter.preview),
+  )
+  expect(new Set(previews).size).toBe(SKILL_STARTERS.length * 2)
+  for (const preview of previews)
+    expect(existsSync(new URL(`../../public${preview}`, import.meta.url))).toBe(
+      true,
+    )
 })

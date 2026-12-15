@@ -1,4 +1,3 @@
-import { ArrowSquareOutIcon } from '@phosphor-icons/react'
 import type { Route } from './+types/skills.official.$starterId'
 import {
   AppPageHeader,
@@ -11,11 +10,10 @@ import { useT } from '~/hooks/use-t'
 import { catalogPageTitle } from '~/lib/page-title'
 import { saveDefaultSkill } from '~/lib/skill-default'
 import { skillStarter } from '~/lib/skill-starters'
-import { cn } from '~/lib/utils'
 import { DefaultControl, DefaultRow } from './+components/skill-settings'
 import {
   AskRow,
-  skillLinkClassName,
+  OfficialSampleLink,
   SkillsBreadcrumb,
 } from './+components/skill-catalog'
 import { showcaseUrl } from './+lib/skill-starters'
@@ -125,26 +123,14 @@ export default function OfficialSkillPage({
             className="border-border bg-muted block overflow-hidden rounded-[var(--r-lg)] border"
           >
             <img
-              src={starter.preview}
+              src={starter.preview[locale]}
               alt=""
               width={720}
               height={450}
               className="block h-auto w-full"
             />
           </a>
-          <a
-            href={sample}
-            target="_blank"
-            rel="noopener"
-            className={cn(
-              skillLinkClassName,
-              'inline-flex items-center gap-1 self-start text-sm',
-            )}
-          >
-            {t('vw.skillOfficialSample')}
-            <span className="sr-only">{t('vw.skillOfficialSampleNewTab')}</span>
-            <ArrowSquareOutIcon size={14} aria-hidden="true" />
-          </a>
+          <OfficialSampleLink starter={starter.id} />
         </section>
       </div>
     </main>

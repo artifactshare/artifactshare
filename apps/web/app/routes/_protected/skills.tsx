@@ -1,9 +1,4 @@
-import {
-  ArrowSquareOutIcon,
-  PlusIcon,
-  PuzzlePieceIcon,
-  TerminalIcon,
-} from '@phosphor-icons/react'
+import { PlusIcon, PuzzlePieceIcon, TerminalIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Form, Link, useSearchParams } from 'react-router'
 import type { Route } from './+types/skills'
@@ -38,15 +33,14 @@ import { cn } from '~/lib/utils'
 import type { SkillCatalogEntry } from '~/services/skill/skill-catalog.server'
 import type { OfficialSkill } from '~/services/skill/skill-official.server'
 import {
+  OfficialSampleLink,
   SkillAudienceLabel,
   SkillDefaultBadges,
   SkillDefaultChainBand,
-  skillLinkClassName,
   SkillOwner,
   SkillsAboutLink,
 } from './+components/skill-catalog'
 import { SkillPublishDialog } from './+components/skill-publish-dialog'
-import { showcaseUrl } from './+lib/skill-starters'
 import { loadSkillsPage, publishSkillSource } from './+lib/skills.server'
 import {
   filterSkills,
@@ -382,7 +376,7 @@ function OfficialSkills({ officials }: { officials: OfficialSkill[] }) {
 }
 
 function OfficialSkillRow({ official }: { official: OfficialSkill }) {
-  const { t, locale } = useT()
+  const { t } = useT()
   const starter = skillStarter(official.starter)
   return (
     <li className="border-divider flex items-start gap-3 border-b py-4">
@@ -411,19 +405,7 @@ function OfficialSkillRow({ official }: { official: OfficialSkill }) {
         <span className="text-muted-foreground text-sm text-pretty">
           {t(starter.description)}
         </span>
-        <a
-          href={showcaseUrl(starter.id, locale)}
-          target="_blank"
-          rel="noopener"
-          className={cn(
-            skillLinkClassName,
-            'inline-flex items-center gap-1 self-start text-sm',
-          )}
-        >
-          {t('vw.skillOfficialSample')}
-          <span className="sr-only">{t('vw.skillOfficialSampleNewTab')}</span>
-          <ArrowSquareOutIcon size={14} aria-hidden="true" />
-        </a>
+        <OfficialSampleLink starter={starter.id} />
       </Stack>
     </li>
   )

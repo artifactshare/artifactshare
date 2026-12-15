@@ -26,7 +26,11 @@ import type { TKey } from '~/i18n/messages'
 import { mySkillFormSchema, NO_SKILL } from '~/lib/default-skill-form'
 import { useForm } from '~/lib/forms'
 import { showcaseUrl } from '~/routes/_protected/+lib/skill-starters'
-import { shownSkillTitle, type SkillStarterId } from '~/lib/skill-starters'
+import {
+  shownSkillTitle,
+  skillStarter,
+  type SkillStarterId,
+} from '~/lib/skill-starters'
 import type {
   SkillDefaultLevel,
   SkillRef,
@@ -42,7 +46,6 @@ type OfficialSkill = {
   value: SkillStarterId
   title: TKey
   description: TKey
-  preview: string
   canChoose: boolean
 }
 
@@ -242,7 +245,7 @@ function OfficialSkills({
                 className="border-border bg-muted block border-b"
               >
                 <img
-                  src={official.preview}
+                  src={skillStarter(official.value).preview[locale]}
                   alt=""
                   width={720}
                   height={450}

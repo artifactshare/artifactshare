@@ -1,4 +1,4 @@
-import type { TKey } from '~/i18n/messages'
+import type { Locale, TKey } from '~/i18n/messages'
 
 export type SkillStarterId = 'carbon' | 'fluent' | 'dads'
 
@@ -7,7 +7,7 @@ export type SkillStarter = {
   repository: string
   path: string
   url: string
-  preview: string
+  preview: Record<Locale, string>
   title: TKey
   short: TKey
   description: TKey
@@ -22,7 +22,10 @@ function designSystemSkill(id: SkillStarterId): SkillStarter {
     repository: REPOSITORY,
     path,
     url: `https://github.com/${REPOSITORY}/tree/main/${path}`,
-    preview: `/skills/official/${id}.webp`,
+    preview: {
+      en: `/skills/official/${id}-en.webp`,
+      ja: `/skills/official/${id}.webp`,
+    },
     title: `skills.starter.${id}.title`,
     short: `skills.starter.${id}.short`,
     description: `skills.starter.${id}.body`,

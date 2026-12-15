@@ -81,7 +81,6 @@ export async function loader({
         value: starter.id,
         title: starter.title,
         description: starter.description,
-        preview: starter.preview,
         canChoose: instance !== null || user.selfUploadEnabled === true,
       }
     }),

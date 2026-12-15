@@ -4,6 +4,7 @@ import {
   CheckIcon,
   CopyIcon,
   ArrowRightIcon,
+  ArrowSquareOutIcon,
   BuildingIcon,
   LinkIcon,
   LockIcon,
@@ -38,8 +39,9 @@ import { useCopyState } from '~/hooks/use-copy-state'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import { relativeNow } from '~/lib/datetime'
-import { shownSkillTitle } from '~/lib/skill-starters'
+import { shownSkillTitle, type SkillStarterId } from '~/lib/skill-starters'
 import { cn } from '~/lib/utils'
+import { showcaseUrl } from '../+lib/skill-starters'
 import type {
   SkillAudience,
   SkillCatalogEntry,
@@ -501,5 +503,24 @@ export function SkillsBreadcrumb({ current }: { current: string }) {
         </BreadcrumbItem>
       </BreadcrumbList>
     </PageBreadcrumb>
+  )
+}
+
+export function OfficialSampleLink({ starter }: { starter: SkillStarterId }) {
+  const { t, locale } = useT()
+  return (
+    <a
+      href={showcaseUrl(starter, locale)}
+      target="_blank"
+      rel="noopener"
+      className={cn(
+        skillLinkClassName,
+        'inline-flex items-center gap-1 self-start text-sm',
+      )}
+    >
+      {t('vw.skillOfficialSample')}
+      <span className="sr-only">{t('vw.skillOfficialSampleNewTab')}</span>
+      <ArrowSquareOutIcon size={14} aria-hidden="true" />
+    </a>
   )
 }

@@ -41,6 +41,7 @@ import {
 } from './+components/skill-settings'
 import {
   AskRow,
+  OfficialSampleLink,
   SkillAudienceLabel,
   skillLinkClassName,
   SkillsBreadcrumb,
@@ -86,6 +87,11 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
           <p className="text-muted-foreground mt-1 max-w-(--spacing-guide-shell-prose-max) text-sm text-pretty">
             {shownSkillDescription(t, skill)}
           </p>
+          {skill.official ? (
+            <div className="mt-1 flex">
+              <OfficialSampleLink starter={skill.official} />
+            </div>
+          ) : null}
           <SkillMeta data={loaderData} />
         </AppPageHeaderMain>
         {page.canCopy ? (
