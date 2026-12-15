@@ -35,12 +35,14 @@ test('accepts only the trusted merge-group workflow for the exact SHA', async ()
   assert.equal(result.runId, 42)
   assert.equal(requestedUrl.searchParams.get('event'), 'merge_group')
   assert.equal(requestedUrl.searchParams.get('head_sha'), sha)
+  assert.equal(requestedUrl.searchParams.has('status'), false)
   assert.match(requestedUrl.pathname, /workflows\/public-ci\.yml\/runs$/u)
 })
 
 for (const [name, run] of [
   ['missing run', null],
   ['failed run', { ...validRun, conclusion: 'failure' }],
+  ['running run', { ...validRun, status: 'in_progress', conclusion: null }],
   ['wrong event', { ...validRun, event: 'push' }],
   ['wrong SHA', { ...validRun, head_sha: 'b'.repeat(40) }],
   ['wrong workflow', { ...validRun, path: '.github/workflows/other.yml' }],
