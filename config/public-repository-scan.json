@@ -82,6 +82,12 @@
       "reason": "permanent public Markdown viewer demos linked from the GA announcement"
     },
     {
+      "category": "private-reference",
+      "path": "^apps/web/app/routes/_protected/\\+lib/skill-starters\\.ts$",
+      "pattern": "^(?:yigcljr4gc|27rkyva7v2|gf9ldfzkjq)\\.artifactshare\\.link(?:/.*)?$",
+      "reason": "link-shared showcase pages of the official skills, opened from the settings cards"
+    },
+    {
       "category": "credential",
       "path": "^config/public-repository-scan\\.json$",
       "pattern": "^(?:xoxb-uninstalled|rk_live_1234567890abcdef|whsec_1234567890abcdef|GOCSPX-1234567890abcdef|CLOUDFLARE_API_TOKEN=1234567890abcdef)$",
