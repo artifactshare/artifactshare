@@ -246,7 +246,7 @@ Home の「最近見たもの」日付レールは、viewport breakpoint では�
 
 ## 10. Breakpoints
 
-breakpoint の正本は `styles/theme.css` の `@theme` にある semantic 名の `--breakpoint-*` 7 値。TSX では named variant (`max-stack:` 等)、生 CSS では `@media (width < theme(--breakpoint-*))` で参照する (CSS `@media` は `var()` を解釈できないが `theme()` は解決される)。値はこの文書に重複させず、`check:design-tokens` が px の再導入を deny する。
+breakpoint の正本は `styles/theme.css` の `@theme` にある semantic 名の `--breakpoint-*` 8 値。TSX では named variant (`max-stack:` 等)、生 CSS では `@media (width < theme(--breakpoint-*))` で参照する (CSS `@media` は `var()` を解釈できないが `theme()` は解決される)。値はこの文書に重複させず、`check:design-tokens` が px の再導入を deny する。
 
 - **phone**: 電話幅。ビューア操作のアイコン化、メニュー切替。
 - **nav**: 小画面境界。topbar のラベル省略や viewer chrome の畳み込み。
@@ -254,6 +254,7 @@ breakpoint の正本は `styles/theme.css` の `@theme` にある semantic 名�
 - **sheet**: コメントパネルのサイドシート → ボトムシート切替。
 - **viewer**: ビューア chrome のアクション圧縮。
 - **wide**: 一覧の表形式が成立する幅。topbar のナビはこの幅未満でアイコンだけになり、ラベルはツールチップに出る。
+- **tablet**: iPad 横置き未満。ビューアの版・スキルのチップを「その他」メニューへ移す。
 - **topbar**: topbar のナビにアイコンとラベルを並べ、ブランドのワードマークと設定のラベルも出せる幅。
 
 semantic な `--breakpoint-*` は media query と container query のどちらから参照しても同じ意味を保つ。配置先の幅で構造を切り替える場合も新しい閾値を作らず、既存の `stack` を使う。
