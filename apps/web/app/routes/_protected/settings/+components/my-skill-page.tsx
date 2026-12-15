@@ -42,7 +42,7 @@ type OfficialSkill = {
   description: TKey
   preview: string
   sample: string
-  added: boolean
+  canChoose: boolean
 }
 
 export interface MySkillLoaderData {
@@ -219,9 +219,7 @@ function OfficialSkills({
         {t('settings.skills.officials')}
       </h3>
       <p className="text-muted-foreground m-0 mt-1 text-xs leading-5 text-pretty">
-        {officials.some((official) => !official.added)
-          ? t('settings.mySkill.officialHelp')
-          : t('settings.mySkill.officialHelpAdded')}
+        {t('settings.mySkill.officialHelp')}
       </p>
       <ul className="m-0 mt-3 grid list-none gap-3 p-0 sm:grid-cols-3">
         {officials.map((official) => {
@@ -259,7 +257,7 @@ function OfficialSkills({
                       <CheckIcon size={14} weight="bold" aria-hidden="true" />
                       {t('settings.mySkill.officialCurrent')}
                     </span>
-                  ) : (
+                  ) : official.canChoose ? (
                     <Button
                       type="button"
                       variant="outline"
@@ -275,6 +273,10 @@ function OfficialSkills({
                     >
                       {t('settings.mySkill.officialChoose')}
                     </Button>
+                  ) : (
+                    <p className="text-muted-foreground m-0 w-full text-xs leading-5 text-pretty">
+                      {t('settings.mySkill.error.officialNotAllowed')}
+                    </p>
                   )}
                   <a
                     href={official.sample}

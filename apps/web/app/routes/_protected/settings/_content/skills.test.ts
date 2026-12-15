@@ -173,26 +173,28 @@ test('makes an official skill the default, adding it to the workspace only once'
     action(
       post('skills', member, {
         intent: 'set-my-default-skill',
-        skillId: 'official:carbon',
+        skillId: 'carbon',
       }),
     )
 
   const before = await myPage()
   expect(before.officials.map((official) => official.value)).toEqual([
-    'official:carbon',
-    'official:fluent',
-    'official:dads',
+    'carbon',
+    'fluent',
+    'dads',
   ])
   expect(before.choices).toEqual([])
+  expect(
+    sqliteRef
+      .current!.prepare(
+        "SELECT count(*) AS n FROM shareables WHERE artifact_kind = 'skill'",
+      )
+      .get(),
+  ).toEqual({ n: 0 })
 
   expect(await choose()).toMatchObject({ data: { ok: true, code: 'saved' } })
   const after = await myPage()
-  expect(after.selected).toBe('official:carbon')
-  expect(after.officials.map((official) => official.added)).toEqual([
-    true,
-    false,
-    false,
-  ])
+  expect(after.selected).toBe('carbon')
   expect(after.choices).toEqual([])
   expect(after.destinations.at(-1)?.level).toBe('user')
   const fetches = gitHub.requests.length
@@ -206,9 +208,35 @@ test('makes an official skill the default, adding it to the workspace only once'
       )
       .get(),
   ).toEqual({ n: 1 })
+
+  const blocked = sessionUser({
+    id: 'u3',
+    email: 'u3@example.test',
+    hd: 'example.com',
+    selfUploadEnabled: false,
+  })
+  expect(
+    (await myPage(blocked)).officials.map(({ value, canChoose }) => [
+      value,
+      canChoose,
+    ]),
+  ).toEqual([
+    ['carbon', true],
+    ['fluent', false],
+    ['dads', false],
+  ])
+  expect(
+    await action(
+      post('skills', blocked, {
+        intent: 'set-my-default-skill',
+        skillId: 'carbon',
+      }),
+    ),
+  ).toMatchObject({ data: { ok: true, code: 'saved' } })
+  expect(gitHub.requests).toHaveLength(fetches)
 })
 
-test('offers official skills only to members who can add skills', async () => {
+test('shows official skills to every member, and refuses to add one where the workspace cannot add skills', async () => {
   const blocked = sessionUser({
     id: 'u2',
     email: 'u2@example.test',
@@ -218,12 +246,21 @@ test('offers official skills only to members who can add skills', async () => {
   vi.stubGlobal('fetch', () => {
     throw new Error('no fetch expected')
   })
-  expect((await myPage(blocked)).officials).toEqual([])
+  expect(
+    (await myPage(blocked)).officials.map(({ value, canChoose }) => [
+      value,
+      canChoose,
+    ]),
+  ).toEqual([
+    ['carbon', false],
+    ['fluent', false],
+    ['dads', false],
+  ])
   expect(
     await action(
       post('skills', blocked, {
         intent: 'set-my-default-skill',
-        skillId: 'official:dads',
+        skillId: 'dads',
       }),
     ),
   ).toMatchObject({

@@ -10,6 +10,7 @@ import { z } from 'zod'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import type { SessionUser } from '~/lib/user'
 import { agentAuthority, sessionUser } from '~/test/auth-fixtures'
+import { fakeGitHub } from '~/test/github-fixtures'
 import { r2OnMemory } from '~/test/r2-on-memory'
 import { loaderArgs } from '~/test/route-args'
 import {
@@ -371,5 +372,65 @@ test('answers feature_disabled while the workspace has skills off', async () => 
   ]) {
     expect(response.status).toBe(403)
     expect(await errorCode(response)).toBe('feature-disabled')
+  }
+})
+
+test('skill get carbon before anyone added it adds the official skill on that read, records the read, and the next read reuses it', async () => {
+  const commit = 'c'.repeat(40)
+  const gitHub = fakeGitHub({
+    'artifactshare/skills': {
+      head: commit,
+      refs: { 'refs/heads/main': commit },
+      commits: {
+        [commit]: [
+          {
+            path: 'skills/carbon/SKILL.md',
+            content:
+              '---\nname: carbon\ndescription: Carbon look.\n---\n\n# Carbon\n',
+          },
+        ],
+      },
+    },
+  })
+  vi.stubGlobal('fetch', gitHub.fetcher)
+  try {
+    const first = await getSkill(owner, 'carbon', '?choice=chosen')
+    expect(first.status).toBe(200)
+    const body = SkillGetResponseSchema.parse(await first.json())
+    expect(body).toMatchObject({ name: 'carbon' })
+    expect(
+      rows("SELECT id FROM shareables WHERE artifact_kind = 'skill'"),
+    ).toEqual([{ id: body.id }])
+
+    const fetches = gitHub.requests.length
+    const again = await getSkill(member, 'carbon', '?choice=chosen')
+    expect(again.status).toBe(200)
+    expect(SkillGetResponseSchema.parse(await again.json()).id).toBe(body.id)
+    expect(gitHub.requests).toHaveLength(fetches)
+    expect(
+      rows(
+        'SELECT user_id, skill_shareable_id, surface FROM skill_reads ORDER BY user_id',
+      ),
+    ).toEqual([
+      { user_id: 'u1', skill_shareable_id: body.id, surface: 'cli' },
+      { user_id: 'u2', skill_shareable_id: body.id, surface: 'cli' },
+    ])
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+test('skill get carbon from an agent credential adds nothing', async () => {
+  vi.stubGlobal('fetch', () => {
+    throw new Error('no fetch expected')
+  })
+  try {
+    const response = await getSkill(owner, 'carbon', '', agentAuthority())
+    expect(response.status).toBe(404)
+    expect(
+      rows("SELECT id FROM shareables WHERE artifact_kind = 'skill'"),
+    ).toEqual([])
+  } finally {
+    vi.unstubAllGlobals()
   }
 })

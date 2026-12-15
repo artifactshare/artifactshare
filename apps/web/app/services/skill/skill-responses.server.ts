@@ -4,6 +4,7 @@ import { errorResponse } from '~/lib/api-errors'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { devAppPort, isProduction, shareableUrl } from '~/lib/hosts'
 import { assertNever } from '~/lib/assert-never'
+import type { OfficialSkillRefusal } from './skill-official.server'
 import type { SkillWriteForbidden } from './skill-publish.server'
 import type {
   GetSkillResult,
@@ -116,4 +117,29 @@ export function skillReadErrorResponse(
     default:
       return assertNever(result)
   }
+}
+
+export const OFFICIAL_SKILL_REFUSALS = {
+  'self-upload-disabled': {
+    code: 'self-upload-disabled',
+    message:
+      'Adding skills is turned off in this workspace, so the official skill cannot be added to it.',
+    status: 403,
+  },
+  'official-failed': {
+    code: 'source-unavailable',
+    message:
+      'The official skill could not be read from GitHub. Try again in a moment.',
+    status: 409,
+  },
+} as const satisfies Record<
+  OfficialSkillRefusal['kind'],
+  { code: string; message: string; status: number }
+>
+
+export function officialSkillRefusalResponse(
+  refusal: OfficialSkillRefusal,
+): Response {
+  const { code, message, status } = OFFICIAL_SKILL_REFUSALS[refusal.kind]
+  return errorResponse(code, message, status)
 }

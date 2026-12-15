@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Journey: a workspace with no skills starts one. The Skills page lists the
-// official skills, and Use makes one the poster's default without a copy; the
+// official skills (skills-official proves making one a default); the
 // Post a skill dialog reads a public GitHub folder
 // without publishing it, says what posting it does (a new skill, a new version
 // of the poster's skill of that name, or nothing new), posts it for the poster
@@ -10,7 +10,7 @@
 //
 //   node .claude/skills/verify-artifactshare/scripts/journeys/skills-create.mjs [--run <id>]
 //
-// Use and the GitHub tab read github.com, so this journey needs the network.
+// The GitHub tab reads github.com, so this journey needs the network.
 //
 // Evidence: .verify-artifactshare/runs/<id>/evidence/skills-create/
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -73,22 +73,6 @@ try {
     throw new Error('the Skills page does not list three official skills')
   await capture(run, FEATURE, '01-official-skills', page)
   step('the Skills page lists the three official skills, each with its examples')
-  const carbon = page
-    .getByRole('listitem')
-    .filter({ hasText: 'Carbon Design System' })
-  const mine = carbon.getByText('あなたの既定', { exact: true })
-  if (!(await mine.count()))
-    await actUntil(
-      page,
-      () =>
-        carbon
-          .getByRole('button', { name: '「Carbon Design System」を使う' })
-          .click(),
-      mine,
-      { timeout: 60_000 },
-    )
-  await capture(run, FEATURE, '02-official-used', page)
-  step('Use makes an official skill the poster’s default with no copy to post')
   await actUntil(
     page,
     () => page.getByRole('button', { name: 'スキルを投稿' }).click(),
@@ -106,7 +90,7 @@ try {
   )
   await read.waitFor({ timeout: 60_000 })
   const outcome = await dialog.locator('#skill-source-outcome').innerText()
-  await capture(run, FEATURE, '03-preview', page, dialog)
+  await capture(run, FEATURE, '02-preview', page, dialog)
   step('a pasted GitHub folder shows its name, description, files, and what posting it here does', {
     outcome,
   })
@@ -136,7 +120,7 @@ try {
       .innerText()
   }
   const skillUrl = page.url()
-  await capture(run, FEATURE, '04-posted-skill', page)
+  await capture(run, FEATURE, '03-posted-skill', page)
   step(
     posting
       ? 'posting opens the skill, only for the poster and pinned, and says what the post did'
@@ -152,10 +136,10 @@ try {
   )
   await dialog.getByRole('tab', { name: 'パソコンから' }).click()
   await dialog.getByText('npx --yes @artifactshare/cli skill init <name>').waitFor()
-  await capture(run, FEATURE, '05-local-tab', page, dialog)
+  await capture(run, FEATURE, '04-local-tab', page, dialog)
   await dialog.getByRole('tab', { name: 'AI に作ってもらう' }).click()
   await dialog.getByText(/添付の資料を手本に/u).waitFor()
-  await capture(run, FEATURE, '06-ai-tab', page, dialog)
+  await capture(run, FEATURE, '05-ai-tab', page, dialog)
   step('the other tabs give the CLI commands and the instructions for AI')
 
   const token = await createApiToken(

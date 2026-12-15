@@ -24,9 +24,15 @@ vi.mock('cloudflare:workers', async () => {
     },
   }
 })
+import { skillListBody } from './skill-catalog-responses.server'
 import { skillCatalog } from './skill-catalog.server'
 import { setDefaultSkill } from './skill-defaults.server'
-import { chooseOfficialSkill, officialSkillsOf } from './skill-official.server'
+import {
+  ensureOfficialSkill,
+  officialSkillsOf,
+  resolveSkillId,
+} from './skill-official.server'
+import { chooseSkill, getSkill, type SkillReader } from './skill-read.server'
 
 const owner = sessionUser({ hd: 'example.com', selfUploadEnabled: true })
 const member = sessionUser({
@@ -71,8 +77,27 @@ afterEach(() => {
   sqliteRef.current = null
 })
 
-const choose = (user = member) =>
-  chooseOfficialSkill(db, user, carbon, () => {})
+async function choose(user = member) {
+  const resolved = await resolveSkillId(db, user, 'carbon')
+  if (resolved.kind !== 'ok') return resolved
+  const saved = await setDefaultSkill(db, user, {
+    projectId: null,
+    skillId: resolved.id,
+  })
+  return saved.kind === 'ok' ? resolved : saved
+}
+
+const reader = (user = member): SkillReader => ({
+  user,
+  surface: 'mcp',
+  agent: null,
+})
+
+function skillReadCount() {
+  return sqliteRef
+    .current!.prepare('SELECT count(*) AS n FROM skill_reads')
+    .get()
+}
 
 async function officialsFor(user = member) {
   return officialSkillsOf(await skillCatalog(db, { user, agent: null }))
@@ -176,4 +201,138 @@ test('when several official copies exist, the member’s own default comes first
 
   await setDefaultSkill(db, member, { projectId: null, skillId: null })
   expect((await officialsFor(member)).officials[0]?.myDefault).toBe(false)
+})
+
+test('listing the skills, in the app or for an AI, shows every official skill and adds none', async () => {
+  vi.stubGlobal('fetch', () => {
+    throw new Error('no fetch expected')
+  })
+  const catalog = await skillCatalog(db, { user: member, agent: null })
+  expect(officialSkillsOf(catalog).officials).toEqual(
+    ['carbon', 'fluent', 'dads'].map((starter) => ({
+      starter,
+      instance: null,
+      myDefault: false,
+    })),
+  )
+  expect(skillListBody(catalog, 'https://app.test').officials).toEqual([
+    {
+      id: 'carbon',
+      title: 'Carbon Design System',
+      description: expect.any(String),
+      skill_id: null,
+    },
+    expect.objectContaining({ id: 'fluent', skill_id: null }),
+    expect.objectContaining({ id: 'dads', skill_id: null }),
+  ])
+  expect(skillCount()).toEqual({ n: 0 })
+})
+
+test('asking again and again for the same official skill adds it once', async () => {
+  const results = []
+  for (const user of [owner, member, owner, member])
+    results.push(await ensureOfficialSkill(db, user, carbon))
+  const [first, ...rest] = results
+  expect(first).toMatchObject({ kind: 'ok', created: true })
+  for (const later of rest)
+    expect(later).toEqual({
+      kind: 'ok',
+      id: first?.kind === 'ok' ? first.id : null,
+      created: false,
+    })
+  expect(skillCount()).toEqual({ n: 1 })
+})
+
+test('two first requests at the same moment can add two copies, and every later request lists and reuses the same one', async () => {
+  const both = await Promise.all([
+    ensureOfficialSkill(db, owner, carbon),
+    ensureOfficialSkill(db, member, carbon),
+  ])
+  const ids = both.map((result) => (result.kind === 'ok' ? result.id : null))
+  expect(ids).not.toContain(null)
+  const listed = (await officialsFor(member)).officials[0]?.instance?.id
+  expect(ids).toContain(listed)
+  expect(await ensureOfficialSkill(db, owner, carbon)).toEqual({
+    kind: 'ok',
+    id: listed,
+    created: false,
+  })
+  expect(
+    (await officialsFor(owner)).others.filter(
+      (skill) => skill.official !== null,
+    ),
+  ).toEqual([])
+})
+
+test.each([['carbon'], ['Carbon Design System'], ['ＣＡＲＢＯＮ']])(
+  'an AI that asks for %s by name reads the official skill, added on that first read and recorded as read',
+  async (name) => {
+    const chosen = await chooseSkill(db, reader(), { kind: 'name', name })
+    expect(chosen).toMatchObject({ kind: 'ok', source: 'requested' })
+    const [only] = (await officialsFor(member)).officials
+    expect(chosen.kind === 'ok' && chosen.skill.id).toBe(only?.instance?.id)
+    expect(skillCount()).toEqual({ n: 1 })
+
+    const read = await getSkill(db, reader(owner), 'carbon', null, 'chosen')
+    expect(read).toMatchObject({
+      kind: 'ok',
+      skill: { id: only?.instance?.id, name: 'carbon' },
+    })
+    expect(skillReadCount()).toEqual({ n: 1 })
+    expect(skillCount()).toEqual({ n: 1 })
+  },
+)
+
+test('the Japanese title of an official skill reads it too', async () => {
+  gitHub = fakeGitHub({
+    'artifactshare/skills': {
+      head: COMMIT,
+      refs: { 'refs/heads/main': COMMIT },
+      commits: {
+        [COMMIT]: [
+          {
+            path: 'skills/dads/SKILL.md',
+            content: '---\nname: dads\ndescription: DADS look.\n---\n',
+          },
+        ],
+      },
+    },
+  })
+  vi.stubGlobal('fetch', gitHub.fetcher)
+  expect(
+    await chooseSkill(db, reader(), {
+      kind: 'name',
+      name: 'デジタル庁デザインシステム',
+    }),
+  ).toMatchObject({ kind: 'ok', skill: { name: 'dads' } })
+})
+
+test('a name that is no official skill, or an agent token, adds nothing', async () => {
+  vi.stubGlobal('fetch', () => {
+    throw new Error('no fetch expected')
+  })
+  expect(
+    await chooseSkill(db, reader(), { kind: 'name', name: 'carbonara' }),
+  ).toMatchObject({ kind: 'no-skill', nameMatch: 'none' })
+  const agent = {
+    ...reader(),
+    agent: { kind: 'agent', agentProfileId: 'p1' },
+  } as unknown as SkillReader
+  expect(
+    await chooseSkill(db, agent, { kind: 'name', name: 'carbon' }),
+  ).toMatchObject({ kind: 'no-skill' })
+  expect(await getSkill(db, agent, 'carbon', null, 'chosen')).toEqual({
+    kind: 'not-found',
+  })
+  expect(skillCount()).toEqual({ n: 0 })
+})
+
+test('a member of a workspace that cannot add skills reads nothing by an official name until someone adds it', async () => {
+  vi.stubGlobal('fetch', () => {
+    throw new Error('no fetch expected')
+  })
+  expect(
+    await chooseSkill(db, reader(blocked), { kind: 'name', name: 'carbon' }),
+  ).toMatchObject({ kind: 'no-skill' })
+  expect(skillCount()).toEqual({ n: 0 })
 })

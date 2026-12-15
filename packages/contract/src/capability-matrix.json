@@ -2970,7 +2970,14 @@
               "List the skills of the workspace you can open"
             ],
             "mcp_input": ["skill_id"],
-            "mcp_output": ["skills", "default_chain", "skill", "asks", "made"],
+            "mcp_output": [
+              "skills",
+              "officials",
+              "default_chain",
+              "skill",
+              "asks",
+              "made"
+            ],
             "mcp_recovery": [
               "Listing does not read a skill: call get_skill before writing"
             ]

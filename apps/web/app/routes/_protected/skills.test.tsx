@@ -91,7 +91,6 @@ const NOT_ADDED: OfficialSkill[] = SKILL_STARTERS.map((starter) => ({
 
 const withSkills: SkillsPageData = {
   officials: NOT_ADDED,
-  canAdd: true,
   catalog: {
     skills: SKILLS,
     chain: {
@@ -105,7 +104,6 @@ const withSkills: SkillsPageData = {
 
 const empty: SkillsPageData = {
   officials: NOT_ADDED,
-  canAdd: true,
   catalog: {
     skills: [],
     chain: { project: null, user: null, workspace: null, effective: null },
@@ -204,7 +202,7 @@ describe('/skills', () => {
     )
   })
 
-  test('with no skills of its own, offers the official skills to use and points to posting', () => {
+  test('with no skills of its own, shows the official skills as already there and points to posting', () => {
     const html = render('/skills', empty)
     expect(html).toContain(en['skills.definition'])
     expect(html).toContain('href="/skills/about"')
@@ -214,20 +212,23 @@ describe('/skills', () => {
     expect(html).not.toContain('Workspace default')
     expect(html).not.toContain(en['skills.about.steps.title'])
     for (const starter of SKILL_STARTERS) {
-      expect(html).toContain(`aria-label="Use ${en[starter.title]}"`)
+      expect(html).toMatch(
+        new RegExp(
+          `href="/skills/official/${starter.id}"[^>]*>${en[starter.title]}<`,
+        ),
+      )
       expect(html).toContain(`href="${SKILL_SHOWCASE_URLS[starter.id]}"`)
     }
-    expect(html.match(/>Use</g)).toHaveLength(SKILL_STARTERS.length)
+    expect(html).not.toContain('use-official-skill')
     expect(html.match(/\(opens in a new tab\)/g)).toHaveLength(
       SKILL_STARTERS.length,
     )
     expect(html).not.toContain('Copy and post')
   })
 
-  test('each official skill shows one action for where the member stands', () => {
+  test('each official skill opens its own page, the workspace’s skill once there is one, and marks the member’s default', () => {
     const html = render('/skills', {
       ...withSkills,
-      canAdd: false,
       officials: [
         {
           starter: 'carbon',
@@ -250,12 +251,14 @@ describe('/skills', () => {
         ),
       )?.[0] ?? ''
     expect(row('carbon')).toContain('Your default')
-    expect(row('carbon')).not.toContain('<button')
-    expect(row('carbon')).toMatch(/href="\/skills\/c1"[^>]*>Carbon here</)
-    expect(row('fluent')).toContain('aria-label="Use Fluent 2 Design System"')
-    expect(row('fluent')).toMatch(/href="\/skills\/f1"[^>]*>Fluent here</)
-    expect(row('dads')).not.toContain('<button')
-    expect(row('dads')).toContain(en['skills.official.notAllowed'])
+    expect(row('carbon')).toMatch(
+      /href="\/skills\/c1"[^>]*>Carbon Design System</,
+    )
+    expect(row('fluent')).not.toContain('Your default')
+    expect(row('fluent')).toMatch(/href="\/skills\/f1"[^>]*>Fluent 2/)
+    expect(row('dads')).toContain('href="/skills/official/dads"')
+    for (const id of ['carbon', 'fluent', 'dads'] as const)
+      expect(row(id)).not.toContain('<button')
   })
 
   test('offers to post a skill from the header, with or without skills', () => {

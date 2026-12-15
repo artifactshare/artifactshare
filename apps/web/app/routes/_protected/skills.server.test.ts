@@ -27,7 +27,9 @@ vi.mock('cloudflare:workers', async () => {
     },
   }
 })
-import { action as listAction, loader as listLoader } from './skills'
+import { action as defaultAction } from '../api.cli.skills.default'
+import { loader as listLoader } from './skills'
+import { loader as officialLoader } from './skills.official.$starterId'
 import { loader as detailLoader } from './skills.$id'
 import { loader as aboutLoader } from './skills.about'
 
@@ -125,19 +127,49 @@ test('the skill page carries the catalog entry, the asks and the default control
   expect(page).not.toHaveProperty('versionId')
 })
 
-function applyOfficial(starter: string, user = member) {
-  return listAction(
+function makeMyDefault(skillId: string, user = member) {
+  return defaultAction(
     actionArgs({
       user,
-      request: new Request('https://artifactshare.test/skills', {
-        method: 'POST',
-        body: new URLSearchParams({ intent: 'use-official-skill', starter }),
-      }),
+      request: new Request(
+        'https://artifactshare.test/api/cli/skills/default',
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ skill_id: skillId }),
+        },
+      ),
     }) as never,
   )
 }
 
-test('using an official skill from the list makes it the member’s default once, and the list shows it only among the official skills', async () => {
+const officialPage = (starterId: string, user = member) =>
+  officialLoader(loaderArgs({ user, params: { starterId } }) as never)
+
+function skillCount() {
+  return sqliteRef
+    .current!.prepare(
+      "SELECT count(*) AS n FROM shareables WHERE artifact_kind = 'skill'",
+    )
+    .get()
+}
+
+test('the list and an official skill’s page show it without adding it, and making it a default from its page adds it once for the workspace', async () => {
+  vi.stubGlobal('fetch', () => {
+    throw new Error('no fetch expected')
+  })
+  const before = await list()
+  expect(before.officials.map((official) => official.instance)).toEqual([
+    null,
+    null,
+    null,
+  ])
+  expect(await officialPage('fluent')).toEqual({
+    starter: 'fluent',
+    canAdd: true,
+  })
+  expect(skillCount()).toEqual({ n: 0 })
+
   const commit = 'c'.repeat(40)
   vi.stubGlobal(
     'fetch',
@@ -157,20 +189,12 @@ test('using an official skill from the list makes it the member’s default once
       },
     }).fetcher,
   )
-  const before = await list()
-  expect(before.canAdd).toBe(true)
-  expect(before.officials.map((official) => official.instance)).toEqual([
-    null,
-    null,
-    null,
-  ])
-
-  expect(await applyOfficial('fluent')).toMatchObject({
-    data: { ok: true, code: 'used', created: true },
-  })
-  expect(await applyOfficial('fluent', owner)).toMatchObject({
-    data: { ok: true, code: 'used', created: false },
-  })
+  const saved = await makeMyDefault('fluent')
+  expect(saved.status).toBe(200)
+  const body = (await saved.json()) as { skill: { id: string; name: string } }
+  expect(body).toMatchObject({ project_id: null, skill: { name: 'fluent' } })
+  expect((await makeMyDefault('fluent', owner)).status).toBe(200)
+  expect(skillCount()).toEqual({ n: 1 })
 
   for (const user of [member, owner]) {
     const after = await list(user)
@@ -178,28 +202,42 @@ test('using an official skill from the list makes it the member’s default once
     expect(after.catalog.chain.effective).toBe('user')
     expect(after.officials[1]).toMatchObject({
       starter: 'fluent',
-      instance: { name: 'fluent' },
+      instance: { id: body.skill.id, name: 'fluent' },
       myDefault: true,
     })
+    const page = await officialPage('fluent', user).catch(
+      (error: unknown) => error,
+    )
+    expect(page).toBeInstanceOf(Response)
+    expect((page as Response).headers.get('Location')).toBe(
+      `/skills/${body.skill.id}`,
+    )
   }
 })
 
-test('using an official skill is refused, without touching GitHub, when the member cannot add one, says so when GitHub cannot be read, and a starter that is not official is a bad request', async () => {
+test('making an official skill a default is refused, without touching GitHub, when the workspace cannot add skills, and says so when GitHub cannot be read', async () => {
   vi.stubGlobal('fetch', () => {
     throw new Error('no fetch expected')
   })
   const blocked = { ...member, selfUploadEnabled: false }
-  expect((await list(blocked)).canAdd).toBe(false)
-  expect(await applyOfficial('carbon', blocked)).toMatchObject({
-    data: { ok: false, code: 'self-upload-disabled' },
-    init: { status: 403 },
+  expect(await officialPage('carbon', blocked)).toEqual({
+    starter: 'carbon',
+    canAdd: false,
   })
-  expect(await status(() => applyOfficial('acme'))).toBe(400)
+  const refused = await makeMyDefault('carbon', blocked)
+  expect(refused.status).toBe(403)
+  expect(await refused.json()).toMatchObject({
+    error: { code: 'self-upload-disabled' },
+  })
+  expect(await status(() => officialPage('acme'))).toBe(404)
+  expect((await makeMyDefault('acme')).status).toBe(400)
   vi.stubGlobal('fetch', fakeGitHub({}).fetcher)
-  expect(await applyOfficial('carbon')).toMatchObject({
-    data: { ok: false, code: 'official-failed' },
-    init: { status: 409 },
+  const failed = await makeMyDefault('carbon')
+  expect(failed.status).toBe(409)
+  expect(await failed.json()).toMatchObject({
+    error: { code: 'source-unavailable' },
   })
+  expect(skillCount()).toEqual({ n: 0 })
   state.devFlags = ''
-  expect(await status(() => applyOfficial('carbon'))).toBe(404)
+  expect(await status(() => officialPage('carbon'))).toBe(404)
 })

@@ -12,6 +12,7 @@ import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { withDb } from '~/services/db.server'
 import { getSkill } from '~/services/skill/skill-read.server'
+import { SkillOrOfficialIdSchema } from '~/services/skill/skill-official.server'
 import {
   setSourceFollows,
   sourceProblemText,
@@ -32,7 +33,7 @@ export async function loader({ context, params, url }: Route.LoaderArgs) {
   const user = requireUser(context)
   const disabled = await skillsDisabledResponse(user.workspaceId)
   if (disabled) return disabled
-  const id = ArtifactIdSchema.safeParse(params.id)
+  const id = SkillOrOfficialIdSchema.safeParse(params.id)
   const query = SkillGetQuerySchema.safeParse({
     version: url.searchParams.get('version') ?? undefined,
     choice: url.searchParams.get('choice') ?? undefined,

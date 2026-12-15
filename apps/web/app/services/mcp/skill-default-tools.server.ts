@@ -1,9 +1,14 @@
-import { ArtifactIdSchema } from '@artifactshare/contract'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { assertNever } from '~/lib/assert-never'
 import type { SessionUser } from '~/lib/user'
 import { setDefaultSkill } from '~/services/skill/skill-defaults.server'
+import {
+  resolveSkillId,
+  SkillOrOfficialIdSchema,
+  type OfficialSkillRefusal,
+} from '~/services/skill/skill-official.server'
+import { OFFICIAL_SKILL_REFUSALS } from '~/services/skill/skill-responses.server'
 import {
   membersWithoutOwnDefault,
   updateWorkspaceSkillSettings,
@@ -61,8 +66,8 @@ export function registerSkillDefaultTool(
           .min(1)
           .optional()
           .describe('The project id from list_projects, for target project.'),
-        skill_id: ArtifactIdSchema.nullable().describe(
-          'The skill id from list_skills, or null to clear the default.',
+        skill_id: SkillOrOfficialIdSchema.nullable().describe(
+          "The skill id from list_skills, an official skill's id from its officials (it is added to the workspace the first time), or null to clear the default.",
         ),
       }),
     },
@@ -78,12 +83,19 @@ export function registerSkillDefaultTool(
           message: 'Pass project_id with target project, and only then.',
           recoverable_by: 'agent',
         })
+      const resolved =
+        args.skill_id === null
+          ? null
+          : await resolveSkillId(ctx.db, user, args.skill_id)
+      if (resolved && resolved.kind !== 'ok')
+        return officialSkillRefusal(resolved)
+      const skillId = resolved?.id ?? null
       if (args.target === 'workspace')
-        return await setWorkspaceDefault(ctx, user, args.skill_id)
+        return await setWorkspaceDefault(ctx, user, skillId)
       const projectId = args.project_id ?? null
       const result = await setDefaultSkill(ctx.db, user, {
         projectId,
-        skillId: args.skill_id,
+        skillId,
       })
       switch (result.kind) {
         case 'ok': {
@@ -186,6 +198,19 @@ async function setWorkspaceDefault(
     default:
       return assertNever(result)
   }
+}
+
+function officialSkillRefusal(refusal: OfficialSkillRefusal): ToolTextResult {
+  const { code, message } = OFFICIAL_SKILL_REFUSALS[refusal.kind]
+  return toolError({
+    code,
+    message,
+    recoverable_by: 'human',
+    hint:
+      refusal.kind === 'self-upload-disabled'
+        ? 'Tell the user that a workspace admin must allow adding skills first.'
+        : 'Tell the user the official skill could not be added right now.',
+  })
 }
 
 function skillNotFound(): ToolTextResult {

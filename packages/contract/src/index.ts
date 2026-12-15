@@ -2117,9 +2117,27 @@ export type SkillDefaultChainResponse = z.infer<
   typeof SkillDefaultChainResponseSchema
 >
 
+export const SkillOfficialEntrySchema = z.object({
+  id: stringId.describe(
+    'Pass it as the skill to skill get or skill default set, or as its name.',
+  ),
+  title: stringId,
+  description: z.string(),
+  skill_id: ArtifactIdSchema.nullable().describe(
+    "The workspace's skill for it, null until someone first reads it or makes it a default, which adds it.",
+  ),
+})
+export type SkillOfficialEntry = z.infer<typeof SkillOfficialEntrySchema>
+
 export const SkillListResponseSchema = z.object({
   skills: z.array(SkillListEntrySchema),
   default_chain: SkillDefaultChainSchema,
+  officials: z
+    .array(SkillOfficialEntrySchema)
+    .optional()
+    .describe(
+      'The official skills, always available in every workspace, whether or not it has added them yet.',
+    ),
 })
 export type SkillListResponse = z.infer<typeof SkillListResponseSchema>
 

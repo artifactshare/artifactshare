@@ -1,22 +1,20 @@
+import { ArtifactIdSchema } from '@artifactshare/contract'
 import type { Kysely } from 'kysely'
+import { z } from 'zod'
+import { MESSAGES, SUPPORTED_LOCALES } from '~/i18n/messages'
+import { nowIso } from '~/lib/datetime'
 import {
+  officialStarterOf,
   SKILL_STARTERS,
+  starterOfId,
   type SkillStarter,
   type SkillStarterId,
 } from '~/lib/skill-starters'
 import { isOrgWorkspace, type SessionUser } from '~/lib/user'
 import { commitSharingChanges } from '~/modules/sharing'
 import type { DB } from '~/types/db'
-import {
-  skillCatalog,
-  type SkillCatalog,
-  type SkillCatalogEntry,
-} from './skill-catalog.server'
-import type { SkillRef } from './skill-default-chain.server'
-import {
-  setDefaultSkill,
-  type SetDefaultSkillResult,
-} from './skill-defaults.server'
+import type { SkillCatalog, SkillCatalogEntry } from './skill-catalog.server'
+import { visibleSkills, type SkillRef } from './skill-default-chain.server'
 import { publishSkillFromSource } from './skill-source.server'
 
 export type OfficialSkill = {
@@ -30,11 +28,20 @@ export type OfficialSkills = {
   others: SkillCatalogEntry[]
 }
 
-export type ChooseOfficialSkillResult =
-  | { kind: 'ok'; id: string; created: boolean }
+export type OfficialSkillRefusal =
   | { kind: 'self-upload-disabled' }
   | { kind: 'official-failed' }
-  | Exclude<SetDefaultSkillResult, { kind: 'ok' }>
+
+export type EnsureOfficialSkillResult =
+  | { kind: 'ok'; id: string; created: boolean }
+  | OfficialSkillRefusal
+
+export const SkillOrOfficialIdSchema = z.union([
+  ArtifactIdSchema,
+  z.enum(SKILL_STARTERS.map((starter) => starter.id) as [SkillStarterId]),
+])
+
+type WaitUntil = (promise: Promise<unknown>) => void
 
 const isMyDefault = (entry: SkillCatalogEntry) =>
   entry.defaults.some((place) => place.kind === 'user')
@@ -43,7 +50,8 @@ function preferred(a: SkillCatalogEntry, b: SkillCatalogEntry) {
   return (
     Number(isMyDefault(b)) - Number(isMyDefault(a)) ||
     b.recentUserCount - a.recentUserCount ||
-    b.madeCount - a.madeCount
+    b.madeCount - a.madeCount ||
+    a.id.localeCompare(b.id)
   )
 }
 
@@ -66,48 +74,82 @@ export function officialSkillsOf(catalog: SkillCatalog): OfficialSkills {
   }
 }
 
-export async function chooseOfficialSkill(
-  db: Kysely<DB>,
-  user: SessionUser,
-  starter: SkillStarter,
-  waitUntil: (promise: Promise<unknown>) => void,
-): Promise<ChooseOfficialSkillResult> {
-  const { officials } = officialSkillsOf(
-    await skillCatalog(db, { user, agent: null }),
+const normalized = (name: string) => name.normalize('NFKC').trim().toLowerCase()
+
+export function officialStarterNamed(name: string): SkillStarter | undefined {
+  const wanted = normalized(name)
+  return SKILL_STARTERS.find((starter) =>
+    [
+      starter.id,
+      ...SUPPORTED_LOCALES.flatMap((locale) => [
+        MESSAGES[locale][starter.title],
+        MESSAGES[locale][starter.short],
+      ]),
+    ].some((candidate) => normalized(candidate) === wanted),
   )
-  const found = officials.find(
-    (official) => official.starter === starter.id,
-  )?.instance
-  const instance = found
-    ? { kind: 'ok' as const, id: found.id, created: false }
-    : await addOfficialSkill(db, user, starter, waitUntil)
-  if (instance.kind !== 'ok') return instance
-  const saved = await setDefaultSkill(db, user, {
-    projectId: null,
-    skillId: instance.id,
-  })
-  return saved.kind === 'ok' ? instance : saved
 }
 
-async function addOfficialSkill(
+async function findOfficialSkill(
   db: Kysely<DB>,
   user: SessionUser,
   starter: SkillStarter,
-  waitUntil: (promise: Promise<unknown>) => void,
-) {
-  if (user.selfUploadEnabled !== true)
-    return { kind: 'self-upload-disabled' as const }
+): Promise<string | null> {
+  const rows = await visibleSkills(db, { user, agent: null }, nowIso())
+    .leftJoin('user_default_skills', (join) =>
+      join
+        .onRef('user_default_skills.skill_shareable_id', '=', 'shareables.id')
+        .on('user_default_skills.user_id', '=', user.id)
+        .on('user_default_skills.workspace_id', '=', user.workspaceId),
+    )
+    .select([
+      'shareables.id',
+      'skill_versions.source_url',
+      'user_default_skills.user_id as default_of',
+    ])
+    .orderBy('shareables.id')
+    .execute()
+  const instances = rows.filter(
+    (row) => officialStarterOf(row.source_url)?.id === starter.id,
+  )
+  const [chosen] = [
+    ...instances.filter((row) => row.default_of !== null),
+    ...instances,
+  ]
+  return chosen?.id ?? null
+}
+
+export async function ensureOfficialSkill(
+  db: Kysely<DB>,
+  user: SessionUser,
+  starter: SkillStarter,
+  waitUntil?: WaitUntil,
+): Promise<EnsureOfficialSkillResult> {
+  const found = await findOfficialSkill(db, user, starter)
+  if (found) return { kind: 'ok', id: found, created: false }
+  if (user.selfUploadEnabled !== true) return { kind: 'self-upload-disabled' }
   const published = await publishSkillFromSource(db, user, {
     source: starter.url,
     containerId: null,
     skillId: null,
     follow: true,
-    waitUntil,
+    ...(waitUntil ? { waitUntil } : {}),
   })
-  if (published.kind !== 'ok') return { kind: 'official-failed' as const }
+  if (published.kind !== 'ok') return { kind: 'official-failed' }
   if (isOrgWorkspace(user))
     await commitSharingChanges(db, user, published.id, {
       visibility: 'workspace',
     })
-  return { kind: 'ok' as const, id: published.id, created: true }
+  return { kind: 'ok', id: published.id, created: true }
+}
+
+export async function resolveSkillId(
+  db: Kysely<DB>,
+  user: SessionUser,
+  skillId: string,
+  waitUntil?: WaitUntil,
+): Promise<EnsureOfficialSkillResult> {
+  const starter = starterOfId(skillId)
+  return starter
+    ? await ensureOfficialSkill(db, user, starter, waitUntil)
+    : { kind: 'ok', id: skillId, created: false }
 }

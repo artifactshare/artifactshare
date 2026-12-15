@@ -12,18 +12,3 @@ export function isShowcaseOf(
 ): boolean {
   return new URL(showcaseUrl).hostname.split('.')[0] === artifactId
 }
-
-export const OFFICIAL_SKILL_INTENT = 'use-official-skill'
-
-export type OfficialSkillRefusal =
-  | 'self-upload-disabled'
-  | 'official-failed'
-  | 'failed'
-
-export type OfficialSkillReply =
-  | { ok: true; intent: string; code: 'used'; created: boolean }
-  | {
-      ok: false
-      intent: string
-      code: OfficialSkillRefusal | 'submission-interrupted'
-    }

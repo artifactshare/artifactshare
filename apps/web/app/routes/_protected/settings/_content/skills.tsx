@@ -27,14 +27,10 @@ import {
 } from '~/services/skill/skill-default-chain.server'
 import { setDefaultSkill } from '~/services/skill/skill-defaults.server'
 import {
-  chooseOfficialSkill,
   officialSkillsOf,
+  resolveSkillId,
 } from '~/services/skill/skill-official.server'
-import {
-  officialSkillValue,
-  skillStarter,
-  starterOfValue,
-} from '~/lib/skill-starters'
+import { skillStarter } from '~/lib/skill-starters'
 import { SKILL_SHOWCASE_URLS } from '../../+lib/skill-starters'
 import MySkillPage, {
   type MySkillLoaderData,
@@ -75,23 +71,19 @@ export async function loader({
   const selected = officials.find((official) => official.myDefault)
   return {
     choices: others.map(({ id, name, title }) => ({ id, name, title })),
-    officials: officials
-      .filter(
-        ({ instance }) => instance !== null || user.selfUploadEnabled === true,
-      )
-      .map(({ starter: id, instance }) => {
-        const starter = skillStarter(id)
-        return {
-          value: officialSkillValue(starter),
-          title: starter.title,
-          description: starter.description,
-          preview: starter.preview,
-          sample: SKILL_SHOWCASE_URLS[id],
-          added: instance !== null,
-        }
-      }),
+    officials: officials.map(({ starter: id, instance }) => {
+      const starter = skillStarter(id)
+      return {
+        value: starter.id,
+        title: starter.title,
+        description: starter.description,
+        preview: starter.preview,
+        sample: SKILL_SHOWCASE_URLS[id],
+        canChoose: instance !== null || user.selfUploadEnabled === true,
+      }
+    }),
     selected: selected
-      ? officialSkillValue(skillStarter(selected.starter))
+      ? selected.starter
       : (defaults.base.user?.id ?? NO_SKILL),
     workspace: defaults.base.workspace,
     destinations: [
@@ -129,15 +121,19 @@ async function respond({ request, context }: Route.ActionArgs) {
       { status: 400 },
     )
   const db = createDb()
-  const starter = starterOfValue(value.skillId)
-  const result = starter
-    ? await chooseOfficialSkill(db, user, starter, (promise) =>
-        context.get(ctxContext).waitUntil(promise),
-      )
-    : await setDefaultSkill(db, user, {
-        projectId: null,
-        skillId: value.skillId === NO_SKILL ? null : value.skillId,
-      })
+  const resolved =
+    value.skillId === NO_SKILL
+      ? null
+      : await resolveSkillId(db, user, value.skillId, (promise) =>
+          context.get(ctxContext).waitUntil(promise),
+        )
+  const result =
+    resolved && resolved.kind !== 'ok'
+      ? resolved
+      : await setDefaultSkill(db, user, {
+          projectId: null,
+          skillId: resolved?.id ?? null,
+        })
   if (result.kind === 'ok')
     return data(
       { ok: true as const, intent, code: 'saved' as const },
