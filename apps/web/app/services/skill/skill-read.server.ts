@@ -86,7 +86,7 @@ export type GetSkillResult =
   | Exclude<FileBytesResult, { kind: 'ok' }>
 
 export type ReadSkillFileResult =
-  | { kind: 'ok'; file: SkillFile; bytes: ArrayBuffer }
+  | { kind: 'ok'; skill: LoadedSkill; file: SkillFile; bytes: ArrayBuffer }
   | { kind: 'not-found' }
   | { kind: 'file-not-found' }
   | { kind: 'not-approved' }
@@ -414,7 +414,7 @@ async function artifactSkillContext(
 
 export async function readSkillFile(
   db: Kysely<DB>,
-  reader: SkillReader,
+  reader: Pick<SkillReader, 'user' | 'agent'>,
   skillId: string,
   path: string,
   versionNumber: number | null,
@@ -426,7 +426,9 @@ export async function readSkillFile(
   if (!file) return { kind: 'file-not-found' }
   if (file.script && !skill.scriptsApproved) return { kind: 'not-approved' }
   const read = await readFileBytes(file)
-  return read.kind === 'ok' ? { kind: 'ok', file, bytes: read.bytes } : read
+  return read.kind === 'ok'
+    ? { kind: 'ok', skill, file, bytes: read.bytes }
+    : read
 }
 
 export type SkillManifest = {

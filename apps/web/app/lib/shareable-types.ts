@@ -56,6 +56,13 @@ export const EDITABLE_VISIBILITIES: ReadonlySet<EditableVisibility> = new Set([
   'link',
 ])
 
+export function allowsVisibility(
+  artifactKind: string,
+  visibility: Visibility,
+): boolean {
+  return !(artifactKind === 'skill' && visibility === 'link')
+}
+
 export function availableVisibilitiesFor(
   isOrg: boolean,
   containerKind: ContainerKind = 'inbox',

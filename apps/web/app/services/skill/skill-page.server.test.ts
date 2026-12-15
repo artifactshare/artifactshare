@@ -11,7 +11,7 @@ import {
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 import { setDefaultSkill } from './skill-defaults.server'
-import { skillPageDetails } from './skill-page.server'
+import { skillFileView, skillPageDetails } from './skill-page.server'
 import { restoreSkillVersion } from './skill-restore.server'
 
 const sqliteRef = vi.hoisted(() => ({ current: null as DatabaseSync | null }))
@@ -33,6 +33,12 @@ vi.mock('cloudflare:workers', async () => {
 const AT = '2026-01-01T00:00:00.000Z'
 const owner = sessionUser({ hd: 'example.com', selfUploadEnabled: true })
 const member = sessionUser({ id: 'u2', email: 'u2@example.test' })
+const admin = sessionUser({ id: 'u3', email: 'u3@example.test' })
+const outsider = sessionUser({
+  id: 'x1',
+  email: 'x1@example.test',
+  workspaceId: 'ws2',
+})
 let db: Kysely<DB>
 
 beforeEach(() => {
@@ -97,6 +103,8 @@ test('shows the version, every file marked as a script or not, and the projects 
     canChangeSource: false,
     copiedFrom: null,
     canCopy: true,
+    canDelete: false,
+    ownerSettings: null,
     maintainers: {
       owner: expect.objectContaining({ id: owner.id, kind: 'human' }),
       maintainers: [],
@@ -130,6 +138,69 @@ test('shows the version, every file marked as a script or not, and the projects 
     { id: 'p1', name: 'Reports' },
     { id: 'p-secret', name: 'Secret' },
   ])
+})
+
+test('only the owner can change who uses the skill, never to a link, and the owner and admins can delete it', async () => {
+  const skill = await workspaceSkill()
+  const page = { id: skill.id, versionId: skill.version_id }
+
+  const mine = await skillPageDetails(db, owner, page)
+  expect(mine?.canDelete).toBe(true)
+  expect(mine?.ownerSettings).toMatchObject({
+    stored: { titleOverride: null, derivedTitle: null },
+    availableVisibilities: ['private', 'workspace'],
+    grants: [],
+    owner: { id: owner.id },
+  })
+  expect(await skillPageDetails(db, admin, page)).toMatchObject({
+    canDelete: true,
+    ownerSettings: null,
+  })
+  expect(await skillPageDetails(db, member, page)).toMatchObject({
+    canDelete: false,
+    ownerSettings: null,
+  })
+})
+
+test('opens every file of each version of a skill the person can use, and nothing for anyone else', async () => {
+  const skill = await workspaceSkill()
+  await publishSkillFolder(
+    owner,
+    { ...SKILL_FOLDER, 'references/format.md': '# Format\n\nTwo headings.\n' },
+    { skill_id: skill.id },
+  )
+
+  expect(
+    await skillFileView(db, member, skill.id, 'references/format.md', null),
+  ).toEqual({
+    skill: { id: skill.id, title: expect.any(String), official: null },
+    version: { number: 2, current: true },
+    files: [
+      { path: '/SKILL.md', script: false },
+      { path: '/references/format.md', script: false },
+      { path: '/scripts/count_words.py', script: true },
+      { path: '/scripts/fetch_rates.py', script: true },
+    ],
+    path: '/references/format.md',
+    size: 24,
+    content: { kind: 'text', text: '# Format\n\nTwo headings.\n' },
+  })
+  expect(
+    await skillFileView(db, member, skill.id, '/references/format.md', 1),
+  ).toMatchObject({
+    version: { number: 1, current: false },
+    content: { kind: 'text', text: '# Format\n\nOne heading per project.\n' },
+  })
+  expect(
+    await skillFileView(db, member, skill.id, '/scripts/count_words.py', null),
+  ).toMatchObject({ content: { kind: 'text' } })
+  expect(
+    await skillFileView(db, member, skill.id, 'missing.md', null),
+  ).toBeNull()
+  expect(await skillFileView(db, member, skill.id, 'SKILL.md', 9)).toBeNull()
+  expect(
+    await skillFileView(db, outsider, skill.id, 'SKILL.md', null),
+  ).toBeNull()
 })
 
 test('tells each person whether the skill is their own default', async () => {

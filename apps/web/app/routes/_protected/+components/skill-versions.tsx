@@ -14,6 +14,7 @@ import type {
   SkillPageVersion,
 } from '~/services/skill/skill-page.server'
 import { ConfirmActionDialog } from '../settings/+components/confirm-action-dialog'
+import { skillFileHref } from './skill-catalog'
 
 const NEWEST_VERSION_ID = 'skill-version-newest'
 const helpClassName = 'text-muted-foreground m-0 text-xs leading-5 text-pretty'
@@ -64,7 +65,11 @@ export function SkillVersionsSection({
                 <Link
                   id={version.number === newest ? NEWEST_VERSION_ID : undefined}
                   ref={version.number === restoredTo ? focusOnMount : undefined}
-                  to={`/a/${skillId}?version=${encodeURIComponent(version.id)}`}
+                  to={skillFileHref(
+                    skillId,
+                    'SKILL.md',
+                    version.current ? null : version.number,
+                  )}
                   className="text-foreground focus-visible:outline-ring text-sm font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   v{version.number}

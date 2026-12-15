@@ -38,7 +38,9 @@ import type { SkillDefaultChain } from '~/services/skill/skill-default-chain.ser
 import { skillsAtPlaces } from '~/services/skill/skill-existing.server'
 import { skillSourceName } from '~/services/skill/github-folder.server'
 import {
+  skillFileView,
   skillPageDetails,
+  type SkillFileView,
   type SkillPageDetails,
 } from '~/services/skill/skill-page.server'
 import {
@@ -151,6 +153,33 @@ export async function loadSkillDetailPage(
     },
     notice ? { headers: { 'Set-Cookie': notice.clearCookie } } : {},
   )
+}
+
+export async function loadSkillFilePage(
+  context: Readonly<RouterContextProvider>,
+  skillId: string | undefined,
+  path: string | undefined,
+  request: Request,
+): Promise<SkillFileView> {
+  const version = new URL(request.url).searchParams.get('version')
+  const versionNumber = version === null ? null : Number(version)
+  if (
+    !skillId ||
+    !path ||
+    (versionNumber !== null && !Number.isSafeInteger(versionNumber)) ||
+    (versionNumber !== null && versionNumber < 1)
+  )
+    throw new Response('Not found', { status: 404 })
+  const user = await requireSkills(context)
+  const view = await skillFileView(
+    createDb(),
+    user,
+    skillId,
+    path,
+    versionNumber,
+  )
+  if (!view) throw new Response('Not found', { status: 404 })
+  return view
 }
 
 export async function loadSkillsAboutPage(

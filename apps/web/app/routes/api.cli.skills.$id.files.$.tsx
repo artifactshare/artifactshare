@@ -36,11 +36,7 @@ export async function loader({ context, params, url }: Route.LoaderArgs) {
   const result = await withDb((db) =>
     readSkillFile(
       db,
-      {
-        user,
-        surface: 'cli',
-        agent: cliAgentAuthority(getCliAuthority(context)),
-      },
+      { user, agent: cliAgentAuthority(getCliAuthority(context)) },
       parsed.data.id,
       parsed.data['*'],
       query.data.version ?? null,

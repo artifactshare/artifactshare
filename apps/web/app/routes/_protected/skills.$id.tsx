@@ -44,12 +44,16 @@ import {
 import {
   AskRow,
   OfficialSampleLink,
-  SkillAudienceLabel,
+  skillFileHref,
   skillLinkClassName,
   SkillsBreadcrumb,
   useSkillUpdatedText,
 } from './+components/skill-catalog'
 import { SkillCopyAction, SkillOrigin } from './+components/skill-copy'
+import {
+  SkillAudienceControl,
+  SkillManageMenu,
+} from './+components/skill-manage'
 import { SkillMaintainersBody } from './+components/skill-maintainers'
 import { SkillVersionsSection } from './+components/skill-versions'
 import { sourceText } from './+components/skill-publish-outcome'
@@ -76,8 +80,9 @@ const mutedTextClassName = 'text-muted-foreground m-0 text-sm text-pretty'
 export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
   const { t } = useT()
   const { skill, page } = loaderData
-  const fullSkillUrl = `/a/${skill.id}`
   const title = shownSkillTitle(t, skill)
+  const rename =
+    page.ownerSettings && !skill.official ? page.ownerSettings.stored : null
 
   return (
     <main className={listMainClassName}>
@@ -99,13 +104,22 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
           ) : null}
           <SkillMeta data={loaderData} />
         </AppPageHeaderMain>
-        {page.canCopy ? (
+        {page.canCopy || rename || page.canDelete ? (
           <AppPageHeaderActions>
-            <SkillCopyAction
+            {page.canCopy ? (
+              <SkillCopyAction
+                skillId={skill.id}
+                title={title}
+                name={skill.name}
+                version={skill.version}
+              />
+            ) : null}
+            <SkillManageMenu
               skillId={skill.id}
-              title={title}
               name={skill.name}
-              version={skill.version}
+              title={title}
+              rename={rename}
+              canDelete={page.canDelete}
             />
           </AppPageHeaderActions>
         ) : null}
@@ -129,10 +143,7 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
             {loaderData.made.length > 0 ? (
               <MadeSection data={loaderData} />
             ) : null}
-            <InstructionsSection
-              data={loaderData}
-              fullSkillUrl={fullSkillUrl}
-            />
+            <InstructionsSection data={loaderData} />
             <SkillVersionsSection
               skillId={skill.id}
               versions={page.versions}
@@ -248,7 +259,12 @@ function SkillSettingsAside({ data }: { data: SkillDetailPageData }) {
           <SideHeading id="skill-audience-title">
             {t('skills.detail.audience.title')}
           </SideHeading>
-          <SkillAudienceLabel audience={skill.audience} />
+          <SkillAudienceControl
+            skillId={skill.id}
+            audience={skill.audience}
+            visibility={skill.visibility}
+            settings={page.ownerSettings}
+          />
         </section>
 
         {page.maintainers ? (
@@ -505,15 +521,9 @@ function MadeSection({ data }: { data: SkillDetailPageData }) {
 
 const SKILL_MD_PREVIEW_LINES = 12
 
-function InstructionsSection({
-  data,
-  fullSkillUrl,
-}: {
-  data: SkillDetailPageData
-  fullSkillUrl: string
-}) {
+function InstructionsSection({ data }: { data: SkillDetailPageData }) {
   const { t } = useT()
-  const { skillMd, page } = data
+  const { skill, skillMd, page } = data
   const scripts = page.files.filter((file) => file.script).length
   const long =
     skillMd !== null &&
@@ -535,7 +545,7 @@ function InstructionsSection({
           </pre>
           <div>
             <Button asChild variant="outline" size="sm">
-              <Link to={fullSkillUrl}>
+              <Link to={skillFileHref(skill.id, 'SKILL.md')}>
                 <FileTextIcon weight="bold" aria-hidden="true" />
                 {t('skills.detail.openSkillMd')}
               </Link>
@@ -558,9 +568,12 @@ function InstructionsSection({
               key={file.path}
               className="border-divider flex min-h-9 min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b px-3 py-1.5 last:border-b-0"
             >
-              <span className="text-foreground min-w-0 font-mono text-xs wrap-break-word">
+              <Link
+                to={skillFileHref(skill.id, file.path)}
+                className={`${skillLinkClassName} min-w-0 font-mono text-xs wrap-break-word`}
+              >
                 {file.path.replace(/^\//u, '')}
-              </span>
+              </Link>
               {file.script ? (
                 <Badge variant="muted">
                   <TerminalIcon weight="bold" aria-hidden="true" />

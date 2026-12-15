@@ -128,9 +128,26 @@ const DATA: SkillDetailPageData = {
     },
     copiedFrom: null,
     canCopy: false,
+    canDelete: false,
+    ownerSettings: null,
   },
   posted: null,
 }
+
+const OWNER_SETTINGS = {
+  stored: { titleOverride: null, derivedTitle: 'Proposal' },
+  availableVisibilities: ['private', 'project', 'workspace'],
+  projectBaseVisibility: 'workspace',
+  workspaceHd: 'example.com',
+  grants: [],
+  owner: {
+    id: 'u1',
+    email: 'tanaka@example.com',
+    name: 'Tanaka',
+    image: null,
+    initial: 'T',
+  },
+} satisfies SkillDetailPageData['page']['ownerSettings']
 
 function render(data: SkillDetailPageData) {
   const router = createMemoryRouter(
@@ -221,13 +238,33 @@ test('lists the files made with it, marking only those from an older version', (
   expect(html).not.toContain('Made with v3')
 })
 
-test('previews SKILL.md, links to its file page and flags scripts', () => {
+test('previews SKILL.md and opens it and every file on the skill side, never as a file page', () => {
   const html = render(DATA)
   expect(html).toContain('# Proposal')
-  expect(html).toContain('>Open SKILL.md</a>')
-  expect(html).toContain('href="/a/s1"')
-  expect(html).toContain('scripts/check.py')
+  expect(html).toMatch(
+    /<a[^>]*href="\/skills\/s1\/files\/SKILL\.md"[^>]*>.*Open SKILL\.md<\/a>/su,
+  )
+  expect(html).toMatch(
+    /<a[^>]*href="\/skills\/s1\/files\/scripts\/check\.py"[^>]*>scripts\/check\.py<\/a>/u,
+  )
+  expect(html).not.toContain('href="/a/s1"')
   expect(html).toContain('Has scripts')
+})
+
+test('only the owner gets the audience change, and only owners and maintainers the more-actions menu', () => {
+  const reader = render(DATA)
+  expect(reader).not.toContain('aria-label="Change who can use it"')
+  expect(reader).not.toContain('aria-label="More actions for this skill"')
+
+  const owner = renderPage({ ownerSettings: OWNER_SETTINGS, canDelete: true })
+  expect(owner).toMatch(
+    /<button[^>]*aria-label="Change who can use it"[^>]*>Change<\/button>/u,
+  )
+  expect(owner).toContain('aria-label="More actions for this skill"')
+
+  const maintainer = renderPage({ canDelete: true })
+  expect(maintainer).not.toContain('aria-label="Change who can use it"')
+  expect(maintainer).toContain('aria-label="More actions for this skill"')
 })
 
 test('shows who can use it and the default controls of the skill panel', () => {
@@ -425,10 +462,14 @@ test('lists the versions newest first, each opening its own files, and says whic
   const html = render(DATA)
   const text = html.replace(/<[^>]+>/g, ' ')
   expect(html).toContain('>Versions<')
-  const links = [...html.matchAll(/href="\/a\/s1\?version=(ver\d)"/g)].map(
-    (match) => match[1],
-  )
-  expect(links).toEqual(['ver3', 'ver2', 'ver1'])
+  const links = [
+    ...html.matchAll(/href="(\/skills\/s1\/files\/SKILL\.md[^"]*)"[^>]*>v\d/g),
+  ].map((match) => match[1])
+  expect(links).toEqual([
+    '/skills/s1/files/SKILL.md',
+    '/skills/s1/files/SKILL.md?version=2',
+    '/skills/s1/files/SKILL.md?version=1',
+  ])
   expect(text).toContain('Current')
   expect(text).toContain('Same files as v1')
   expect(text).toContain('Commit abcdef0')

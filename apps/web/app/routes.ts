@@ -94,6 +94,7 @@ const APP_SHELL_PAGES = [
   'routes/_protected/skills',
   'routes/_protected/skills.about',
   'routes/_protected/skills.$id',
+  'routes/_protected/skills.$id.files.$',
   'routes/_protected/skills.official.$starterId',
 ]
 

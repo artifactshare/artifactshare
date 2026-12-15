@@ -192,6 +192,7 @@ describe('app shell ancestry', () => {
     '/skills',
     '/skills/about',
     '/skills/s1',
+    '/skills/s1/files/references/format.md',
   ])('%s renders under the one signed-in shell', (url) => {
     const { layouts, resolved } = resolve(routes, url)
 
