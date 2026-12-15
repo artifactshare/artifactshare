@@ -208,6 +208,32 @@ test('makes an official skill the default, adding it to the workspace only once'
       )
       .get(),
   ).toEqual({ n: 1 })
+
+  const blocked = sessionUser({
+    id: 'u3',
+    email: 'u3@example.test',
+    hd: 'example.com',
+    selfUploadEnabled: false,
+  })
+  expect(
+    (await myPage(blocked)).officials.map(({ value, canChoose }) => [
+      value,
+      canChoose,
+    ]),
+  ).toEqual([
+    ['carbon', true],
+    ['fluent', false],
+    ['dads', false],
+  ])
+  expect(
+    await action(
+      post('skills', blocked, {
+        intent: 'set-my-default-skill',
+        skillId: 'carbon',
+      }),
+    ),
+  ).toMatchObject({ data: { ok: true, code: 'saved' } })
+  expect(gitHub.requests).toHaveLength(fetches)
 })
 
 test('shows official skills to every member, and refuses to add one where the workspace cannot add skills', async () => {
@@ -221,8 +247,15 @@ test('shows official skills to every member, and refuses to add one where the wo
     throw new Error('no fetch expected')
   })
   expect(
-    (await myPage(blocked)).officials.map((official) => official.value),
-  ).toEqual(['carbon', 'fluent', 'dads'])
+    (await myPage(blocked)).officials.map(({ value, canChoose }) => [
+      value,
+      canChoose,
+    ]),
+  ).toEqual([
+    ['carbon', false],
+    ['fluent', false],
+    ['dads', false],
+  ])
   expect(
     await action(
       post('skills', blocked, {

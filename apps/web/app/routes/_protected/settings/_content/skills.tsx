@@ -71,7 +71,7 @@ export async function loader({
   const selected = officials.find((official) => official.myDefault)
   return {
     choices: others.map(({ id, name, title }) => ({ id, name, title })),
-    officials: officials.map(({ starter: id }) => {
+    officials: officials.map(({ starter: id, instance }) => {
       const starter = skillStarter(id)
       return {
         value: starter.id,
@@ -79,6 +79,7 @@ export async function loader({
         description: starter.description,
         preview: starter.preview,
         sample: SKILL_SHOWCASE_URLS[id],
+        canChoose: instance !== null || user.selfUploadEnabled === true,
       }
     }),
     selected: selected

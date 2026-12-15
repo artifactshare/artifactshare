@@ -42,6 +42,7 @@ type OfficialSkill = {
   description: TKey
   preview: string
   sample: string
+  canChoose: boolean
 }
 
 export interface MySkillLoaderData {
@@ -256,7 +257,7 @@ function OfficialSkills({
                       <CheckIcon size={14} weight="bold" aria-hidden="true" />
                       {t('settings.mySkill.officialCurrent')}
                     </span>
-                  ) : (
+                  ) : official.canChoose ? (
                     <Button
                       type="button"
                       variant="outline"
@@ -272,6 +273,10 @@ function OfficialSkills({
                     >
                       {t('settings.mySkill.officialChoose')}
                     </Button>
+                  ) : (
+                    <p className="text-muted-foreground m-0 w-full text-xs leading-5 text-pretty">
+                      {t('settings.mySkill.error.officialNotAllowed')}
+                    </p>
                   )}
                   <a
                     href={official.sample}

@@ -2256,7 +2256,7 @@
   "settings.mySkill.save": "保存",
   "settings.mySkill.noneHelp": "なしにすると、ワークスペースの既定「{title}」を使います。",
   "settings.mySkill.noneHelpEmpty": "なしにすると、ワークスペースにも既定がないため、AI はスキルを使わずに作ります。",
-  "settings.mySkill.officialHelp": "作例を見てから既定にできます。公式スキルはどのワークスペースにも最初からあります。",
+  "settings.mySkill.officialHelp": "公式スキルはどのワークスペースにも最初から入っています。作例を見てから既定にできます。",
   "settings.mySkill.officialChoose": "既定にする",
   "settings.mySkill.officialChooseNamed": "「{title}」を既定にする",
   "settings.mySkill.officialCurrent": "いまの既定",
