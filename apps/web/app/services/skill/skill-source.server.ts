@@ -12,10 +12,7 @@ import { findWritableShareable, openShareable } from '~/modules/access'
 import { loadWorkspaceUser } from '~/services/mcp/identity.server'
 import type { DB } from '~/types/db'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
-import {
-  parseFollowProblem,
-  type FollowProblem,
-} from '~/lib/skill-source-form'
+import { parseFollowProblem, type FollowProblem } from '~/lib/skill-source-form'
 import {
   commitOf,
   downloadGitHubFolder,
@@ -407,8 +404,6 @@ async function followOne(
   return { problem, failed: problem !== null }
 }
 
-// GitHub turns away a share of requests from shared cloud addresses. One
-// such answer is not worth a warning; several in a row are.
 function refusedCheck(source: SourceRow, refusal: GitHubRefusal): Check {
   if (refusal.kind === 'repository-unavailable')
     return { problem: 'repository-unavailable', failed: true }

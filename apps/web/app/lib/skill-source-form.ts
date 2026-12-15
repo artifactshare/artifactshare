@@ -25,7 +25,7 @@ export function isSkillSourceProblem(kind: string): kind is SkillSourceProblem {
   return Object.hasOwn(SKILL_SOURCE_PROBLEM_KEYS, kind)
 }
 
-export const FOLLOW_PROBLEMS = [
+const FOLLOW_PROBLEMS = [
   'github-unreachable',
   'repository-unavailable',
   'ref-not-found',
@@ -40,9 +40,6 @@ export const FOLLOW_PROBLEMS = [
 
 export type FollowProblem = (typeof FOLLOW_PROBLEMS)[number]
 
-// skill_sources.problem holds one of FOLLOW_PROBLEMS. Rows written before
-// that held English sentences; they read as a failed check until the next
-// check replaces them.
 export function parseFollowProblem(text: string | null): FollowProblem | null {
   if (text === null) return null
   return FOLLOW_PROBLEMS.find((problem) => problem === text) ?? 'check-failed'

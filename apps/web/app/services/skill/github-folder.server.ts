@@ -9,6 +9,7 @@ const BLOCK = 512
 const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
 const MAX_FOLDER_BYTES = SKILL_UPLOAD_LIMITS.totalBytes
 const MAX_FOLDER_FILES = SKILL_UPLOAD_LIMITS.files
+const NOT_SERVED_TO_EVERYONE: ReadonlySet<number> = new Set([401, 404])
 
 export function gitHubFolderLabel(folder: GitHubFolder): string {
   const path = folder.path ? `/${folder.path}` : ''
@@ -103,9 +104,6 @@ export async function fetchGitRefs(
   }
 }
 
-// GitHub answers 401 or 404 for a repository it does not serve to everyone.
-// Any other failure (429, 5xx, a dropped connection) says nothing about the
-// repository, so the caller can try again later.
 async function askGitHub(
   url: string,
   fetcher: typeof fetch,
@@ -124,7 +122,7 @@ async function askGitHub(
   const status = response?.status ?? null
   if (status !== null)
     console.warn('github_request_failed', { host: new URL(url).host, status })
-  return status === 401 || status === 404
+  return status !== null && NOT_SERVED_TO_EVERYONE.has(status)
     ? { kind: 'repository-unavailable' }
     : { kind: 'github-unreachable' }
 }
@@ -170,9 +168,7 @@ export async function downloadGitHubFolder(
   )
   if (!(archive instanceof ReadableStream)) return archive
   const prefix = folder.path ? `${folder.path}/` : ''
-  const entries = readTar(
-    archive.pipeThrough(new DecompressionStream('gzip')),
-  )
+  const entries = readTar(archive.pipeThrough(new DecompressionStream('gzip')))
   const files: File[] = []
   let folderBytes = 0
   try {

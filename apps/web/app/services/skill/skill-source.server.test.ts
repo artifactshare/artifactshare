@@ -341,9 +341,9 @@ test('GitHub turning a check away retries quietly, and says so only once it keep
     { problem: null },
     { problem: 'github-unreachable' },
   ])
-  expect(rows('SELECT commit_sha, problem, failures FROM skill_sources')).toEqual(
-    [{ commit_sha: SECOND, problem: null, failures: 0 }],
-  )
+  expect(
+    rows('SELECT commit_sha, problem, failures FROM skill_sources'),
+  ).toEqual([{ commit_sha: SECOND, problem: null, failures: 0 }])
 })
 
 test('a repository GitHub stops serving is reported at the first check', async () => {

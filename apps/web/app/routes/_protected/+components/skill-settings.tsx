@@ -8,7 +8,6 @@ import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { useT } from '~/hooks/use-t'
 import { useRelativeTime } from '~/components/app/render-clock'
-import { useHydrated } from '~/hooks/use-hydrated'
 import type { TKey } from '~/i18n/messages'
 import type { FollowProblem } from '~/lib/skill-source-form'
 import {
@@ -59,12 +58,10 @@ export function SourceSection({
 }) {
   const { t, locale } = useT()
   const formatRelative = useRelativeTime()
-  const hydrated = useHydrated()
-  const checkedAt = hydrated
-    ? formatRelative(source.checkedAt, locale)
-    : `${source.checkedAt.slice(0, 16).replace('T', ' ')} UTC`
+  const checkedAt = formatRelative(source.checkedAt, locale)
   return (
     <PanelSection id="skill-panel-source" title={t('skill.panel.source')}>
+      <SourceMode skillId={skillId} source={source} canChange={canChange} />
       <Stack gap="1">
         <a
           href={source.folderUrl}
@@ -109,7 +106,6 @@ export function SourceSection({
       {source.problem && source.problem !== 'rolled-back' ? (
         <SourceProblemNote problem={source.problem} />
       ) : null}
-      <SourceMode skillId={skillId} source={source} canChange={canChange} />
     </PanelSection>
   )
 }
@@ -126,8 +122,6 @@ const FOLLOW_PROBLEM_KEYS = {
   'check-failed': 'skill.panel.problem.checkFailed',
 } as const satisfies Record<Exclude<FollowProblem, 'rolled-back'>, TKey>
 
-// These resolve on their own at a later check, so they read as information,
-// not as something the reader has to fix.
 const RETRIES_ON_ITS_OWN: ReadonlySet<FollowProblem> = new Set([
   'github-unreachable',
   'publish-failed',
@@ -286,6 +280,23 @@ export function DefaultControl({
   )
 }
 
+function SourceStatus({ source }: { source: SkillPageSource }) {
+  const { t } = useT()
+  if (!source.follows)
+    return <Badge variant="outline">{t('skill.panel.pinned')}</Badge>
+  const problem = source.problem === 'rolled-back' ? null : source.problem
+  if (problem === null)
+    return <Badge variant="success">{t('skill.panel.following')}</Badge>
+  return RETRIES_ON_ITS_OWN.has(problem) ? (
+    <Badge variant="muted">{t('skill.panel.following')}</Badge>
+  ) : (
+    <Badge variant="warning">
+      <WarningIcon weight="bold" aria-hidden="true" />
+      {t('skill.panel.stuck')}
+    </Badge>
+  )
+}
+
 function SourceMode({
   skillId,
   source,
@@ -322,9 +333,7 @@ function SourceMode({
   return (
     <Stack gap="2">
       <Inline gap="2" align="center" justify="between" wrap>
-        <Badge variant={source.follows ? 'muted' : 'outline'}>
-          {t(source.follows ? 'skill.panel.following' : 'skill.panel.pinned')}
-        </Badge>
+        <SourceStatus source={source} />
         {canChange ? (
           <Button
             type="button"

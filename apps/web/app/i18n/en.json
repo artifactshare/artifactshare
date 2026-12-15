@@ -2434,7 +2434,6 @@
   "skills.detail.made.empty": "None of the files you can open were made with this skill yet.",
   "skills.detail.made.version": "Made with v{n}",
   "skills.detail.skillMd.title": "Skill contents",
-  "skills.detail.skillMd.truncated": "Open SKILL.md to read the rest.",
   "skills.detail.versions.title": "Versions",
   "skills.detail.versions.commit": "Commit {commit}",
   "skills.detail.versions.sameAs": "Same files as v{n}",
@@ -2532,5 +2531,10 @@
   "skills.about.example.report.body": "Draws charts from a CSV with a script and sums up the numbers",
   "skills.about.example.glossary.title": "Translation with a glossary",
   "skills.about.example.glossary.body": "Translates into English following your glossary",
-  "skills.about.back": "All skills"
+  "skills.about.back": "All skills",
+  "skills.detail.ownerBy": "Owner {name}",
+  "skills.detail.settings": "Skill settings",
+  "skill.panel.filesCount": "File list ({n})",
+  "skill.panel.filesWithScripts": "File list ({n}, {scripts} scripts)",
+  "skill.panel.stuck": "Updates stopped"
 }
