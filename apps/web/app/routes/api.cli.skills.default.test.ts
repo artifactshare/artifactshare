@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import type { SessionUser } from '~/lib/user'
 import { agentAuthority, sessionUser } from '~/test/auth-fixtures'
+import { fakeGitHub } from '~/test/github-fixtures'
 import { r2OnMemory } from '~/test/r2-on-memory'
 import { actionArgs, loaderArgs } from '~/test/route-args'
 import {
@@ -431,4 +432,75 @@ test("only a skill shared with the whole workspace can be the workspace's defaul
 
   expect(response.status).toBe(400)
   expect(await errorCode(response)).toBe('skill-not-shared-with-workspace')
+})
+
+const CARBON_COMMIT = 'c'.repeat(40)
+
+function officialGitHub() {
+  return fakeGitHub({
+    'artifactshare/skills': {
+      head: CARBON_COMMIT,
+      refs: { 'refs/heads/main': CARBON_COMMIT },
+      commits: {
+        [CARBON_COMMIT]: [
+          {
+            path: 'skills/carbon/SKILL.md',
+            content:
+              '---\nname: carbon\ndescription: Carbon look.\n---\n\n# Carbon\n',
+          },
+        ],
+      },
+    },
+  })
+}
+
+function officialSkillRows() {
+  return sqliteRef
+    .current!.prepare(
+      "SELECT id, visibility FROM shareables WHERE artifact_kind = 'skill'",
+    )
+    .all()
+}
+
+test('making an official skill a default by its id adds it once, shared with the workspace, and the next member reuses it', async () => {
+  const gitHub = officialGitHub()
+  vi.stubGlobal('fetch', gitHub.fetcher)
+  try {
+    const first = await setDefault(owner, { skill_id: 'carbon' })
+    expect(first.status).toBe(200)
+    const [added] = officialSkillRows() as { id: string }[]
+    expect(officialSkillRows()).toEqual([
+      { id: added?.id, visibility: 'workspace' },
+    ])
+    expect(SkillDefaultSetResponseSchema.parse(await first.json())).toEqual(
+      expect.objectContaining({
+        skill: expect.objectContaining({ id: added?.id }),
+      }),
+    )
+
+    const fetches = gitHub.requests.length
+    const second = await setDefault(member, { skill_id: 'carbon' })
+    expect(second.status).toBe(200)
+    expect(gitHub.requests).toHaveLength(fetches)
+    expect(officialSkillRows()).toHaveLength(1)
+    expect(
+      (await resolveDefault(member)).body as { skill: { id: string } },
+    ).toMatchObject({ skill: { id: added?.id } })
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+test('a member of a workspace that cannot add skills is told so when no one has added the official skill yet', async () => {
+  vi.stubGlobal('fetch', () => {
+    throw new Error('no fetch expected')
+  })
+  try {
+    const response = await setDefault(member, { skill_id: 'carbon' })
+    expect(response.status).toBe(403)
+    expect(await errorCode(response)).toBe('self-upload-disabled')
+    expect(officialSkillRows()).toEqual([])
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })
