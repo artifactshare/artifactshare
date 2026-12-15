@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { page, userEvent } from 'vitest/browser'
 import { LocaleProvider } from '~/hooks/use-t'
+import type { Locale } from '~/i18n/messages'
 import { SKILL_SHOWCASE_URLS } from '~/routes/_protected/+lib/skill-starters'
 import type { VersionSkillLabel } from '~/services/skill/skill-read.server'
 import { VersionWidget } from './version-widget'
@@ -51,12 +52,14 @@ async function render(
     canViewHistory = true,
     artifactId = 'doc0000001',
     appOrigin = 'https://artifactshare.com',
+    locale = 'en',
   }: {
     width?: number
     skill?: VersionSkillLabel | null
     canViewHistory?: boolean
     artifactId?: string
     appOrigin?: string
+    locale?: Locale
   } = {},
 ) {
   await page.viewport(width, 768)
@@ -65,7 +68,7 @@ async function render(
   root = createRoot(host)
   root.render(
     <MemoryRouter>
-      <LocaleProvider locale="en">
+      <LocaleProvider locale={locale}>
         <VersionWidget
           versions={versions}
           skill={skill}
@@ -172,7 +175,7 @@ test('an official skill is named as official and offers its examples and a way t
   const examples = page.getByRole('link', { name: /^See examples/ })
   await expect
     .element(examples)
-    .toHaveAttribute('href', SKILL_SHOWCASE_URLS.carbon)
+    .toHaveAttribute('href', SKILL_SHOWCASE_URLS.carbon.en)
   await expect.element(examples).toHaveAttribute('target', '_blank')
   await expect
     .element(page.getByRole('link', { name: 'Use this skill' }))
@@ -182,23 +185,42 @@ test('an official skill is named as official and offers its examples and a way t
     .not.toBeInTheDocument()
 })
 
-test('the official skill showcase does not offer a link back to itself', async () => {
-  const showcaseId = new URL(SKILL_SHOWCASE_URLS.carbon).hostname.split('.')[0]
+test('in Japanese the official skill links to the Japanese examples', async () => {
   await render([], {
     skill: officialSkill,
     canViewHistory: false,
-    artifactId: showcaseId,
+    locale: 'ja',
   })
   await userEvent.click(
-    page.getByRole('button', { name: 'Skill: Official · Carbon' }),
+    page.getByRole('button', { name: 'スキル: 公式 · Carbon' }),
   )
   await expect
-    .element(page.getByRole('link', { name: 'Use this skill' }))
-    .toBeVisible()
-  await expect
-    .element(page.getByRole('link', { name: /^See examples/ }))
-    .not.toBeInTheDocument()
+    .element(page.getByRole('link', { name: /^作例を見る/ }))
+    .toHaveAttribute('href', SKILL_SHOWCASE_URLS.carbon.ja)
 })
+
+test.for(['en', 'ja'] as const)(
+  'the %s official skill showcase does not offer a link back to itself',
+  async (showcase) => {
+    const showcaseId = new URL(
+      SKILL_SHOWCASE_URLS.carbon[showcase],
+    ).hostname.split('.')[0]
+    await render([], {
+      skill: officialSkill,
+      canViewHistory: false,
+      artifactId: showcaseId,
+    })
+    await userEvent.click(
+      page.getByRole('button', { name: 'Skill: Official · Carbon' }),
+    )
+    await expect
+      .element(page.getByRole('link', { name: 'Use this skill' }))
+      .toBeVisible()
+    await expect
+      .element(page.getByRole('link', { name: /^See examples/ }))
+      .not.toBeInTheDocument()
+  },
+)
 
 test('a signed-out viewer sees the official skill chip but no version chip', async () => {
   await render([], { skill: officialSkill, canViewHistory: false })

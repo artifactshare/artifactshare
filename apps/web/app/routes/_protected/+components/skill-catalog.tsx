@@ -14,8 +14,16 @@ import {
 } from '@phosphor-icons/react'
 import { Link } from 'react-router'
 import { CopyableCodeBlock } from '~/components/app/copyable-code-block'
+import { PageBreadcrumb } from '~/components/app/page-breadcrumb'
 import { Stack } from '~/components/layout/stack'
 import { Badge } from '~/components/ui/badge'
+import {
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '~/components/ui/breadcrumb'
 import { Button } from '~/components/ui/button'
 import {
   Table,
@@ -30,6 +38,7 @@ import { useCopyState } from '~/hooks/use-copy-state'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import { relativeNow } from '~/lib/datetime'
+import { shownSkillTitle } from '~/lib/skill-starters'
 import { cn } from '~/lib/utils'
 import type {
   SkillAudience,
@@ -185,14 +194,18 @@ export function SkillDefaultChainBand({ chain }: { chain: SkillDefaultChain }) {
       key: 'user',
       icon: UserIcon,
       label: 'skills.chain.user',
-      value: chain.user?.title ?? t('skills.chain.none'),
+      value: chain.user
+        ? shownSkillTitle(t, chain.user)
+        : t('skills.chain.none'),
       applies: chain.effective === 'user',
     },
     {
       key: 'workspace',
       icon: BuildingIcon,
       label: 'skills.chain.workspace',
-      value: chain.workspace?.title ?? t('skills.chain.none'),
+      value: chain.workspace
+        ? shownSkillTitle(t, chain.workspace)
+        : t('skills.chain.none'),
       applies: chain.effective === 'workspace',
     },
   ]
@@ -469,5 +482,24 @@ export function AskRow({
         </span>
       ) : null}
     </li>
+  )
+}
+
+export function SkillsBreadcrumb({ current }: { current: string }) {
+  const { t } = useT()
+  return (
+    <PageBreadcrumb aria-label={t('project.location')}>
+      <BreadcrumbList>
+        <BreadcrumbItem>
+          <BreadcrumbLink asChild>
+            <Link to="/skills">{t('skills.title')}</Link>
+          </BreadcrumbLink>
+        </BreadcrumbItem>
+        <BreadcrumbSeparator />
+        <BreadcrumbItem>
+          <BreadcrumbPage>{current}</BreadcrumbPage>
+        </BreadcrumbItem>
+      </BreadcrumbList>
+    </PageBreadcrumb>
   )
 }

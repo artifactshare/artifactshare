@@ -63,3 +63,25 @@ export function officialStarterOf(
 }
 
 export const SKILL_USE_PATH = '/skills/use'
+
+type ShownSkill = {
+  title: string
+  description?: string
+  official?: SkillStarterId | null
+}
+
+export function shownSkillTitle(
+  t: (key: TKey) => string,
+  skill: ShownSkill,
+): string {
+  return skill.official ? t(skillStarter(skill.official).title) : skill.title
+}
+
+export function shownSkillDescription(
+  t: (key: TKey) => string,
+  skill: ShownSkill & { description: string },
+): string {
+  return skill.official
+    ? t(skillStarter(skill.official).description)
+    : skill.description
+}

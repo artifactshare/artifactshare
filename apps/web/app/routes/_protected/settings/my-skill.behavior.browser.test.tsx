@@ -10,6 +10,7 @@ import {
 import { afterEach, expect, test } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { LocaleProvider } from '~/hooks/use-t'
+import { SKILL_SHOWCASE_URLS } from '~/routes/_protected/+lib/skill-starters'
 import { refusedSkill } from '~/lib/default-skill-form'
 import {
   expectCentredBeside,
@@ -150,7 +151,6 @@ test('an official skill is offered under its own heading and saved by its offici
         title: 'skills.starter.carbon.title',
         description: 'skills.starter.carbon.body',
         preview: '/skills/official/carbon.webp',
-        sample: 'https://example.com/carbon-showcase',
         canChoose: true,
       },
     ],
@@ -175,7 +175,6 @@ test('an official skill card shows its example and makes the skill the default i
         title: 'skills.starter.carbon.title',
         description: 'skills.starter.carbon.body',
         preview: '/skills/official/carbon.webp',
-        sample: 'https://example.com/carbon-showcase',
         canChoose: true,
       },
     ],
@@ -187,7 +186,7 @@ test('an official skill card shows its example and makes the skill the default i
         name: '「Carbon Design System」の作例を新しいタブで開く',
       }),
     )
-    .toHaveAttribute('href', 'https://example.com/carbon-showcase')
+    .toHaveAttribute('href', SKILL_SHOWCASE_URLS.carbon.ja)
   await cards
     .getByRole('button', { name: '「Carbon Design System」を既定にする' })
     .click()
@@ -205,7 +204,6 @@ test('where the workspace cannot add skills, an official card says why in place 
         title: 'skills.starter.carbon.title',
         description: 'skills.starter.carbon.body',
         preview: '/skills/official/carbon.webp',
-        sample: 'https://example.com/carbon-showcase',
         canChoose: false,
       },
     ],

@@ -25,6 +25,8 @@ import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import { mySkillFormSchema, NO_SKILL } from '~/lib/default-skill-form'
 import { useForm } from '~/lib/forms'
+import { showcaseUrl } from '~/routes/_protected/+lib/skill-starters'
+import { shownSkillTitle, type SkillStarterId } from '~/lib/skill-starters'
 import type {
   SkillDefaultLevel,
   SkillRef,
@@ -37,11 +39,10 @@ type Destination = {
 }
 
 type OfficialSkill = {
-  value: string
+  value: SkillStarterId
   title: TKey
   description: TKey
   preview: string
-  sample: string
   canChoose: boolean
 }
 
@@ -157,7 +158,9 @@ function MySkillForm({
             className="text-muted-foreground m-0 text-xs leading-5 text-pretty"
           >
             {workspace
-              ? t('settings.mySkill.noneHelp', { title: workspace.title })
+              ? t('settings.mySkill.noneHelp', {
+                  title: shownSkillTitle(t, workspace),
+                })
               : t('settings.mySkill.noneHelpEmpty')}
           </p>
         </Field>
@@ -212,7 +215,7 @@ function OfficialSkills({
   disabled: boolean
   onChoose: (value: string) => void
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   return (
     <section aria-labelledby="official-skills-title" className="mt-6">
       <h3 id="official-skills-title" className="m-0 text-sm font-semibold">
@@ -224,13 +227,14 @@ function OfficialSkills({
       <ul className="m-0 mt-3 grid list-none gap-3 p-0 sm:grid-cols-3">
         {officials.map((official) => {
           const title = t(official.title)
+          const sample = showcaseUrl(official.value, locale)
           return (
             <li
               key={official.value}
               className="border-border bg-card flex min-w-0 flex-col overflow-hidden rounded-lg border"
             >
               <a
-                href={official.sample}
+                href={sample}
                 target="_blank"
                 rel="noopener"
                 tabIndex={-1}
@@ -279,7 +283,7 @@ function OfficialSkills({
                     </p>
                   )}
                   <a
-                    href={official.sample}
+                    href={sample}
                     target="_blank"
                     rel="noopener"
                     aria-label={t('settings.mySkill.officialSample', { title })}
@@ -360,7 +364,7 @@ function DestinationRow({ destination }: { destination: Destination }) {
               to={`/skills/${skill.id}`}
               className={`${inlineLinkClassName} text-sm font-semibold [overflow-wrap:anywhere]`}
             >
-              {skill.title}
+              {shownSkillTitle(t, skill)}
             </Link>
           ) : (
             <span className="text-muted-foreground text-sm">

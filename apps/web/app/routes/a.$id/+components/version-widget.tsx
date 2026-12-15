@@ -32,7 +32,7 @@ import { cn } from '~/lib/utils'
 import type { VersionSkillLabel } from '~/services/skill/skill-read.server'
 import {
   isShowcaseOf,
-  SKILL_SHOWCASE_URLS,
+  showcaseUrl,
 } from '~/routes/_protected/+lib/skill-starters'
 import { ReplaceVersionDropzone } from './replace-version-dropzone'
 import type { VersionRow } from './version-history-types'
@@ -742,17 +742,17 @@ function OfficialSkillRows({
   artifactId: string | undefined
   appOrigin: string | undefined
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const starter = skillStarter(skill.starter)
-  const showcaseUrl = SKILL_SHOWCASE_URLS[starter.id]
+  const sample = showcaseUrl(starter.id, locale)
   return (
     <>
       <p className="m-0 px-2 text-sm">
         {t('vw.skillOfficialFollowed', { name: t(starter.title) })}
       </p>
-      {isShowcaseOf(showcaseUrl, artifactId) ? null : (
+      {isShowcaseOf(starter.id, artifactId) ? null : (
         <Button asChild variant="ghost" className={skillRowClass}>
-          <a href={showcaseUrl} target="_blank" rel="noopener">
+          <a href={sample} target="_blank" rel="noopener">
             <span>
               {t('vw.skillOfficialSample')}
               <span className="sr-only">

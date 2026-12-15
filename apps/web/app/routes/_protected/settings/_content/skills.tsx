@@ -27,11 +27,12 @@ import {
 } from '~/services/skill/skill-default-chain.server'
 import { setDefaultSkill } from '~/services/skill/skill-defaults.server'
 import {
+  markOfficial,
+  officialIdsOf,
   officialSkillsOf,
   resolveSkillId,
 } from '~/services/skill/skill-official.server'
 import { skillStarter } from '~/lib/skill-starters'
-import { SKILL_SHOWCASE_URLS } from '../../+lib/skill-starters'
 import MySkillPage, {
   type MySkillLoaderData,
 } from '../+components/my-skill-page'
@@ -55,6 +56,7 @@ export async function loader({
     skillDefaultsByProject(db, viewer),
     listPlacementProjects(db, user.workspaceId, user),
   ])
+  const officialIds = officialIdsOf(catalog.skills)
   const destination = (project: { id: string; name: string } | null) => {
     const found = project ? defaults.projects.get(project.id) : undefined
     const chain = chainOf(
@@ -63,7 +65,9 @@ export async function loader({
     )
     return {
       project,
-      skill: chain.effective ? chain[chain.effective] : null,
+      skill: chain.effective
+        ? markOfficial(chain[chain.effective], officialIds)
+        : null,
       level: chain.effective,
     }
   }
@@ -78,14 +82,13 @@ export async function loader({
         title: starter.title,
         description: starter.description,
         preview: starter.preview,
-        sample: SKILL_SHOWCASE_URLS[id],
         canChoose: instance !== null || user.selfUploadEnabled === true,
       }
     }),
     selected: selected
       ? selected.starter
       : (defaults.base.user?.id ?? NO_SKILL),
-    workspace: defaults.base.workspace,
+    workspace: markOfficial(defaults.base.workspace, officialIds),
     destinations: [
       ...projects.map((project) =>
         destination({ id: project.id, name: project.name }),

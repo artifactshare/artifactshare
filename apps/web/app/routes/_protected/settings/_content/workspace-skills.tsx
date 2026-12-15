@@ -25,6 +25,10 @@ import {
   workspaceSkillChoices,
   workspaceSkillSettings,
 } from '~/services/skill/workspace-skill-settings.server'
+import {
+  markOfficial,
+  officialIdsAmong,
+} from '~/services/skill/skill-official.server'
 import WorkspaceSkillsPage, {
   type WorkspaceSkillsLoaderData,
 } from '../+components/workspace-skills-page'
@@ -47,8 +51,13 @@ export async function loader({
     workspaceSkillChoices(db, user),
     membersWithoutOwnDefault(db, user.workspaceId),
   ])
+  const officials = await officialIdsAmong(
+    db,
+    { user, agent: null },
+    choices.map((choice) => choice.id),
+  )
   return {
-    choices,
+    choices: choices.map((choice) => markOfficial(choice, officials)),
     defaultSkillId: settings.defaultSkill?.id ?? null,
     followSources: settings.followSources,
     fallbackCount,

@@ -1,5 +1,4 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react'
-import { Link } from 'react-router'
 import type { Route } from './+types/skills.official.$starterId'
 import {
   AppPageHeader,
@@ -7,23 +6,19 @@ import {
   AppPageHeaderTitle,
 } from '~/components/app/app-page-header'
 import { AppSectionHeader } from '~/components/app/app-section-header'
-import { PageBreadcrumb } from '~/components/app/page-breadcrumb'
 import { listMainClassName } from '~/components/app/page-shell-styles'
-import {
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '~/components/ui/breadcrumb'
 import { useT } from '~/hooks/use-t'
 import { catalogPageTitle } from '~/lib/page-title'
 import { saveDefaultSkill } from '~/lib/skill-default'
 import { skillStarter } from '~/lib/skill-starters'
 import { cn } from '~/lib/utils'
 import { DefaultControl, DefaultRow } from './+components/skill-settings'
-import { AskRow, skillLinkClassName } from './+components/skill-catalog'
-import { SKILL_SHOWCASE_URLS } from './+lib/skill-starters'
+import {
+  AskRow,
+  skillLinkClassName,
+  SkillsBreadcrumb,
+} from './+components/skill-catalog'
+import { showcaseUrl } from './+lib/skill-starters'
 import { loadOfficialSkillPage } from './+lib/skills.server'
 
 export function loader({ context, params }: Route.LoaderArgs) {
@@ -39,26 +34,14 @@ export function meta({ loaderData, matches }: Route.MetaArgs) {
 export default function OfficialSkillPage({
   loaderData,
 }: Route.ComponentProps) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const starter = skillStarter(loaderData.starter)
   const title = t(starter.title)
-  const sample = SKILL_SHOWCASE_URLS[starter.id]
+  const sample = showcaseUrl(starter.id, locale)
 
   return (
     <main className={listMainClassName}>
-      <PageBreadcrumb aria-label={t('project.location')}>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink asChild>
-              <Link to="/skills">{t('skills.title')}</Link>
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>{title}</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </PageBreadcrumb>
+      <SkillsBreadcrumb current={title} />
 
       <AppPageHeader>
         <AppPageHeaderMain>

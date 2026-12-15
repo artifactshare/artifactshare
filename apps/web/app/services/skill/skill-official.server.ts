@@ -14,7 +14,12 @@ import { isOrgWorkspace, type SessionUser } from '~/lib/user'
 import { commitSharingChanges } from '~/modules/sharing'
 import type { DB } from '~/types/db'
 import type { SkillCatalog, SkillCatalogEntry } from './skill-catalog.server'
-import { visibleSkills, type SkillRef } from './skill-default-chain.server'
+import {
+  visibleSkills,
+  type SkillCatalogViewer,
+  type SkillDefaultChain,
+  type SkillRef,
+} from './skill-default-chain.server'
 import { publishSkillFromSource } from './skill-source.server'
 
 export type OfficialSkill = {
@@ -72,6 +77,71 @@ export function officialSkillsOf(catalog: SkillCatalog): OfficialSkills {
     officials,
     others: catalog.skills.filter((entry) => entry.official === null),
   }
+}
+
+type OfficialIds = ReadonlyMap<string, SkillStarterId>
+
+export function officialIdsOf(
+  entries: ReadonlyArray<{ id: string; official: SkillStarterId | null }>,
+): OfficialIds {
+  return new Map(
+    entries.flatMap((entry) =>
+      entry.official ? [[entry.id, entry.official] as const] : [],
+    ),
+  )
+}
+
+export async function officialIdsAmong(
+  db: Kysely<DB>,
+  viewer: SkillCatalogViewer,
+  skillIds: ReadonlyArray<string>,
+): Promise<OfficialIds> {
+  if (skillIds.length === 0) return new Map()
+  const rows = await visibleSkills(db, viewer, nowIso())
+    .select(['shareables.id', 'skill_versions.source_url'])
+    .where('shareables.id', 'in', [...new Set(skillIds)])
+    .execute()
+  return officialIdsOf(
+    rows.map((row) => ({
+      id: row.id,
+      official: officialStarterOf(row.source_url)?.id ?? null,
+    })),
+  )
+}
+
+export function markOfficial<T extends SkillRef>(
+  ref: T,
+  officials: OfficialIds,
+): T
+export function markOfficial<T extends SkillRef>(
+  ref: T | null,
+  officials: OfficialIds,
+): T | null
+export function markOfficial<T extends SkillRef>(
+  ref: T | null,
+  officials: OfficialIds,
+): T | null {
+  if (ref === null) return null
+  const official = officials.get(ref.id)
+  return official ? { ...ref, official } : ref
+}
+
+export function markChainOfficial(
+  chain: SkillDefaultChain,
+  officials: OfficialIds,
+): SkillDefaultChain {
+  return {
+    ...chain,
+    project: markOfficial(chain.project, officials),
+    user: markOfficial(chain.user, officials),
+    workspace: markOfficial(chain.workspace, officials),
+  }
+}
+
+export function chainSkillIds(chain: SkillDefaultChain): string[] {
+  return [chain.project, chain.user, chain.workspace].flatMap((ref) =>
+    ref ? [ref.id] : [],
+  )
 }
 
 const normalized = (name: string) => name.normalize('NFKC').trim().toLowerCase()

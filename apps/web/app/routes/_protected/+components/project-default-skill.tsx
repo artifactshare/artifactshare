@@ -33,6 +33,7 @@ import { useMediaQuery } from '~/hooks/use-media-query'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import { saveDefaultSkill } from '~/lib/skill-default'
+import { shownSkillDescription, shownSkillTitle } from '~/lib/skill-starters'
 import { cn } from '~/lib/utils'
 import type { SkillDefaultChain } from '~/services/skill/skill-default-chain.server'
 import type { ProjectSkillChoice } from '~/services/skill/skill-defaults.server'
@@ -116,7 +117,7 @@ function ProjectDefaultSkillDialogContent({
     onOpenChange(false)
     toast.success(
       skill
-        ? t('project.defaultSkill.saved', { name: skill.title })
+        ? t('project.defaultSkill.saved', { name: shownSkillTitle(t, skill) })
         : t('project.defaultSkill.cleared'),
     )
   }
@@ -150,8 +151,8 @@ function ProjectDefaultSkillDialogContent({
               <SkillOption
                 key={choice.id}
                 value={choice.id}
-                title={choice.title}
-                detail={choice.description}
+                title={shownSkillTitle(t, choice)}
+                detail={shownSkillDescription(t, choice)}
                 unavailable={
                   choice.membersCanOpen
                     ? null
@@ -276,7 +277,9 @@ export function ProjectSkillChain({
   const applied = chain.effective ? chain[chain.effective] : null
   const summary =
     chain.effective && applied
-      ? t(APPLIES_AS[chain.effective], { title: applied.title })
+      ? t(APPLIES_AS[chain.effective], {
+          title: shownSkillTitle(t, applied),
+        })
       : t('project.skillChain.noneApplies')
   const changeProject = () => {
     setOpen(false)
@@ -435,7 +438,9 @@ function ChainSteps({
                       used ? 'text-foreground font-semibold' : 'text-faint',
                     )}
                   >
-                    {ref?.title ?? t('project.skillChain.unset')}
+                    {ref
+                      ? shownSkillTitle(t, ref)
+                      : t('project.skillChain.unset')}
                   </span>
                 </Stack>
                 <div className="shrink-0">{action(level)}</div>

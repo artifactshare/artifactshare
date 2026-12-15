@@ -2,6 +2,7 @@ import type { Kysely } from 'kysely'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { nowIso } from '~/lib/datetime'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
+import type { SkillStarterId } from '~/lib/skill-starters'
 import type { SessionUser } from '~/lib/user'
 import {
   projectActionAllowedSql,
@@ -11,7 +12,12 @@ import {
 } from '~/modules/access'
 import type { DB } from '~/types/db'
 
-export type SkillRef = { id: string; name: string; title: string }
+export type SkillRef = {
+  id: string
+  name: string
+  title: string
+  official?: SkillStarterId | null
+}
 
 export type SkillDefaultLevel = 'project' | 'user' | 'workspace'
 

@@ -50,6 +50,12 @@ import { isHomeWorkspaceAdmin } from '~/modules/access'
 import { skillDefaultChain } from '~/services/skill/skill-default-chain.server'
 import { projectSkillChoices } from '~/services/skill/skill-defaults.server'
 import {
+  chainSkillIds,
+  markChainOfficial,
+  markOfficial,
+  officialIdsAmong,
+} from '~/services/skill/skill-official.server'
+import {
   ProjectDefaultSkillDialog,
   ProjectSkillChain,
   type ProjectDefaultSkill,
@@ -392,12 +398,22 @@ async function loadProjectDefaultSkill(
 ): Promise<ProjectDefaultSkill | null> {
   if (!(await isFlagOn('skills', { workspaceId: user.workspaceId })))
     return null
+  const viewer = { user, agent: null }
   const [chain, choices, canChangeWorkspace] = await Promise.all([
-    skillDefaultChain(db, { user, agent: null }, projectId),
+    skillDefaultChain(db, viewer, projectId),
     canEditProject ? projectSkillChoices(db, user, projectId) : null,
     isHomeWorkspaceAdmin(db, user, user.workspaceId),
   ])
-  return chain ? { chain, choices, canChangeWorkspace } : null
+  if (!chain) return null
+  const officials = await officialIdsAmong(db, viewer, [
+    ...chainSkillIds(chain),
+    ...(choices ?? []).map((choice) => choice.id),
+  ])
+  return {
+    chain: markChainOfficial(chain, officials),
+    choices: choices?.map((choice) => markOfficial(choice, officials)) ?? null,
+    canChangeWorkspace,
+  }
 }
 
 async function loadSharedProject(

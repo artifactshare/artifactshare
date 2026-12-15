@@ -15,7 +15,6 @@ import {
 } from '~/components/app/app-page-header'
 import { AppSectionHeader } from '~/components/app/app-section-header'
 import { CopyableCodeBlock } from '~/components/app/copyable-code-block'
-import { PageBreadcrumb } from '~/components/app/page-breadcrumb'
 import {
   focusReturnTargetClassName,
   listMainClassName,
@@ -24,22 +23,17 @@ import { useRelativeTime } from '~/components/app/render-clock'
 import { Stack } from '~/components/layout/stack'
 import { Alert, AlertTitle } from '~/components/ui/alert'
 import { Badge } from '~/components/ui/badge'
-import {
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '~/components/ui/breadcrumb'
 import { Button } from '~/components/ui/button'
 import { useT } from '~/hooks/use-t'
-import { pageTitle } from '~/lib/page-title'
+import { catalogPageTitle, pageTitle } from '~/lib/page-title'
 import { saveDefaultSkill } from '~/lib/skill-default'
 import type { SkillPosted, SkillSourceName } from '~/lib/skill-source-form'
-import type {
-  SkillAskPlace,
-  SkillCatalogEntry,
-} from '~/services/skill/skill-catalog.server'
+import {
+  shownSkillDescription,
+  shownSkillTitle,
+  skillStarter,
+} from '~/lib/skill-starters'
+import type { SkillAskPlace } from '~/services/skill/skill-catalog.server'
 import {
   DefaultControl,
   DefaultRow,
@@ -49,6 +43,7 @@ import {
   AskRow,
   SkillAudienceLabel,
   skillLinkClassName,
+  SkillsBreadcrumb,
   useSkillUpdatedText,
 } from './+components/skill-catalog'
 import { SkillCopyAction, SkillOrigin } from './+components/skill-copy'
@@ -64,9 +59,12 @@ export function loader({ context, params, request }: Route.LoaderArgs) {
   return loadSkillDetailPage(context, params.id, request)
 }
 
-export function meta({ loaderData }: Route.MetaArgs) {
-  const title = loaderData?.skill.title
-  return title ? pageTitle(title) : []
+export function meta({ loaderData, matches }: Route.MetaArgs) {
+  const skill = loaderData?.skill
+  if (!skill) return []
+  return skill.official
+    ? catalogPageTitle(matches, skillStarter(skill.official).title)
+    : pageTitle(skill.title)
 }
 
 const sectionClassName = 'flex flex-col gap-3'
@@ -76,28 +74,17 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
   const { t } = useT()
   const { skill, page } = loaderData
   const fullSkillUrl = `/a/${skill.id}`
+  const title = shownSkillTitle(t, skill)
 
   return (
     <main className={listMainClassName}>
-      <PageBreadcrumb aria-label={t('project.location')}>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink asChild>
-              <Link to="/skills">{t('skills.title')}</Link>
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>{skill.title}</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </PageBreadcrumb>
+      <SkillsBreadcrumb current={title} />
 
       <AppPageHeader>
         <AppPageHeaderMain>
-          <AppPageHeaderTitle>{skill.title}</AppPageHeaderTitle>
+          <AppPageHeaderTitle>{title}</AppPageHeaderTitle>
           <p className="text-muted-foreground mt-1 max-w-(--spacing-guide-shell-prose-max) text-sm text-pretty">
-            {skill.description}
+            {shownSkillDescription(t, skill)}
           </p>
           <SkillMeta data={loaderData} />
         </AppPageHeaderMain>
@@ -105,7 +92,7 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
           <AppPageHeaderActions>
             <SkillCopyAction
               skillId={skill.id}
-              title={skill.title}
+              title={title}
               name={skill.name}
               version={skill.version}
             />
@@ -124,7 +111,7 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
         ) : null}
         <div className="stack:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] grid grid-cols-1 items-start gap-10">
           <div className="stack:col-start-1 stack:row-start-1">
-            <AsksSection skill={skill} asks={loaderData.asks} />
+            <AsksSection title={title} asks={loaderData.asks} />
           </div>
           <SkillSettingsAside data={loaderData} />
           <Stack gap="10" className="stack:col-start-1 stack:row-start-2">
@@ -394,13 +381,13 @@ function SideHeading({ id, children }: { id: string; children: ReactNode }) {
 
 function askText(
   place: SkillAskPlace,
-  skill: SkillCatalogEntry,
+  title: string,
   t: ReturnType<typeof useT>['t'],
 ): { prompt: string; when: string | null } {
   switch (place.kind) {
     case 'named':
       return {
-        prompt: t('skills.detail.ask.named.prompt', { title: skill.title }),
+        prompt: t('skills.detail.ask.named.prompt', { title }),
         when: null,
       }
     case 'project':
@@ -419,10 +406,10 @@ function askText(
 }
 
 function AsksSection({
-  skill,
+  title,
   asks,
 }: {
-  skill: SkillCatalogEntry
+  title: string
   asks: SkillAskPlace[]
 }) {
   const { t } = useT()
@@ -435,7 +422,7 @@ function AsksSection({
       />
       <ul className="border-border m-0 list-none rounded-[var(--r-lg)] border p-0">
         {asks.map((place) => {
-          const text = askText(place, skill, t)
+          const text = askText(place, title, t)
           return (
             <AskRow
               key={place.kind === 'project' ? place.project.id : place.kind}

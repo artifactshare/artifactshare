@@ -46,7 +46,7 @@ import {
   SkillsAboutLink,
 } from './+components/skill-catalog'
 import { SkillPublishDialog } from './+components/skill-publish-dialog'
-import { SKILL_SHOWCASE_URLS } from './+lib/skill-starters'
+import { showcaseUrl } from './+lib/skill-starters'
 import { loadSkillsPage, publishSkillSource } from './+lib/skills.server'
 import {
   filterSkills,
@@ -382,7 +382,7 @@ function OfficialSkills({ officials }: { officials: OfficialSkill[] }) {
 }
 
 function OfficialSkillRow({ official }: { official: OfficialSkill }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const starter = skillStarter(official.starter)
   return (
     <li className="border-divider flex items-start gap-3 border-b py-4">
@@ -412,7 +412,7 @@ function OfficialSkillRow({ official }: { official: OfficialSkill }) {
           {t(starter.description)}
         </span>
         <a
-          href={SKILL_SHOWCASE_URLS[starter.id]}
+          href={showcaseUrl(starter.id, locale)}
           target="_blank"
           rel="noopener"
           className={cn(
