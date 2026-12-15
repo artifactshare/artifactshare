@@ -12,6 +12,7 @@ import {
   type ShareableScope,
 } from '~/modules/access'
 import type { DB } from '~/types/db'
+import type { SkillRef } from './skill-default-chain.server'
 
 type DefaultSkill = { id: string; name: string }
 
@@ -210,10 +211,7 @@ export async function projectDefaultSkills(
   )
 }
 
-export type ProjectSkillChoice = {
-  id: string
-  name: string
-  title: string
+export type ProjectSkillChoice = SkillRef & {
   description: string
   membersCanOpen: boolean
 }

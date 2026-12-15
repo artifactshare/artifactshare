@@ -186,6 +186,30 @@ describe('/skills', () => {
     )
   })
 
+  test('names an official skill in the default order by its title in the language of the page', () => {
+    const html = render('/skills', {
+      ...withSkills,
+      catalog: {
+        skills: SKILLS,
+        chain: {
+          project: null,
+          user: {
+            id: 'official-carbon',
+            name: 'carbon',
+            title: 'carbon — SKILL.md heading',
+            official: 'carbon',
+          },
+          workspace: null,
+          effective: 'user',
+        },
+      },
+    })
+    expect(html).toMatch(
+      /aria-current="true"[^>]*>(?:(?!<\/li>).)*Carbon Design System/s,
+    )
+    expect(html).not.toContain('SKILL.md heading')
+  })
+
   test('the filters and the search narrow the list from the URL', () => {
     const mine = render('/skills?show=mine', withSkills)
     expect(mine).not.toContain('href="/skills/house"')
@@ -217,7 +241,7 @@ describe('/skills', () => {
           `href="/skills/official/${starter.id}"[^>]*>${en[starter.title]}<`,
         ),
       )
-      expect(html).toContain(`href="${SKILL_SHOWCASE_URLS[starter.id]}"`)
+      expect(html).toContain(`href="${SKILL_SHOWCASE_URLS[starter.id].en}"`)
     }
     expect(html).not.toContain('use-official-skill')
     expect(html.match(/\(opens in a new tab\)/g)).toHaveLength(

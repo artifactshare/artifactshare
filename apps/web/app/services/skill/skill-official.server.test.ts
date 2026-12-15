@@ -27,8 +27,11 @@ vi.mock('cloudflare:workers', async () => {
 import { skillListBody } from './skill-catalog-responses.server'
 import { skillCatalog } from './skill-catalog.server'
 import { setDefaultSkill } from './skill-defaults.server'
+import { skillDefaultChain } from './skill-default-chain.server'
 import {
   ensureOfficialSkill,
+  markChainOfficial,
+  officialIdsAmong,
   officialSkillsOf,
   resolveSkillId,
 } from './skill-official.server'
@@ -335,4 +338,22 @@ test('a member of a workspace that cannot add skills reads nothing by an officia
     await chooseSkill(db, reader(blocked), { kind: 'name', name: 'carbon' }),
   ).toMatchObject({ kind: 'no-skill' })
   expect(skillCount()).toEqual({ n: 0 })
+})
+
+test('the app marks an official skill among the defaults it shows, and leaves the chain an AI reads as it was', async () => {
+  const used = await choose(member)
+  if (used.kind !== 'ok') throw new Error(used.kind)
+  const edited = await publishSkillFolder(owner, {
+    'SKILL.md': '---\nname: carbon\ndescription: Our Carbon.\n---\n\n# Ours\n',
+  })
+  const viewer = { user: member, agent: null }
+  const officials = await officialIdsAmong(db, viewer, [used.id, edited.id])
+  expect([...officials]).toEqual([[used.id, 'carbon']])
+
+  const chain = (await skillDefaultChain(db, viewer, null))!
+  expect(chain.user).not.toHaveProperty('official')
+  expect(markChainOfficial(chain, officials).user).toEqual({
+    ...chain.user,
+    official: 'carbon',
+  })
 })

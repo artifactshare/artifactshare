@@ -2,6 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { TooltipProvider } from '~/components/ui/tooltip'
+import en from '~/i18n/en.json'
+import { SKILL_SHOWCASE_URLS } from './+lib/skill-starters'
 import type { SkillDetailPageData } from './+lib/skills.server'
 import type { Route } from './+types/skills.$id'
 import SkillDetailPage from './skills.$id'
@@ -491,4 +493,26 @@ test('says GitHub is not answering without telling the reader to fix anything', 
   })
   expect(html).toContain('GitHub has not answered for several checks in a row.')
   expect(html).not.toContain('Updates stopped')
+})
+
+test('an official skill shows its title, description and examples in the language of the page, not those of its SKILL.md', () => {
+  const html = render({
+    ...DATA,
+    skill: {
+      ...DATA.skill,
+      name: 'carbon',
+      title: 'carbon — SKILL.md heading',
+      description: 'Frontmatter description from SKILL.md.',
+      official: 'carbon',
+    },
+  })
+  expect(html).toContain('>Carbon Design System</h1>')
+  expect(html).toContain(
+    en['skills.starter.carbon.body'].replaceAll("'", '&#x27;'),
+  )
+  expect(html).toContain('Use the Carbon Design System skill to make')
+  expect(html).not.toContain('Frontmatter description from SKILL.md.')
+  expect(html).not.toContain('SKILL.md heading</')
+  expect(html).toContain(`href="${SKILL_SHOWCASE_URLS.carbon.en}"`)
+  expect(render(DATA)).not.toContain('See examples')
 })

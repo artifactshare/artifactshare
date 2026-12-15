@@ -49,6 +49,8 @@ import {
 import type { SkillManifestReason } from '~/services/skill/skill-manifest.server'
 import { followsSourcesByDefault } from '~/services/skill/workspace-skill-settings.server'
 import {
+  markChainOfficial,
+  officialIdsOf,
   officialSkillsOf,
   type OfficialSkill,
 } from '~/services/skill/skill-official.server'
@@ -83,7 +85,10 @@ export async function loadSkillsPage(
   const catalog = await skillCatalog(createDb(), { user, agent: null })
   const { officials, others } = officialSkillsOf(catalog)
   return {
-    catalog: { ...catalog, skills: others },
+    catalog: {
+      skills: others,
+      chain: markChainOfficial(catalog.chain, officialIdsOf(catalog.skills)),
+    },
     officials,
   }
 }

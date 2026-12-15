@@ -1,5 +1,3 @@
-import { ArrowSquareOutIcon } from '@phosphor-icons/react'
-import { Link } from 'react-router'
 import type { Route } from './+types/skills.official.$starterId'
 import {
   AppPageHeader,
@@ -7,23 +5,18 @@ import {
   AppPageHeaderTitle,
 } from '~/components/app/app-page-header'
 import { AppSectionHeader } from '~/components/app/app-section-header'
-import { PageBreadcrumb } from '~/components/app/page-breadcrumb'
 import { listMainClassName } from '~/components/app/page-shell-styles'
-import {
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '~/components/ui/breadcrumb'
 import { useT } from '~/hooks/use-t'
 import { catalogPageTitle } from '~/lib/page-title'
 import { saveDefaultSkill } from '~/lib/skill-default'
 import { skillStarter } from '~/lib/skill-starters'
-import { cn } from '~/lib/utils'
 import { DefaultControl, DefaultRow } from './+components/skill-settings'
-import { AskRow, skillLinkClassName } from './+components/skill-catalog'
-import { SKILL_SHOWCASE_URLS } from './+lib/skill-starters'
+import {
+  AskRow,
+  OfficialSampleLink,
+  SkillsBreadcrumb,
+} from './+components/skill-catalog'
+import { showcaseUrl } from './+lib/skill-starters'
 import { loadOfficialSkillPage } from './+lib/skills.server'
 
 export function loader({ context, params }: Route.LoaderArgs) {
@@ -39,26 +32,14 @@ export function meta({ loaderData, matches }: Route.MetaArgs) {
 export default function OfficialSkillPage({
   loaderData,
 }: Route.ComponentProps) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const starter = skillStarter(loaderData.starter)
   const title = t(starter.title)
-  const sample = SKILL_SHOWCASE_URLS[starter.id]
+  const sample = showcaseUrl(starter.id, locale)
 
   return (
     <main className={listMainClassName}>
-      <PageBreadcrumb aria-label={t('project.location')}>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink asChild>
-              <Link to="/skills">{t('skills.title')}</Link>
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>{title}</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </PageBreadcrumb>
+      <SkillsBreadcrumb current={title} />
 
       <AppPageHeader>
         <AppPageHeaderMain>
@@ -142,26 +123,14 @@ export default function OfficialSkillPage({
             className="border-border bg-muted block overflow-hidden rounded-[var(--r-lg)] border"
           >
             <img
-              src={starter.preview}
+              src={starter.preview[locale]}
               alt=""
               width={720}
               height={450}
               className="block h-auto w-full"
             />
           </a>
-          <a
-            href={sample}
-            target="_blank"
-            rel="noopener"
-            className={cn(
-              skillLinkClassName,
-              'inline-flex items-center gap-1 self-start text-sm',
-            )}
-          >
-            {t('vw.skillOfficialSample')}
-            <span className="sr-only">{t('vw.skillOfficialSampleNewTab')}</span>
-            <ArrowSquareOutIcon size={14} aria-hidden="true" />
-          </a>
+          <OfficialSampleLink starter={starter.id} />
         </section>
       </div>
     </main>

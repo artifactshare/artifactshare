@@ -15,9 +15,15 @@ import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useT } from '~/hooks/use-t'
 import { NO_SKILL, workspaceSkillsFormSchema } from '~/lib/default-skill-form'
 import { useForm } from '~/lib/forms'
+import { shownSkillTitle, type SkillStarterId } from '~/lib/skill-starters'
 
 export interface WorkspaceSkillsLoaderData {
-  choices: Array<{ id: string; title: string; description: string }>
+  choices: Array<{
+    id: string
+    title: string
+    description: string
+    official?: SkillStarterId | null
+  }>
   defaultSkillId: string | null
   followSources: boolean
   fallbackCount: number
@@ -100,7 +106,10 @@ function SkillSettingsForm({ skills }: { skills: WorkspaceSkillsLoaderData }) {
           id="workspace-default-skill"
           name={field.name}
           defaultValue={field.defaultValue}
-          choices={skills.choices}
+          choices={skills.choices.map((choice) => ({
+            id: choice.id,
+            title: shownSkillTitle(t, choice),
+          }))}
           noneLabel={t('settings.skills.none')}
           pending={pending}
           invalid={error !== undefined}
@@ -198,7 +207,7 @@ function SkillSettingsSummary({
           {t('settings.skills.default')}
         </dt>
         <dd className="text-foreground m-0">
-          {current?.title ?? t('settings.skills.none')}
+          {current ? shownSkillTitle(t, current) : t('settings.skills.none')}
         </dd>
       </div>
       <div className="flex flex-col gap-0.5">
