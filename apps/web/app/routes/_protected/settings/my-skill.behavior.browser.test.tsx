@@ -150,7 +150,7 @@ test('an official skill is offered under its own heading and saved by its offici
         title: 'skills.starter.carbon.title',
         description: 'skills.starter.carbon.body',
         preview: '/skills/official/carbon.webp',
-        sample: '/skills/official/carbon-sample.webp',
+        sample: 'https://example.com/carbon-showcase',
         added: false,
       },
     ],
@@ -175,7 +175,7 @@ test('an official skill card shows its example and makes the skill the default i
         title: 'skills.starter.carbon.title',
         description: 'skills.starter.carbon.body',
         preview: '/skills/official/carbon.webp',
-        sample: '/skills/official/carbon-sample.webp',
+        sample: 'https://example.com/carbon-showcase',
         added: false,
       },
     ],
@@ -187,7 +187,7 @@ test('an official skill card shows its example and makes the skill the default i
         name: '「Carbon Design System」の作例を新しいタブで開く',
       }),
     )
-    .toHaveAttribute('href', '/skills/official/carbon-sample.webp')
+    .toHaveAttribute('href', 'https://example.com/carbon-showcase')
   await cards
     .getByRole('button', { name: '「Carbon Design System」を既定にする' })
     .click()
