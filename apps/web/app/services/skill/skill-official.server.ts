@@ -204,7 +204,15 @@ export async function ensureOfficialSkill(
     follow: true,
     ...(waitUntil ? { waitUntil } : {}),
   })
-  if (published.kind !== 'ok') return { kind: 'official-failed' }
+  if (published.kind !== 'ok') {
+    const added = await findOfficialSkill(db, user, starter)
+    if (added) return { kind: 'ok', id: added, created: false }
+    console.warn('official_skill_add_failed', {
+      starter: starter.id,
+      kind: published.kind,
+    })
+    return { kind: 'official-failed' }
+  }
   if (isOrgWorkspace(user))
     await commitSharingChanges(db, user, published.id, {
       visibility: 'workspace',
@@ -222,4 +230,12 @@ export async function resolveSkillId(
   return starter
     ? await ensureOfficialSkill(db, user, starter, waitUntil)
     : { kind: 'ok', id: skillId, created: false }
+}
+
+export function outlastRequest<T>(
+  work: Promise<T>,
+  waitUntil: WaitUntil,
+): Promise<T> {
+  waitUntil(work.catch(() => undefined))
+  return work
 }

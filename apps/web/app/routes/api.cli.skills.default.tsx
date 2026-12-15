@@ -11,6 +11,7 @@ import {
   refusalResponse,
 } from '~/lib/api-errors'
 import { assertNever } from '~/lib/assert-never'
+import type { SessionUser } from '~/lib/user'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
@@ -33,6 +34,7 @@ import {
   skillsDisabledResponse,
 } from '~/services/skill/skill-responses.server'
 import {
+  outlastRequest,
   resolveSkillId,
   SkillOrOfficialIdSchema,
 } from '~/services/skill/skill-official.server'
@@ -160,25 +162,38 @@ export async function action({ request, context }: Route.ActionArgs) {
       'Send project_id or workspace, not both.',
       400,
     )
-  const chosen = body.data.skill_id
+  const waitUntil = (promise: Promise<unknown>) =>
+    context.get(ctxContext).waitUntil(promise)
+  return await outlastRequest(
+    chooseDefault(user, body.data, waitUntil),
+    waitUntil,
+  )
+}
+
+async function chooseDefault(
+  user: SessionUser,
+  request: {
+    skill_id: string | null
+    project_id?: string | undefined
+    workspace?: boolean | undefined
+  },
+  waitUntil: (promise: Promise<unknown>) => void,
+): Promise<Response> {
+  const chosen = request.skill_id
   const resolved =
     chosen === null
       ? null
-      : await withDb((db) =>
-          resolveSkillId(db, user, chosen, (promise) =>
-            context.get(ctxContext).waitUntil(promise),
-          ),
-        )
+      : await withDb((db) => resolveSkillId(db, user, chosen, waitUntil))
   if (resolved && resolved.kind !== 'ok')
     return officialSkillRefusalResponse(resolved)
   const skillId = resolved?.id ?? null
-  if (body.data.workspace) {
+  if (request.workspace) {
     const updated = await withDb((db) =>
       updateWorkspaceSkillSettings(db, user, { defaultSkillId: skillId }),
     )
     return workspaceDefaultResponse(updated)
   }
-  const projectId = body.data.project_id ?? null
+  const projectId = request.project_id ?? null
   const result = await withDb((db) =>
     setDefaultSkill(db, user, { projectId, skillId }),
   )

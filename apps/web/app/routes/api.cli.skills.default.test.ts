@@ -80,6 +80,7 @@ function setDefault(
   user: SessionUser,
   body: { skill_id: string | null; project_id?: string },
   cliAuthority: CliAuthority | null = null,
+  waitUntil: (promise: Promise<unknown>) => void = () => {},
 ) {
   return action(
     actionArgs({
@@ -93,6 +94,7 @@ function setDefault(
       user,
       authSource: 'bearer',
       cliAuthority,
+      ctx: { waitUntil },
     }) as never,
   )
 }
@@ -500,6 +502,38 @@ test('a member of a workspace that cannot add skills is told so when no one has 
     expect(response.status).toBe(403)
     expect(await errorCode(response)).toBe('self-upload-disabled')
     expect(officialSkillRows()).toEqual([])
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+test('making an official skill a default finishes even when the person leaves the page before the answer', async () => {
+  vi.stubGlobal('fetch', officialGitHub().fetcher)
+  try {
+    const kept: Promise<unknown>[] = []
+    void setDefault(owner, { skill_id: 'carbon' }, null, (promise) =>
+      kept.push(promise),
+    )
+    await vi.waitFor(() => expect(kept.length).toBeGreaterThan(0))
+    await Promise.all(kept)
+    const [added] = officialSkillRows() as { id: string }[]
+    expect(added).toBeDefined()
+    expect(
+      (await resolveDefault(owner)).body as { skill: { id: string } },
+    ).toMatchObject({ skill: { id: added?.id } })
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+test('when GitHub cannot be read, making an official skill a default says the source is unavailable and adds nothing', async () => {
+  vi.stubGlobal('fetch', async () => new Response('busy', { status: 503 }))
+  try {
+    const response = await setDefault(owner, { skill_id: 'carbon' })
+    expect(response.status).toBe(409)
+    expect(await errorCode(response)).toBe('source-unavailable')
+    expect(officialSkillRows()).toEqual([])
+    expect((await resolveDefault(owner)).body).toMatchObject({ skill: null })
   } finally {
     vi.unstubAllGlobals()
   }

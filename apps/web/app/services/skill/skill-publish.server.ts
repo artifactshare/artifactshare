@@ -152,12 +152,10 @@ export async function publishSkill(
   const begun = await beginSkillSession(db, user, manifest, input)
   if (begun.kind !== 'ok') return begun
 
-  for (const file of files) {
-    const added = await begun.session.addFile(file)
-    if (added.kind !== 'ok') {
-      await begun.session.abort()
-      return added
-    }
+  const added = await addFilesTogether(begun.session, files)
+  if (added.kind !== 'ok') {
+    await begun.session.abort()
+    return added
   }
   return await commitSkill(
     db,
@@ -166,6 +164,28 @@ export async function publishSkill(
     manifest.name,
     await skillFolderSha256(begun.session.files),
   )
+}
+
+const FILES_AT_ONCE = 6
+
+type AddFileResult = Awaited<ReturnType<SkillSession['session']['addFile']>>
+
+async function addFilesTogether(
+  session: SkillSession['session'],
+  files: ReadonlyArray<File>,
+): Promise<AddFileResult> {
+  const queue = [...files]
+  let refused: AddFileResult | null = null
+  const worker = async () => {
+    for (let file = queue.shift(); file && !refused; file = queue.shift()) {
+      const added = await session.addFile(file)
+      if (added.kind !== 'ok') refused ??= added
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(FILES_AT_ONCE, files.length) }, worker),
+  )
+  return refused ?? { kind: 'ok' }
 }
 
 export type RestorableSkillVersion = {
