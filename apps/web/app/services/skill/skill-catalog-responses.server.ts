@@ -6,6 +6,9 @@ import type {
 } from '@artifactshare/contract'
 import { env } from 'cloudflare:workers'
 import { devAppPort, isProduction, shareableUrl } from '~/lib/hosts'
+import { MESSAGES } from '~/i18n/messages'
+import { skillStarter } from '~/lib/skill-starters'
+import { officialSkillsOf } from './skill-official.server'
 import type {
   SkillCatalog,
   SkillCatalogDetail,
@@ -46,6 +49,15 @@ export function skillListBody(
   return {
     skills: catalog.skills.map((entry) => entryBody(entry, origin)),
     default_chain: catalog.chain,
+    officials: officialSkillsOf(catalog).officials.map((official) => {
+      const starter = skillStarter(official.starter)
+      return {
+        id: starter.id,
+        title: MESSAGES.en[starter.title],
+        description: MESSAGES.en[starter.description],
+        skill_id: official.instance?.id ?? null,
+      }
+    }),
   }
 }
 

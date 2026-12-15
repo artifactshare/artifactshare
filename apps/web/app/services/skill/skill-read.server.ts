@@ -10,7 +10,11 @@ import { displayTitleSql } from '~/lib/display-title-sql.server'
 import { computeFileSha256 } from '~/lib/sha256'
 import type { Visibility } from '~/lib/shareable-types'
 import { normalizeBundlePath } from '~/lib/static-site-bundle-paths'
-import { officialStarterOf, type SkillStarterId } from '~/lib/skill-starters'
+import {
+  officialStarterOf,
+  starterOfId,
+  type SkillStarterId,
+} from '~/lib/skill-starters'
 import type { SessionUser } from '~/lib/user'
 import {
   authorizeAgentArtifactRead,
@@ -28,6 +32,10 @@ import {
 } from './skill-default-chain.server'
 import { SKILL_ENTRYPOINT, parseFrontmatter } from './skill-manifest.server'
 import { isSkillScript } from './skill-run-policy.server'
+import {
+  ensureOfficialSkill,
+  officialStarterNamed,
+} from './skill-official.server'
 
 export type SkillReader = {
   user: SessionUser
@@ -91,9 +99,22 @@ export async function getSkill(
   versionNumber: number | null,
   choice: SkillChoice,
 ): Promise<GetSkillResult> {
-  const skill = await loadSkill(db, reader, skillId, versionNumber)
+  const id = await officialOrSkillId(db, reader, skillId)
+  const skill = id ? await loadSkill(db, reader, id, versionNumber) : null
   if (!skill) return { kind: 'not-found' }
   return await recordSkillRead(db, reader, skill, choice)
+}
+
+async function officialOrSkillId(
+  db: Kysely<DB>,
+  reader: SkillReader,
+  skillId: string,
+): Promise<string | null> {
+  const starter = starterOfId(skillId)
+  if (!starter) return skillId
+  if (reader.agent) return null
+  const ensured = await ensureOfficialSkill(db, reader.user, starter)
+  return ensured.kind === 'ok' ? ensured.id : null
 }
 
 export type SkillCandidate = {
@@ -200,6 +221,18 @@ async function skillByName(
       normalizeSkillName(skill.name) === wanted ||
       normalizeSkillName(skill.title) === wanted,
   )
+  const official =
+    matches.length === 0 && reader.agent === null
+      ? officialStarterNamed(name)
+      : undefined
+  if (official) {
+    const ensured = await ensureOfficialSkill(db, reader.user, official)
+    const skill =
+      ensured.kind === 'ok'
+        ? await loadSkill(db, reader, ensured.id, null)
+        : null
+    if (skill) return { kind: 'ok', source: 'requested', skill, chain: null }
+  }
   const [only, ...others] = matches
   if (only && others.length === 0) {
     const skill = await loadSkill(db, reader, only.id, null)

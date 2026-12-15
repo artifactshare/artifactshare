@@ -47,7 +47,6 @@ const EMPTY: SkillsPageData = {
     chain: { project: null, user: null, workspace: null, effective: null },
   },
   officials: [],
-  canAdd: true,
 }
 
 type Check = (source: string) => Promise<SkillSourceCheck | Response>

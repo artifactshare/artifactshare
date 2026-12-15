@@ -2,57 +2,63 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import {
   createMemoryRouter,
-  data,
+  redirect,
   RouterProvider,
   useLoaderData,
 } from 'react-router'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { Toaster } from '~/components/ui/sonner'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { LocaleProvider } from '~/hooks/use-t'
 import { SKILL_STARTERS } from '~/lib/skill-starters'
 import type { OfficialSkill } from '~/services/skill/skill-official.server'
-import {
-  lostConnection,
-  throughClientAction,
-} from '~/test/interrupted-submission'
-import type { SkillsPageData } from './+lib/skills.server'
-import type { Route } from './+types/skills'
-import SkillsPage, { clientAction } from './skills'
+import type {
+  OfficialSkillPageData,
+  SkillsPageData,
+} from './+lib/skills.server'
+import type { Route as ListRoute } from './+types/skills'
+import type { Route as OfficialRoute } from './+types/skills.official.$starterId'
+import SkillsPage from './skills'
+import OfficialSkillPage from './skills.official.$starterId'
 import '~/app.css'
 
-const INTERRUPTED =
-  '通信が途切れました。接続を確認して、もう一度お試しください。'
 const FAILED =
   '公式スキルを追加できませんでした。時間をおいてもう一度お試しください。'
+const NOT_ALLOWED =
+  'このワークスペースではスキルを追加できないため、公式スキルを既定にできません。'
 
 let root: Root | undefined
 afterEach(() => {
   root?.unmount()
   root = undefined
   document.body.replaceChildren()
+  vi.unstubAllGlobals()
 })
 
-function Page() {
+function List() {
   const loaderData = useLoaderData<SkillsPageData>()
-  return <SkillsPage {...({ loaderData } as Route.ComponentProps)} />
+  return <SkillsPage {...({ loaderData } as ListRoute.ComponentProps)} />
 }
 
-type Respond = (form: FormData, officials: OfficialSkill[]) => Promise<unknown>
+function Official() {
+  const loaderData = useLoaderData<OfficialSkillPageData>()
+  return (
+    <OfficialSkillPage
+      {...({ loaderData } as unknown as OfficialRoute.ComponentProps)}
+    />
+  )
+}
 
-async function mount(respond: Respond, canAdd = true) {
-  const officials: OfficialSkill[] = SKILL_STARTERS.map((starter) => ({
-    starter: starter.id,
-    instance: null,
-    myDefault: false,
-  }))
-  const posted: FormData[] = []
+async function mount(
+  path: string,
+  state: { officials: OfficialSkill[]; canAdd: boolean },
+) {
   const router = createMemoryRouter(
     [
       {
         path: '/skills',
-        Component: Page,
+        Component: List,
         loader: (): SkillsPageData => ({
           catalog: {
             skills: [],
@@ -63,17 +69,23 @@ async function mount(respond: Respond, canAdd = true) {
               effective: null,
             },
           },
-          officials: officials.map((official) => ({ ...official })),
-          canAdd,
-        }),
-        action: throughClientAction(clientAction, async ({ request }) => {
-          const form = await request.formData()
-          posted.push(form)
-          return respond(form, officials)
+          officials: state.officials.map((official) => ({ ...official })),
         }),
       },
+      {
+        path: '/skills/official/:starterId',
+        Component: Official,
+        loader: ({ params }) => {
+          const found = state.officials.find(
+            (official) => official.starter === params.starterId,
+          )
+          if (found?.instance) throw redirect(`/skills/${found.instance.id}`)
+          return { starter: params.starterId, canAdd: state.canAdd }
+        },
+      },
+      { path: '/skills/:id', Component: () => <h1>skill page</h1> },
     ],
-    { initialEntries: ['/skills'] },
+    { initialEntries: [path] },
   )
   const host = document.createElement('div')
   document.body.appendChild(host)
@@ -88,90 +100,42 @@ async function mount(respond: Respond, canAdd = true) {
       </LocaleProvider>,
     ),
   )
-  await expect
-    .element(page.getByRole('heading', { name: '公式スキル' }))
-    .toBeVisible()
-  return posted
+  return router
 }
+
+const notAdded = (): OfficialSkill[] =>
+  SKILL_STARTERS.map((starter) => ({
+    starter: starter.id,
+    instance: null,
+    myDefault: false,
+  }))
 
 const row = (title: string) =>
   page.getByRole('listitem').filter({ hasText: title })
-const useButton = (title: string) =>
-  page.getByRole('button', { name: `「${title}」を使う` })
 
-test('using an official skill shows that it is working, then confirms it and marks it as the member’s default', async () => {
-  let release: () => void = () => {}
-  let arrive: () => void = () => {}
-  const arrived = new Promise<void>((resolve) => (arrive = resolve))
-  const posted = await mount(async (form, officials) => {
-    await new Promise<void>((resolve) => {
-      release = resolve
-      arrive()
-    })
-    const used = officials.find(
-      (official) => official.starter === form.get('starter'),
-    )!
-    used.instance = { id: 's1', name: 'fluent', title: 'fluent' }
-    used.myDefault = true
-    return data({
-      ok: true,
-      intent: 'use-official-skill',
-      code: 'used',
-      created: true,
-    })
-  })
-
-  await useButton('Fluent 2 Design System').click()
-  const pending = row('Fluent 2 Design System').getByRole('button', {
-    name: '設定しています…',
-  })
-  await expect.element(pending).toBeDisabled()
-  await arrived
-  expect(posted.map((form) => Object.fromEntries(form))).toEqual([
-    { intent: 'use-official-skill', starter: 'fluent' },
-  ])
-  release()
-
+test('the list shows every official skill as already there, with no button, each opening its page or the workspace’s skill', async () => {
+  const officials = notAdded()
+  officials[0] = {
+    starter: 'carbon',
+    instance: { id: 's1', name: 'carbon', title: 'carbon' },
+    myDefault: true,
+  }
+  await mount('/skills', { officials, canAdd: true })
   await expect
-    .element(page.getByText('「Fluent 2 Design System」を自分の既定にしました'))
+    .element(page.getByRole('heading', { name: '公式スキル' }))
     .toBeVisible()
-  const fluent = row('Fluent 2 Design System')
-  await expect.element(fluent.getByText('あなたの既定')).toBeVisible()
-  await expect.element(fluent.getByRole('button')).not.toBeInTheDocument()
-  await expect
-    .element(fluent.getByRole('link', { name: 'fluent', exact: true }))
-    .toHaveAttribute('href', '/skills/s1')
-  await expect.element(useButton('Carbon Design System')).toBeEnabled()
-})
-
-test('a failed or interrupted use says why under the skill and leaves the button to try again', async () => {
-  const answers = [
-    () =>
-      Promise.resolve(
-        data(
-          { ok: false, intent: 'use-official-skill', code: 'official-failed' },
-          { status: 409 },
-        ),
-      ),
-    lostConnection,
-  ]
-  await mount(() => answers.shift()!())
   const carbon = row('Carbon Design System')
-
-  await useButton('Carbon Design System').click()
-  await expect.element(carbon.getByRole('alert')).toHaveTextContent(FAILED)
-  await expect.element(useButton('Carbon Design System')).toBeEnabled()
-
-  await useButton('Carbon Design System').click()
-  await expect.element(carbon.getByRole('alert')).toHaveTextContent(INTERRUPTED)
-  await expect.element(useButton('Carbon Design System')).toBeEnabled()
+  await expect.element(carbon.getByText('あなたの既定')).toBeVisible()
   await expect
-    .element(row('Fluent 2 Design System').getByRole('alert'))
-    .not.toBeInTheDocument()
-})
-
-test('a member who cannot add skills sees why instead of a button, and every row links to its examples in a new tab', async () => {
-  await mount(() => Promise.reject(new Error('no post expected')), false)
+    .element(carbon.getByRole('link', { name: 'Carbon Design System' }))
+    .toHaveAttribute('href', '/skills/s1')
+  await expect
+    .element(
+      row('Fluent 2 Design System').getByRole('link', {
+        name: 'Fluent 2 Design System',
+      }),
+    )
+    .toHaveAttribute('href', '/skills/official/fluent')
   for (const title of [
     'Carbon Design System',
     'Fluent 2 Design System',
@@ -180,24 +144,79 @@ test('a member who cannot add skills sees why instead of a button, and every row
     await expect.element(row(title).getByRole('button')).not.toBeInTheDocument()
     await expect
       .element(
-        row(title).getByText(
-          'このワークスペースではスキルを追加できないため、使えません。',
-        ),
-      )
-      .toBeVisible()
-    await expect
-      .element(
         row(title).getByRole('link', {
           name: /^作例を見る\s*（新しいタブで開きます）$/u,
         }),
       )
       .toHaveAttribute('target', '_blank')
   }
+})
+
+test('making an official skill my default from its page adds it and moves to the workspace’s skill', async () => {
+  const officials = notAdded()
+  const sent: unknown[] = []
+  vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+    sent.push(JSON.parse(String(init.body)))
+    officials[1] = {
+      starter: 'fluent',
+      instance: { id: 's2', name: 'fluent', title: 'fluent' },
+      myDefault: true,
+    }
+    return Response.json({
+      project_id: null,
+      skill: { id: 's2', name: 'fluent' },
+    })
+  })
+  const router = await mount('/skills/official/fluent', {
+    officials,
+    canAdd: true,
+  })
   await expect
     .element(
-      page.getByText(
-        'まだありません。自分たちのスキルは「スキルを投稿」から追加できます。',
-      ),
+      page.getByRole('heading', { level: 1, name: 'Fluent 2 Design System' }),
     )
     .toBeVisible()
+  await expect
+    .element(
+      page.getByText('Fluent 2 Design Systemのスキルで、〇〇を HTML で作って'),
+    )
+    .toBeVisible()
+  await page.getByRole('button', { name: '自分の既定にする' }).click()
+  await expect
+    .element(page.getByRole('heading', { name: 'skill page' }))
+    .toBeVisible()
+  expect(router.state.location.pathname).toBe('/skills/s2')
+  expect(sent).toEqual([{ skill_id: 'fluent' }])
+})
+
+test('the official page says why when the skill cannot be added', async () => {
+  vi.stubGlobal('fetch', async () =>
+    Response.json(
+      { error: { code: 'source-unavailable', message: 'x' } },
+      { status: 409 },
+    ),
+  )
+  await mount('/skills/official/carbon', {
+    officials: notAdded(),
+    canAdd: true,
+  })
+  await page.getByRole('button', { name: '自分の既定にする' }).click()
+  await expect.element(page.getByRole('alert')).toHaveTextContent(FAILED)
+  await expect
+    .element(page.getByRole('button', { name: '自分の既定にする' }))
+    .toBeEnabled()
+})
+
+test('where the workspace cannot add skills, the official page explains instead of offering the button', async () => {
+  vi.stubGlobal('fetch', () => {
+    throw new Error('no request expected')
+  })
+  await mount('/skills/official/dads', {
+    officials: notAdded(),
+    canAdd: false,
+  })
+  await expect.element(page.getByText(NOT_ALLOWED)).toBeVisible()
+  await expect
+    .element(page.getByRole('button', { name: '自分の既定にする' }))
+    .not.toBeInTheDocument()
 })

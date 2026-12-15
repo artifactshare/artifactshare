@@ -24,6 +24,8 @@ const ERROR_KEYS: Partial<Record<string, TKey>> = {
   'not-found': 'skill.default.error.notFound',
   'skill-not-shared-with-workspace': 'skill.default.error.notSharedWorkspace',
   'skill-source-unavailable': 'skill.source.error.unavailable',
+  'self-upload-disabled': 'settings.mySkill.error.officialNotAllowed',
+  'source-unavailable': 'settings.mySkill.error.officialFailed',
 }
 
 export async function saveDefaultSkill(target: {

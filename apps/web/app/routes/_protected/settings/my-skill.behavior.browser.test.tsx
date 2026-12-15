@@ -141,17 +141,16 @@ async function choose(title: string) {
   await page.getByRole('option', { name: title }).click()
 }
 
-test('an official skill is offered under its own heading and saved by its official value', async () => {
+test('an official skill is offered under its own heading and saved by its official id', async () => {
   const posted = await mount(
     async () => saved(),
     [
       {
-        value: 'official:carbon',
+        value: 'carbon',
         title: 'skills.starter.carbon.title',
         description: 'skills.starter.carbon.body',
         preview: '/skills/official/carbon.webp',
         sample: 'https://example.com/carbon-showcase',
-        added: false,
       },
     ],
   )
@@ -163,7 +162,7 @@ test('an official skill is offered under its own heading and saved by its offici
   await saveButton().click()
   await expect.element(picker()).toHaveTextContent('Carbon Design System')
   await expect.poll(() => posted.length).toBe(1)
-  expect(posted[0]?.get('skillId')).toBe('official:carbon')
+  expect(posted[0]?.get('skillId')).toBe('carbon')
 })
 
 test('an official skill card shows its example and makes the skill the default in one press', async () => {
@@ -171,12 +170,11 @@ test('an official skill card shows its example and makes the skill the default i
     async () => saved(),
     [
       {
-        value: 'official:carbon',
+        value: 'carbon',
         title: 'skills.starter.carbon.title',
         description: 'skills.starter.carbon.body',
         preview: '/skills/official/carbon.webp',
         sample: 'https://example.com/carbon-showcase',
-        added: false,
       },
     ],
   )
@@ -192,7 +190,7 @@ test('an official skill card shows its example and makes the skill the default i
     .getByRole('button', { name: '「Carbon Design System」を既定にする' })
     .click()
   await expect.poll(() => posted.length).toBe(1)
-  expect(posted[0]?.get('skillId')).toBe('official:carbon')
+  expect(posted[0]?.get('skillId')).toBe('carbon')
   await expect.element(picker()).toHaveTextContent('Carbon Design System')
 })
 

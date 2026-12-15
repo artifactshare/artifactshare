@@ -5,8 +5,7 @@ import {
   TerminalIcon,
 } from '@phosphor-icons/react'
 import { useState } from 'react'
-import { Form, Link, useFetcher, useSearchParams } from 'react-router'
-import { toast } from 'sonner'
+import { Form, Link, useSearchParams } from 'react-router'
 import type { Route } from './+types/skills'
 import {
   AppPageHeader,
@@ -27,16 +26,14 @@ import {
   TableHeader,
   TableRow,
 } from '~/components/ui/table'
-import { useFetcherResult } from '~/hooks/use-fetcher-result'
 import { useT } from '~/hooks/use-t'
-import type { TKey } from '~/i18n/messages'
 import { pageTitleMeta } from '~/lib/page-title'
 import {
   interruptible,
   runConfirmedMutation,
 } from '~/lib/interrupted-submission'
 import { interruptedOutcome } from '~/lib/settings-confirmation'
-import { skillStarter } from '~/lib/skill-starters'
+import { officialSkillPath, skillStarter } from '~/lib/skill-starters'
 import { cn } from '~/lib/utils'
 import type { SkillCatalogEntry } from '~/services/skill/skill-catalog.server'
 import type { OfficialSkill } from '~/services/skill/skill-official.server'
@@ -49,17 +46,8 @@ import {
   SkillsAboutLink,
 } from './+components/skill-catalog'
 import { SkillPublishDialog } from './+components/skill-publish-dialog'
-import {
-  OFFICIAL_SKILL_INTENT,
-  SKILL_SHOWCASE_URLS,
-  type OfficialSkillRefusal,
-  type OfficialSkillReply,
-} from './+lib/skill-starters'
-import {
-  applyOfficialSkill,
-  loadSkillsPage,
-  publishSkillSource,
-} from './+lib/skills.server'
+import { SKILL_SHOWCASE_URLS } from './+lib/skill-starters'
+import { loadSkillsPage, publishSkillSource } from './+lib/skills.server'
 import {
   filterSkills,
   readSkillFilter,
@@ -73,19 +61,11 @@ export function loader({ context }: Route.LoaderArgs) {
 }
 
 export function clientAction(args: Route.ClientActionArgs) {
-  return interruptible(args, (_submission, form) =>
-    interruptedOutcome(
-      form.get('intent') === OFFICIAL_SKILL_INTENT
-        ? OFFICIAL_SKILL_INTENT
-        : 'publish',
-    ),
-  )
+  return interruptible(args, () => interruptedOutcome('publish'))
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData()
-  if (form.get('intent') === OFFICIAL_SKILL_INTENT)
-    return runConfirmedMutation(() => applyOfficialSkill(context, form))
   return runConfirmedMutation(() => publishSkillSource(context, form))
 }
 
@@ -103,7 +83,7 @@ const FILTER_LABELS = {
 
 export default function SkillsPage({ loaderData }: Route.ComponentProps) {
   const { t } = useT()
-  const { catalog, officials, canAdd } = loaderData
+  const { catalog, officials } = loaderData
   const { skills, chain } = catalog
   const [params] = useSearchParams()
   const filter = readSkillFilter(params.get('show'))
@@ -154,7 +134,7 @@ export default function SkillsPage({ loaderData }: Route.ComponentProps) {
         <SkillDefaultChainBand chain={chain} />
       )}
 
-      <OfficialSkills officials={officials} canAdd={canAdd} />
+      <OfficialSkills officials={officials} />
 
       <section aria-labelledby="skills-workspace-title" className="mt-10">
         <h2
@@ -375,23 +355,7 @@ function SkillBlocks({ skills }: { skills: SkillCatalogEntry[] }) {
   )
 }
 
-const OFFICIAL_FAILURES = {
-  'self-upload-disabled': 'settings.mySkill.error.officialNotAllowed',
-  'official-failed': 'settings.mySkill.error.officialFailed',
-  failed: 'settings.mySkill.error.failed',
-  'submission-interrupted': 'settings.submissionInterrupted',
-} as const satisfies Record<
-  OfficialSkillRefusal | 'submission-interrupted',
-  TKey
->
-
-function OfficialSkills({
-  officials,
-  canAdd,
-}: {
-  officials: OfficialSkill[]
-  canAdd: boolean
-}) {
+function OfficialSkills({ officials }: { officials: OfficialSkill[] }) {
   const { t } = useT()
   return (
     <Stack gap="3" asChild>
@@ -409,11 +373,7 @@ function OfficialSkills({
         </Stack>
         <ul className="border-divider m-0 list-none border-t p-0">
           {officials.map((official) => (
-            <OfficialSkillRow
-              key={official.starter}
-              official={official}
-              canAdd={canAdd}
-            />
+            <OfficialSkillRow key={official.starter} official={official} />
           ))}
         </ul>
       </section>
@@ -421,113 +381,50 @@ function OfficialSkills({
   )
 }
 
-function OfficialSkillRow({
-  official,
-  canAdd,
-}: {
-  official: OfficialSkill
-  canAdd: boolean
-}) {
+function OfficialSkillRow({ official }: { official: OfficialSkill }) {
   const { t } = useT()
   const starter = skillStarter(official.starter)
-  const title = t(starter.title)
-  const fetcher = useFetcher<OfficialSkillReply>()
-  const pending = fetcher.state !== 'idle'
-  useFetcherResult(fetcher, (result) => {
-    if (result.ok) toast.success(t('skills.official.done', { title }))
-  })
-  const failure =
-    fetcher.state === 'idle' && fetcher.data && !fetcher.data.ok
-      ? OFFICIAL_FAILURES[fetcher.data.code]
-      : null
   return (
-    <li className="border-divider max-phone:flex-col flex items-start justify-between gap-3 border-b py-4">
-      <span className="flex min-w-0 items-start gap-3">
-        <span
-          aria-hidden="true"
-          className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-[var(--r-md)]"
-        >
-          <PuzzlePieceIcon size={16} weight="bold" />
-        </span>
-        <Stack gap="1" className="min-w-0">
-          <strong className="text-foreground text-sm font-semibold">
-            {title}
-          </strong>
-          <span className="text-muted-foreground text-sm text-pretty">
-            {t(starter.description)}
-          </span>
-          <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-            <a
-              href={SKILL_SHOWCASE_URLS[starter.id]}
-              target="_blank"
-              rel="noopener"
-              className={cn(
-                skillLinkClassName,
-                'inline-flex items-center gap-1',
-              )}
-            >
-              {t('vw.skillOfficialSample')}
-              <span className="sr-only">
-                {t('vw.skillOfficialSampleNewTab')}
-              </span>
-              <ArrowSquareOutIcon size={14} aria-hidden="true" />
-            </a>
-            {official.instance ? (
-              <OfficialInstance instance={official.instance} />
-            ) : null}
-          </span>
-          {failure ? (
-            <p role="alert" className="text-destructive m-0 text-sm">
-              {t(failure)}
-            </p>
+    <li className="border-divider flex items-start gap-3 border-b py-4">
+      <span
+        aria-hidden="true"
+        className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-[var(--r-md)]"
+      >
+        <PuzzlePieceIcon size={16} weight="bold" />
+      </span>
+      <Stack gap="1" className="min-w-0">
+        <span className="flex min-w-0 flex-wrap items-center gap-2">
+          <Link
+            to={
+              official.instance
+                ? `/skills/${official.instance.id}`
+                : officialSkillPath(starter.id)
+            }
+            className="text-foreground focus-visible:outline-ring text-sm font-semibold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            {t(starter.title)}
+          </Link>
+          {official.myDefault ? (
+            <SkillDefaultBadges defaults={[{ kind: 'user' }]} />
           ) : null}
-        </Stack>
-      </span>
-      <span className="max-phone:ml-11 shrink-0">
-        {official.myDefault ? (
-          <SkillDefaultBadges defaults={[{ kind: 'user' }]} />
-        ) : official.instance || canAdd ? (
-          <fetcher.Form method="post" action="/skills">
-            <input type="hidden" name="intent" value={OFFICIAL_SKILL_INTENT} />
-            <input type="hidden" name="starter" value={starter.id} />
-            <Button
-              type="submit"
-              variant="outline"
-              size="sm"
-              disabled={pending}
-              aria-label={
-                pending ? undefined : t('skills.official.useNamed', { title })
-              }
-            >
-              {t(pending ? 'skills.official.pending' : 'skills.official.use')}
-            </Button>
-          </fetcher.Form>
-        ) : (
-          <span className="text-muted-foreground block max-w-60 text-sm text-pretty">
-            {t('skills.official.notAllowed')}
-          </span>
-        )}
-      </span>
+        </span>
+        <span className="text-muted-foreground text-sm text-pretty">
+          {t(starter.description)}
+        </span>
+        <a
+          href={SKILL_SHOWCASE_URLS[starter.id]}
+          target="_blank"
+          rel="noopener"
+          className={cn(
+            skillLinkClassName,
+            'inline-flex items-center gap-1 self-start text-sm',
+          )}
+        >
+          {t('vw.skillOfficialSample')}
+          <span className="sr-only">{t('vw.skillOfficialSampleNewTab')}</span>
+          <ArrowSquareOutIcon size={14} aria-hidden="true" />
+        </a>
+      </Stack>
     </li>
-  )
-}
-
-function OfficialInstance({
-  instance,
-}: {
-  instance: NonNullable<OfficialSkill['instance']>
-}) {
-  const { t } = useT()
-  const [before, after] = t('skills.official.instance', {
-    name: '{name}',
-  }).split('{name}')
-  return (
-    <span className="text-muted-foreground">
-      {before}
-      <Link to={`/skills/${instance.id}`} className={skillLinkClassName}>
-        {instance.title}
-      </Link>
-      {after}
-    </span>
   )
 }

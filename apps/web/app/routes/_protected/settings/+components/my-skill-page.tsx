@@ -42,7 +42,6 @@ type OfficialSkill = {
   description: TKey
   preview: string
   sample: string
-  added: boolean
 }
 
 export interface MySkillLoaderData {
@@ -219,9 +218,7 @@ function OfficialSkills({
         {t('settings.skills.officials')}
       </h3>
       <p className="text-muted-foreground m-0 mt-1 text-xs leading-5 text-pretty">
-        {officials.some((official) => !official.added)
-          ? t('settings.mySkill.officialHelp')
-          : t('settings.mySkill.officialHelpAdded')}
+        {t('settings.mySkill.officialHelp')}
       </p>
       <ul className="m-0 mt-3 grid list-none gap-3 p-0 sm:grid-cols-3">
         {officials.map((official) => {

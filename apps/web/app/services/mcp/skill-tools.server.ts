@@ -4,6 +4,7 @@ import {
   SkillDefaultChainSchema,
   SkillListEntrySchema,
   SkillMadeArtifactSchema,
+  SkillOfficialEntrySchema,
   SkillGetResponseSchema,
   type SkillChoiceSource,
   type SkillGetResponse,
@@ -21,6 +22,7 @@ import {
   type SkillRequest,
 } from '~/services/skill/skill-read.server'
 import type { SkillDefaultChain } from '~/services/skill/skill-default-chain.server'
+import { SkillOrOfficialIdSchema } from '~/services/skill/skill-official.server'
 import {
   skillCatalog,
   skillCatalogDetail,
@@ -166,6 +168,17 @@ const SKILL_ENTRY_OUTPUT = mcpOutputField(
 
 const LIST_SKILLS_OUTPUT_SCHEMA = {
   skills: z.array(SKILL_ENTRY_OUTPUT).optional(),
+  officials: mcpOutputField(
+    z.array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        description: z.string(),
+        skill_id: z.string().nullable(),
+      }),
+    ),
+    z.array(SkillOfficialEntrySchema),
+  ).optional(),
   default_chain: mcpOutputField(SKILL_CHAIN_OUTPUT, SkillDefaultChainSchema),
   skill: SKILL_ENTRY_OUTPUT.optional(),
   asks: z.array(z.object({ prompt: z.string(), when: z.string() })).optional(),
@@ -348,7 +361,7 @@ export function registerSkillTools(
     {
       title: 'Get skill',
       description: toolDescription(
-        `Read the skill to follow before writing a document. Pass project_id for the destination project: it returns the project's default skill, else your own, else the workspace's. Omit project_id for your own default skill, else the workspace's. When updating a file, pass its artifact_id instead: it returns the skill the file's latest version followed, else the defaults of the file's project. When the user names a skill, pass name; pass skill_id (and optionally version) for a skill you know by id. When the user says to write without a skill, pass none true and write without one. The result has SKILL.md and the list of the skill's files; skill is null when there is none to follow, and then candidates lists skills of the workspace you can open, by name, title, and description: when one fits the document, read it by skill_id. name_match none or many means the name matched no skill or several: ask the user which of candidates to use. ${SKILL_INSTRUCTIONS}`,
+        `Read the skill to follow before writing a document. Pass project_id for the destination project: it returns the project's default skill, else your own, else the workspace's. Omit project_id for your own default skill, else the workspace's. When updating a file, pass its artifact_id instead: it returns the skill the file's latest version followed, else the defaults of the file's project. When the user names a skill, pass name; the official skills (carbon, fluent, dads, or their titles) are always available by name or as skill_id, and the first read adds one to the workspace. Pass skill_id (and optionally version) for a skill you know by id. When the user says to write without a skill, pass none true and write without one. The result has SKILL.md and the list of the skill's files; skill is null when there is none to follow, and then candidates lists skills of the workspace you can open, by name, title, and description: when one fits the document, read it by skill_id. name_match none or many means the name matched no skill or several: ask the user which of candidates to use. ${SKILL_INSTRUCTIONS}`,
       ),
       outputSchema: z.object(GET_SKILL_OUTPUT_SCHEMA),
       annotations: READ_ONLY_ANNOTATIONS,
@@ -361,8 +374,8 @@ export function registerSkillTools(
         artifact_id: ArtifactIdSchema.optional().describe(
           'The file you are updating: read the skill its latest version followed.',
         ),
-        skill_id: ArtifactIdSchema.optional().describe(
-          'A specific skill to read instead of the default.',
+        skill_id: SkillOrOfficialIdSchema.optional().describe(
+          "A specific skill to read instead of the default: an id from list_skills' skills or officials.",
         ),
         name: z
           .string()
@@ -428,7 +441,7 @@ export function registerSkillTools(
     {
       title: 'List skills',
       description: toolDescription(
-        "List the skills of the workspace you can open: what each makes, who can use it (audience), where it is a default (defaults), and how many files you can open were made with it (made_count). default_chain says which skill your AI reads when the destination project has no default: your own default, else the workspace's. Pass skill_id for one skill: it adds asks, the instructions to give your AI to use it, and made, the latest files made with it. Listing does not read a skill: call get_skill before writing.",
+        "List the skills of the workspace you can open: what each makes, who can use it (audience), where it is a default (defaults), and how many files you can open were made with it (made_count). officials lists the official skills, which every workspace has: read one with get_skill by its id even when its skill_id is null. default_chain says which skill your AI reads when the destination project has no default: your own default, else the workspace's. Pass skill_id for one skill: it adds asks, the instructions to give your AI to use it, and made, the latest files made with it. Listing does not read a skill: call get_skill before writing.",
       ),
       outputSchema: z.object(LIST_SKILLS_OUTPUT_SCHEMA),
       annotations: READ_ONLY_ANNOTATIONS,

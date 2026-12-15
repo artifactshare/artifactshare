@@ -15,7 +15,7 @@ import { isFlagOn } from '~/lib/feature-flags.server'
 import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
-import { getCliAuthority, requireUser } from '~/middleware/context'
+import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
 import { withDb } from '~/services/db.server'
 import {
   setDefaultSkill,
@@ -28,9 +28,14 @@ import {
   type SkillRequest,
 } from '~/services/skill/skill-read.server'
 import {
+  officialSkillRefusalResponse,
   skillReadErrorResponse,
   skillsDisabledResponse,
 } from '~/services/skill/skill-responses.server'
+import {
+  resolveSkillId,
+  SkillOrOfficialIdSchema,
+} from '~/services/skill/skill-official.server'
 import {
   updateWorkspaceSkillSettings,
   type UpdateWorkspaceSkillSettingsResult,
@@ -139,9 +144,9 @@ export async function action({ request, context }: Route.ActionArgs) {
   const authority = getCliAuthority(context)
   if (authority !== null && authority.kind !== 'unrestricted')
     return cliScopeDeniedResponse()
-  const body = SkillDefaultSetRequestSchema.safeParse(
-    await request.json().catch(() => null),
-  )
+  const body = SkillDefaultSetRequestSchema.extend({
+    skill_id: SkillOrOfficialIdSchema.nullable(),
+  }).safeParse(await request.json().catch(() => null))
   if (!body.success)
     return errorResponse(
       'invalid-request',
@@ -149,14 +154,25 @@ export async function action({ request, context }: Route.ActionArgs) {
       400,
     )
 
+  if (body.data.workspace && body.data.project_id !== undefined)
+    return errorResponse(
+      'invalid-request',
+      'Send project_id or workspace, not both.',
+      400,
+    )
+  const chosen = body.data.skill_id
+  const resolved =
+    chosen === null
+      ? null
+      : await withDb((db) =>
+          resolveSkillId(db, user, chosen, (promise) =>
+            context.get(ctxContext).waitUntil(promise),
+          ),
+        )
+  if (resolved && resolved.kind !== 'ok')
+    return officialSkillRefusalResponse(resolved)
+  const skillId = resolved?.id ?? null
   if (body.data.workspace) {
-    if (body.data.project_id !== undefined)
-      return errorResponse(
-        'invalid-request',
-        'Send project_id or workspace, not both.',
-        400,
-      )
-    const skillId = body.data.skill_id
     const updated = await withDb((db) =>
       updateWorkspaceSkillSettings(db, user, { defaultSkillId: skillId }),
     )
@@ -164,7 +180,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
   const projectId = body.data.project_id ?? null
   const result = await withDb((db) =>
-    setDefaultSkill(db, user, { projectId, skillId: body.data.skill_id }),
+    setDefaultSkill(db, user, { projectId, skillId }),
   )
   return setDefaultResponse(projectId, result)
 }

@@ -39,16 +39,12 @@ export function skillStarter(id: SkillStarterId): SkillStarter {
   return SKILL_STARTERS.find((starter) => starter.id === id)!
 }
 
-const OFFICIAL_VALUE = 'official:'
-
-export function officialSkillValue(starter: SkillStarter): string {
-  return `${OFFICIAL_VALUE}${starter.id}`
+export function starterOfId(id: string): SkillStarter | undefined {
+  return SKILL_STARTERS.find((starter) => starter.id === id)
 }
 
-export function starterOfValue(value: string): SkillStarter | undefined {
-  return value.startsWith(OFFICIAL_VALUE)
-    ? SKILL_STARTERS.find((starter) => officialSkillValue(starter) === value)
-    : undefined
+export function officialSkillPath(id: SkillStarterId): string {
+  return `/skills/official/${id}`
 }
 
 const IMPORTED_TREE =

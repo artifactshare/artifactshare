@@ -5,6 +5,7 @@ import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { computeTextSha256Hex } from '~/lib/sha256'
 import { sessionUser } from '~/test/auth-fixtures'
+import { fakeGitHub } from '~/test/github-fixtures'
 import { r2OnMemory } from '~/test/r2-on-memory'
 import {
   SKILL_FOLDER,
@@ -515,6 +516,9 @@ test('list_skills lists the skills the user can open with the default their AI f
       workspace: null,
       effective: null,
     },
+    officials: expect.arrayContaining([
+      expect.objectContaining({ id: 'carbon', skill_id: null }),
+    ]),
   })
   expect(
     (await callTool('u2', 'list_skills')).structuredContent?.skills,
@@ -666,4 +670,65 @@ metadata:
       metadata: { author: 'artifactshare', version: '1.1.0' },
     },
   })
+})
+
+test('an AI sees the official skills before anyone adds them, and making one its default or reading it by name adds it once', async () => {
+  const commit = 'c'.repeat(40)
+  vi.stubGlobal(
+    'fetch',
+    fakeGitHub({
+      'artifactshare/skills': {
+        head: commit,
+        refs: { 'refs/heads/main': commit },
+        commits: {
+          [commit]: [
+            {
+              path: 'skills/carbon/SKILL.md',
+              content:
+                '---\nname: carbon\ndescription: Carbon look.\n---\n\n# Carbon\n',
+            },
+          ],
+        },
+      },
+    }).fetcher,
+  )
+  const officials = async () =>
+    (await callTool('u2', 'list_skills')).structuredContent!
+      .officials as Array<{
+      id: string
+      skill_id: string | null
+    }>
+  expect((await officials()).map(({ id, skill_id }) => [id, skill_id])).toEqual(
+    [
+      ['carbon', null],
+      ['fluent', null],
+      ['dads', null],
+    ],
+  )
+  expect(
+    rows("SELECT id FROM shareables WHERE artifact_kind = 'skill'"),
+  ).toEqual([])
+
+  const saved = await callTool('u2', 'set_default_skill', {
+    target: 'mine',
+    skill_id: 'carbon',
+  })
+  expect(saved.isError).toBeFalsy()
+  const id = (saved.structuredContent!.skill as { id: string }).id
+  expect((await officials())[0]).toMatchObject({ id: 'carbon', skill_id: id })
+
+  const read = await callTool('u1', 'get_skill', { name: 'Carbon' })
+  expect(read.structuredContent).toMatchObject({
+    source: 'requested',
+    skill: { id, name: 'carbon' },
+  })
+  const byId = await callTool('u1', 'get_skill', { skill_id: 'carbon' })
+  expect(byId.structuredContent).toMatchObject({ skill: { id } })
+  expect(
+    rows("SELECT id FROM shareables WHERE artifact_kind = 'skill'"),
+  ).toHaveLength(1)
+  expect(
+    rows(`SELECT user_id FROM skill_reads WHERE skill_shareable_id = '${id}'`),
+  ).toHaveLength(2)
+  vi.unstubAllGlobals()
 })
