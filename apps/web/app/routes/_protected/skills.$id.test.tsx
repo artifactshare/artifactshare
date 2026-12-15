@@ -349,7 +349,7 @@ test('says when no project uses the skill as its default', () => {
 
 test('offers to make the skill my default when it is not', () => {
   const notMine = renderPage({ myDefault: false })
-  expect(notMine).toContain('>Use as my default</button>')
+  expect(notMine).toMatch(/>Use as my default<\/span>.*<\/button>/u)
   expect(notMine).not.toContain('This is your default skill.')
 })
 
@@ -370,7 +370,7 @@ test('shows the workspace default only for a skill shared with the workspace, an
 })
 
 test('after a post from the dialog, says whether it made the skill, added a version, switched the source, or found the same files', () => {
-  expect(render(DATA)).not.toContain('role="status"')
+  expect(render(DATA)).not.toMatch(/role="status"[^>]*tabindex="-1"/u)
   const notice = (posted: SkillDetailPageData['posted']) => {
     const html = render({
       ...DATA,

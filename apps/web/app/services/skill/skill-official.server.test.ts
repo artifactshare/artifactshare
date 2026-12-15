@@ -6,6 +6,7 @@ import { sessionUser } from '~/test/auth-fixtures'
 import { fakeGitHub } from '~/test/github-fixtures'
 import { r2OnMemory } from '~/test/r2-on-memory'
 import { publishSkillFolder, seedSkillWorkspaces } from '~/test/skill-fixtures'
+import { d1OnSqlite } from '~/test/d1-on-sqlite'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 
@@ -24,6 +25,7 @@ vi.mock('cloudflare:workers', async () => {
     },
   }
 })
+import { createDb } from '~/services/db.server'
 import { skillListBody } from './skill-catalog-responses.server'
 import { skillCatalog } from './skill-catalog.server'
 import { setDefaultSkill } from './skill-defaults.server'
@@ -265,6 +267,102 @@ test('two first requests at the same moment can add two copies, and every later 
       (skill) => skill.official !== null,
     ),
   ).toEqual([])
+})
+
+test('a second press by the same member while the first is still adding gets the skill the first added, not a failure', async () => {
+  const d1 = createDb(d1OnSqlite(sqliteRef.current!))
+  const both = await Promise.all([
+    ensureOfficialSkill(d1, owner, carbon),
+    ensureOfficialSkill(d1, owner, carbon),
+  ])
+  const listed = (await officialsFor(owner)).officials[0]?.instance?.id
+  expect(
+    both.toSorted(
+      (a, b) =>
+        Number(a.kind === 'ok' && !a.created) -
+        Number(b.kind === 'ok' && !b.created),
+    ),
+  ).toEqual([
+    { kind: 'ok', id: listed, created: true },
+    { kind: 'ok', id: listed, created: false },
+  ])
+  expect(skillCount()).toEqual({ n: 1 })
+})
+
+function officialWithReferences(count: number) {
+  gitHub = fakeGitHub({
+    'artifactshare/skills': {
+      head: COMMIT,
+      refs: { 'refs/heads/main': COMMIT },
+      commits: {
+        [COMMIT]: [
+          {
+            path: 'skills/carbon/SKILL.md',
+            content:
+              '---\nname: carbon\ndescription: Carbon look.\n---\n\n# Carbon\n',
+          },
+          ...Array.from({ length: count }, (_, index) => ({
+            path: `skills/carbon/references/part-${index}.md`,
+            content: `# Part ${index}\n`,
+          })),
+        ],
+      },
+    },
+  })
+  vi.stubGlobal('fetch', gitHub.fetcher)
+}
+
+test('adding an official skill stores its files several at a time instead of one after another', async () => {
+  officialWithReferences(12)
+  const bucket = state.bucket!
+  const put = bucket.put.bind(bucket)
+  let open: () => void = () => {}
+  const opened = new Promise<void>((resolve) => (open = resolve))
+  let storing = 0
+  let most = 0
+  bucket.put = async (...args: Parameters<R2Bucket['put']>) => {
+    storing += 1
+    most = Math.max(most, storing)
+    await opened
+    storing -= 1
+    return await put(...args)
+  }
+  const adding = ensureOfficialSkill(db, owner, carbon)
+  await vi.waitFor(() => expect(storing).toBe(6))
+  open()
+  const added = await adding
+  expect(added).toMatchObject({ kind: 'ok', created: true })
+  expect(most).toBe(6)
+  const files = sqliteRef
+    .current!.prepare(
+      'SELECT count(*) AS n FROM version_files vf JOIN shareables s ON s.current_version_id = vf.version_id WHERE s.id = ?',
+    )
+    .get(added.kind === 'ok' ? added.id : '')
+  expect(files).toEqual({ n: 13 })
+})
+
+test('when a file cannot be stored, adding the official skill fails, adds nothing, and leaves no stored files behind', async () => {
+  officialWithReferences(12)
+  const bucket = state.bucket!
+  const put = bucket.put.bind(bucket)
+  bucket.put = async (...args: Parameters<R2Bucket['put']>) => {
+    if (String(args[0]).endsWith('part-7.md'))
+      throw new Error('storage is down')
+    return await put(...args)
+  }
+  expect(await ensureOfficialSkill(db, owner, carbon)).toEqual({
+    kind: 'official-failed',
+  })
+  expect(skillCount()).toEqual({ n: 0 })
+  expect((await bucket.list()).objects).toEqual([])
+})
+
+test('when GitHub cannot be read, adding the official skill fails and adds nothing', async () => {
+  vi.stubGlobal('fetch', async () => new Response('busy', { status: 503 }))
+  expect(await ensureOfficialSkill(db, owner, carbon)).toEqual({
+    kind: 'official-failed',
+  })
+  expect(skillCount()).toEqual({ n: 0 })
 })
 
 test.each([['carbon'], ['Carbon Design System'], ['ＣＡＲＢＯＮ']])(

@@ -151,6 +151,7 @@ test('an official skill is offered under its own heading and saved by its offici
         title: 'skills.starter.carbon.title',
         description: 'skills.starter.carbon.body',
         canChoose: true,
+        added: false,
       },
     ],
   )
@@ -176,6 +177,7 @@ test('an official skill card shows its example and makes the skill the default i
         title: 'skills.starter.carbon.title',
         description: 'skills.starter.carbon.body',
         canChoose: true,
+        added: false,
       },
     ],
   )
@@ -197,6 +199,49 @@ test('an official skill card shows its example and makes the skill the default i
     .toMatchTextContent(/^Carbon Design System\s*公式$/u)
 })
 
+test('while an official skill is added, its card says so, and a failure says what to do next', async () => {
+  const server = held(async (form) =>
+    data(
+      {
+        intent: 'set-my-default-skill',
+        result: refusedSkill(
+          parseSubmission(form),
+          'skillId',
+          'settings.mySkill.error.officialFailed',
+        ),
+      },
+      { status: 400 },
+    ),
+  )
+  await mount(server.respond, [
+    {
+      value: 'carbon',
+      title: 'skills.starter.carbon.title',
+      description: 'skills.starter.carbon.body',
+      canChoose: true,
+      added: false,
+    },
+  ])
+  const cards = page.getByRole('region', { name: '公式スキル' })
+  const carbonButton = cards.getByRole('button', {
+    name: '「Carbon Design System」を既定にする',
+  })
+  await carbonButton.click()
+  await expect.element(carbonButton).toHaveAttribute('aria-busy', 'true')
+  await expect.element(carbonButton).toHaveAttribute('aria-disabled', 'true')
+  await expect.element(cards.getByText('追加しています…')).toBeVisible()
+  await server.release()
+  await expect
+    .element(
+      page.getByText(
+        '公式スキルを追加できませんでした。時間をおいてもう一度お試しください。',
+      ),
+    )
+    .toBeVisible()
+  await expect.element(carbonButton).not.toHaveAttribute('aria-busy')
+  await expect.element(cards.getByText('追加しています…')).not.toBeVisible()
+})
+
 test('where the workspace cannot add skills, an official card says why in place of the button', async () => {
   await mount(
     async () => saved(),
@@ -206,6 +251,7 @@ test('where the workspace cannot add skills, an official card says why in place 
         title: 'skills.starter.carbon.title',
         description: 'skills.starter.carbon.body',
         canChoose: false,
+        added: false,
       },
     ],
   )

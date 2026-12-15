@@ -637,6 +637,10 @@ type VersionTarget = {
 
 type StaticSiteBundleUploadTarget = CreateTarget | VersionTarget
 
+type StoredFile =
+  | { kind: 'ok'; uploaded: UploadedStaticSiteFile }
+  | { kind: 'storage-failed' }
+
 export type StaticSiteBundleCreateSession =
   StaticSiteBundleUploadSession<CreateTarget>
 export type StaticSiteBundleVersionSession =
@@ -652,6 +656,7 @@ export class StaticSiteBundleUploadSession<
   readonly files: UploadedStaticSiteFile[] = []
   #seenPathsLower = new Set<string>()
   #totalSizeBytes = 0
+  #uploading = 0
   #closed = false
   #skillFolderSha256: string | null = null
 
@@ -706,7 +711,7 @@ export class StaticSiteBundleUploadSession<
     const rawPath = file.name
     if (isIgnoredStaticSiteUploadPath(rawPath)) return { kind: 'ok' }
 
-    if (this.files.length >= this.#maxFiles) {
+    if (this.files.length + this.#uploading >= this.#maxFiles) {
       return { kind: 'too-many-files', limit: this.#maxFiles }
     }
 
@@ -748,6 +753,30 @@ export class StaticSiteBundleUploadSession<
       return { kind: 'quota-exceeded' }
     }
 
+    const pathLower = path.toLowerCase()
+    this.#seenPathsLower.add(pathLower)
+    this.#totalSizeBytes = nextTotalSize
+    this.#uploading += 1
+    let stored: StoredFile | null = null
+    try {
+      stored = await this.#storeFile(file, path, knownMimeType)
+    } finally {
+      this.#uploading -= 1
+      if (stored?.kind !== 'ok') {
+        this.#seenPathsLower.delete(pathLower)
+        this.#totalSizeBytes -= file.size
+      }
+    }
+    if (stored.kind !== 'ok') return stored
+    this.files.push(stored.uploaded)
+    return { kind: 'ok' }
+  }
+
+  async #storeFile(
+    file: File,
+    path: string,
+    knownMimeType: string | null,
+  ): Promise<StoredFile> {
     const body = await file.arrayBuffer()
     const mimeType = knownMimeType ?? skillFileMimeType(body)
     const entrypointKind = staticSiteEntrypointKind(path)
@@ -779,11 +808,7 @@ export class StaticSiteBundleUploadSession<
       })
       return { kind: 'storage-failed' }
     }
-
-    this.#seenPathsLower.add(path.toLowerCase())
-    this.#totalSizeBytes = nextTotalSize
-    this.files.push(uploaded)
-    return { kind: 'ok' }
+    return { kind: 'ok', uploaded }
   }
 
   async commit(
