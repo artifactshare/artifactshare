@@ -516,9 +516,10 @@ describe('owner version retention API', () => {
             // Only the commit's owner/grants lookup has this projection.
             // Earlier placement validation still observes the real project.
             if (
-              Object.keys(row).length === 5 &&
+              Object.keys(row).length === 6 &&
               'id' in row &&
               'workspace_id' in row &&
+              'artifact_kind' in row &&
               'visibility' in row &&
               'link_expires_at' in row &&
               'container_kind' in row

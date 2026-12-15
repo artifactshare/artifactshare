@@ -16,6 +16,7 @@ import {
   commitSharingChanges,
 } from '~/modules/sharing'
 import {
+  allowsVisibility,
   type EditableVisibility,
   visibilityForContainer,
   type Visibility,
@@ -67,6 +68,7 @@ import { lowerEmail } from '~/lib/grant-emails.server'
 export type UpdateShareableMetadataResult =
   | { kind: 'ok'; linkExpiresAt?: string | null }
   | { kind: 'not-found' }
+  | { kind: 'skill-link-unavailable' }
   | LinkSharingWriteFailure
 
 export interface EditShareableSettingsPayload {
@@ -87,6 +89,7 @@ export type EditShareableSettingsResult =
   | { kind: 'not-found' }
   | { kind: 'invalid-destination' }
   | { kind: 'invalid-visibility' }
+  | { kind: 'skill-link-unavailable' }
   | { kind: 'bot-home-unavailable' }
   | { kind: 'workspace-unavailable' }
   | { kind: 'too-many-grants'; limit: number }
@@ -139,6 +142,11 @@ export async function updateShareableMetadata(
     patch.linkExpiresAt === undefined &&
     (await findWritableShareable(db, user, shareableId, null)) !== null
   if (!ownerAuthorized && !collaborativeRename) return { kind: 'not-found' }
+  if (
+    patch.visibility !== undefined &&
+    !allowsVisibility(shareable.artifact_kind, patch.visibility)
+  )
+    return { kind: 'skill-link-unavailable' }
   const guardedByWriteRule =
     !ownerAuthorized || shareable.artifact_kind === 'skill'
   const changesLinkSettings =
@@ -343,6 +351,7 @@ export async function editShareableSettings(
         'shareables.owner_user_id',
         'shareables.workspace_id',
         'shareables.container_id',
+        'shareables.artifact_kind',
         'shareables.visibility',
         'shareables.link_expires_at',
         'current_container.kind as container_kind',
@@ -415,6 +424,8 @@ export async function editShareableSettings(
         targetContainerKind,
       )
     }
+    if (!allowsVisibility(current.artifact_kind, finalVisibility))
+      return { kind: 'skill-link-unavailable' }
     const linkWrite = await resolveLinkSharingWrite(db, {
       workspaceId: current.workspace_id,
       shareableId,

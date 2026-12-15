@@ -8,6 +8,7 @@ import {
   SKILL_FOLDER,
   publishSkillFolder,
   seedSkillWorkspaces,
+  shareSkill,
 } from '~/test/skill-fixtures'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
@@ -169,9 +170,7 @@ async function callTool(
 
 async function sharedSkill() {
   const skill = await publishSkillFolder(owner)
-  sqliteRef
-    .current!.prepare("UPDATE shareables SET visibility = 'link' WHERE id = ?")
-    .run(skill.id)
+  shareSkill(sqliteRef.current!, skill.id)
   return skill
 }
 
@@ -517,9 +516,7 @@ test("sends a script in a language the server does not run to the user's machine
     ...SKILL_FOLDER,
     'scripts/hello.rb': 'puts "hello"\n',
   })
-  sqliteRef
-    .current!.prepare("UPDATE shareables SET visibility = 'link' WHERE id = ?")
-    .run(skill.id)
+  shareSkill(sqliteRef.current!, skill.id)
 
   const result = await callTool('u2', 'run_skill_script', {
     skill_id: skill.id,

@@ -11,6 +11,7 @@ import {
   SKILL_FOLDER,
   publishSkillFolder,
   seedSkillWorkspaces,
+  shareSkill,
 } from '~/test/skill-fixtures'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
@@ -138,11 +139,9 @@ function rows(query: string) {
   return sqliteRef.current!.prepare(query).all()
 }
 
-async function linkSkill() {
+async function sharedSkill() {
   const skill = await publishSkillFolder(owner)
-  sqliteRef
-    .current!.prepare("UPDATE shareables SET visibility = 'link' WHERE id = ?")
-    .run(skill.id)
+  shareSkill(sqliteRef.current!, skill.id)
   return skill
 }
 
@@ -181,7 +180,7 @@ test('offers get_skill and read_skill_file, and tells the agent to read the skil
 })
 
 test("get_skill returns the destination project's default as text and structured content, and records the read", async () => {
-  const skill = await linkSkill()
+  const skill = await sharedSkill()
   setProjectDefault(skill.id)
 
   const result = await callTool('u2', 'get_skill', { project_id: 'p1' })
@@ -208,7 +207,7 @@ test("get_skill returns the destination project's default as text and structured
 })
 
 test('get_skill tells the agent when the skill went back to an earlier version', async () => {
-  const skill = await linkSkill()
+  const skill = await sharedSkill()
   const rolledBack = 'c'.repeat(40)
   sqliteRef
     .current!.prepare(
@@ -228,7 +227,7 @@ test('get_skill tells the agent when the skill went back to an earlier version',
 })
 
 test('get_skill without a project answers your own default, or no skill', async () => {
-  const skill = await linkSkill()
+  const skill = await sharedSkill()
 
   const none = await callTool('u2', 'get_skill')
   sqliteRef
@@ -251,7 +250,7 @@ test('get_skill without a project answers your own default, or no skill', async 
 })
 
 test("another workspace reads a skill's SKILL.md and references, and its scripts are refused with skill-not-approved", async () => {
-  const skill = await linkSkill()
+  const skill = await sharedSkill()
 
   const outsiderGet = await callTool('x1', 'get_skill', { skill_id: skill.id })
   const reference = await callTool('x1', 'read_skill_file', {
@@ -607,7 +606,7 @@ test('serves the skills a user can open over the MCP skills extension, only whil
 })
 
 test('the skills extension withholds scripts from another workspace and skills the user cannot open', async () => {
-  const skill = await linkSkill()
+  const skill = await sharedSkill()
   const root = `skill://${skill.id}/weekly-report`
   state.devFlags = 'skills,mcp-skills-extension'
 
@@ -621,9 +620,7 @@ test('the skills extension withholds scripts from another workspace and skills t
     uri: `${root}/scripts/count_words.py`,
   })
   sqliteRef
-    .current!.prepare(
-      "UPDATE shareables SET visibility = 'private' WHERE id = ?",
-    )
+    .current!.prepare('DELETE FROM shareable_grants WHERE shareable_id = ?')
     .run(skill.id)
   const closed = await callMcp('x1', 'resources/read', {
     uri: `${root}/references/format.md`,

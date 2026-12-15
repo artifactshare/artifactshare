@@ -51,6 +51,9 @@ npx --yes @artifactshare/cli edit <artifact-id-or-url> --home --json
 npx --yes @artifactshare/cli delete <artifact-id-or-url> --json
 ```
 
+- A skill is never shared by link. `edit <skill> --visibility link` fails with
+  `validation_failed`; use `private`, `project`, or `workspace`, and
+  `--grant-email` for named people.
 - Owners with unrestricted credentials can set `edit <target> --retain-versions N`
   to keep the latest N eligible published versions, or `--retain-versions all` to keep all
   future versions. For files created by or assigned to a publisher client, this counts only published publisher versions (including earlier clients) and keeps every version people added, even when an unrestricted owner changes the setting. Other files keep counting all published versions. The current version is always kept. Setting or lowering retention immediately deletes older eligible

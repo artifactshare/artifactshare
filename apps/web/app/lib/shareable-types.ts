@@ -56,6 +56,8 @@ export const EDITABLE_VISIBILITIES: ReadonlySet<EditableVisibility> = new Set([
   'link',
 ])
 
+export type SkillVisibility = Exclude<Visibility, 'link'>
+
 export function allowsVisibility(
   artifactKind: string,
   visibility: Visibility,

@@ -308,8 +308,6 @@ function audienceText(audience: SkillAudience): string {
       return 'Specific people'
     case 'only_owner':
       return audience.mine ? 'Only me' : 'Only the person who published it'
-    case 'link':
-      return 'Anyone with the link'
   }
 }
 

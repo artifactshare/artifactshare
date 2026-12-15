@@ -15,6 +15,7 @@ import {
   SKILL_FOLDER,
   publishSkillFolder,
   seedSkillWorkspaces,
+  shareSkill,
 } from '~/test/skill-fixtures'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 
@@ -289,9 +290,7 @@ test('clears a default with a null skill', async () => {
 
 test('refuses a skill from another workspace, an unknown skill, and an unknown project', async () => {
   const foreign = await publishSkillFolder(outsider)
-  sqliteRef
-    .current!.prepare("UPDATE shareables SET visibility = 'link' WHERE id = ?")
-    .run(foreign.id)
+  shareSkill(sqliteRef.current!, foreign.id, ['u1@example.test'])
   const skill = await workspaceSkill('project-style')
 
   const otherWorkspace = await setDefault(owner, { skill_id: foreign.id })

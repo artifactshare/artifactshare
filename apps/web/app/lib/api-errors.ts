@@ -38,6 +38,11 @@ const REFUSALS = {
     400,
   ],
   'invalid-destination': ['invalid-destination', 'Invalid destination.', 400],
+  'skill-link-unavailable': [
+    'skill-link-unavailable',
+    'A skill cannot be shared by link. Choose private, project, or workspace, or share it with people by name.',
+    400,
+  ],
 } as const satisfies Record<string, readonly [ApiErrorCode, string, number]>
 
 export type Refusal = keyof typeof REFUSALS

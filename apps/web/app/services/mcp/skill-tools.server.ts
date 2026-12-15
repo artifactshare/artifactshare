@@ -150,7 +150,6 @@ const SKILL_ENTRY_OUTPUT = mcpOutputField(
       }),
       z.object({ kind: z.literal('people') }),
       z.object({ kind: z.literal('only_owner'), mine: z.boolean() }),
-      z.object({ kind: z.literal('link') }),
     ]),
     defaults: z.array(
       z.discriminatedUnion('kind', [

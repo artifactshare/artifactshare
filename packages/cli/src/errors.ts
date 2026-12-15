@@ -1170,6 +1170,18 @@ export function unexpectedError(error: unknown): CliError {
 
 const SKILL_API_ERRORS = new Map<string, CliErrorArgs>([
   [
+    'skill-link-unavailable',
+    {
+      code: 'validation_failed',
+      message: 'A skill cannot be shared by link.',
+      why: 'Skills are shared with a project, the workspace, or people by name, never by link.',
+      hint: 'Retry with --visibility private, project, or workspace, or share it with people by name with --grant-email.',
+      agentRecoverable: true,
+      requiresHuman: false,
+      recovery: { kind: 'change_input' },
+    },
+  ],
+  [
     'skill-source-invalid',
     {
       code: 'skill_source_invalid',

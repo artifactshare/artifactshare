@@ -3,6 +3,7 @@ import type { DB } from '~/types/db'
 import {
   type Visibility,
   type EditableVisibility,
+  allowsVisibility,
   visibilityForContainer,
 } from '~/lib/shareable-types'
 import {
@@ -159,7 +160,8 @@ export async function commitDialogChanges(
   const result = await commitSharingChanges(db, user, shareableId, payload)
   if (
     result.kind === 'invalid-visibility' ||
-    result.kind === 'invalid-destination'
+    result.kind === 'invalid-destination' ||
+    result.kind === 'skill-link-unavailable'
   )
     return { kind: 'commit-failed' }
   return result
@@ -180,6 +182,7 @@ export async function commitSharingChanges(
   | CommitDialogChangesResult
   | { kind: 'invalid-visibility' }
   | { kind: 'invalid-destination' }
+  | { kind: 'skill-link-unavailable' }
 > {
   const owned = await findOwnedShareableForGrants(db, user, shareableId)
   if (!owned) return { kind: 'not-found' }
@@ -225,6 +228,8 @@ export async function commitSharingChanges(
     return { kind: 'workspace-unavailable' }
   }
   newVisibility = visibilityForContainer(newVisibility, containerKind)
+  if (!allowsVisibility(owned.artifact_kind, newVisibility))
+    return { kind: 'skill-link-unavailable' }
   const linkWrite = preserveVisibility
     ? {
         kind: 'ok' as const,
@@ -516,6 +521,7 @@ async function findOwnedShareableForGrants(
       .select([
         'shareables.id',
         'shareables.workspace_id',
+        'shareables.artifact_kind',
         'shareables.visibility',
         'shareables.link_expires_at',
         'c.kind as container_kind',

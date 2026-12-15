@@ -93,6 +93,23 @@ describe('sharing context loader', () => {
     expect(r.status).toBe(200)
     expect(((await r.json()) as { grants: unknown[] }).grants).toEqual([])
   })
+  test('offers a link for a file but never for a skill', async () => {
+    const offered = async () =>
+      (await (await loader(args('s1'))).json()) as {
+        availableVisibilities: string[]
+        linkSharingAvailable: boolean
+      }
+    expect((await offered()).availableVisibilities).toEqual(['private', 'link'])
+    await h.db
+      .updateTable('shareables')
+      .set({ artifact_kind: 'skill', visibility: 'private' })
+      .where('id', '=', 's1')
+      .execute()
+    expect(await offered()).toMatchObject({
+      availableVisibilities: ['private'],
+      linkSharingAvailable: false,
+    })
+  })
   test('non-owner 404', async () => {
     viewer = sessionUser({ ...owner, id: 'u2' })
     await expect(loader(args('s1'))).rejects.toMatchObject({ status: 404 })

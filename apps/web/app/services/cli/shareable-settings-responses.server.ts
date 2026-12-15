@@ -162,6 +162,8 @@ export function cliEditErrorResponse(
       )
     case 'invalid-destination':
       return refusalResponse('invalid-destination')
+    case 'skill-link-unavailable':
+      return refusalResponse('skill-link-unavailable')
     case 'bot-home-unavailable':
       return errorResponse(
         'bot-home-unavailable',

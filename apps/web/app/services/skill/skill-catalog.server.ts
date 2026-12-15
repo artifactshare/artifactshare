@@ -2,7 +2,7 @@ import { sql, type Kysely } from 'kysely'
 import { daysBefore } from '~/lib/bot-inventory'
 import { nowIso } from '~/lib/datetime'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
-import type { Visibility } from '~/lib/shareable-types'
+import type { SkillVisibility, Visibility } from '~/lib/shareable-types'
 import { officialStarterOf, type SkillStarterId } from '~/lib/skill-starters'
 import { projectActionAllowedSql } from '~/modules/access'
 import type { DB } from '~/types/db'
@@ -25,7 +25,6 @@ export type SkillAudience =
   | { kind: 'project'; project: SkillProject | null }
   | { kind: 'people' }
   | { kind: 'only_owner'; mine: boolean }
-  | { kind: 'link' }
 
 export type SkillDefaultPlace =
   | { kind: 'workspace' }
@@ -254,11 +253,9 @@ function audienceOf(
   },
   viewerUserId: string,
 ): SkillAudience {
-  switch (row.visibility as Visibility) {
+  switch (row.visibility as SkillVisibility) {
     case 'workspace':
       return { kind: 'workspace' }
-    case 'link':
-      return { kind: 'link' }
     case 'project':
       return {
         kind: 'project',

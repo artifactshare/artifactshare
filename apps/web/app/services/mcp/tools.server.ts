@@ -1287,6 +1287,13 @@ export function editShareError(
         recoverable_by: 'agent',
         hint: 'Move the artifact to a project before selecting project visibility.',
       })
+    case 'skill-link-unavailable':
+      return toolError({
+        code: 'skill-link-unavailable',
+        message: 'A skill cannot be shared by link.',
+        recoverable_by: 'agent',
+        hint: 'Choose visibility "private", "project", or "workspace", or pass grant_emails to share it with people by name.',
+      })
     case 'not-found':
       return artifactNotFoundError()
     case 'bot-artifact-grant-unsupported':

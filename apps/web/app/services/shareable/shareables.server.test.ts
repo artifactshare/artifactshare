@@ -5866,6 +5866,45 @@ describe('createVersion', () => {
     expect(storageMock.putArtifact).not.toHaveBeenCalled()
   })
 
+  test('refuses to share a skill by link from every settings path, and still changes its audience otherwise', async () => {
+    await seedShareableWithVersions(db, {
+      shareableId: 'skill1',
+      artifactKind: 'skill',
+      name: 'release-notes',
+      versions: [
+        { id: 'sv1', r2Key: 'ws-a/skill1/sv1/SKILL.md', sizeBytes: 20 },
+      ],
+    })
+    const visibility = async () =>
+      (
+        await db
+          .selectFrom('shareables')
+          .select('visibility')
+          .where('id', '=', 'skill1')
+          .executeTakeFirstOrThrow()
+      ).visibility
+
+    expect(
+      await updateShareableMetadata(db, OWNER, 'skill1', {
+        visibility: 'link',
+      }),
+    ).toEqual({ kind: 'skill-link-unavailable' })
+    expect(
+      await editShareableSettings(db, OWNER, 'skill1', { visibility: 'link' }),
+    ).toEqual({ kind: 'skill-link-unavailable' })
+    expect(
+      await commitDialogChanges(db, OWNER, 'skill1', { visibility: 'link' }),
+    ).toEqual({ kind: 'commit-failed' })
+    expect(await visibility()).toBe('private')
+
+    expect(
+      await updateShareableMetadata(db, OWNER, 'skill1', {
+        visibility: 'workspace',
+      }),
+    ).toMatchObject({ kind: 'ok' })
+    expect(await visibility()).toBe('workspace')
+  })
+
   test('refuses to append text to a video artifact', async () => {
     await seedShareableWithVersions(db, {
       shareableId: 'vid2',

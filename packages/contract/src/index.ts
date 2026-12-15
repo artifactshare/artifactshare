@@ -156,6 +156,7 @@ export const ApiErrorCodeSchema = z.enum([
   'skill-not-shared-with-project',
   'skill-not-shared-with-workspace',
   'skill-has-no-source',
+  'skill-link-unavailable',
   'skill-source-invalid',
   'skill-source-unavailable',
   'skill_maintainer_cannot_open',
@@ -2054,10 +2055,9 @@ export const SkillAudienceSchema = z
     }),
     z.object({ kind: z.literal('people') }),
     z.object({ kind: z.literal('only_owner'), mine: z.boolean() }),
-    z.object({ kind: z.literal('link') }),
   ])
   .describe(
-    'Who can use the skill: everyone in the workspace, the members of a project (null when you cannot see the project), specific people, only the person who published it, or anyone with the link.',
+    'Who can use the skill: everyone in the workspace, the members of a project (null when you cannot see the project), specific people, or only the person who published it. A skill is never shared by link.',
   )
 export type SkillAudience = z.infer<typeof SkillAudienceSchema>
 

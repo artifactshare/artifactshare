@@ -6,7 +6,6 @@ import {
   ArrowRightIcon,
   ArrowSquareOutIcon,
   BuildingIcon,
-  LinkIcon,
   LockIcon,
   StackIcon,
   UserIcon,
@@ -80,8 +79,6 @@ function audienceView(
             : 'skills.audience.onlyOwner',
         ),
       }
-    case 'link':
-      return { icon: LinkIcon, label: t('skills.audience.link') }
   }
 }
 

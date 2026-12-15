@@ -2308,7 +2308,6 @@
   "skills.audience.people": "Specific people",
   "skills.audience.onlyMe": "Only me",
   "skills.audience.onlyOwner": "Only the person who posted it",
-  "skills.audience.link": "Anyone with the link, inside or outside your workspace",
   "skills.default.workspace": "Workspace default",
   "skills.default.user": "Your default",
   "skills.default.project": "Default for {name}",

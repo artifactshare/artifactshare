@@ -2,6 +2,7 @@ import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import {
+  allowsVisibility,
   availableVisibilitiesFor,
   defaultVisibilityFor,
 } from '~/lib/shareable-types'
@@ -16,6 +17,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const s = await ownedShareables(db, user.id)
     .select([
       'id',
+      'artifact_kind',
       'owner_user_id',
       'visibility',
       'workspace_id',
@@ -44,7 +46,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     availableVisibilities: availableVisibilitiesFor(
       isOrgWorkspace(user),
       c?.kind === 'project' ? 'project' : 'inbox',
-    ),
+    ).filter((visibility) => allowsVisibility(s.artifact_kind, visibility)),
     grants: grants.kind === 'ok' ? grants.grants : [],
     projectBaseVisibility: c?.kind === 'project' ? c.base_visibility : null,
     linkExpired:
@@ -52,7 +54,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       (linkAccess?.kind === 'suspended' && linkAccess.expired),
     linkSuspended: linkAccess?.kind === 'suspended',
     workspaceHd: user.hd,
-    linkSharingAvailable: policy?.linkSharingEnabled ?? false,
+    linkSharingAvailable:
+      allowsVisibility(s.artifact_kind, 'link') &&
+      (policy?.linkSharingEnabled ?? false),
     linkExpiresAt: s.link_expires_at,
     linkExpiryDefaultDays: policy?.linkExpiryDefaultDays ?? null,
     linkExpiryMaxDays: policy?.linkExpiryMaxDays ?? null,

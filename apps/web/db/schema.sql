@@ -733,6 +733,22 @@ BEGIN
     latest_published_at = MAX(link_publications.latest_published_at, excluded.latest_published_at);
 END;
 
+-- A skill is never shared by link (0168): it is private, in a project, or
+-- visible to its workspace, plus the people it is shared with by name.
+CREATE TRIGGER shareables_skill_not_link_insert
+BEFORE INSERT ON shareables
+WHEN NEW.artifact_kind = 'skill' AND NEW.visibility = 'link'
+BEGIN
+  SELECT RAISE(ABORT, 'a skill cannot be shared by link');
+END;
+
+CREATE TRIGGER shareables_skill_not_link_update
+BEFORE UPDATE OF visibility, artifact_kind ON shareables
+WHEN NEW.artifact_kind = 'skill' AND NEW.visibility = 'link'
+BEGIN
+  SELECT RAISE(ABORT, 'a skill cannot be shared by link');
+END;
+
 CREATE TABLE access_requests (
   id                    TEXT PRIMARY KEY,
   shareable_id          TEXT NOT NULL REFERENCES shareables(id) ON DELETE CASCADE,
