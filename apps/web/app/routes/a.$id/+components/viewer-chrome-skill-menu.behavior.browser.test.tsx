@@ -109,32 +109,35 @@ async function openMore() {
   await expect.element(page.getByRole('menu')).toBeVisible()
 }
 
-test('on a phone the More menu names the skill right after the version history and offers its actions', async () => {
-  await render({ width: 390, skill: officialSkill })
-  await openMore()
-  await expect.element(skillLabel()).toBeVisible()
-  const items = page
-    .getByRole('menuitem')
-    .elements()
-    .map((item) => item.textContent)
-  const history = items.indexOf('Version history')
-  expect(history).toBeGreaterThanOrEqual(0)
-  expect(items.slice(history + 1, history + 3)).toEqual([
-    'See examples(opens in a new tab)',
-    'Use this skill',
-  ])
-  const examples = page.getByRole('menuitem', { name: /^See examples/ })
-  await expect
-    .element(examples)
-    .toHaveAttribute('href', SKILL_SHOWCASE_URLS.carbon.en)
-  await expect.element(examples).toHaveAttribute('target', '_blank')
-  await expect
-    .element(page.getByRole('menuitem', { name: 'Use this skill' }))
-    .toHaveAttribute('href', 'https://artifactshare.com/skills/use')
-})
+test.for([390, 768, 1023])(
+  'at %ipx the More menu names the skill right after the version history and offers its actions',
+  async (width) => {
+    await render({ width, skill: officialSkill })
+    await openMore()
+    await expect.element(skillLabel()).toBeVisible()
+    const items = page
+      .getByRole('menuitem')
+      .elements()
+      .map((item) => item.textContent)
+    const history = items.indexOf('Version history')
+    expect(history).toBeGreaterThanOrEqual(0)
+    expect(items.slice(history + 1, history + 3)).toEqual([
+      'See examples(opens in a new tab)',
+      'Use this skill',
+    ])
+    const examples = page.getByRole('menuitem', { name: /^See examples/ })
+    await expect
+      .element(examples)
+      .toHaveAttribute('href', SKILL_SHOWCASE_URLS.carbon.en)
+    await expect.element(examples).toHaveAttribute('target', '_blank')
+    await expect
+      .element(page.getByRole('menuitem', { name: 'Use this skill' }))
+      .toHaveAttribute('href', 'https://artifactshare.com/skills/use')
+  },
+)
 
 test('from the tablet breakpoint up the skill stays on its chip and the More menu is unchanged', async () => {
-  await render({ width: 520, skill: officialSkill })
+  await render({ width: 1024, skill: officialSkill })
   await openMore()
   await expect
     .element(page.getByRole('menuitem', { name: 'Version history' }))
@@ -185,7 +188,7 @@ test('a catalog skill opens the skill page', async () => {
     .toHaveAttribute('href', '/skills/skill-1')
 })
 
-test('a signed-out viewer on the link domain reaches the skill from a phone-only More menu, linked to the app', async () => {
+test('a signed-out viewer on the link domain reaches the skill from a More menu shown only below the tablet breakpoint, linked to the app', async () => {
   await render({
     width: 390,
     skill: officialSkill,
@@ -205,6 +208,14 @@ test('a signed-out viewer on the link domain reaches the skill from a phone-only
     .toHaveAttribute('href', 'https://artifactshare.com/skills/use')
 
   await userEvent.keyboard('{Escape}')
+  await page.viewport(1023, 800)
+  await expect
+    .poll(() =>
+      document
+        .querySelector('[data-viewer-more-menu-trigger]')
+        ?.checkVisibility(),
+    )
+    .toBe(true)
   await page.viewport(1024, 800)
   await expect
     .poll(() =>

@@ -124,7 +124,7 @@ function useFabPlacement(
   )
   const pillProps = {
     className: cn(
-      'bg-background border-border max-phone:hidden pointer-events-auto inline-flex max-w-full min-w-0 touch-none items-stretch rounded-[var(--r-md)] border select-none',
+      'bg-background border-border max-tablet:hidden pointer-events-auto inline-flex max-w-full min-w-0 touch-none items-stretch rounded-[var(--r-md)] border select-none',
       drag && 'cursor-grabbing *:cursor-grabbing',
     ),
     onPointerDown: (event) => {
@@ -195,6 +195,12 @@ function commentsReturnTarget(versionChip: HTMLElement | null) {
   return versionChip?.checkVisibility()
     ? versionChip
     : document.querySelector<HTMLElement>('[data-viewer-comments-entry]')
+}
+
+function popoverReturnTarget(chip: HTMLElement | null) {
+  return chip?.checkVisibility()
+    ? chip
+    : document.querySelector<HTMLElement>('[data-viewer-more-menu-trigger]')
 }
 
 function usePopoverDismiss({
@@ -310,7 +316,7 @@ export function VersionWidget({
   const closePopover = useCallback(() => {
     const trigger = openPopover === 'skill' ? skillTriggerRef : triggerRef
     setOpenPopover(null)
-    trigger.current?.focus()
+    popoverReturnTarget(trigger.current)?.focus()
   }, [openPopover])
 
   useLayoutEffect(() => {
@@ -361,7 +367,7 @@ export function VersionWidget({
             className="text-foreground h-touch-target justify-between gap-2 px-2 text-left font-normal"
             onClick={() => {
               setOpenPopover(null)
-              onOpenHistory(triggerRef.current)
+              onOpenHistory(popoverReturnTarget(triggerRef.current))
             }}
           >
             {t(
@@ -432,7 +438,7 @@ export function VersionWidget({
         hasNewerVersion={hasNewerVersion}
         onShowLatest={onShowLatest}
       />
-      <PhoneUpdateNotice
+      <TabletUpdateNotice
         hasNewerVersion={hasNewerVersion}
         onShowLatest={onShowLatest}
       />
@@ -475,7 +481,7 @@ function FabGrip({ onMove }: { onMove: (dx: number, dy: number) => void }) {
       type="button"
       className={cn(
         versionChipSegmentClass,
-        'max-phone:hidden cursor-grab px-0.5 active:cursor-grabbing',
+        'max-tablet:hidden cursor-grab px-0.5 active:cursor-grabbing',
       )}
       aria-label={t('vw.fabMove')}
       aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
@@ -502,7 +508,7 @@ function FabMoveActions({
   const onRight = (spot?.side ?? 'right') === 'right'
   const actionClass = 'text-muted-foreground h-touch-target px-2 font-normal'
   return (
-    <div className="max-phone:hidden flex flex-wrap gap-1">
+    <div className="max-tablet:hidden flex flex-wrap gap-1">
       <Button
         type="button"
         variant="ghost"
@@ -531,7 +537,7 @@ function FabMoveActions({
   )
 }
 
-function PhoneUpdateNotice({
+function TabletUpdateNotice({
   hasNewerVersion,
   onShowLatest,
 }: Pick<VersionWidgetProps, 'hasNewerVersion' | 'onShowLatest'>) {
@@ -539,7 +545,7 @@ function PhoneUpdateNotice({
   const [dismissed, setDismissed] = useState(false)
   if (!hasNewerVersion || dismissed) return null
   return (
-    <div className="max-phone:flex hidden items-center gap-1">
+    <div className="max-tablet:flex hidden items-center gap-1">
       <VersionUpdateNotice onShowLatest={onShowLatest} />
       <IconButton
         type="button"
@@ -578,7 +584,7 @@ function VersionChip({
       type="button"
       className={cn(
         versionChipSegmentClass,
-        'pr-version-toggle-pad-end max-phone:hidden shrink-0 pl-2 font-semibold',
+        'pr-version-toggle-pad-end max-tablet:hidden shrink-0 pl-2 font-semibold',
         open && 'text-foreground',
       )}
       aria-controls={open ? popoverId : undefined}
@@ -725,7 +731,7 @@ function SignedOutUpdateNotice({
         {hasNewerVersion ? t('history.updateAvailable') : null}
       </div>
       {hasNewerVersion ? (
-        <div className="max-phone:hidden">
+        <div className="max-tablet:hidden">
           <VersionUpdateNotice onShowLatest={onShowLatest} announceSeparately />
         </div>
       ) : null}

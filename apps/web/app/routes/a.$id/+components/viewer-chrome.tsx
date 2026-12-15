@@ -1144,14 +1144,14 @@ function ViewerOverflowMenu(props: ViewerActionsProps) {
   const { user, bodyHref, versionSkill, moreButtonRef, translator } = props
   const { t } = translator
   const panelOpeningRef = useRef(false)
-  const onlyPhoneItems = !user && !bodyHref
-  if (onlyPhoneItems && !versionSkill) return null
+  const onlyTabletItems = !user && !bodyHref
+  if (onlyTabletItems && !versionSkill) return null
   const skillItems = versionSkill ? (
     <VersionSkillMenuItems
       skill={versionSkill}
       artifactId={props.artifactId}
       appOrigin={props.appOrigin}
-      separatedBefore={!onlyPhoneItems}
+      separatedBefore={!onlyTabletItems}
       separatedAfter={
         user !== null &&
         (props.skillDetailsHref !== null ||
@@ -1173,7 +1173,7 @@ function ViewerOverflowMenu(props: ViewerActionsProps) {
               size="md"
               className={cn(
                 compactActionClassName,
-                onlyPhoneItems && 'phone:hidden',
+                onlyTabletItems && 'tablet:hidden',
               )}
               data-viewer-more-menu-trigger
               aria-label={t('vw.more')}
@@ -1309,7 +1309,7 @@ function VersionSkillMenuItems({
 }) {
   const links = versionSkillLinks(skill, { artifactId, appOrigin, locale })
   return (
-    <DropdownMenuGroup className="phone:hidden" data-viewer-skill-menu-group>
+    <DropdownMenuGroup className="tablet:hidden" data-viewer-skill-menu-group>
       {separatedBefore ? <DropdownMenuSeparator /> : null}
       <DropdownMenuLabel className="flex items-center gap-1.5">
         <PuzzlePieceIcon size={14} aria-hidden="true" className="shrink-0" />

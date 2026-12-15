@@ -137,7 +137,7 @@ test.for([
 ] as const)(
   'below the tablet breakpoint the %s skill chip is hidden like the version chip',
   async ([, version]) => {
-    await render([version, plain], { width: 519 })
+    await render([version, plain], { width: 1023 })
     await expect
       .element(page.getByRole('button', { name: 'Version status: v2' }))
       .not.toBeInTheDocument()
@@ -147,7 +147,7 @@ test.for([
 
     root?.unmount()
     document.body.replaceChildren()
-    await render([version, plain], { width: 520 })
+    await render([version, plain], { width: 1024 })
     await expect
       .element(page.getByRole('button', { name: 'Version status: v2' }))
       .toBeVisible()
@@ -157,12 +157,15 @@ test.for([
   },
 )
 
-test('a signed-out phone hides the skill chip too', async () => {
-  await render([], { skill: officialSkill, canViewHistory: false, width: 390 })
-  await expect
-    .element(page.getByRole('button', { name: 'Skill: Official · Carbon' }))
-    .not.toBeInTheDocument()
-})
+test.for([390, 768, 1023])(
+  'a signed-out viewer at %ipx does not see the skill chip either',
+  async (width) => {
+    await render([], { skill: officialSkill, canViewHistory: false, width })
+    await expect
+      .element(page.getByRole('button', { name: 'Skill: Official · Carbon' }))
+      .not.toBeInTheDocument()
+  },
+)
 
 test('a phone without a skill keeps the frame clear', async () => {
   await render([{ ...plain, isCurrent: true, isDisplayed: true }], {
@@ -253,24 +256,75 @@ test('a signed-out viewer sees the official skill chip but no version chip', asy
   expect(document.querySelector('[aria-label^="Skill:"]')).toBeNull()
 })
 
-test('on a phone a newer version is announced with a notice that closes', async () => {
-  await page.viewport(390, 768)
-  const host = document.createElement('div')
-  document.body.appendChild(host)
-  root = createRoot(host)
-  root.render(
-    <MemoryRouter>
-      <LocaleProvider locale="en">
-        <VersionWidget
-          versions={[followed, plain]}
-          hasNewerVersion
-          onOpenHistory={() => {}}
-        />
-      </LocaleProvider>
-    </MemoryRouter>,
-  )
-  const notice = page.getByText('A new version is available')
-  await expect.element(notice).toBeVisible()
-  await userEvent.click(page.getByRole('button', { name: 'Dismiss notice' }))
-  await expect.element(notice).not.toBeInTheDocument()
-})
+test.for([390, 1023])(
+  'at %ipx a newer version is announced with a notice that closes',
+  async (width) => {
+    await page.viewport(width, 768)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    root = createRoot(host)
+    root.render(
+      <MemoryRouter>
+        <LocaleProvider locale="en">
+          <VersionWidget
+            versions={[followed, plain]}
+            hasNewerVersion
+            onOpenHistory={() => {}}
+          />
+        </LocaleProvider>
+      </MemoryRouter>,
+    )
+    const notice = page.getByText('A new version is available')
+    await expect.element(notice).toBeVisible()
+    await userEvent.click(page.getByRole('button', { name: 'Dismiss notice' }))
+    await expect.element(notice).not.toBeInTheDocument()
+  },
+)
+
+test.for([
+  [1023, 'More'],
+  [1024, 'Version status: v2'],
+] as const)(
+  'at %ipx the version popover opened from the revisit notice returns focus to %s',
+  async ([width, returnTo]) => {
+    const opened: Array<HTMLElement | null | undefined> = []
+    const renderWidget = async () => {
+      root?.unmount()
+      document.body.replaceChildren()
+      await page.viewport(width, 768)
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      root = createRoot(host)
+      root.render(
+        <MemoryRouter>
+          <LocaleProvider locale="en">
+            <button type="button" data-viewer-more-menu-trigger>
+              More
+            </button>
+            <VersionWidget
+              versions={[followed, plain]}
+              onOpenHistory={(returnFocusTo) => opened.push(returnFocusTo)}
+              revisitContext={{
+                entryCurrentVersionId: 'v2',
+                version: { kind: 'ordinal', from: 1, to: 2 },
+                commentCount: 0,
+                newCommentMessages: [],
+              }}
+            />
+          </LocaleProvider>
+        </MemoryRouter>,
+      )
+      await userEvent.click(page.getByRole('button', { name: /^Updated v1/ }))
+    }
+    const expected = () =>
+      page.getByRole('button', { name: returnTo, exact: true })
+
+    await renderWidget()
+    await userEvent.click(page.getByRole('button', { name: 'Close' }))
+    await expect.element(expected()).toHaveFocus()
+
+    await renderWidget()
+    await userEvent.click(page.getByRole('button', { name: 'Open history' }))
+    expect(opened).toEqual([expected().element()])
+  },
+)
