@@ -1,14 +1,12 @@
 import type { ComponentProps } from 'react'
 import { Button } from '~/components/ui/button'
 import { cn } from '~/lib/utils'
-import { lockedClassName } from '~/lib/locked-class-name'
 
 export function SubmitButton({
   label,
   pendingLabel,
   pending,
   announcement = null,
-  className,
   children,
   ...props
 }: Omit<ComponentProps<typeof Button>, 'type'> & {
@@ -21,15 +19,11 @@ export function SubmitButton({
     <>
       <Button
         type="submit"
-        aria-disabled={pending || undefined}
-        className={cn(lockedClassName, className)}
+        pending={pending}
+        pendingLabel={pendingLabel}
         {...props}
       >
-        <PendingLabel
-          label={label}
-          pendingLabel={pendingLabel}
-          pending={pending}
-        />
+        {label}
         {children}
       </Button>
       <p role="status" className="sr-only">

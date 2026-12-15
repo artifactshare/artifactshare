@@ -149,17 +149,31 @@ function AlertDialogAction({
   className,
   variant = 'default',
   size = 'default',
+  pending,
+  pendingLabel,
+  children,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Action> &
-  Pick<React.ComponentProps<typeof Button>, 'variant' | 'size'>) {
+  Pick<
+    React.ComponentProps<typeof Button>,
+    'variant' | 'size' | 'pending' | 'pendingLabel'
+  >) {
   return (
-    <Button variant={variant} size={size} asChild>
-      <AlertDialogPrimitive.Action
-        data-slot="alert-dialog-action"
-        className={cn(className)}
-        {...props}
-      />
-    </Button>
+    <AlertDialogPrimitive.Action
+      data-slot="alert-dialog-action"
+      asChild
+      {...props}
+    >
+      <Button
+        variant={variant}
+        size={size}
+        className={className}
+        pending={pending}
+        pendingLabel={pendingLabel}
+      >
+        {children}
+      </Button>
+    </AlertDialogPrimitive.Action>
   )
 }
 

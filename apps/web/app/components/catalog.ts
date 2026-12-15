@@ -120,7 +120,7 @@ export const componentCatalog: ComponentCatalogEntry[] = [
       'size: default / xs / sm / lg / icon / icon-xs / icon-sm / icon-lg',
     ],
     upstreamDiff:
-      'shadcn 既定に無い xs / icon-xs / icon-sm / icon-lg サイズを追加。primary 色は app.css の semantic token で与える。',
+      'shadcn 既定に無い xs / icon-xs / icon-sm / icon-lg サイズを追加。primary 色は app.css の semantic token で与える。pending / pendingLabel で、押したボタンだけを処理中の文言と遅延スピナーに替え、幅を保ったまま押し直しを止める。',
   },
   {
     file: 'ui/card',
@@ -311,7 +311,7 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     file: 'form/submit-button',
     name: 'SubmitButton',
     purpose:
-      '送信ボタン。送信中は aria-disabled でフォーカスを保ったまま送信中の文言に替え、幅を変えずに読み上げる。',
+      '送信ボタン。Button の pending / pendingLabel で送信中の文言とスピナーに替え、送信中の文言を読み上げる。',
     variants: [],
     upstreamDiff: null,
   },

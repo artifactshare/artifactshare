@@ -3,7 +3,6 @@ import { Stack } from '~/components/layout/stack'
 import { FocusedFlowBrand } from '~/components/app/focused-flow-brand'
 import { LandingHero, LandingShell } from '~/components/app/landing-shell'
 import { ConsentActions } from '~/components/app/consent-panel'
-import { PendingLabel } from '~/components/form/submit-button'
 import { Field, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { Button } from '~/components/ui/button'
@@ -69,19 +68,19 @@ export function FocusedDeviceFixture() {
             aria-disabled
             className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             data-regression-primary="approve"
+
+            pending={false}
+            pendingLabel={en['device.approving']}
           >
-            <PendingLabel
-              label={en['device.approve']}
-              pendingLabel={en['device.approving']}
-              pending={false}
-            />
+            {en['device.approve']}
           </Button>
-          <Button type="button" variant="outline">
-            <PendingLabel
-              label={en['device.deny']}
-              pendingLabel={en['device.denying']}
-              pending={false}
-            />
+          <Button
+            type="button"
+            variant="outline"
+            pending={false}
+            pendingLabel={en['device.denying']}
+          >
+            {en['device.deny']}
           </Button>
         </ConsentActions>
       </LandingHero>

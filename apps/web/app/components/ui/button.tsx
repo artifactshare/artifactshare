@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { Slot } from 'radix-ui'
+import { SpinnerIcon } from '@phosphor-icons/react'
 
 import { cn } from '~/lib/utils'
 
@@ -47,6 +48,10 @@ function Button({
   size = 'default',
   asChild = false,
   iconSize,
+  pending,
+  pendingLabel,
+  onClick,
+  children,
   ...props
 }: React.ComponentProps<'button'> &
   VariantProps<typeof buttonVariants> & {
@@ -55,8 +60,11 @@ function Button({
     // variant imposes. Set it on the button rather than overriding every icon.
     // Name no utility class here: Tailwind scans this file and would emit it.
     iconSize?: 'auto'
+    pending?: boolean
+    pendingLabel?: string
   }) {
   const Comp = asChild ? Slot.Root : 'button'
+  const showsPending = pendingLabel !== undefined && !asChild
 
   return (
     <Comp
@@ -64,9 +72,51 @@ function Button({
       data-variant={variant}
       data-size={size}
       data-icon-size={iconSize}
-      className={cn(buttonVariants({ variant, size, className }))}
       {...props}
-    />
+      aria-disabled={pending || props['aria-disabled']}
+      aria-busy={pending || props['aria-busy']}
+      className={cn(
+        buttonVariants({ variant, size }),
+        pending && 'cursor-progress',
+        className,
+      )}
+      onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
+        if (pending) event.preventDefault()
+        else onClick?.(event)
+      }}
+    >
+      {showsPending ? (
+        <span className="grid gap-[inherit]">
+          <span
+            className={cn(
+              'col-start-1 row-start-1 inline-flex items-center justify-center gap-[inherit]',
+              pending && 'invisible',
+            )}
+          >
+            {children}
+          </span>
+          <span
+            className={cn(
+              'col-start-1 row-start-1 inline-flex items-center justify-center gap-[inherit]',
+              !pending && 'invisible',
+            )}
+          >
+            <SpinnerIcon
+              aria-hidden="true"
+              className={cn(
+                'transition-opacity duration-0',
+                pending
+                  ? 'opacity-100 delay-300 motion-safe:animate-spin'
+                  : 'opacity-0',
+              )}
+            />
+            {pendingLabel}
+          </span>
+        </span>
+      ) : (
+        children
+      )}
+    </Comp>
   )
 }
 
