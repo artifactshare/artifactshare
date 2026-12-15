@@ -76,13 +76,13 @@ export default function SkillFilePage({ loaderData }: Route.ComponentProps) {
           >
             {t('skills.file.files', { n: String(version.number) })}
           </h2>
-          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+          <ul className="m-0 flex list-none flex-col gap-0.5 p-0 font-mono text-xs">
             {files.map((entry) =>
               entry.path === path ? (
                 <li
                   key={entry.path}
                   aria-current="page"
-                  className="text-foreground font-mono text-xs font-medium wrap-break-word"
+                  className="text-foreground py-1 font-medium wrap-break-word"
                 >
                   {shownPath(entry.path)}
                 </li>
@@ -90,7 +90,7 @@ export default function SkillFilePage({ loaderData }: Route.ComponentProps) {
                 <li key={entry.path} className="min-w-0">
                   <Link
                     to={skillFileHref(skill.id, entry.path, linkedVersion)}
-                    className={`${skillLinkClassName} font-mono text-xs wrap-break-word`}
+                    className={`${skillLinkClassName} block py-1 wrap-break-word`}
                   >
                     {shownPath(entry.path)}
                   </Link>
