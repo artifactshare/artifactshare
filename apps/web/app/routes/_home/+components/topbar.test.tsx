@@ -3,14 +3,6 @@ import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, test, vi } from 'vitest'
 import { Topbar } from './topbar'
-import {
-  CaretDownIcon,
-  ClockCounterClockwiseIcon,
-  FilesIcon,
-  HouseIcon,
-  StackIcon,
-} from '@phosphor-icons/react'
-import { iconGlyph } from '~/test/icon-glyph'
 
 vi.mock('~/components/app/app-topbar', () => ({
   AppTopbar: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -195,36 +187,5 @@ describe('Topbar navigation', () => {
     )
     expect(html).toContain('href="/projects/p1"')
     expect(html).toContain('All projects')
-  })
-})
-
-describe('Topbar nav is text-only on PC', () => {
-  test('primary nav links carry no icons', () => {
-    const html = renderToStaticMarkup(
-      <MemoryRouter initialEntries={['/']}>
-        <Topbar workspaceName="Workspace" user={user} />
-      </MemoryRouter>,
-    )
-    expect(html).not.toContain(iconGlyph(HouseIcon))
-    expect(html).not.toContain(iconGlyph(FilesIcon))
-    expect(html).not.toContain(iconGlyph(ClockCounterClockwiseIcon))
-    expect(html).not.toContain(iconGlyph(StackIcon))
-  })
-
-  test('dropdown trigger keeps only the chevron', () => {
-    const html = renderToStaticMarkup(
-      <MemoryRouter initialEntries={['/']}>
-        <Topbar
-          workspaceName="Workspace"
-          user={user}
-          joinedProjects={[{ id: 'p1', name: 'P1', newCount: 0 }]}
-        />
-      </MemoryRouter>,
-    )
-    const trigger = html.match(
-      /<button[^>]*aria-label="Projects"[^>]*>([\s\S]*?)<\/button>/,
-    )?.[0]
-    expect(trigger).toContain(iconGlyph(CaretDownIcon))
-    expect(trigger).not.toContain(iconGlyph(StackIcon))
   })
 })

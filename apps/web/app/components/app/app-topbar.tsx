@@ -41,13 +41,13 @@ export function TopbarBrand({
       title={title}
     >
       <BrandMark size={16} aria-hidden="true" />
-      <span className="text-foreground max-nav:hidden shrink-0 font-semibold whitespace-nowrap">
+      <span className="text-foreground max-topbar:hidden shrink-0 font-semibold whitespace-nowrap">
         Artifact Share
       </span>
-      <span className="max-nav:hidden text-faint" aria-hidden="true">
+      <span className="max-topbar:hidden text-faint" aria-hidden="true">
         ·
       </span>
-      <span className="text-muted-foreground max-nav:text-foreground max-nav:font-medium min-w-0 truncate">
+      <span className="text-muted-foreground max-topbar:text-foreground max-topbar:font-medium min-w-0 truncate">
         {workspaceName}
       </span>
     </Link>

@@ -1,4 +1,4 @@
-import { CaretDownIcon } from '@phosphor-icons/react'
+import { CaretDownIcon, StackIcon } from '@phosphor-icons/react'
 import { Link, useLocation } from 'react-router'
 import { topbarClassName } from '~/components/app/navigation-link'
 import { ProjectMark } from '~/components/app/project-mark'
@@ -11,8 +11,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '~/components/ui/tooltip'
 import { useT } from '~/hooks/use-t'
-import type { JoinedProjectNav } from './primary-nav'
+import { cn } from '~/lib/utils'
+import {
+  topbarNavIconClassName,
+  topbarNavItemClassName,
+  topbarNavLabelClassName,
+  type JoinedProjectNav,
+} from './primary-nav'
 
 export function ProjectsDropdown({
   joinedProjects,
@@ -27,18 +38,37 @@ export function ProjectsDropdown({
     <span>
       {/* Hover 開閉は、隣のナビへ移動するだけでメニューが重なるため使わない。 */}
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="sm"
-            className={`${topbarClassName} max-nav:hidden aria-expanded:text-muted-foreground hover:aria-expanded:bg-accent hover:aria-expanded:text-foreground cursor-pointer aria-expanded:bg-transparent`}
-            aria-label={t('tb.projects')}
-            aria-current={isCurrent ? 'page' : undefined}
-          >
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className={cn(
+                  topbarClassName,
+                  topbarNavItemClassName,
+                  'max-nav:hidden aria-expanded:text-muted-foreground hover:aria-expanded:bg-accent hover:aria-expanded:text-foreground max-wide:w-auto max-wide:gap-0.5 max-wide:px-1.5 cursor-pointer aria-expanded:bg-transparent',
+                )}
+                aria-label={t('tb.projects')}
+                aria-current={isCurrent ? 'page' : undefined}
+              >
+                <StackIcon
+                  size={16}
+                  weight={isCurrent ? 'fill' : undefined}
+                  className={topbarNavIconClassName}
+                  aria-hidden="true"
+                />
+                <span className={topbarNavLabelClassName}>
+                  {t('tb.projects')}
+                </span>
+                <CaretDownIcon size={12} aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent className="wide:hidden">
             {t('tb.projects')}
-            <CaretDownIcon size={12} aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
+          </TooltipContent>
+        </Tooltip>
         <DropdownMenuContent align="start" className="min-w-64">
           {joinedProjects.map((project) => (
             <DropdownMenuItem key={project.id} asChild>

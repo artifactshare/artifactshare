@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, useLocation } from 'react-router'
 import { page, userEvent } from 'vitest/browser'
 import { ProjectsDropdown } from './+components/projects-dropdown'
+import { TooltipProvider } from '~/components/ui/tooltip'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import '~/app.css'
 
@@ -37,7 +38,9 @@ function Harness({
 }) {
   return (
     <MemoryRouter initialEntries={['/']}>
-      <ProjectsDropdown joinedProjects={joinedProjects} />
+      <TooltipProvider>
+        <ProjectsDropdown joinedProjects={joinedProjects} />
+      </TooltipProvider>
       <LocationProbe />
     </MemoryRouter>
   )

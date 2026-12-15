@@ -15,6 +15,11 @@ export const primaryNavItems = [
 
 const skillsNavItem = ['/skills', 'tb.skills', PuzzlePieceIcon] as const
 
+export const topbarNavItemClassName =
+  'max-wide:w-8 max-wide:justify-center max-wide:px-0'
+export const topbarNavIconClassName = 'wide:max-topbar:hidden'
+export const topbarNavLabelClassName = 'max-wide:hidden'
+
 export function primaryNav(skills: boolean | undefined) {
   return skills ? [...primaryNavItems, skillsNavItem] : primaryNavItems
 }
