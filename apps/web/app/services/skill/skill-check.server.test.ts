@@ -489,23 +489,17 @@ describe('CLI shares', () => {
     expect(await label(owner)).toEqual({
       kind: 'official',
       starter: 'carbon',
-      useHref: '/settings/skills',
     })
     expect(await label(stranger)).toEqual({
       kind: 'official',
       starter: 'carbon',
-      useHref: '/settings/skills',
     })
     expect(await label(null)).toEqual({
       kind: 'official',
       starter: 'carbon',
-      useHref: '/skills/early-access',
     })
     state.devFlags = ''
     expect((await label(stranger))?.kind).toBe('official')
-    expect(await label(stranger)).toMatchObject({
-      useHref: '/skills/early-access',
-    })
     state.devFlags = 'skills'
 
     setSourceUrl(

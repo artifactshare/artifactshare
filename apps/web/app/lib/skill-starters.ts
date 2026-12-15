@@ -75,3 +75,5 @@ export function officialStarterOf(
       starter.repository === repository!.toLowerCase() && starter.path === path,
   )
 }
+
+export const SKILL_USE_PATH = '/skills/use'

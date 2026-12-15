@@ -729,6 +729,7 @@ function ViewerShellView(controller: ViewerShellController) {
         versions={artifact.versions ?? []}
         skill={artifact.displayedVersionSkill}
         artifactId={artifact.id}
+        appOrigin={appOrigin}
         canReplaceFile={canReplaceFile}
         onSubmit={canReplaceFile ? submitReplaceVersion : undefined}
         replaceMode={replaceMode}
