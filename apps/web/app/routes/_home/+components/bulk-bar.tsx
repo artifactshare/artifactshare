@@ -142,7 +142,7 @@ function BulkBarContent({ bulk, files }: BulkBarProps) {
         <AlertDialog
           open
           onOpenChange={(open) => {
-            if (!open) setDialog(null)
+            if (!open && !bulk.busy) setDialog(null)
           }}
         >
           <AlertDialogContent>
@@ -155,11 +155,15 @@ function BulkBarContent({ bulk, files }: BulkBarProps) {
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>{t('confirm.cancel')}</AlertDialogCancel>
+              <AlertDialogCancel disabled={bulk.busy}>
+                {t('confirm.cancel')}
+              </AlertDialogCancel>
               <AlertDialogAction
                 className="bg-destructive hover:bg-destructive/90 text-white"
-                onClick={() => {
-                  setDialog(null)
+                pending={bulk.busy}
+                pendingLabel={t('bulk.removing', progressVars(bulk))}
+                onClick={(event) => {
+                  event.preventDefault()
                   void bulk
                     .run(
                       bulk.selected,
@@ -167,9 +171,10 @@ function BulkBarContent({ bulk, files }: BulkBarProps) {
                         fetch(`/api/shareables/${id}`, { method: 'DELETE' }),
                       { notFoundIsSuccess: true },
                     )
-                    .then((result) =>
-                      reportResult('bulk.removedResult', result),
-                    )
+                    .then((result) => {
+                      setDialog(null)
+                      reportResult('bulk.removedResult', result)
+                    })
                 }}
               >
                 {t('confirm.remove.confirm')}
@@ -197,7 +202,6 @@ function BulkMoveDialog({
   const destinationsFetcher = useFetcher()
   const load = destinationsFetcher.load
   const [selected, setSelected] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
   const [shareWithProject, setShareWithProject] = useState(true)
   const firstId = bulk.selected[0]
   useEffect(() => {
@@ -227,27 +231,24 @@ function BulkMoveDialog({
     )
   const submit = async () => {
     if (!selected) return
-    setSubmitting(true)
-    try {
-      const result = await bulk.run(bulk.selected, (id) =>
-        fetch(`/api/shareables/${encodeURIComponent(id)}/move`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(
-            moveRequestBody(
-              selected,
-              !(offersProjectShare && shareWithProject),
-            ),
-          ),
-        }),
-      )
-      onDone(result)
-    } finally {
-      setSubmitting(false)
-    }
+    const result = await bulk.run(bulk.selected, (id) =>
+      fetch(`/api/shareables/${encodeURIComponent(id)}/move`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          moveRequestBody(selected, !(offersProjectShare && shareWithProject)),
+        ),
+      }),
+    )
+    onDone(result)
   }
   return (
-    <Dialog open onOpenChange={onOpenChange}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!bulk.busy) onOpenChange(open)
+      }}
+    >
       <DialogContent aria-modal="true" className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t('move.title')}</DialogTitle>
@@ -303,13 +304,16 @@ function BulkMoveDialog({
           <Button
             type="button"
             variant="outline"
+            disabled={bulk.busy}
             onClick={() => onOpenChange(false)}
           >
             {t('confirm.cancel')}
           </Button>
           <Button
             type="button"
-            disabled={!selected || submitting || bulk.busy}
+            disabled={!selected}
+            pending={bulk.busy}
+            pendingLabel={t('bulk.moving', progressVars(bulk))}
             onClick={() => void submit()}
           >
             {t('move.confirm')}
@@ -352,4 +356,11 @@ function BulkMoveOption({
       {selected ? <CheckIcon size={16} aria-hidden="true" /> : null}
     </button>
   )
+}
+
+function progressVars(bulk: Bulk) {
+  return {
+    done: String(bulk.progress?.done ?? 0),
+    total: String(bulk.progress?.total ?? bulk.selected.length),
+  }
 }

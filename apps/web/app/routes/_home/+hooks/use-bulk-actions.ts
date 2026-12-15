@@ -7,26 +7,34 @@ export type BulkResult = {
   failed: string[]
 }
 
+type BulkOptions = {
+  notFoundIsSuccess?: boolean
+  onProgress?: (done: number) => void
+}
+
+export type BulkProgress = { done: number; total: number }
+
 export async function runBulkActions(
   ids: string[],
   operation: (id: string) => Promise<Response>,
-  options: { notFoundIsSuccess?: boolean } = {},
+  options: BulkOptions = {},
 ): Promise<BulkResult> {
   const result: BulkResult = { succeeded: [], failed: [] }
-  for (const id of ids) {
+  for (const [index, id] of ids.entries()) {
     let response: Response
     try {
       response = await operation(id)
     } catch {
       result.failed.push(id)
       continue
+    } finally {
+      options.onProgress?.(index + 1)
     }
     if (response.ok || (response.status === 404 && options.notFoundIsSuccess)) {
       result.succeeded.push(id)
     } else {
       result.failed.push(id)
       if (response.status === 401 || response.status === 403) {
-        const index = ids.indexOf(id)
         result.failed.push(...ids.slice(index + 1))
         break
       }
@@ -37,7 +45,8 @@ export async function runBulkActions(
 
 export function useBulkActions(visibleIds?: string[]) {
   const [selected, setSelected] = useState<string[]>([])
-  const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState<BulkProgress | null>(null)
+  const busy = progress !== null
 
   const visibleKey = visibleIds ? visibleIds.join('\n') : null
   const [prevVisibleKey, setPrevVisibleKey] = useState(visibleKey)
@@ -65,18 +74,21 @@ export function useBulkActions(visibleIds?: string[]) {
       operation: (id: string) => Promise<Response>,
       options: { notFoundIsSuccess?: boolean } = {},
     ) => {
-      setBusy(true)
+      setProgress({ done: 0, total: ids.length })
       try {
-        const result = await runBulkActions(ids, operation, options)
+        const result = await runBulkActions(ids, operation, {
+          ...options,
+          onProgress: (done) => setProgress({ done, total: ids.length }),
+        })
         const succeeded = new Set(result.succeeded)
         setSelected((current) => current.filter((id) => !succeeded.has(id)))
         return result
       } finally {
-        setBusy(false)
+        setProgress(null)
       }
     },
     [],
   )
 
-  return { selected, busy, toggle, clear, run }
+  return { selected, busy, progress, toggle, clear, run }
 }

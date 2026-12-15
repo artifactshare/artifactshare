@@ -672,7 +672,8 @@ function ExpiredLinkBanner({
             type="button"
             variant="outline"
             size="sm"
-            disabled={reopening}
+            pending={reopening}
+            pendingLabel={t('visibilityDialog.link.republishing')}
             onClick={() => void reopen()}
           >
             {t('visibilityDialog.link.republish')}

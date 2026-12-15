@@ -76,7 +76,8 @@ function ProjectSlackDialogContent({
                 type="button"
                 variant="link"
                 className="text-destructive h-auto p-0 underline"
-                disabled={busy}
+                pending={busy}
+                pendingLabel={t('project.slack.clearing')}
                 onClick={async () => {
                   await fetcher.submit(
                     { intent: 'clear-slack-channel' },

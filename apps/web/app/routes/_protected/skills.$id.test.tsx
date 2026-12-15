@@ -333,7 +333,9 @@ test('a pinned skill with a newer commit offers the update to those who can chan
   expect(editor).toContain('Pinned to the current version')
   expect(editor).toContain('Newer commit abcdef0 is available')
   expect(editor).toContain('Update to this commit')
-  expect(editor).toContain('>Update automatically</button>')
+  expect(editor).toMatch(
+    /<button[^>]*>(?:(?!<\/button>).)*Update automatically/,
+  )
   expect(reader).toContain(
     'Its owner, maintainers, and workspace admins can update it.',
   )

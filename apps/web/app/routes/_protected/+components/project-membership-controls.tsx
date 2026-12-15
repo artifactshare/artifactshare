@@ -61,8 +61,10 @@ export function ProjectMembershipControls({
         type="button"
         variant="outline"
         size="sm"
+        pending={fetcher.state !== 'idle'}
+        pendingLabel={t('project.joinPending')}
         onClick={() =>
-          fetcher.submit({ intent: 'join-project' }, { method: 'post' })
+          void fetcher.submit({ intent: 'join-project' }, { method: 'post' })
         }
       >
         {t('project.join')}

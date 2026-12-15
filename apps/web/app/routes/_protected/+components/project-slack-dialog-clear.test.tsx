@@ -49,8 +49,8 @@ test('clearing the channel keeps the dialog open and closable only by the clear 
   const open = () =>
     container.querySelector('[data-testid="open"]')?.textContent
   const clearButton = () =>
-    [...document.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent === 'Turn off notifications',
+    [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
+      button.textContent?.startsWith('Turn off notifications'),
     )
   try {
     await act(async () => root.render(<RouterProvider router={router} />))

@@ -5,12 +5,10 @@ import { toast } from 'sonner'
 import { Inline } from '~/components/layout/inline'
 import { Stack } from '~/components/layout/stack'
 import { Badge } from '~/components/ui/badge'
-import { PendingLabel } from '~/components/form/submit-button'
 import { Button } from '~/components/ui/button'
 import { useT } from '~/hooks/use-t'
 import { useRelativeTime } from '~/components/app/render-clock'
 import type { TKey } from '~/i18n/messages'
-import { lockedClassName } from '~/lib/locked-class-name'
 import type { FollowProblem } from '~/lib/skill-source-form'
 import {
   saveSkillSource,
@@ -267,15 +265,11 @@ export function DefaultControl({
             type="button"
             variant="outline"
             size="sm"
-            aria-disabled={saving || undefined}
-            className={lockedClassName}
-            onClick={saving ? undefined : () => void toggle()}
+            pending={saving}
+            pendingLabel={t(labels.saving ?? 'settings.saving')}
+            onClick={() => void toggle()}
           >
-            <PendingLabel
-              label={t(isDefault ? labels.clear : labels.set)}
-              pendingLabel={t(labels.saving ?? 'settings.saving')}
-              pending={saving}
-            />
+            {t(isDefault ? labels.clear : labels.set)}
           </Button>
         ) : null}
       </Inline>
@@ -319,14 +313,14 @@ function SourceMode({
 }) {
   const { t } = useT()
   const revalidator = useRevalidator()
-  const [saving, setSaving] = useState(false)
+  const [saving, setSaving] = useState<'mode' | 'update' | null>(null)
   const [errorKey, setErrorKey] = useState<TKey | null>(null)
 
   async function change(
     request: { follows: boolean } | { update: 'newer-commit' },
     done: TKey,
   ) {
-    setSaving(true)
+    setSaving('follows' in request ? 'mode' : 'update')
     setErrorKey(null)
     try {
       const result = await saveSkillSource(skillId, request)
@@ -337,7 +331,7 @@ function SourceMode({
       await revalidator.revalidate()
       toast.success(t(done))
     } finally {
-      setSaving(false)
+      setSaving(null)
     }
   }
 
@@ -350,7 +344,9 @@ function SourceMode({
             type="button"
             variant="outline"
             size="sm"
-            disabled={saving}
+            disabled={saving === 'update'}
+            pending={saving === 'mode'}
+            pendingLabel={t('settings.saving')}
             onClick={() =>
               void change(
                 { follows: !source.follows },
@@ -380,7 +376,9 @@ function SourceMode({
               <Button
                 type="button"
                 size="sm"
-                disabled={saving}
+                disabled={saving === 'mode'}
+                pending={saving === 'update'}
+                pendingLabel={t('skill.panel.updating')}
                 onClick={() =>
                   void change({ update: 'newer-commit' }, 'skill.panel.updated')
                 }

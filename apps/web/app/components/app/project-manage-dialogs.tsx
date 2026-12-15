@@ -116,7 +116,8 @@ export function UnarchiveProjectButton({
         type="button"
         variant="outline"
         size="sm"
-        disabled={busy}
+        pending={busy}
+        pendingLabel={t('projectArchive.unarchiving')}
         onClick={() => void run()}
       >
         {children}
@@ -168,7 +169,12 @@ export function ArchiveProjectDialog({
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!busy) onOpenChange(next)
+      }}
+    >
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
@@ -184,7 +190,8 @@ export function ArchiveProjectDialog({
           </AlertDialogCancel>
           <AlertDialogAction
             onClick={(event) => void confirm(event)}
-            disabled={busy}
+            pending={busy}
+            pendingLabel={t('projectArchive.archiving')}
           >
             {t('projectArchive.confirm')}
           </AlertDialogAction>
@@ -257,7 +264,12 @@ export function DeleteProjectDialog({
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!busy) onOpenChange(next)
+      }}
+    >
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
@@ -273,7 +285,8 @@ export function DeleteProjectDialog({
           </AlertDialogCancel>
           <AlertDialogAction
             onClick={(event) => void confirm(event)}
-            disabled={busy}
+            pending={busy}
+            pendingLabel={t('projectArchive.deleting')}
             className="bg-destructive hover:bg-destructive/90 text-white"
           >
             {t('projectArchive.deleteConfirm')}
