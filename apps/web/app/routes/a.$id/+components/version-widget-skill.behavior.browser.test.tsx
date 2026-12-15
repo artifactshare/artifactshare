@@ -3,6 +3,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { page, userEvent } from 'vitest/browser'
 import { LocaleProvider } from '~/hooks/use-t'
+import { SKILL_SHOWCASE_URLS } from '~/routes/_protected/+lib/skill-starters'
+import type { VersionSkillLabel } from '~/services/skill/skill-read.server'
 import { VersionWidget } from './version-widget'
 import type { VersionRow } from './version-history-types'
 import '~/app.css'
@@ -13,6 +15,17 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
+const catalogSkill: VersionSkillLabel = {
+  kind: 'catalog',
+  id: 'skill-1',
+  title: 'JTCC標準デザイン',
+  version: 2,
+}
+const officialSkill: VersionSkillLabel = {
+  kind: 'official',
+  starter: 'carbon',
+  useHref: '/skills/early-access',
+}
 const followed: VersionRow = {
   id: 'v2',
   ordinal: 2,
@@ -20,13 +33,7 @@ const followed: VersionRow = {
   sizeBytes: 12000,
   isCurrent: true,
   isDisplayed: true,
-  skill: {
-    id: 'skill-1',
-    name: 'jtcc-design',
-    title: 'JTCC標準デザイン',
-    version: 2,
-    opens: 'catalog',
-  },
+  skill: catalogSkill,
 }
 const plain: VersionRow = {
   id: 'v1',
@@ -37,7 +44,18 @@ const plain: VersionRow = {
   skill: null,
 }
 
-async function render(versions: VersionRow[], width = 1024) {
+async function render(
+  versions: VersionRow[],
+  {
+    width = 1024,
+    skill = versions.find((version) => version.isDisplayed)?.skill ?? null,
+    canViewHistory = true,
+  }: {
+    width?: number
+    skill?: VersionSkillLabel | null
+    canViewHistory?: boolean
+  } = {},
+) {
   await page.viewport(width, 768)
   const host = document.createElement('div')
   document.body.appendChild(host)
@@ -45,7 +63,12 @@ async function render(versions: VersionRow[], width = 1024) {
   root.render(
     <MemoryRouter>
       <LocaleProvider locale="en">
-        <VersionWidget versions={versions} onOpenHistory={() => {}} />
+        <VersionWidget
+          versions={versions}
+          skill={skill}
+          canViewHistory={canViewHistory}
+          onOpenHistory={() => {}}
+        />
       </LocaleProvider>
     </MemoryRouter>,
   )
@@ -80,7 +103,7 @@ test('the version chip names the skill title the displayed version followed and 
 })
 
 test('a viewer who cannot use the skill is sent to its file, and told so', async () => {
-  await render([{ ...followed, skill: { ...followed.skill!, opens: 'file' } }])
+  await render([followed], { skill: { ...catalogSkill, kind: 'file' } })
   await userEvent.click(
     page.getByRole('button', { name: 'Skill: JTCC標準デザイン v2' }),
   )
@@ -100,19 +123,71 @@ test('a version made without a skill shows only the version chip', async () => {
   expect(document.querySelector('[aria-label^="Skill:"]')).toBeNull()
 })
 
-test('a phone keeps the frame clear: no skill or version chip, only a dismissible update notice', async () => {
-  await render([followed, plain], 390)
+test('a phone shows the skill as an icon, keeps its name for screen readers, and leaves the version chip out', async () => {
+  await render([followed, plain], { width: 390 })
   await expect
     .element(page.getByRole('button', { name: 'Version status: v2' }))
     .not.toBeInTheDocument()
-  await expect
-    .element(page.getByRole('button', { name: 'Skill: JTCC標準デザイン v2' }))
-    .not.toBeInTheDocument()
+  const chip = page.getByRole('button', { name: 'Skill: JTCC標準デザイン v2' })
+  await expect.element(chip).toBeVisible()
+  await expect.element(page.getByText('JTCC標準デザイン')).not.toBeVisible()
 
-  await page.viewport(1024, 768)
+  await userEvent.click(chip)
   await expect
-    .element(page.getByRole('button', { name: 'Skill: JTCC標準デザイン v2' }))
+    .element(page.getByRole('link', { name: 'Open skill' }))
     .toBeVisible()
+})
+
+test('a phone without a skill keeps the frame clear', async () => {
+  await render([{ ...plain, isCurrent: true, isDisplayed: true }], {
+    width: 390,
+  })
+  await expect
+    .element(page.getByRole('button', { name: 'Version status: v1' }))
+    .not.toBeInTheDocument()
+  expect(document.querySelector('[aria-label^="Skill:"]')).toBeNull()
+})
+
+test('an official skill is named as official and offers its examples and a way to use it', async () => {
+  await render([{ ...followed, skill: officialSkill }])
+  const chip = page.getByRole('button', { name: 'Skill: Official · Carbon' })
+  await expect.element(chip).toHaveTextContent('Official · Carbon')
+
+  await userEvent.click(chip)
+  await expect
+    .element(page.getByRole('heading', { name: 'Official skill' }))
+    .toBeVisible()
+  await expect
+    .element(
+      page.getByText(
+        'This version followed the official skill Carbon Design System.',
+      ),
+    )
+    .toBeVisible()
+  const examples = page.getByRole('link', { name: /^See examples/ })
+  await expect
+    .element(examples)
+    .toHaveAttribute('href', SKILL_SHOWCASE_URLS.carbon)
+  await expect.element(examples).toHaveAttribute('target', '_blank')
+  await expect
+    .element(page.getByRole('link', { name: 'Use this skill' }))
+    .toHaveAttribute('href', '/skills/early-access')
+  await expect
+    .element(page.getByText(/redo it with another skill/))
+    .not.toBeInTheDocument()
+})
+
+test('a signed-out viewer sees the official skill chip but no version chip', async () => {
+  await render([], { skill: officialSkill, canViewHistory: false })
+  await expect
+    .element(page.getByRole('button', { name: 'Skill: Official · Carbon' }))
+    .toBeVisible()
+  expect(document.querySelector('[aria-label^="Version status"]')).toBeNull()
+
+  root?.unmount()
+  document.body.replaceChildren()
+  await render([], { skill: null, canViewHistory: false })
+  expect(document.querySelector('[aria-label^="Skill:"]')).toBeNull()
 })
 
 test('on a phone a newer version is announced with a notice that closes', async () => {

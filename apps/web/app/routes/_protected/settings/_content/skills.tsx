@@ -34,7 +34,8 @@ import {
   SKILL_STARTERS,
   starterOfValue,
   type SkillStarter,
-} from '../../+lib/skill-starters'
+} from '~/lib/skill-starters'
+import { SKILL_SHOWCASE_URLS } from '../../+lib/skill-starters'
 import MySkillPage, {
   type MySkillLoaderData,
 } from '../+components/my-skill-page'
@@ -85,7 +86,7 @@ export async function loader({
       title: starter.title,
       description: starter.description,
       preview: starter.preview,
-      sample: starter.sample,
+      sample: SKILL_SHOWCASE_URLS[starter.id],
       added: copy !== undefined,
     })),
     selected: selected

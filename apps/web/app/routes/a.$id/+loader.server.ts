@@ -74,6 +74,7 @@ import { nowIso } from '~/lib/datetime'
 import {
   catalogSkillIds,
   versionSkillLabels,
+  type VersionSkillLabel,
 } from '~/services/skill/skill-read.server'
 import type { Route } from './+types/index'
 
@@ -114,6 +115,7 @@ interface ArtifactSummary {
   publisherManaged?: boolean
   extraProtectedCurrentVersion?: boolean
   versions: ReadonlyArray<VersionRow>
+  displayedVersionSkill: VersionSkillLabel | null
   hasDirectGrants?: boolean
   grants: ReadonlyArray<GrantEntry>
   comments: ReadonlyArray<CommentThreadView>
@@ -233,6 +235,7 @@ export type LoaderData =
         publisherManaged?: boolean
         extraProtectedCurrentVersion?: boolean
         versions: ReadonlyArray<VersionRow>
+        displayedVersionSkill: VersionSkillLabel | null
         hasDirectGrants?: boolean
         grants: ReadonlyArray<GrantEntry>
         comments: ReadonlyArray<CommentThreadView>
@@ -649,6 +652,7 @@ export async function loader({
     canMove,
     workspaceHd: user.hd,
     workspaceMsTenantId: user.msTenantId,
+    displayedVersionSkill: displayedHistoryVersion.skill ?? null,
   }
 
   if (isStaticSite) {
@@ -999,10 +1003,11 @@ async function buildLinkAnonymousResponse(
 
   const fileName = shareable.name
   const isStaticSite = shareable.version_artifact_kind === 'static_site'
-  const [lowTrust, bundlePaths, text] = await Promise.all([
+  const [lowTrust, bundlePaths, text, skills] = await Promise.all([
     anonymousLinkLowTrust(db, shareable),
     isStaticSite ? loadBundlePaths(db, shareable.current_version_id!) : null,
     loadViewerText(shareable),
+    versionSkillLabels(db, null, [shareable.current_version_id!]),
   ])
   const ownerName = shareable.owner_name
   const ownerInitial = getOwnerInitial(ownerName, shareable.owner_email ?? '')
@@ -1041,6 +1046,7 @@ async function buildLinkAnonymousResponse(
     displayedVersionOrdinal: 1,
     isHistoricalVersion: false,
     versions: [] as ReadonlyArray<VersionRow>,
+    displayedVersionSkill: skills.get(shareable.current_version_id!) ?? null,
     grants: [] as ReadonlyArray<GrantEntry>,
     comments: [] as ReadonlyArray<CommentThreadView>,
     linkExpiresAt: null,

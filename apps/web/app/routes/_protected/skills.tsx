@@ -35,7 +35,7 @@ import {
   SkillsAboutLink,
 } from './+components/skill-catalog'
 import { SkillPublishDialog } from './+components/skill-publish-dialog'
-import { SKILL_STARTERS } from './+lib/skill-starters'
+import { SKILL_STARTERS } from '~/lib/skill-starters'
 import { loadSkillsPage, publishSkillSource } from './+lib/skills.server'
 import {
   filterSkills,
