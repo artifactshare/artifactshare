@@ -12,9 +12,11 @@ import {
   AppPageHeaderActions,
   AppPageHeaderMain,
   AppPageHeaderTitle,
+  AppPageHeaderTitleRow,
 } from '~/components/app/app-page-header'
 import { AppSectionHeader } from '~/components/app/app-section-header'
 import { CopyableCodeBlock } from '~/components/app/copyable-code-block'
+import { OfficialSkillBadge } from '~/components/app/official-skill-badge'
 import {
   focusReturnTargetClassName,
   listMainClassName,
@@ -83,7 +85,10 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
 
       <AppPageHeader>
         <AppPageHeaderMain>
-          <AppPageHeaderTitle>{title}</AppPageHeaderTitle>
+          <AppPageHeaderTitleRow>
+            <AppPageHeaderTitle>{title}</AppPageHeaderTitle>
+            {skill.official ? <OfficialSkillBadge /> : null}
+          </AppPageHeaderTitleRow>
           <p className="text-muted-foreground mt-1 max-w-(--spacing-guide-shell-prose-max) text-sm text-pretty">
             {shownSkillDescription(t, skill)}
           </p>
@@ -304,11 +309,19 @@ function SkillMeta({ data }: { data: SkillDetailPageData }) {
     [
       [
         'owner',
-        skill.mine
-          ? t('skills.detail.ownerBy', { name: t('skills.postedByMe') })
-          : skill.ownerName === null
-            ? null
-            : t('skills.detail.ownerBy', { name: skill.ownerName }),
+        skill.official
+          ? t('skills.detail.providedBy')
+          : skill.mine
+            ? t('skills.detail.ownerBy', { name: t('skills.postedByMe') })
+            : skill.ownerName === null
+              ? null
+              : t('skills.detail.ownerBy', { name: skill.ownerName }),
+      ],
+      [
+        'follows',
+        skill.official && page.source?.follows
+          ? t('skills.detail.followsOfficial')
+          : null,
       ],
       ['updated', updatedText(skill.version, skill.updatedAt)],
       [

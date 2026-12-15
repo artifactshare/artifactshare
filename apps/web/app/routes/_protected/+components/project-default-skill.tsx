@@ -2,6 +2,7 @@ import { CaretDownIcon, PuzzlePieceIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Link, useRevalidator } from 'react-router'
 import { toast } from 'sonner'
+import { OfficialSkillBadge } from '~/components/app/official-skill-badge'
 import { Inline } from '~/components/layout/inline'
 import { Stack } from '~/components/layout/stack'
 import { Alert, AlertDescription } from '~/components/ui/alert'
@@ -153,6 +154,7 @@ function ProjectDefaultSkillDialogContent({
                 value={choice.id}
                 title={shownSkillTitle(t, choice)}
                 detail={shownSkillDescription(t, choice)}
+                official={Boolean(choice.official)}
                 unavailable={
                   choice.membersCanOpen
                     ? null
@@ -203,11 +205,13 @@ function SkillOption({
   value,
   title,
   detail,
+  official = false,
   unavailable = null,
 }: {
   value: string
   title: string
   detail: string
+  official?: boolean
   unavailable?: string | null
 }) {
   const id = `default-skill-${value}`
@@ -221,15 +225,18 @@ function SkillOption({
           className="mt-0.5"
         />
         <Stack gap="0.5" className="min-w-0">
-          <span
-            className={cn(
-              'text-sm font-semibold',
-              unavailable === null
-                ? 'text-foreground'
-                : 'text-muted-foreground',
-            )}
-          >
-            {title}
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span
+              className={cn(
+                'min-w-0 text-sm font-semibold',
+                unavailable === null
+                  ? 'text-foreground'
+                  : 'text-muted-foreground',
+              )}
+            >
+              {title}
+            </span>
+            {official ? <OfficialSkillBadge /> : null}
           </span>
           <span className="text-muted-foreground line-clamp-2 text-xs">
             {detail}
@@ -432,16 +439,19 @@ function ChainSteps({
                   >
                     {t(LEVEL_TITLE[level])}
                   </span>
-                  <span
-                    className={cn(
-                      'text-sm [overflow-wrap:anywhere]',
-                      used ? 'text-foreground font-semibold' : 'text-faint',
-                    )}
-                  >
-                    {ref
-                      ? shownSkillTitle(t, ref)
-                      : t('project.skillChain.unset')}
-                  </span>
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <span
+                      className={cn(
+                        'min-w-0 text-sm [overflow-wrap:anywhere]',
+                        used ? 'text-foreground font-semibold' : 'text-faint',
+                      )}
+                    >
+                      {ref
+                        ? shownSkillTitle(t, ref)
+                        : t('project.skillChain.unset')}
+                    </span>
+                    {ref?.official ? <OfficialSkillBadge /> : null}
+                  </div>
                 </Stack>
                 <div className="shrink-0">{action(level)}</div>
               </li>

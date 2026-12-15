@@ -4,6 +4,7 @@ import type { clientAction } from '../_content/skills'
 import { useSettingsFormResult } from '../+lib/settings-form-result'
 import { SavedStatus, SettingsBanner } from './settings-banner'
 import { SkillSelect } from './skill-select'
+import { OfficialSkillBadge } from '~/components/app/official-skill-badge'
 import { FormProblem } from '~/components/form/form-problem'
 import { InlineFields } from '~/components/form/inline-fields'
 import { SettingsPage } from '~/components/form/settings-page'
@@ -363,12 +364,15 @@ function DestinationRow({ destination }: { destination: Destination }) {
       <TableCell className="align-top whitespace-normal">
         <span className="flex min-w-0 flex-col gap-0.5">
           {skill ? (
-            <Link
-              to={`/skills/${skill.id}`}
-              className={`${inlineLinkClassName} text-sm font-semibold [overflow-wrap:anywhere]`}
-            >
-              {shownSkillTitle(t, skill)}
-            </Link>
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <Link
+                to={`/skills/${skill.id}`}
+                className={`${inlineLinkClassName} min-w-0 text-sm font-semibold [overflow-wrap:anywhere]`}
+              >
+                {shownSkillTitle(t, skill)}
+              </Link>
+              {skill.official ? <OfficialSkillBadge /> : null}
+            </span>
           ) : (
             <span className="text-muted-foreground text-sm">
               {t('settings.mySkill.none')}

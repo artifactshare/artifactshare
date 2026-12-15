@@ -516,3 +516,31 @@ test('an official skill shows its title, description and examples in the languag
   expect(html).toContain(`href="${SKILL_SHOWCASE_URLS.carbon.en}"`)
   expect(render(DATA)).not.toContain('See examples')
 })
+
+test('an official skill carries the official mark by its title, and its meta says Artifact Share provides it rather than naming the member who added it', () => {
+  const official = {
+    ...DATA,
+    skill: { ...DATA.skill, official: 'carbon' as const },
+  }
+  const following = render({
+    ...official,
+    page: { ...official.page, source: SOURCE },
+  })
+  expect(following).toMatch(
+    /<h1[^>]*>Carbon Design System<\/h1><span data-slot="badge"[^>]*>Official<\/span>/u,
+  )
+  expect(meta(following)).toMatch(
+    /^Provided by Artifact Share · Updates automatically from the official source · v3 · /u,
+  )
+  expect(meta(following)).not.toContain('Owner')
+
+  const pinned = render({
+    ...official,
+    page: { ...official.page, source: { ...SOURCE, follows: false } },
+  })
+  expect(meta(pinned)).toMatch(/^Provided by Artifact Share · v3 · /u)
+
+  const personal = render(DATA)
+  expect(personal).not.toContain('>Official</span>')
+  expect(meta(personal)).toMatch(/^Owner You · /u)
+})

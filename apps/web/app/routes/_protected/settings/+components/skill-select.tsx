@@ -1,5 +1,6 @@
 import { BaseControl, useControl } from '@conform-to/react/future'
 import { useRef, useState } from 'react'
+import { OfficialSkillBadge } from '~/components/app/official-skill-badge'
 import {
   Select,
   SelectContent,
@@ -12,6 +13,7 @@ import {
 } from '~/components/ui/select'
 import { useT } from '~/hooks/use-t'
 import { NO_SKILL } from '~/lib/default-skill-form'
+import type { SkillStarterId } from '~/lib/skill-starters'
 
 export function SkillSelect({
   id,
@@ -27,7 +29,11 @@ export function SkillSelect({
   id: string
   name: string
   defaultValue: string
-  choices: Array<{ id: string; title: string }>
+  choices: Array<{
+    id: string
+    title: string
+    official?: SkillStarterId | null
+  }>
   officials?: Array<{ id: string; title: string }>
   noneLabel: string
   pending: boolean
@@ -41,12 +47,21 @@ export function SkillSelect({
     defaultValue,
     onFocus: () => triggerRef.current?.focus(),
   })
-  const title =
+  const chosenOfficial = officials.find(
+    (official) => official.id === control.value,
+  )
+  const chosenChoice = choices.find((choice) => choice.id === control.value)
+  const chosen =
     control.value === NO_SKILL
-      ? noneLabel
-      : ([...officials, ...choices].find(
-          (choice) => choice.id === control.value,
-        )?.title ?? noneLabel)
+      ? undefined
+      : chosenOfficial
+        ? { title: chosenOfficial.title, official: true }
+        : chosenChoice
+          ? {
+              title: chosenChoice.title,
+              official: Boolean(chosenChoice.official),
+            }
+          : undefined
   return (
     <>
       <BaseControl
@@ -69,7 +84,12 @@ export function SkillSelect({
           aria-describedby={describedBy}
         >
           <SelectValue placeholder={t('settings.skills.choose')}>
-            {title}
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="min-w-0 truncate">
+                {chosen?.title ?? noneLabel}
+              </span>
+              {chosen?.official ? <OfficialSkillBadge /> : null}
+            </span>
           </SelectValue>
         </SelectTrigger>
         <SelectContent>
@@ -77,6 +97,7 @@ export function SkillSelect({
           {choices.map((choice) => (
             <SelectItem key={choice.id} value={choice.id}>
               {choice.title}
+              {choice.official ? <OfficialSkillBadge /> : null}
             </SelectItem>
           ))}
           {officials.length > 0 ? <SelectSeparator /> : null}

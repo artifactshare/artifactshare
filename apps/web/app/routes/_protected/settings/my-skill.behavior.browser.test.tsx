@@ -160,7 +160,9 @@ test('an official skill is offered under its own heading and saved by its offici
     .toBeVisible()
   await page.getByRole('option', { name: 'Carbon Design System' }).click()
   await saveButton().click()
-  await expect.element(picker()).toHaveTextContent('Carbon Design System')
+  await expect
+    .element(picker())
+    .toMatchTextContent(/^Carbon Design System\s*公式$/u)
   await expect.poll(() => posted.length).toBe(1)
   expect(posted[0]?.get('skillId')).toBe('carbon')
 })
@@ -190,7 +192,9 @@ test('an official skill card shows its example and makes the skill the default i
     .click()
   await expect.poll(() => posted.length).toBe(1)
   expect(posted[0]?.get('skillId')).toBe('carbon')
-  await expect.element(picker()).toHaveTextContent('Carbon Design System')
+  await expect
+    .element(picker())
+    .toMatchTextContent(/^Carbon Design System\s*公式$/u)
 })
 
 test('where the workspace cannot add skills, an official card says why in place of the button', async () => {

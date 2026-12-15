@@ -113,6 +113,29 @@ test('a skill the members cannot open is offered disabled, with what to do about
     .toBeEnabled()
 })
 
+test('an official skill is offered under its own title with the official mark, and a skill of the workspace without it', async () => {
+  mountDialog([
+    weekly,
+    {
+      id: 'carbon-copy',
+      name: 'carbon',
+      title: 'carbon',
+      description: 'From SKILL.md.',
+      official: 'carbon',
+      membersCanOpen: true,
+    },
+  ])
+
+  await expect
+    .element(
+      page.getByRole('radio', { name: /^Carbon Design System\s*Official/u }),
+    )
+    .toBeEnabled()
+  await expect
+    .element(page.getByRole('radio', { name: /weekly-report/ }))
+    .not.toHaveAccessibleName(/Official/u)
+})
+
 test('saving a skill sets it for the project and closes the dialog', async () => {
   mountDialog([weekly, style])
   const save = page.getByRole('button', { name: 'Save' })
