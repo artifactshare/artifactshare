@@ -441,7 +441,7 @@ describe('CLI shares', () => {
     expect([...forOther]).toEqual([])
   })
 
-  test('the skill a version followed opens its catalog page only for whoever can use the skill', async () => {
+  test('the skill a version followed is named only to whoever can use it from the skills menu', async () => {
     const report = await publishSkillFolder(owner)
     setProjectDefault(report.id)
     await cliRead(report.id)
@@ -454,12 +454,12 @@ describe('CLI shares', () => {
     expect(await opens(owner)).toBe('catalog')
 
     shareSkill(sqliteRef.current!, report.id)
-    expect(await opens(sessionUser({ id: 'x1', workspaceId: 'ws2' }))).toBe(
-      'file',
-    )
+    expect(
+      await opens(sessionUser({ id: 'x1', workspaceId: 'ws2' })),
+    ).toBeUndefined()
 
     state.devFlags = ''
-    expect(await opens(owner)).toBe('file')
+    expect(await opens(owner)).toBeUndefined()
   })
 
   test('a version that followed an unedited official skill copy is labelled official for every viewer', async () => {

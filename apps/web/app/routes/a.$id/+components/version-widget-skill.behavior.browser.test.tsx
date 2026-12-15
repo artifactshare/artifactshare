@@ -110,19 +110,6 @@ test('the version chip names the skill title the displayed version followed and 
     .not.toBeInTheDocument()
 })
 
-test('a viewer who cannot use the skill is sent to its file, and told so', async () => {
-  await render([followed], { skill: { ...catalogSkill, kind: 'file' } })
-  await userEvent.click(
-    page.getByRole('button', { name: 'Skill: JTCC標準デザイン v2' }),
-  )
-  await expect
-    .element(page.getByRole('link', { name: 'Open skill file' }))
-    .toHaveAttribute('href', '/a/skill-1')
-  await expect
-    .element(page.getByText(/redo it with another skill/))
-    .not.toBeInTheDocument()
-})
-
 test('a version made without a skill shows only the version chip', async () => {
   await render([{ ...plain, isCurrent: true, isDisplayed: true }])
   await expect

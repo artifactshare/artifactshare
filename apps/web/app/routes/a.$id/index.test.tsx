@@ -1353,10 +1353,59 @@ describe('/a/:id loader', () => {
     sqlite.exec(`UPDATE skill_versions SET source_url = NULL`)
     expect((await skillFor(null)).displayedVersionSkill).toBeNull()
     expect((await skillFor(outsider)).displayedVersionSkill).toBeNull()
-    expect((await skillFor(owner)).displayedVersionSkill).toMatchObject({
-      kind: 'file',
-      title: 'carbon',
+    expect((await skillFor(owner)).displayedVersionSkill).toBeNull()
+  })
+
+  test('sends a skill to its skills page and never opens it as a file', async () => {
+    const { sqlite } = seedViewerWorld()
+    seedArtifact(sqlite, {
+      id: 'skill1',
+      name: 'carbon',
+      artifactKind: 'skill',
+      visibility: 'workspace',
+      currentVersionId: 'sv2',
     })
+    seedVersion(sqlite, { id: 'sv1', shareableId: 'skill1', number: 1 })
+    seedVersion(sqlite, { id: 'sv2', shareableId: 'skill1', number: 2 })
+    const member = sessionUser({
+      id: 'u2',
+      email: 'viewer@example.com',
+      workspaceId: 'ws1',
+      hd: 'example.com',
+      locale: 'en',
+    })
+    const outsider = sessionUser({
+      id: 'u9',
+      email: 'guest@outside.example',
+      workspaceId: 'ws2',
+      locale: 'en',
+    })
+    const open = (
+      user: SessionUser | null,
+      search = '',
+      linkHost = false,
+    ): Promise<unknown> =>
+      openViewer(
+        viewerSession(user, linkHost ? 'skill1' : undefined).context,
+        'skill1',
+        search,
+        linkHost ? 'https://skill1.artifactshare.link' : undefined,
+      ).catch((error: unknown) => error)
+    const location = async (user: SessionUser | null, search = '') => {
+      const response = (await open(user, search)) as Response
+      expect(response.status).toBe(302)
+      return response.headers.get('location')
+    }
+
+    expect(await location(owner)).toBe('/skills/skill1')
+    expect(await location(member, '?version=sv2')).toBe('/skills/skill1')
+    expect(await location(member, '?version=sv1')).toBe(
+      '/skills/skill1/files/SKILL.md?version=1',
+    )
+    expect(await location(member, '?version=missing')).toBe('/skills/skill1')
+    expect(((await open(outsider)) as Response).status).toBe(404)
+    expect(((await open(null, '', true)) as Response).status).toBe(404)
+    expect(await open(null)).toMatchObject({ kind: 'preauth' })
   })
 
   async function openMarkdownLink(

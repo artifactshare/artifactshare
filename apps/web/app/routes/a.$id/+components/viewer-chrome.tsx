@@ -8,7 +8,6 @@ import {
   DotsThreeIcon,
   FolderDashedIcon,
   ChatTextIcon,
-  PuzzlePieceIcon,
   StackIcon,
 } from '@phosphor-icons/react'
 import { type RefObject, useRef, useState } from 'react'
@@ -181,7 +180,6 @@ interface ViewerChromeProps {
   commentCount?: number
   presence?: ReadonlyArray<ViewerPresence>
   onCommentsOpen?: (returnFocusTo?: HTMLElement | null) => void
-  skillDetailsHref?: string | null
   viewerListOpen?: boolean
   onViewerListEntrySelect?: (
     from: 'meta' | 'menu',
@@ -268,7 +266,6 @@ export function ViewerChrome({
   commentCount = 0,
   presence = emptyPresence,
   onCommentsOpen,
-  skillDetailsHref = null,
   viewerListOpen = false,
   onViewerListEntrySelect,
   onCopyMarkdown,
@@ -392,7 +389,6 @@ export function ViewerChrome({
           presence={presence}
           canMove={canMove}
           onCommentsOpen={onCommentsOpen}
-          skillDetailsHref={skillDetailsHref}
           showViewerListMenuItem={showViewerListEntry}
           onViewerListEntrySelect={onViewerListEntrySelect}
           onHistoryOpenChange={onHistoryOpenChange}
@@ -758,7 +754,6 @@ interface ViewerActionsProps {
   historyLabel: string
   moreButtonRef: RefObject<HTMLButtonElement | null>
   onCommentsOpen?: (returnFocusTo?: HTMLElement | null) => void
-  skillDetailsHref: string | null
   showViewerListMenuItem: boolean
   onViewerListEntrySelect?: (
     from: 'meta' | 'menu',
@@ -800,7 +795,6 @@ function ViewerActions(props: ViewerActionsProps) {
     historyLabel,
     moreButtonRef,
     onCommentsOpen,
-    skillDetailsHref,
     showViewerListMenuItem,
     onViewerListEntrySelect,
     onHistoryOpenChange,
@@ -873,7 +867,6 @@ function ViewerActions(props: ViewerActionsProps) {
           onClick={canChangeVisibility ? onVisibilityOpen : undefined}
         />
       ) : null}
-      <SkillDetailsLink href={skillDetailsHref} translator={translator} />
       {user && commentsAvailable ? (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -1109,29 +1102,6 @@ function ViewerFilingLocation({
   )
 }
 
-function SkillDetailsLink({
-  href,
-  translator: { t },
-}: {
-  href: string | null
-  translator: ReturnType<typeof useT>
-}) {
-  if (!href) return null
-  return (
-    <Button
-      asChild
-      variant="ghost"
-      size="sm"
-      className={cn(panelEntryClassName, 'max-phone:hidden')}
-    >
-      <Link to={href}>
-        <PuzzlePieceIcon aria-hidden="true" />
-        <span>{t('skill.detailsLink')}</span>
-      </Link>
-    </Button>
-  )
-}
-
 function ViewerOverflowMenu({
   user,
   bodyHref,
@@ -1143,7 +1113,6 @@ function ViewerOverflowMenu({
   onVisibilityOpen,
   historyLabel,
   onHistoryOpenChange,
-  skillDetailsHref,
   showViewerListMenuItem,
   onViewerListEntrySelect,
   canMove,
@@ -1213,11 +1182,6 @@ function ViewerOverflowMenu({
             >
               {historyLabel}
             </DropdownMenuItem>
-            {skillDetailsHref ? (
-              <DropdownMenuItem asChild className="phone:hidden">
-                <Link to={skillDetailsHref}>{t('skill.detailsLink')}</Link>
-              </DropdownMenuItem>
-            ) : null}
             {showViewerListMenuItem ? (
               <DropdownMenuItem
                 data-viewer-list-menu-item

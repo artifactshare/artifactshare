@@ -6,7 +6,7 @@ import {
 } from '~/services/artifact/artifact-version-selection.server'
 import { env } from 'cloudflare:workers'
 import { nanoid } from 'nanoid'
-import { data } from 'react-router'
+import { data, redirect } from 'react-router'
 import { type VersionRow } from './+components/history-panel'
 import type { BillingPlan } from '~/lib/billing-prices'
 import { allowsHumanCliMutation } from '~/lib/cli-authority-policy'
@@ -70,9 +70,7 @@ import {
 } from '~/services/viewer/views.server'
 import { loadViewerRevisitContext } from '~/services/viewer/viewer-revisit.server'
 import type { ViewerRevisitContext } from '~/lib/viewer-revisit'
-import { nowIso } from '~/lib/datetime'
 import {
-  catalogSkillIds,
   versionSkillLabels,
   type VersionSkillLabel,
 } from '~/services/skill/skill-read.server'
@@ -172,7 +170,6 @@ export type LoaderData =
       canonicalUrl: string
       appOrigin?: string
       linkSafety: { lowTrust: boolean } | null
-      skillDetailsHref?: string | null
     }
   | {
       kind: 'denied-internal'
@@ -328,6 +325,17 @@ export async function loader({
   const accessFacts = opened.facts
 
   const requestUrl = new URL(request.url)
+  if (shareable.artifact_kind === 'skill' && (linkDomain || user)) {
+    if (opened.kind !== 'open' || linkDomain)
+      throw new Response('Not found', { status: 404 })
+    throw redirect(
+      await skillPageHref(
+        db,
+        shareable,
+        requestUrl.searchParams.get('version')?.trim() ?? null,
+      ),
+    )
+  }
   const requestedVersionId = linkDomain
     ? undefined
     : requestUrl.searchParams.get('version')?.trim()
@@ -501,7 +509,6 @@ export async function loader({
     latestCommentCreatedAt,
     viewerListStats,
     bundleFiles,
-    skillDetailsHref,
   ] = await Promise.all([
     loadHistoryVersions(
       db,
@@ -544,9 +551,6 @@ export async function loader({
         })
       : null,
     isStaticSite ? loadBundlePaths(db, displayedVersion.id) : null,
-    shareable.artifact_kind === 'skill'
-      ? loadSkillDetailsHref(db, user, shareable.id)
-      : null,
   ])
   const { canReplaceFile, grants, hasDirectGrants, retentionMetadata } =
     management
@@ -713,7 +717,6 @@ export async function loader({
       fallbackToIndex: Number(displayedVersion.fallback_to_index) === 1,
       canonicalUrl: canonicalUrlString,
       linkSafety: null,
-      skillDetailsHref,
     }
   }
 
@@ -921,13 +924,24 @@ async function loadBundlePaths(
   return files.map((file) => file.path)
 }
 
-async function loadSkillDetailsHref(
+async function skillPageHref(
   db: Db,
-  user: SessionUser,
-  skillId: string,
-): Promise<string | null> {
-  const ids = await catalogSkillIds(db, user, [skillId], nowIso())
-  return ids.has(skillId) ? `/skills/${skillId}` : null
+  skill: { id: string; current_version_id: string | null },
+  versionId: string | null,
+): Promise<string> {
+  const version =
+    versionId && versionId !== skill.current_version_id
+      ? await db
+          .selectFrom('versions')
+          .select('number')
+          .where('shareable_id', '=', skill.id)
+          .where('id', '=', versionId)
+          .where('status', '=', 'published')
+          .executeTakeFirst()
+      : undefined
+  return version?.number
+    ? `/skills/${skill.id}/files/SKILL.md?version=${version.number}`
+    : `/skills/${skill.id}`
 }
 
 async function buildLinkAnonymousResponse(

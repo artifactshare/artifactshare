@@ -716,7 +716,7 @@ async function readFileBytes(file: SkillFile): Promise<FileBytesResult> {
 
 export type VersionSkillLabel =
   | { kind: 'official'; starter: SkillStarterId }
-  | { kind: 'catalog' | 'file'; id: string; title: string; version: number }
+  | { kind: 'catalog'; id: string; title: string; version: number }
 
 export async function versionSkillLabels(
   db: Kysely<DB>,
@@ -752,31 +752,14 @@ export async function versionSkillLabels(
   )
   if (viewer === null) return labels
   const others = rows.filter((row) => !labels.has(row.version_id))
-  const skillIds = [...new Set(others.map((row) => row.skill_shareable_id))]
-  const now = nowIso()
-  const titles = new Map(
-    (
-      await Promise.all(
-        skillIds.map(async (skillId) => {
-          const opened = await openShareable(
-            db,
-            { shareableId: skillId, viewerUserId: viewer.id, now },
-            (shareable) =>
-              shareable.select(displayTitleSql('shareables').as('title')),
-          )
-          return opened.kind === 'open'
-            ? [[skillId, opened.shareable.title] as const]
-            : []
-        }),
-      )
-    ).flat(),
-  )
-  const catalogIds = await catalogSkillIds(db, viewer, [...titles.keys()], now)
+  const titles = await catalogSkillTitles(db, viewer, [
+    ...new Set(others.map((row) => row.skill_shareable_id)),
+  ])
   for (const row of others) {
     const title = titles.get(row.skill_shareable_id)
     if (row.number === null || title === undefined) continue
     labels.set(row.version_id, {
-      kind: catalogIds.has(row.skill_shareable_id) ? 'catalog' : 'file',
+      kind: 'catalog',
       id: row.skill_shareable_id,
       title,
       version: row.number,
@@ -785,18 +768,17 @@ export async function versionSkillLabels(
   return labels
 }
 
-export async function catalogSkillIds(
+async function catalogSkillTitles(
   db: Kysely<DB>,
   viewer: SessionUser,
   skillIds: ReadonlyArray<string>,
-  now: string,
-): Promise<Set<string>> {
-  if (skillIds.length === 0) return new Set()
+): Promise<Map<string, string>> {
+  if (skillIds.length === 0) return new Map()
   if (!(await isFlagOn('skills', { workspaceId: viewer.workspaceId })))
-    return new Set()
-  const rows = await catalogSkills(db, { user: viewer, agent: null }, now)
-    .select('shareables.id')
+    return new Map()
+  const rows = await catalogSkills(db, { user: viewer, agent: null }, nowIso())
+    .select(['shareables.id', displayTitleSql('shareables').as('title')])
     .where('shareables.id', 'in', skillIds)
     .execute()
-  return new Set(rows.map((row) => row.id))
+  return new Map(rows.map((row) => [row.id, row.title]))
 }
