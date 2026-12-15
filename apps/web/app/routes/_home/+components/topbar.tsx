@@ -13,7 +13,13 @@ import {
   TooltipTrigger,
 } from '~/components/ui/tooltip'
 import { ProjectsDropdown } from './projects-dropdown'
-import { primaryNav, type JoinedProjectNav } from './primary-nav'
+import {
+  primaryNav,
+  topbarNavIconClassName,
+  topbarNavItemClassName,
+  topbarNavLabelClassName,
+  type JoinedProjectNav,
+} from './primary-nav'
 
 interface TopbarProps {
   searchResults?: boolean
@@ -41,31 +47,40 @@ export function Topbar({
     <AppTopbar>
       <div
         className={
-          results ? 'max-nav:hidden flex items-center gap-1.5' : 'contents'
+          results
+            ? 'max-nav:hidden flex min-w-0 items-center gap-1.5'
+            : 'contents'
         }
       >
         <TopbarBrand workspaceName={workspaceName} title={t('tb.home')} />
       </div>
       <nav
         className={cn(
-          'max-nav:gap-0 inline-flex min-w-0 items-center gap-1',
+          'max-nav:gap-0 inline-flex shrink-0 items-center gap-1',
           results && 'max-nav:hidden',
         )}
         aria-label={t('tb.homeView')}
       >
-        {primaryNav(skills).map(([to, key]) =>
+        {primaryNav(skills).map(([to, key, icon]) =>
           to === '/projects' && joinedProjects?.length ? (
             <ProjectsDropdown key={to} joinedProjects={joinedProjects} />
           ) : (
-            <NavigationLink
-              key={to}
-              variant="topbar"
-              to={to}
-              end={to === '/'}
-              label={t(key)}
-              aria-label={t(key)}
-              className="max-nav:hidden"
-            />
+            <Tooltip key={to}>
+              <TooltipTrigger asChild>
+                <NavigationLink
+                  variant="topbar"
+                  to={to}
+                  end={to === '/'}
+                  icon={icon}
+                  label={t(key)}
+                  aria-label={t(key)}
+                  className={cn('max-nav:hidden', topbarNavItemClassName)}
+                  iconClassName={topbarNavIconClassName}
+                  labelClassName={topbarNavLabelClassName}
+                />
+              </TooltipTrigger>
+              <TooltipContent className="wide:hidden">{t(key)}</TooltipContent>
+            </Tooltip>
           ),
         )}
       </nav>
@@ -84,9 +99,12 @@ export function Topbar({
               icon={GearIcon}
               label={settingsLabel}
               aria-label={settingsLabel}
+              labelClassName="max-topbar:hidden"
             />
           </TooltipTrigger>
-          <TooltipContent>{settingsLabel}</TooltipContent>
+          <TooltipContent className="topbar:hidden">
+            {settingsLabel}
+          </TooltipContent>
         </Tooltip>
         <AvatarMenu user={user} />
       </div>
