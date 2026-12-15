@@ -131,19 +131,37 @@ test('a version made without a skill shows only the version chip', async () => {
   expect(document.querySelector('[aria-label^="Skill:"]')).toBeNull()
 })
 
-test('a phone shows the skill as an icon, keeps its name for screen readers, and leaves the version chip out', async () => {
-  await render([followed, plain], { width: 390 })
-  await expect
-    .element(page.getByRole('button', { name: 'Version status: v2' }))
-    .not.toBeInTheDocument()
-  const chip = page.getByRole('button', { name: 'Skill: JTCC標準デザイン v2' })
-  await expect.element(chip).toBeVisible()
-  await expect.element(page.getByText('JTCC標準デザイン')).not.toBeVisible()
+test.for([
+  ['catalog', followed],
+  ['official', { ...followed, skill: officialSkill }],
+] as const)(
+  'below the tablet breakpoint the %s skill chip is hidden like the version chip',
+  async ([, version]) => {
+    await render([version, plain], { width: 519 })
+    await expect
+      .element(page.getByRole('button', { name: 'Version status: v2' }))
+      .not.toBeInTheDocument()
+    await expect
+      .element(page.getByRole('button', { name: /^Skill: / }))
+      .not.toBeInTheDocument()
 
-  await userEvent.click(chip)
+    root?.unmount()
+    document.body.replaceChildren()
+    await render([version, plain], { width: 520 })
+    await expect
+      .element(page.getByRole('button', { name: 'Version status: v2' }))
+      .toBeVisible()
+    await expect
+      .element(page.getByRole('button', { name: /^Skill: / }))
+      .toBeVisible()
+  },
+)
+
+test('a signed-out phone hides the skill chip too', async () => {
+  await render([], { skill: officialSkill, canViewHistory: false, width: 390 })
   await expect
-    .element(page.getByRole('link', { name: 'Open skill' }))
-    .toBeVisible()
+    .element(page.getByRole('button', { name: 'Skill: Official · Carbon' }))
+    .not.toBeInTheDocument()
 })
 
 test('a phone without a skill keeps the frame clear', async () => {

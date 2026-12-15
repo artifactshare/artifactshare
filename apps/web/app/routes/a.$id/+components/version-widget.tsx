@@ -4,7 +4,6 @@ import type {
   ViewerRevisitContext,
 } from '~/lib/viewer-revisit'
 import {
-  ArrowSquareOutIcon,
   CaretRightIcon,
   ClockCounterClockwiseIcon,
   DotsSixVerticalIcon,
@@ -20,20 +19,15 @@ import {
   type ComponentProps,
   type RefObject,
 } from 'react'
-import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '~/components/ui/button'
 import { IconButton } from '~/components/app/icon-button'
 import { useEventListener } from '~/hooks/use-event-listener'
 import { useT } from '~/hooks/use-t'
-import type { TKey } from '~/i18n/messages'
-import { SKILL_USE_PATH, skillStarter } from '~/lib/skill-starters'
+import { skillStarter } from '~/lib/skill-starters'
 import { cn } from '~/lib/utils'
 import type { VersionSkillLabel } from '~/services/skill/skill-read.server'
-import {
-  isShowcaseOf,
-  showcaseUrl,
-} from '~/routes/_protected/+lib/skill-starters'
+import { SkillLinkAnchor, versionSkillLinks } from './version-skill-links'
 import { ReplaceVersionDropzone } from './replace-version-dropzone'
 import type { VersionRow } from './version-history-types'
 import { skillText, VersionRows } from './version-rows'
@@ -111,7 +105,6 @@ function fabSpotFor(pill: DOMRect, dx: number, dy: number): FabSpot {
 function useFabPlacement(
   pillRef: RefObject<HTMLDivElement | null>,
   hidden: boolean,
-  shownOnPhone: boolean,
 ) {
   const [spot, setSpot] = useState<FabSpot | null>(null)
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null)
@@ -131,8 +124,7 @@ function useFabPlacement(
   )
   const pillProps = {
     className: cn(
-      'bg-background border-border pointer-events-auto inline-flex max-w-full min-w-0 touch-none items-stretch rounded-[var(--r-md)] border select-none',
-      !shownOnPhone && 'max-phone:hidden',
+      'bg-background border-border max-phone:hidden pointer-events-auto inline-flex max-w-full min-w-0 touch-none items-stretch rounded-[var(--r-md)] border select-none',
       drag && 'cursor-grabbing *:cursor-grabbing',
     ),
     onPointerDown: (event) => {
@@ -276,7 +268,6 @@ export function VersionWidget({
   const { spot, setSpot, drag, moveBy, pillProps } = useFabPlacement(
     pillRef,
     hidden,
-    skill !== null,
   )
   const [openPopover, setOpenPopover] = useState<'version' | 'skill' | null>(
     null,
@@ -635,7 +626,7 @@ function SkillChip({
       className={cn(
         versionChipSegmentClass,
         'border-border min-w-0 px-2 font-normal',
-        !alone && 'phone:border-r',
+        !alone && 'border-r',
         open && 'text-foreground',
       )}
       title={text.chipLabel}
@@ -645,23 +636,10 @@ function SkillChip({
       onClick={onToggle}
     >
       <PuzzlePieceIcon aria-hidden="true" className="shrink-0" />
-      <span className="max-w-skill-chip-name max-phone:hidden truncate">
-        {text.name}
-      </span>
+      <span className="max-w-skill-chip-name truncate">{text.name}</span>
     </button>
   )
 }
-
-const skillPlaces = {
-  catalog: {
-    href: (id: string) => `/skills/${id}`,
-    label: 'vw.skillOpen',
-  },
-  file: { href: (id: string) => `/a/${id}`, label: 'vw.skillOpenFile' },
-} as const satisfies Record<
-  Exclude<VersionSkillLabel['kind'], 'official'>,
-  { href: (id: string) => string; label: TKey }
->
 
 const skillRowClass =
   'text-foreground h-touch-target justify-between gap-2 px-2 text-left font-normal'
@@ -681,8 +659,9 @@ function SkillPopover({
   closeButtonRef: RefObject<HTMLButtonElement | null>
   onClose: () => void
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const titleId = useId()
+  const links = versionSkillLinks(skill, { artifactId, appOrigin, locale })
   return (
     <div className={versionPopoverClass} id={id} aria-labelledby={titleId}>
       <div className="flex items-center justify-between gap-2 px-0.5 pt-0 pl-2">
@@ -702,78 +681,32 @@ function SkillPopover({
           onClick={onClose}
         />
       </div>
-      {skill.kind === 'official' ? (
-        <OfficialSkillRows
-          skill={skill}
-          artifactId={artifactId}
-          appOrigin={appOrigin}
-        />
-      ) : (
-        <>
-          <p className="m-0 px-2 text-sm">
-            {t('vw.skillFollowed', {
+      <p className="m-0 px-2 text-sm">
+        {skill.kind === 'official'
+          ? t('vw.skillOfficialFollowed', {
+              name: t(skillStarter(skill.starter).title),
+            })
+          : t('vw.skillFollowed', {
               name: skill.title,
               version: skill.version,
             })}
-          </p>
-          {skill.kind === 'catalog' ? (
-            <p className="text-muted-foreground m-0 px-2 text-xs">
-              {t('vw.skillRedoHint')}
-            </p>
-          ) : null}
-          <Button asChild variant="ghost" className={skillRowClass}>
-            <Link to={skillPlaces[skill.kind].href(skill.id)}>
-              {t(skillPlaces[skill.kind].label)}
-              <CaretRightIcon size={16} aria-hidden="true" />
-            </Link>
-          </Button>
-        </>
-      )}
-    </div>
-  )
-}
-
-function OfficialSkillRows({
-  skill,
-  artifactId,
-  appOrigin,
-}: {
-  skill: Extract<VersionSkillLabel, { kind: 'official' }>
-  artifactId: string | undefined
-  appOrigin: string | undefined
-}) {
-  const { t, locale } = useT()
-  const starter = skillStarter(skill.starter)
-  const sample = showcaseUrl(starter.id, locale)
-  return (
-    <>
-      <p className="m-0 px-2 text-sm">
-        {t('vw.skillOfficialFollowed', { name: t(starter.title) })}
       </p>
-      {isShowcaseOf(starter.id, artifactId) ? null : (
-        <Button asChild variant="ghost" className={skillRowClass}>
-          <a href={sample} target="_blank" rel="noopener">
-            <span>
-              {t('vw.skillOfficialSample')}
-              <span className="sr-only">
-                {t('vw.skillOfficialSampleNewTab')}
-              </span>
-            </span>
-            <ArrowSquareOutIcon size={16} aria-hidden="true" />
-          </a>
-        </Button>
-      )}
-      <Button asChild variant="ghost" className={skillRowClass}>
-        <a
-          href={
-            appOrigin ? new URL(SKILL_USE_PATH, appOrigin).href : SKILL_USE_PATH
-          }
+      {skill.kind === 'catalog' ? (
+        <p className="text-muted-foreground m-0 px-2 text-xs">
+          {t('vw.skillRedoHint')}
+        </p>
+      ) : null}
+      {links.map((link) => (
+        <Button
+          key={link.label}
+          asChild
+          variant="ghost"
+          className={skillRowClass}
         >
-          {t('vw.skillOfficialUse')}
-          <CaretRightIcon size={16} aria-hidden="true" />
-        </a>
-      </Button>
-    </>
+          <SkillLinkAnchor link={link} placement="popover" />
+        </Button>
+      ))}
+    </div>
   )
 }
 
