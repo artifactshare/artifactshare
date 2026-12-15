@@ -1,5 +1,9 @@
 import { sql, type Kysely } from 'kysely'
-import type { SkillSourceName } from '~/lib/skill-source-form'
+import {
+  parseFollowProblem,
+  type FollowProblem,
+  type SkillSourceName,
+} from '~/lib/skill-source-form'
 import { displayName } from '~/lib/team-management'
 import type { SessionUser } from '~/lib/user'
 import { nowIso } from '~/lib/datetime'
@@ -34,7 +38,7 @@ export type SkillPageSource = {
   commit: string
   commitUrl: string
   checkedAt: string
-  problem: string | null
+  problem: FollowProblem | null
   rolledBack: { commit: string; commitUrl: string } | null
   follows: boolean
   newer: { commit: string; compareUrl: string } | null
@@ -289,7 +293,9 @@ export async function skillPageDetails(
           commit: source.commit_sha,
           commitUrl: gitHubTreeUrl(source, source.commit_sha),
           checkedAt: source.checked_at,
-          problem: source.rolled_back_commit ? null : source.problem,
+          problem: source.rolled_back_commit
+            ? null
+            : parseFollowProblem(source.problem),
           rolledBack: source.rolled_back_commit
             ? {
                 commit: source.rolled_back_commit,

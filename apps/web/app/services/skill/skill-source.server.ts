@@ -11,10 +11,13 @@ import {
 import { findWritableShareable, openShareable } from '~/modules/access'
 import { loadWorkspaceUser } from '~/services/mcp/identity.server'
 import type { DB } from '~/types/db'
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
+import { parseFollowProblem, type FollowProblem } from '~/lib/skill-source-form'
 import {
   commitOf,
   downloadGitHubFolder,
   fetchGitRefs,
+  type GitHubRefusal,
   gitHubTreeUrl,
   parseGitHubFolder,
   resolveGitHubFolder,
@@ -44,7 +47,7 @@ type Publisher = Parameters<typeof publishSkill>[1]
 
 type SkillSourceProblem =
   | { kind: 'invalid-source' }
-  | { kind: 'repository-unavailable' }
+  | GitHubRefusal
   | { kind: 'ref-not-found' }
   | { kind: 'folder-not-found' }
   | { kind: 'folder-too-large' }
@@ -315,7 +318,9 @@ export const ROLLBACK_RULE = {
 } as const
 
 type SourceRow = Selectable<DB['skill_sources']>
-type Check = { problem: string | null; failed: boolean }
+type Check = { problem: FollowProblem | null; failed: boolean }
+
+const UNREACHABLE_CHECKS_BEFORE_PROBLEM = 3
 
 export async function followSkillSources(
   db: Kysely<DB>,
@@ -332,10 +337,10 @@ export async function followSkillSources(
     .execute()
   for (const source of due) {
     const check = await followOne(db, source, now, fetcher).catch(
-      (error: unknown): Check => ({
-        problem: `The check failed: ${error instanceof Error ? error.message : String(error)}`,
-        failed: true,
-      }),
+      (error: unknown): Check => {
+        logErrorDiagnostic('skill_source_check_failed', error)
+        return { problem: 'check-failed', failed: true }
+      },
     )
     const failures = check.failed ? source.failures + 1 : 0
     await db
@@ -363,23 +368,16 @@ async function followOne(
   fetcher: typeof fetch,
 ): Promise<Check> {
   const follower = await followerOf(db, source)
-  if (!follower)
-    return {
-      problem:
-        'The person who follows this source no longer has an account here, or the bot that follows it is stopped. Publish the skill from its source again to follow it under your name.',
-      failed: true,
-    }
+  if (!follower) return { problem: 'follower-lost-access', failed: true }
   if (!(await isFlagOn('skills', { workspaceId: follower.workspaceId })))
     return { problem: null, failed: false }
   const refs = await fetchGitRefs(source.repository, fetcher)
-  if (!refs)
-    return { problem: SOURCE_PROBLEMS['repository-unavailable'], failed: true }
-  const commit = commitOf(refs, source.ref)
-  if (!commit)
-    return { problem: SOURCE_PROBLEMS['ref-not-found'], failed: true }
+  if (refs.kind !== 'ok') return refusedCheck(source, refs)
+  const commit = commitOf(refs.refs, source.ref)
+  if (!commit) return { problem: 'ref-not-found', failed: true }
   if (commit === source.commit_sha) return { problem: null, failed: false }
   if (commit === source.rolled_back_commit)
-    return { problem: source.problem, failed: false }
+    return { problem: 'rolled-back', failed: false }
   if (source.follows === 0) {
     await db
       .updateTable('skill_sources')
@@ -390,15 +388,11 @@ async function followOne(
   }
   const folder = folderOf(source)
   const downloaded = await downloadGitHubFolder(folder, commit, fetcher)
-  if (downloaded.kind !== 'ok')
-    return {
-      problem: sourceProblemText(
-        downloaded.kind === 'too-large'
-          ? { kind: 'folder-too-large' }
-          : downloaded,
-      ),
-      failed: true,
-    }
+  if (downloaded.kind === 'too-large')
+    return { problem: 'folder-too-large', failed: true }
+  if (downloaded.kind === 'folder-not-found')
+    return { problem: 'folder-not-found', failed: true }
+  if (downloaded.kind !== 'ok') return refusedCheck(source, downloaded)
   const problem = await publishFollowedCommit(
     db,
     follower,
@@ -408,6 +402,18 @@ async function followOne(
     now,
   )
   return { problem, failed: problem !== null }
+}
+
+function refusedCheck(source: SourceRow, refusal: GitHubRefusal): Check {
+  if (refusal.kind === 'repository-unavailable')
+    return { problem: 'repository-unavailable', failed: true }
+  return {
+    problem:
+      source.failures + 1 >= UNREACHABLE_CHECKS_BEFORE_PROBLEM
+        ? 'github-unreachable'
+        : parseFollowProblem(source.problem),
+    failed: true,
+  }
 }
 
 async function followerOf(db: Kysely<DB>, source: SourceRow) {
@@ -427,7 +433,7 @@ async function publishFollowedCommit(
   commit: string,
   files: ReadonlyArray<File>,
   now: Date,
-): Promise<string | null> {
+): Promise<FollowProblem | null> {
   const { previous, published } = await currentVersionOf(
     db,
     publisher,
@@ -442,7 +448,7 @@ async function publishFollowedCommit(
       sourceUrl: gitHubTreeUrl(folderOf(source), commit),
     }),
   }))
-  if (published.kind !== 'ok') return sourceProblemText(published)
+  if (published.kind !== 'ok') return followProblemOf(published)
   await db
     .updateTable('skill_sources')
     .set({
@@ -588,7 +594,7 @@ async function rollBack(db: Kysely<DB>, source: SourceRow) {
       followed_version_id: null,
       previous_version_id: null,
       followed_at: null,
-      problem: `Scripts of the version from commit ${source.commit_sha.slice(0, 7)} failed in most runs, far more often than version ${version.number}, so that version's files were published again. Following resumes with the next commit.`,
+      problem: 'rolled-back' satisfies FollowProblem,
     })
     .where('shareable_id', '=', source.shareable_id)
     .execute()
@@ -641,7 +647,9 @@ const SOURCE_PROBLEMS: Record<SkillSourceProblem['kind'], string> = {
   'invalid-source':
     'Give a folder of a GitHub repository as github:owner/repo/path[@ref] or as its https://github.com/owner/repo/tree/ref/path URL.',
   'repository-unavailable':
-    'GitHub did not answer for the repository. It may be private, renamed, or deleted; Artifact Share follows public repositories only.',
+    'GitHub does not serve the repository to everyone. It may be private, renamed, or deleted; Artifact Share reads public repositories only.',
+  'github-unreachable':
+    'GitHub did not answer this time. Try again in a few minutes.',
   'ref-not-found': 'The repository has no branch, tag, or commit by that name.',
   'folder-not-found': 'The repository has no files in that folder.',
   'folder-too-large': `The folder is larger than ${SKILL_UPLOAD_LIMITS.totalBytes / (1024 * 1024)} MB or has more than ${SKILL_UPLOAD_LIMITS.files} files, which is more than a skill can hold, or the repository is too large to download.`,
@@ -654,6 +662,15 @@ const FOLLOWER_LOST_ACCESS: ReadonlySet<string> = new Set([
   'self-upload-disabled',
   'workspace-access-revoked',
 ])
+
+function followProblemOf(
+  result: Exclude<PublishSkillResult, { kind: 'ok' }>,
+): FollowProblem {
+  if (result.kind === 'invalid-skill') return 'invalid-skill'
+  if (FOLLOWER_LOST_ACCESS.has(result.kind)) return 'follower-lost-access'
+  console.warn('skill_source_publish_failed', { kind: result.kind })
+  return 'publish-failed'
+}
 
 export function sourceProblemText(
   result: Exclude<PublishFromSourceResult, { kind: 'ok' }>,

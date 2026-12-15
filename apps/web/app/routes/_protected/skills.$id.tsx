@@ -75,22 +75,9 @@ const sectionClassName = 'flex flex-col gap-3'
 const mutedTextClassName = 'text-muted-foreground m-0 text-sm text-pretty'
 
 export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
-  const { t, tPlural } = useT()
-  const updatedText = useSkillUpdatedText()
+  const { t } = useT()
   const { skill, page } = loaderData
   const fullSkillUrl = `/a/${skill.id}`
-  const metaItems = (
-    [
-      ['owner', skill.mine ? t('skills.postedByMe') : skill.ownerName],
-      ['updated', updatedText(skill.version, skill.updatedAt)],
-      ['users', tPlural('skills.detail.users', skill.recentUserCount)],
-      [
-        'origin',
-        page.copiedFrom ? <SkillOrigin origin={page.copiedFrom} /> : null,
-      ],
-      ['scripts', skill.hasScripts ? t('skills.scripts') : null],
-    ] satisfies [string, ReactNode][]
-  ).filter(([, item]) => item)
 
   return (
     <main className={listMainClassName}>
@@ -114,31 +101,18 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
           <p className="text-muted-foreground mt-1 max-w-(--spacing-guide-shell-prose-max) text-sm text-pretty">
             {skill.description}
           </p>
-          <p className="text-muted-foreground mt-2 text-xs text-pretty">
-            {metaItems.map(([key, item], index) => (
-              <Fragment key={key}>
-                {index > 0 ? ' · ' : null}
-                {item}
-              </Fragment>
-            ))}
-          </p>
+          <SkillMeta data={loaderData} />
         </AppPageHeaderMain>
-        <AppPageHeaderActions>
-          {page.canCopy ? (
+        {page.canCopy ? (
+          <AppPageHeaderActions>
             <SkillCopyAction
               skillId={skill.id}
               title={skill.title}
               name={skill.name}
               version={skill.version}
             />
-          ) : null}
-          <Button asChild variant="outline" size="sm">
-            <Link to={fullSkillUrl}>
-              <FileTextIcon weight="bold" aria-hidden="true" />
-              {t('skills.detail.openFull')}
-            </Link>
-          </Button>
-        </AppPageHeaderActions>
+          </AppPageHeaderActions>
+        ) : null}
       </AppPageHeader>
 
       <Stack gap="8">
@@ -151,9 +125,14 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
           />
         ) : null}
         <div className="stack:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] grid grid-cols-1 items-start gap-10">
-          <Stack gap="10">
+          <div className="stack:col-start-1 stack:row-start-1">
             <AsksSection skill={skill} asks={loaderData.asks} />
-            <MadeSection data={loaderData} />
+          </div>
+          <SkillSettingsAside data={loaderData} />
+          <Stack gap="10" className="stack:col-start-1 stack:row-start-2">
+            {loaderData.made.length > 0 ? (
+              <MadeSection data={loaderData} />
+            ) : null}
             <InstructionsSection
               data={loaderData}
               fullSkillUrl={fullSkillUrl}
@@ -164,151 +143,205 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
               canRestore={page.canChangeSource}
               follows={page.source?.follows ?? false}
             />
-          </Stack>
-          <Stack gap="8" asChild>
-            <aside>
-              <section
-                aria-labelledby="skill-audience-title"
-                className={sectionClassName}
-              >
-                <SideHeading id="skill-audience-title">
-                  {t('skills.detail.audience.title')}
-                </SideHeading>
-                <SkillAudienceLabel audience={skill.audience} />
-              </section>
-
-              {page.maintainers ? (
-                <section
-                  aria-labelledby="skill-maintainers-title"
-                  className={sectionClassName}
-                >
-                  <SideHeading id="skill-maintainers-title">
-                    {t('skills.detail.maintainers.title')}
-                  </SideHeading>
-                  <SkillMaintainersBody
-                    skillId={skill.id}
-                    mine={skill.mine}
-                    followsSource={page.source !== null}
-                    people={page.maintainers}
-                  />
-                </section>
-              ) : null}
-
-              <section
-                aria-labelledby="skill-defaults-title"
-                className={sectionClassName}
-              >
-                <SideHeading id="skill-defaults-title">
-                  {t('skills.detail.defaults.title')}
-                </SideHeading>
-                <dl className="m-0 flex flex-col gap-3">
-                  <DefaultRow label={t('skill.panel.defaultFor')}>
-                    {page.defaultFor.length > 0 ? (
-                      <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                        {page.defaultFor.map((project) => (
-                          <li key={project.id} className="min-w-0 truncate">
-                            <Link
-                              to={`/projects/${project.id}`}
-                              className={`${skillLinkClassName} text-sm`}
-                            >
-                              {project.name}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className={mutedTextClassName}>
-                        {t('skill.panel.defaultForNone')}
-                      </p>
-                    )}
-                  </DefaultRow>
-                  <DefaultRow label={t('skill.panel.mine')}>
-                    <DefaultControl
-                      isDefault={page.myDefault}
-                      canChange
-                      save={(on) =>
-                        saveDefaultSkill({
-                          projectId: null,
-                          skillId: on ? skill.id : null,
-                        })
-                      }
-                      labels={{
-                        status: 'skill.panel.myDefault',
-                        notDefault: 'skill.panel.notMyDefault',
-                        set: 'skill.panel.useAsMine',
-                        clear: 'skill.panel.clearMine',
-                        setDone: 'skill.panel.mineSet',
-                        clearDone: 'skill.panel.mineCleared',
-                      }}
-                    />
-                  </DefaultRow>
-                  {page.workspaceDefault ? (
-                    <DefaultRow label={t('skill.panel.workspace')}>
-                      <DefaultControl
-                        isDefault={page.workspaceDefault.isDefault}
-                        canChange={page.workspaceDefault.canChange}
-                        save={(on) =>
-                          saveDefaultSkill({
-                            projectId: null,
-                            workspace: true,
-                            skillId: on ? skill.id : null,
-                          })
-                        }
-                        labels={{
-                          status: 'skill.panel.workspaceDefault',
-                          notDefault: 'skill.panel.notWorkspaceDefault',
-                          set: 'skill.panel.useForWorkspace',
-                          clear: 'skill.panel.clearWorkspace',
-                          setDone: 'skill.panel.workspaceSet',
-                          clearDone: 'skill.panel.workspaceCleared',
-                        }}
-                      />
-                    </DefaultRow>
-                  ) : null}
-                </dl>
-              </section>
-
-              {page.source ? (
-                <SourceSection
-                  skillId={skill.id}
-                  source={page.source}
-                  canChange={page.canChangeSource}
-                />
-              ) : null}
-
-              <details className="border-divider group border-t pt-4">
-                <summary className="text-foreground cursor-pointer text-sm font-medium">
-                  {t('skills.detail.dev.title')}
-                </summary>
-                <div className="mt-3">
-                  <Stack gap="2">
-                    {skill.name !== skill.title ? (
-                      <code className="text-foreground font-mono text-xs">
-                        {skill.name}
-                      </code>
-                    ) : null}
-                    <p className="text-muted-foreground m-0 text-xs leading-5 text-pretty">
-                      {t('skills.detail.dev.body')}
-                    </p>
-                    <CopyableCodeBlock
-                      code={`${CLI_INVOCATION} skill show ${skill.name}`}
-                      name="shell"
-                      compact
-                      wrap
-                      labels={{
-                        copy: t('skills.copy.copy'),
-                        copied: t('skills.copy.copied'),
-                        failed: t('skills.copy.failed'),
-                      }}
-                    />
-                  </Stack>
-                </div>
-              </details>
-            </aside>
+            {loaderData.made.length === 0 ? (
+              <MadeSection data={loaderData} />
+            ) : null}
           </Stack>
         </div>
       </Stack>
     </main>
+  )
+}
+
+function SkillSettingsAside({ data }: { data: SkillDetailPageData }) {
+  const { t } = useT()
+  const { skill, page } = data
+  return (
+    <Stack
+      gap="8"
+      className="stack:col-start-2 stack:row-span-2 stack:row-start-1"
+      asChild
+    >
+      <aside aria-label={t('skills.detail.settings')}>
+        <section
+          aria-labelledby="skill-defaults-title"
+          className={sectionClassName}
+        >
+          <SideHeading id="skill-defaults-title">
+            {t('skills.detail.defaults.title')}
+          </SideHeading>
+          <dl className="m-0 flex flex-col gap-4">
+            <DefaultRow label={t('skill.panel.mine')}>
+              <DefaultControl
+                isDefault={page.myDefault}
+                canChange
+                save={(on) =>
+                  saveDefaultSkill({
+                    projectId: null,
+                    skillId: on ? skill.id : null,
+                  })
+                }
+                labels={{
+                  status: 'skill.panel.myDefault',
+                  notDefault: 'skill.panel.notMyDefault',
+                  set: 'skill.panel.useAsMine',
+                  clear: 'skill.panel.clearMine',
+                  setDone: 'skill.panel.mineSet',
+                  clearDone: 'skill.panel.mineCleared',
+                }}
+              />
+            </DefaultRow>
+            {page.workspaceDefault ? (
+              <DefaultRow label={t('skill.panel.workspace')}>
+                <DefaultControl
+                  isDefault={page.workspaceDefault.isDefault}
+                  canChange={page.workspaceDefault.canChange}
+                  save={(on) =>
+                    saveDefaultSkill({
+                      projectId: null,
+                      workspace: true,
+                      skillId: on ? skill.id : null,
+                    })
+                  }
+                  labels={{
+                    status: 'skill.panel.workspaceDefault',
+                    notDefault: 'skill.panel.notWorkspaceDefault',
+                    set: 'skill.panel.useForWorkspace',
+                    clear: 'skill.panel.clearWorkspace',
+                    setDone: 'skill.panel.workspaceSet',
+                    clearDone: 'skill.panel.workspaceCleared',
+                  }}
+                />
+              </DefaultRow>
+            ) : null}
+            <DefaultRow label={t('skill.panel.defaultFor')}>
+              {page.defaultFor.length > 0 ? (
+                <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                  {page.defaultFor.map((project) => (
+                    <li key={project.id} className="min-w-0 truncate">
+                      <Link
+                        to={`/projects/${project.id}`}
+                        className={`${skillLinkClassName} text-sm`}
+                      >
+                        {project.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className={mutedTextClassName}>
+                  {t('skill.panel.defaultForNone')}
+                </p>
+              )}
+            </DefaultRow>
+          </dl>
+        </section>
+
+        {page.source ? (
+          <SourceSection
+            skillId={skill.id}
+            source={page.source}
+            canChange={page.canChangeSource}
+          />
+        ) : null}
+
+        <section
+          aria-labelledby="skill-audience-title"
+          className={sectionClassName}
+        >
+          <SideHeading id="skill-audience-title">
+            {t('skills.detail.audience.title')}
+          </SideHeading>
+          <SkillAudienceLabel audience={skill.audience} />
+        </section>
+
+        {page.maintainers ? (
+          <section
+            aria-labelledby="skill-maintainers-title"
+            className={sectionClassName}
+          >
+            <SideHeading id="skill-maintainers-title">
+              {t('skills.detail.maintainers.title')}
+            </SideHeading>
+            <SkillMaintainersBody
+              skillId={skill.id}
+              mine={skill.mine}
+              followsSource={page.source !== null}
+              people={page.maintainers}
+            />
+          </section>
+        ) : null}
+
+        <details className="border-divider group border-t pt-4">
+          <summary className="text-foreground cursor-pointer text-sm font-medium">
+            {t('skills.detail.dev.title')}
+          </summary>
+          <div className="mt-3">
+            <Stack gap="2">
+              {skill.name !== skill.title ? (
+                <code className="text-foreground font-mono text-xs">
+                  {skill.name}
+                </code>
+              ) : null}
+              <p className="text-muted-foreground m-0 text-xs leading-5 text-pretty">
+                {t('skills.detail.dev.body')}
+              </p>
+              <CopyableCodeBlock
+                code={`${CLI_INVOCATION} skill show ${skill.name}`}
+                name="shell"
+                compact
+                wrap
+                labels={{
+                  copy: t('skills.copy.copy'),
+                  copied: t('skills.copy.copied'),
+                  failed: t('skills.copy.failed'),
+                }}
+              />
+            </Stack>
+          </div>
+        </details>
+      </aside>
+    </Stack>
+  )
+}
+
+function SkillMeta({ data }: { data: SkillDetailPageData }) {
+  const { t, tPlural } = useT()
+  const updatedText = useSkillUpdatedText()
+  const { skill, page } = data
+  const metaItems = (
+    [
+      [
+        'owner',
+        skill.mine
+          ? t('skills.detail.ownerBy', { name: t('skills.postedByMe') })
+          : skill.ownerName === null
+            ? null
+            : t('skills.detail.ownerBy', { name: skill.ownerName }),
+      ],
+      ['updated', updatedText(skill.version, skill.updatedAt)],
+      [
+        'users',
+        skill.recentUserCount > 0
+          ? tPlural('skills.detail.users', skill.recentUserCount)
+          : null,
+      ],
+      [
+        'origin',
+        page.copiedFrom ? <SkillOrigin origin={page.copiedFrom} /> : null,
+      ],
+      ['scripts', skill.hasScripts ? t('skills.scripts') : null],
+    ] satisfies [string, ReactNode][]
+  ).filter(([, item]) => item)
+  return (
+    <p className="text-muted-foreground mt-2 text-xs text-pretty">
+      {metaItems.map(([key, item], index) => (
+        <Fragment key={key}>
+          {index > 0 ? ' · ' : null}
+          {item}
+        </Fragment>
+      ))}
+    </p>
   )
 }
 
@@ -514,6 +547,8 @@ function MadeSection({ data }: { data: SkillDetailPageData }) {
   )
 }
 
+const SKILL_MD_PREVIEW_LINES = 12
+
 function InstructionsSection({
   data,
   fullSkillUrl,
@@ -523,54 +558,63 @@ function InstructionsSection({
 }) {
   const { t } = useT()
   const { skillMd, page } = data
+  const scripts = page.files.filter((file) => file.script).length
+  const long =
+    skillMd !== null &&
+    (skillMd.truncated ||
+      skillMd.text.split('\n').length > SKILL_MD_PREVIEW_LINES)
   return (
     <section aria-labelledby="skill-md-title" className={sectionClassName}>
       <AppSectionHeader
         titleId="skill-md-title"
         title={t('skills.detail.skillMd.title')}
-        actions={
-          <Link to={fullSkillUrl} className={`${skillLinkClassName} text-sm`}>
-            {t('skills.detail.openSkillMd')}
-          </Link>
-        }
         className="mb-0"
       />
       {skillMd ? (
-        <div className="border-border bg-muted rounded-[var(--r-lg)] border px-4 py-3">
-          <pre className="text-foreground m-0 font-mono text-xs leading-(--lh-loose) [overflow-wrap:anywhere] whitespace-pre-wrap">
+        <div className="border-border bg-muted flex flex-col gap-3 rounded-[var(--r-lg)] border px-4 py-3">
+          <pre
+            className={`text-foreground m-0 font-mono text-xs leading-(--lh-loose) [overflow-wrap:anywhere] whitespace-pre-wrap ${long ? 'max-h-60 overflow-hidden [mask-image:linear-gradient(to_bottom,black_70%,transparent)]' : ''}`}
+          >
             {skillMd.text}
           </pre>
-          {skillMd.truncated ? (
-            <p className="text-muted-foreground mt-2 mb-0 text-xs">
-              {t('skills.detail.skillMd.truncated')}
-            </p>
-          ) : null}
+          <div>
+            <Button asChild variant="outline" size="sm">
+              <Link to={fullSkillUrl}>
+                <FileTextIcon weight="bold" aria-hidden="true" />
+                {t('skills.detail.openSkillMd')}
+              </Link>
+            </Button>
+          </div>
         </div>
       ) : null}
-      <AppSectionHeader
-        as="h3"
-        variant="group"
-        title={t('skill.panel.files')}
-        count={String(page.files.length)}
-      />
-      <ul className="border-divider m-0 list-none rounded-[var(--r-md)] border p-0">
-        {page.files.map((file) => (
-          <li
-            key={file.path}
-            className="border-divider flex min-h-9 min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b px-3 py-1.5 last:border-b-0"
-          >
-            <span className="text-foreground min-w-0 font-mono text-xs wrap-break-word">
-              {file.path.replace(/^\//u, '')}
-            </span>
-            {file.script ? (
-              <Badge variant="muted">
-                <TerminalIcon weight="bold" aria-hidden="true" />
-                {t('skill.panel.script')}
-              </Badge>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+      <details className="group">
+        <summary className="text-muted-foreground hover:text-foreground focus-visible:outline-ring cursor-pointer text-sm focus-visible:outline-2 focus-visible:outline-offset-2">
+          {scripts > 0
+            ? t('skill.panel.filesWithScripts', {
+                n: String(page.files.length),
+                scripts: String(scripts),
+              })
+            : t('skill.panel.filesCount', { n: String(page.files.length) })}
+        </summary>
+        <ul className="border-divider mt-2 mb-0 list-none rounded-[var(--r-md)] border p-0">
+          {page.files.map((file) => (
+            <li
+              key={file.path}
+              className="border-divider flex min-h-9 min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b px-3 py-1.5 last:border-b-0"
+            >
+              <span className="text-foreground min-w-0 font-mono text-xs wrap-break-word">
+                {file.path.replace(/^\//u, '')}
+              </span>
+              {file.script ? (
+                <Badge variant="muted">
+                  <TerminalIcon weight="bold" aria-hidden="true" />
+                  {t('skill.panel.script')}
+                </Badge>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </details>
     </section>
   )
 }

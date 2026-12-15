@@ -147,7 +147,7 @@ test('shows the GitHub folder the skill follows, the commit it is on, and the la
   sqliteRef
     .current!.prepare(
       `INSERT INTO skill_sources (shareable_id, repository, path, ref, commit_sha, follower_id, checked_at, problem)
-       VALUES (?, 'acme/skills', 'skills/weekly report', 'main', ?, 'u1', ?, 'The repository has no files in that folder.')`,
+       VALUES (?, 'acme/skills', 'skills/weekly report', 'main', ?, 'u1', ?, 'folder-not-found')`,
     )
     .run(skill.id, commit, AT)
 
@@ -169,7 +169,7 @@ test('shows the GitHub folder the skill follows, the commit it is on, and the la
     commit,
     commitUrl: `https://github.com/acme/skills/tree/${commit}/skills/weekly%20report`,
     checkedAt: AT,
-    problem: 'The repository has no files in that folder.',
+    problem: 'folder-not-found',
     rolledBack: null,
     follows: true,
     newer: null,

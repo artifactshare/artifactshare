@@ -375,10 +375,7 @@ describe('following a GitHub source', () => {
       expect(versionCount(skillId)).toBe(outcome === 'allowed' ? 2 : 1)
       expect(sql('SELECT problem FROM skill_sources')).toEqual([
         {
-          problem:
-            outcome === 'allowed'
-              ? null
-              : 'The person who set up following can no longer publish this skill. Publish it from its source again to follow it under your name.',
+          problem: outcome === 'allowed' ? null : 'follower-lost-access',
         },
       ])
     },

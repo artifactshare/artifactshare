@@ -9,6 +9,7 @@ export const SKILL_SOURCE_MAX = 2048
 export const SKILL_SOURCE_PROBLEM_KEYS = {
   'invalid-source': 'skills.publish.problem.invalidSource',
   'repository-unavailable': 'skills.publish.problem.repositoryUnavailable',
+  'github-unreachable': 'skills.publish.problem.githubUnreachable',
   'ref-not-found': 'skills.publish.problem.refNotFound',
   'folder-not-found': 'skills.publish.problem.folderNotFound',
   'folder-too-large': 'skills.publish.problem.folderTooLarge',
@@ -22,6 +23,26 @@ export type SkillSourceProblem = keyof typeof SKILL_SOURCE_PROBLEM_KEYS
 
 export function isSkillSourceProblem(kind: string): kind is SkillSourceProblem {
   return Object.hasOwn(SKILL_SOURCE_PROBLEM_KEYS, kind)
+}
+
+const FOLLOW_PROBLEMS = [
+  'github-unreachable',
+  'repository-unavailable',
+  'ref-not-found',
+  'folder-not-found',
+  'folder-too-large',
+  'invalid-skill',
+  'follower-lost-access',
+  'publish-failed',
+  'check-failed',
+  'rolled-back',
+] as const
+
+export type FollowProblem = (typeof FOLLOW_PROBLEMS)[number]
+
+export function parseFollowProblem(text: string | null): FollowProblem | null {
+  if (text === null) return null
+  return FOLLOW_PROBLEMS.find((problem) => problem === text) ?? 'check-failed'
 }
 
 export const SKILL_ONLY_ME_PLACE = ''

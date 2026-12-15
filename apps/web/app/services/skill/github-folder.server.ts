@@ -9,6 +9,7 @@ const BLOCK = 512
 const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
 const MAX_FOLDER_BYTES = SKILL_UPLOAD_LIMITS.totalBytes
 const MAX_FOLDER_FILES = SKILL_UPLOAD_LIMITS.files
+const NOT_SERVED_TO_EVERYONE: ReadonlySet<number> = new Set([401, 404])
 
 export function gitHubFolderLabel(folder: GitHubFolder): string {
   const path = folder.path ? `/${folder.path}` : ''
@@ -55,9 +56,13 @@ export function gitHubCompareUrl(
 
 export type GitRefs = { head: string | null; refs: ReadonlyMap<string, string> }
 
+export type GitHubRefusal =
+  | { kind: 'repository-unavailable' }
+  | { kind: 'github-unreachable' }
+
 export type ResolvedFolder =
   | { kind: 'ok'; folder: GitHubFolder; commit: string }
-  | { kind: 'repository-unavailable' }
+  | GitHubRefusal
   | { kind: 'ref-not-found' }
 
 export async function resolveGitHubFolder(
@@ -65,9 +70,9 @@ export async function resolveGitHubFolder(
   fetcher: typeof fetch = fetch,
 ): Promise<ResolvedFolder> {
   const refs = await fetchGitRefs(spec.repository, fetcher)
-  if (!refs) return { kind: 'repository-unavailable' }
+  if (refs.kind !== 'ok') return refs
   for (const choice of spec.choices) {
-    const commit = commitOf(refs, choice.ref)
+    const commit = commitOf(refs.refs, choice.ref)
     if (commit) return { kind: 'ok', folder: choice, commit }
   }
   return { kind: 'ref-not-found' }
@@ -87,16 +92,39 @@ export function commitOf(refs: GitRefs, ref: string | null): string | null {
 export async function fetchGitRefs(
   repository: string,
   fetcher: typeof fetch = fetch,
-): Promise<GitRefs | null> {
-  const response = await fetcher(
+): Promise<{ kind: 'ok'; refs: GitRefs } | GitHubRefusal> {
+  const advertisement = await askGitHub(
     `https://github.com/${repository}.git/info/refs?service=git-upload-pack`,
-    { headers: { 'user-agent': 'artifactshare-skill-source' } },
+    fetcher,
   )
-  if (!response.ok) {
-    await response.body?.cancel()
-    return null
+  if (!(advertisement instanceof ReadableStream)) return advertisement
+  return {
+    kind: 'ok',
+    refs: parseGitRefs(await new Response(advertisement).text()),
   }
-  return parseGitRefs(await response.text())
+}
+
+async function askGitHub(
+  url: string,
+  fetcher: typeof fetch,
+): Promise<ReadableStream | GitHubRefusal> {
+  const response = await fetcher(url, {
+    headers: { 'user-agent': 'artifactshare-skill-source' },
+  }).catch((error: unknown) => {
+    console.warn('github_request_failed', {
+      host: new URL(url).host,
+      error: error instanceof Error ? error.message : String(error),
+    })
+    return null
+  })
+  if (response?.ok && response.body) return response.body
+  await response?.body?.cancel()
+  const status = response?.status ?? null
+  if (status !== null)
+    console.warn('github_request_failed', { host: new URL(url).host, status })
+  return status !== null && NOT_SERVED_TO_EVERYONE.has(status)
+    ? { kind: 'repository-unavailable' }
+    : { kind: 'github-unreachable' }
 }
 
 function parseGitRefs(advertisement: string): GitRefs {
@@ -127,25 +155,20 @@ export type DownloadedFolder =
   | { kind: 'ok'; files: File[] }
   | { kind: 'folder-not-found' }
   | { kind: 'too-large' }
-  | { kind: 'repository-unavailable' }
+  | GitHubRefusal
 
 export async function downloadGitHubFolder(
   folder: GitHubFolder,
   commit: string,
   fetcher: typeof fetch = fetch,
 ): Promise<DownloadedFolder> {
-  const response = await fetcher(
+  const archive = await askGitHub(
     `https://codeload.github.com/${folder.repository}/tar.gz/${commit}`,
-    { headers: { 'user-agent': 'artifactshare-skill-source' } },
+    fetcher,
   )
-  if (!response.ok || !response.body) {
-    await response.body?.cancel()
-    return { kind: 'repository-unavailable' }
-  }
+  if (!(archive instanceof ReadableStream)) return archive
   const prefix = folder.path ? `${folder.path}/` : ''
-  const entries = readTar(
-    response.body.pipeThrough(new DecompressionStream('gzip')),
-  )
+  const entries = readTar(archive.pipeThrough(new DecompressionStream('gzip')))
   const files: File[] = []
   let folderBytes = 0
   try {

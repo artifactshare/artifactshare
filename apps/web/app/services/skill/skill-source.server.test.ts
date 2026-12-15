@@ -310,9 +310,50 @@ test('a check that cannot publish the new commit keeps the skill as it was and r
   expect(rows('SELECT commit_sha, problem FROM skill_sources')).toEqual([
     {
       commit_sha: FIRST,
-      problem:
-        "The new commit's SKILL.md is not a valid skill: it must start with YAML frontmatter between --- lines",
+      problem: 'invalid-skill',
     },
+  ])
+})
+
+test('GitHub turning a check away retries quietly, and says so only once it keeps happening', async () => {
+  await published(await publish({ source: 'github:acme/skills/skills/notes' }))
+  pushCommit(SECOND, 'Takes better notes.')
+  const github = fakeGitHub({ 'acme/skills': repository })
+  let busy = true
+  vi.stubGlobal('fetch', (async (input: RequestInfo | URL) =>
+    busy
+      ? new Response('Too many requests', { status: 429 })
+      : await github.fetcher(input)) as typeof fetch)
+  const problems: unknown[] = []
+  for (const at of [
+    '2030-01-01T00:00:00.000Z',
+    '2030-01-02T00:00:00.000Z',
+    '2030-01-03T00:00:00.000Z',
+  ]) {
+    await followSkillSources(db, new Date(at))
+    problems.push(rows('SELECT problem FROM skill_sources')[0])
+  }
+  busy = false
+  await followSkillSources(db, new Date('2030-01-04T00:00:00.000Z'))
+
+  expect(problems).toEqual([
+    { problem: null },
+    { problem: null },
+    { problem: 'github-unreachable' },
+  ])
+  expect(
+    rows('SELECT commit_sha, problem, failures FROM skill_sources'),
+  ).toEqual([{ commit_sha: SECOND, problem: null, failures: 0 }])
+})
+
+test('a repository GitHub stops serving is reported at the first check', async () => {
+  await published(await publish({ source: 'github:acme/skills/skills/notes' }))
+  vi.stubGlobal('fetch', fakeGitHub({}).fetcher)
+
+  await followSkillSources(db, new Date('2030-01-01T00:00:00.000Z'))
+
+  expect(rows('SELECT problem FROM skill_sources')).toEqual([
+    { problem: 'repository-unavailable' },
   ])
 })
 

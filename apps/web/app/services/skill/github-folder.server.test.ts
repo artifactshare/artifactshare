@@ -84,6 +84,24 @@ describe('resolving the commit a folder is at', () => {
       ),
     ).resolves.toEqual({ kind: 'repository-unavailable' })
   })
+
+  test.each([429, 403, 502])(
+    'tells a GitHub that answered %i apart from a repository it does not serve',
+    async (status) => {
+      const busy = (async () =>
+        new Response('', { status })) as unknown as typeof fetch
+      await expect(
+        resolveGitHubFolder(parseGitHubFolder('github:acme/skills')!, busy),
+      ).resolves.toEqual({ kind: 'github-unreachable' })
+      await expect(
+        downloadGitHubFolder(
+          { repository: 'acme/skills', path: '', ref: null },
+          MAIN,
+          busy,
+        ),
+      ).resolves.toEqual({ kind: 'github-unreachable' })
+    },
+  )
 })
 
 describe('downloading a folder at a commit', () => {

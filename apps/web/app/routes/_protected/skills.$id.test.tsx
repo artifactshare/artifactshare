@@ -175,7 +175,7 @@ const meta = (page: string) =>
 
 test('says in one line who posted it, its version, how many used it in the last 30 days, and that it has scripts', () => {
   expect(meta(render(DATA))).toMatch(
-    /^You · v3 · updated .+ · Used by 4 people in the last 30 days · Has scripts$/u,
+    /^Owner You · v3 · updated .+ · Used by 4 people in the last 30 days · Has scripts$/u,
   )
   const other = render({
     ...DATA,
@@ -187,7 +187,7 @@ test('says in one line who posted it, its version, how many used it in the last 
     },
   })
   expect(meta(other)).toMatch(
-    /^Tanaka · v3 · updated .+ · Used by 1 person in the last 30 days$/u,
+    /^Owner Tanaka · v3 · updated .+ · Used by 1 person in the last 30 days$/u,
   )
   const orphan = render({
     ...DATA,
@@ -221,7 +221,6 @@ test('lists the files made with it, marking only those from an older version', (
 test('previews SKILL.md, links to its file page and flags scripts', () => {
   const html = render(DATA)
   expect(html).toContain('# Proposal')
-  expect(html).toContain('Open SKILL.md to read the rest.')
   expect(html).toContain('>Open SKILL.md</a>')
   expect(html).toContain('href="/a/s1"')
   expect(html).toContain('scripts/check.py')
@@ -288,11 +287,12 @@ test('shows the GitHub folder the skill follows and the commit it is on', () => 
   const stuck = renderPage({
     source: {
       ...SOURCE,
-      problem: 'The repository has no files in that folder.',
+      problem: 'folder-not-found',
     },
   })
-  expect(stuck).toContain('The last check could not bring in the new commit.')
-  expect(stuck).toContain('The repository has no files in that folder.')
+  expect(stuck).toContain(
+    'The new commit has no files in this skill&#x27;s folder.',
+  )
 })
 
 test('says when the skill went back to the version before a commit whose scripts failed', () => {
@@ -474,4 +474,20 @@ test('a copy names its origin, linking to it only when the viewer can open it', 
   )
   expect(plain).not.toContain('href="/skills/src1"')
   expect(render(DATA)).not.toContain('Copied from')
+})
+
+test('leaves out the usage count while nobody has used it yet', () => {
+  const unused = render({
+    ...DATA,
+    skill: { ...DATA.skill, recentUserCount: 0 },
+  })
+  expect(meta(unused)).not.toContain('Used by')
+})
+
+test('says GitHub is not answering without telling the reader to fix anything', () => {
+  const html = renderPage({
+    source: { ...SOURCE, problem: 'github-unreachable' },
+  })
+  expect(html).toContain('GitHub has not answered for several checks in a row.')
+  expect(html).not.toContain('Updates stopped')
 })

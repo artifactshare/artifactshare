@@ -195,6 +195,12 @@ function skillPublishResponse(
         sourceProblemText(result),
         422,
       )
+    case 'github-unreachable':
+      return errorResponse(
+        'skill-source-unavailable',
+        sourceProblemText(result),
+        503,
+      )
     case 'ok':
       return Response.json(
         SkillPublishResponseSchema.parse({
