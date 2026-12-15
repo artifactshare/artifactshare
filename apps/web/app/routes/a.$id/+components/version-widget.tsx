@@ -30,7 +30,10 @@ import type { TKey } from '~/i18n/messages'
 import { skillStarter } from '~/lib/skill-starters'
 import { cn } from '~/lib/utils'
 import type { VersionSkillLabel } from '~/services/skill/skill-read.server'
-import { SKILL_SHOWCASE_URLS } from '~/routes/_protected/+lib/skill-starters'
+import {
+  isShowcaseOf,
+  SKILL_SHOWCASE_URLS,
+} from '~/routes/_protected/+lib/skill-starters'
 import { ReplaceVersionDropzone } from './replace-version-dropzone'
 import type { VersionRow } from './version-history-types'
 import { skillText, VersionRows } from './version-rows'
@@ -39,6 +42,7 @@ interface VersionWidgetProps {
   hidden?: boolean
   versions: ReadonlyArray<VersionRow>
   skill?: VersionSkillLabel | null
+  artifactId?: string
   retention?: {
     limit: number | null
     editable: boolean
@@ -244,6 +248,7 @@ export function VersionWidget({
   hidden = false,
   versions,
   skill = null,
+  artifactId,
   canViewHistory = true,
   retention,
   canReplaceFile = false,
@@ -401,6 +406,7 @@ export function VersionWidget({
         <SkillPopover
           id={skillPopoverId}
           skill={skill}
+          artifactId={artifactId}
           closeButtonRef={closeButtonRef}
           onClose={closePopover}
         />
@@ -660,11 +666,13 @@ const skillRowClass =
 function SkillPopover({
   id,
   skill,
+  artifactId,
   closeButtonRef,
   onClose,
 }: {
   id: string
   skill: VersionSkillLabel
+  artifactId: string | undefined
   closeButtonRef: RefObject<HTMLButtonElement | null>
   onClose: () => void
 }) {
@@ -690,7 +698,7 @@ function SkillPopover({
         />
       </div>
       {skill.kind === 'official' ? (
-        <OfficialSkillRows skill={skill} />
+        <OfficialSkillRows skill={skill} artifactId={artifactId} />
       ) : (
         <>
           <p className="m-0 px-2 text-sm">
@@ -718,29 +726,32 @@ function SkillPopover({
 
 function OfficialSkillRows({
   skill,
+  artifactId,
 }: {
   skill: Extract<VersionSkillLabel, { kind: 'official' }>
+  artifactId: string | undefined
 }) {
   const { t } = useT()
   const starter = skillStarter(skill.starter)
+  const showcaseUrl = SKILL_SHOWCASE_URLS[starter.id]
   return (
     <>
       <p className="m-0 px-2 text-sm">
         {t('vw.skillOfficialFollowed', { name: t(starter.title) })}
       </p>
-      <Button asChild variant="ghost" className={skillRowClass}>
-        <a
-          href={SKILL_SHOWCASE_URLS[starter.id]}
-          target="_blank"
-          rel="noopener"
-        >
-          <span>
-            {t('vw.skillOfficialSample')}
-            <span className="sr-only">{t('vw.skillOfficialSampleNewTab')}</span>
-          </span>
-          <ArrowSquareOutIcon size={16} aria-hidden="true" />
-        </a>
-      </Button>
+      {isShowcaseOf(showcaseUrl, artifactId) ? null : (
+        <Button asChild variant="ghost" className={skillRowClass}>
+          <a href={showcaseUrl} target="_blank" rel="noopener">
+            <span>
+              {t('vw.skillOfficialSample')}
+              <span className="sr-only">
+                {t('vw.skillOfficialSampleNewTab')}
+              </span>
+            </span>
+            <ArrowSquareOutIcon size={16} aria-hidden="true" />
+          </a>
+        </Button>
+      )}
       <Button asChild variant="ghost" className={skillRowClass}>
         <Link to={skill.useHref}>
           {t('vw.skillOfficialUse')}

@@ -728,6 +728,7 @@ function ViewerShellView(controller: ViewerShellController) {
         hidden={state.chromeCollapsed}
         versions={artifact.versions ?? []}
         skill={artifact.displayedVersionSkill}
+        artifactId={artifact.id}
         canReplaceFile={canReplaceFile}
         onSubmit={canReplaceFile ? submitReplaceVersion : undefined}
         replaceMode={replaceMode}
