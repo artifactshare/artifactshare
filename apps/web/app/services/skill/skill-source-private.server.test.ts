@@ -62,6 +62,7 @@ vi.mock('cloudflare:workers', async () => {
   }
 })
 import { action } from '~/routes/api.cli.skills'
+import { action as changeSource } from '~/routes/api.cli.skills.$id'
 import { loader as repositoriesLoader } from '~/routes/api.skills.github-repositories'
 import { loadAuditEventsPage } from '~/modules/membership'
 import { followSkillSources } from './skill-source.server'
@@ -166,9 +167,10 @@ function linkOurs() {
   `)
 }
 
-function publish(source: string) {
+function publish(source: string, follow?: 'pin') {
   const form = new FormData()
   form.append('source', source)
+  if (follow) form.append('follow', follow)
   return action({
     request: new Request('https://artifactshare.test/api/cli/skills', {
       method: 'POST',
@@ -526,4 +528,29 @@ test('refuses suggestions to someone who cannot post skills, and outside the ski
   expect(pages).toEqual([])
   state.devFlags = 'skills,github-app'
   expect((await suggestions()).status).toBe(200)
+})
+
+test('updating a pinned private skill to the newer commit reads it through the stored installation', async () => {
+  linkOurs()
+  const skill = await published(
+    await publish('github:Acme/secret/skills/notes', 'pin'),
+  )
+  pushCommit(SECOND, 'Better private notes.')
+  await followSkillSources(db, new Date('2030-01-01T00:00:00.000Z'))
+  github.calls.length = 0
+
+  const updated = await changeSource({
+    request: new Request(
+      `https://artifactshare.test/api/cli/skills/${skill.id}`,
+      { method: 'POST', body: JSON.stringify({ update: 'newer-commit' }) },
+    ),
+    context: routeContext({ user: owner, authSource: 'bearer' }),
+    params: { id: skill.id },
+  } as never)
+
+  expect(await updated.json()).toEqual({ version_number: 2, commit: SECOND })
+  expect(authorizations()).toEqual([
+    ['api.github.com', `Bearer ${TOKENS[OURS]}`],
+    ['codeload.github.com', null],
+  ])
 })
