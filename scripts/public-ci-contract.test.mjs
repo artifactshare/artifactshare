@@ -830,19 +830,30 @@ test('standalone CLI validation builds contracts and CI/release smoke-test the p
   )
 })
 
-test('CLI release is tag or manual, current-main-only, preflighted, and OIDC-only', () => {
+test('CLI release publishes an unpublished main version, preflighted and OIDC-only', () => {
   const releaseWorkflow = YAML.parse(
     fs.readFileSync('.github/workflows/release-cli.yml', 'utf8'),
   )
-  assert.deepEqual(releaseWorkflow.on.push.tags, ['cli-v*'])
+  assert.deepEqual(releaseWorkflow.on.push, {
+    branches: ['main'],
+    paths: ['packages/cli/package.json'],
+  })
   assert.deepEqual(Object.keys(releaseWorkflow.on).sort(), [
     'push',
     'workflow_dispatch',
   ])
-  const { version } = releaseWorkflow.on.workflow_dispatch.inputs
-  assert.equal(version.required, true)
-  assert.equal(version.type, 'string')
+  assert.equal(releaseWorkflow.on.workflow_dispatch, null)
   assert.deepEqual(releaseWorkflow.permissions, {})
+  assert.equal(releaseWorkflow.concurrency['cancel-in-progress'], false)
+
+  const plan = releaseWorkflow.jobs.plan
+  const planRuns = plan.steps.map((step) => step.run ?? '').join('\n')
+  assert.deepEqual(plan.permissions, { contents: 'read' })
+  assert.equal(plan.environment, undefined)
+  assert.match(planRuns, /test "\$GITHUB_REF_NAME" = "main"/)
+  assert.match(planRuns, /npm view "\$PKG_NAME@\$PKG_VERSION" version/)
+  assert.match(planRuns, /grep -q E404/)
+  assert.doesNotMatch(JSON.stringify(plan), /secrets\./)
 
   const pack = releaseWorkflow.jobs.pack
   const packText = JSON.stringify(pack)
@@ -850,17 +861,9 @@ test('CLI release is tag or manual, current-main-only, preflighted, and OIDC-onl
   assert.equal(pack.permissions.contents, 'read')
   assert.equal(pack.permissions['id-token'], undefined)
   assert.equal(pack.environment, undefined)
-  assert.match(
-    packRuns,
-    /test "\$GITHUB_SHA" = "\$\(git rev-parse origin\/main\)"/,
-  )
+  assert.equal(pack.needs, 'plan')
+  assert.equal(pack.if, "needs.plan.outputs.release == 'true'")
   assert.match(packRuns, /pnpm check:cli-release/)
-  assert.match(packRuns, /TAG_VERSION="\$\{GITHUB_REF_NAME#cli-v\}"/)
-  assert.match(packRuns, /test "\$TAG_VERSION" = "\$PKG_VERSION"/)
-  assert.match(packRuns, /test "\$GITHUB_REF_NAME" = "main"/)
-  assert.match(packRuns, /TAG_VERSION="\$RELEASE_VERSION"/)
-  assert.match(packRuns, /git ls-remote --exit-code --tags origin/)
-  assert.match(packRuns, /npm view.*PKG_NAME.*PKG_VERSION.*version/)
   assert.match(packRuns, /pnpm check:contract-surfaces/)
   assert.match(packRuns, /@artifactshare\/cli pack --pack-destination/)
   assert.match(packRuns, /startsWith\("workspace:"\)/)

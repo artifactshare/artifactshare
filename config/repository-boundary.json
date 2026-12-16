@@ -56,6 +56,8 @@
     "scripts/check-cli-invocation.mjs",
     "scripts/check-cli-invocation.test.mjs",
     "scripts/check-cli-changelog.test.mjs",
+    "scripts/check-cli-version-bump.mjs",
+    "scripts/check-cli-version-bump.test.mjs",
     "scripts/check-d1-compatibility.mjs",
     "scripts/check-d1-compatibility.test.mjs",
     "scripts/check-dependency-overrides.mjs",

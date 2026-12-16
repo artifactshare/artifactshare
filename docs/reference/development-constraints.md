@@ -111,7 +111,8 @@
 
 ## CLI
 
-- **機械検査で強制済み**: リリースタグ、バージョン、changelog は `scripts/check-cli-changelog.mjs`、コマンドと API の公開仕様は `packages/contract/generate-surfaces.mjs` が `packages/contract` の共有契約から生成・検査します。生成済みの capability matrix は `apps/web/app/lib/cli-capability-matrix.json` に置きます。
+- **機械検査で強制済み（リリース）**: main へのマージで `packages/cli/package.json` の版が npm にまだなければ、`.github/workflows/release-cli.yml` が公開します。タグは使いません。npm の tarball に入る CLI の変更は、`scripts/check-cli-version-bump.mjs` が PR の base より版を上げることを求めます。変更履歴に足すのは、上げた版の節です。
+- **機械検査で強制済み**: バージョンと changelog は `scripts/check-cli-changelog.mjs`、コマンドと API の公開仕様は `packages/contract/generate-surfaces.mjs` が `packages/contract` の共有契約から生成・検査します。生成済みの capability matrix は `apps/web/app/lib/cli-capability-matrix.json` に置きます。
 - **機械検査で強制済み（呼び出し方）**: 利用者や AI に見せる CLI の呼び出しは `npx --yes @artifactshare/cli <command>` にそろえます。グローバルインストールを前提にした `artifactshare <command>` は、インストールしていない環境では動かないためです。`pnpm lint` が実行する `scripts/check-cli-invocation.mjs` は、`apps/web/app`・`docs`・`packages/cli`（README、同梱スキル、`src`）・`packages/contract` のうちテストと生成物を除くファイルで、CLI のコマンド名が続く素の `artifactshare` を拒否します。コードで組み立てるときは `@artifactshare/contract` の `CLI_INVOCATION` を使います。
 - **人が判断する現行規則**: コマンド、オプション、JSON 出力、認証の契約を変えるときは、capability matrix・help・リファレンス・同梱スキルを同じ変更でそろえます。トークン保存先を通るテストは OS の credential store から隔離します。引数処理を変えるときは、`packages/cli/src/args.ts` における Gunshi の正規化と空値の扱いを確認します。
 - **人が判断する現行規則（互換コード）**: 旧い CLI・旧い設定ファイル・旧いサーバーとの互換のために残すコードは、入れてから 6 か月で削除します。入れるときは、この一覧に削除予定日を足します。セルフホストのサーバーは、使う CLI と同じ時期のものに更新する前提です。
