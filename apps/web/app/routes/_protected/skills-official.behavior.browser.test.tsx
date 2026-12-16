@@ -110,16 +110,21 @@ const notAdded = (): OfficialSkill[] =>
     myDefault: false,
   }))
 
+function add(officials: OfficialSkill[], official: OfficialSkill) {
+  officials[officials.findIndex((o) => o.starter === official.starter)] =
+    official
+}
+
 const row = (title: string) =>
   page.getByRole('listitem').filter({ hasText: title })
 
 test('the list shows every official skill as already there, with no button, each opening its page or the workspace’s skill', async () => {
   const officials = notAdded()
-  officials[0] = {
+  add(officials, {
     starter: 'carbon',
     instance: { id: 's1', name: 'carbon', title: 'carbon' },
     myDefault: true,
-  }
+  })
   await mount('/skills', { officials, canAdd: true })
   await expect
     .element(page.getByRole('heading', { name: '公式スキル' }))
@@ -160,11 +165,11 @@ test('making an official skill my default from its page adds it and moves to the
   vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
     sent.push(JSON.parse(String(init.body)))
     await released
-    officials[1] = {
+    add(officials, {
       starter: 'fluent',
       instance: { id: 's2', name: 'fluent', title: 'fluent' },
       myDefault: true,
-    }
+    })
     return Response.json({
       project_id: null,
       skill: { id: 's2', name: 'fluent' },

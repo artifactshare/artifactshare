@@ -48,6 +48,8 @@ const member = sessionUser({
 })
 const blocked = { ...member, selfUploadEnabled: false }
 const carbon = skillStarter('carbon')
+const isCarbon = (official: { starter: string }) =>
+  official.starter === carbon.id
 const COMMIT = 'c'.repeat(40)
 let db: Kysely<DB>
 let gitHub: ReturnType<typeof fakeGitHub>
@@ -127,7 +129,7 @@ test('the first member to use an official skill adds it once for the workspace, 
       )
       .get(first.id),
   ).toEqual({ follows: 1 })
-  expect((await officialsFor(owner)).officials[0]).toEqual({
+  expect((await officialsFor(owner)).officials.find(isCarbon)).toEqual({
     starter: 'carbon',
     instance: expect.objectContaining({ id: first.id }),
     myDefault: true,
@@ -142,7 +144,7 @@ test('the first member to use an official skill adds it once for the workspace, 
   expect(gitHub.requests).toHaveLength(fetches)
   expect(skillCount()).toEqual({ n: 1 })
   const forMember = await officialsFor(member)
-  expect(forMember.officials[0]?.myDefault).toBe(true)
+  expect(forMember.officials.find(isCarbon)?.myDefault).toBe(true)
   expect(forMember.others).toEqual([])
 })
 
@@ -157,7 +159,7 @@ test('a copy whose current version no longer comes from the official folder is n
     .run(edited.id)
 
   const before = await officialsFor(member)
-  expect(before.officials[0]?.instance).toBeNull()
+  expect(before.officials.find(isCarbon)?.instance).toBeNull()
   expect(before.others.map((skill) => skill.id)).toEqual([edited.id])
 
   const used = await choose(member)
@@ -194,7 +196,8 @@ test('when several official copies exist, the member’s own default comes first
     recentUserCount,
   })
   const pick = (skills: (typeof catalog)['skills']) =>
-    officialSkillsOf({ ...catalog, skills }).officials[0]?.instance?.id
+    officialSkillsOf({ ...catalog, skills }).officials.find(isCarbon)?.instance
+      ?.id
 
   expect(pick([twin('quiet', 0), twin('busy', 5)])).toBe('busy')
   expect(
@@ -205,7 +208,9 @@ test('when several official copies exist, the member’s own default comes first
   ).toBe('mine')
 
   await setDefaultSkill(db, member, { projectId: null, skillId: null })
-  expect((await officialsFor(member)).officials[0]?.myDefault).toBe(false)
+  expect((await officialsFor(member)).officials.find(isCarbon)?.myDefault).toBe(
+    false,
+  )
 })
 
 test('listing the skills, in the app or for an AI, shows every official skill and adds none', async () => {
@@ -214,20 +219,20 @@ test('listing the skills, in the app or for an AI, shows every official skill an
   })
   const catalog = await skillCatalog(db, { user: member, agent: null })
   expect(officialSkillsOf(catalog).officials).toEqual(
-    ['carbon', 'fluent', 'dads'].map((starter) => ({
+    ['fluent', 'carbon', 'dads'].map((starter) => ({
       starter,
       instance: null,
       myDefault: false,
     })),
   )
   expect(skillListBody(catalog, 'https://app.test').officials).toEqual([
+    expect.objectContaining({ id: 'fluent', skill_id: null }),
     {
       id: 'carbon',
       title: 'Carbon Design System',
       description: expect.any(String),
       skill_id: null,
     },
-    expect.objectContaining({ id: 'fluent', skill_id: null }),
     expect.objectContaining({ id: 'dads', skill_id: null }),
   ])
   expect(skillCount()).toEqual({ n: 0 })
@@ -255,7 +260,8 @@ test('two first requests at the same moment can add two copies, and every later 
   ])
   const ids = both.map((result) => (result.kind === 'ok' ? result.id : null))
   expect(ids).not.toContain(null)
-  const listed = (await officialsFor(member)).officials[0]?.instance?.id
+  const listed = (await officialsFor(member)).officials.find(isCarbon)?.instance
+    ?.id
   expect(ids).toContain(listed)
   expect(await ensureOfficialSkill(db, owner, carbon)).toEqual({
     kind: 'ok',
@@ -275,7 +281,8 @@ test('a second press by the same member while the first is still adding gets the
     ensureOfficialSkill(d1, owner, carbon),
     ensureOfficialSkill(d1, owner, carbon),
   ])
-  const listed = (await officialsFor(owner)).officials[0]?.instance?.id
+  const listed = (await officialsFor(owner)).officials.find(isCarbon)?.instance
+    ?.id
   expect(
     both.toSorted(
       (a, b) =>
@@ -370,7 +377,7 @@ test.each([['carbon'], ['Carbon Design System'], ['ＣＡＲＢＯＮ']])(
   async (name) => {
     const chosen = await chooseSkill(db, reader(), { kind: 'name', name })
     expect(chosen).toMatchObject({ kind: 'ok', source: 'requested' })
-    const [only] = (await officialsFor(member)).officials
+    const only = (await officialsFor(member)).officials.find(isCarbon)
     expect(chosen.kind === 'ok' && chosen.skill.id).toBe(only?.instance?.id)
     expect(skillCount()).toEqual({ n: 1 })
 
