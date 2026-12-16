@@ -58,14 +58,16 @@ export async function sourceReader(
 ): Promise<{ kind: 'ok'; reader: GitHubReader } | GitHubRefusal> {
   if (installationId === null)
     return { kind: 'ok', reader: anonymousGitHub(fetcher) }
-  const config = await gitHubAppForWorkspace(workspaceId)
-  const linked = await db
-    .selectFrom('github_installations')
-    .select('installation_id')
-    .where('installation_id', '=', installationId)
-    .where('workspace_id', '=', workspaceId)
-    .where('suspended_at', 'is', null)
-    .executeTakeFirst()
+  const [config, linked] = await Promise.all([
+    gitHubAppForWorkspace(workspaceId),
+    db
+      .selectFrom('github_installations')
+      .select('installation_id')
+      .where('installation_id', '=', installationId)
+      .where('workspace_id', '=', workspaceId)
+      .where('suspended_at', 'is', null)
+      .executeTakeFirst(),
+  ])
   if (!config || !linked) return { kind: 'github-app-unavailable' }
   return tokenReader(config, installationId, fetcher)
 }
