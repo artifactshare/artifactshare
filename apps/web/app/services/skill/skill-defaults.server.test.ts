@@ -10,7 +10,7 @@ import {
 } from '~/test/skill-fixtures'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
-import { projectSkillChoices } from './skill-defaults.server'
+import { projectSkillChoices, setDefaultSkill } from './skill-defaults.server'
 import { workspaceSkillChoices } from './workspace-skill-settings.server'
 
 const sqliteRef = vi.hoisted(() => ({ current: null as DatabaseSync | null }))
@@ -160,4 +160,39 @@ test('offers the official skills first, Fluent 2, Carbon, then dads, ahead of th
   expect(
     (await workspaceSkillChoices(db, owner)).map((choice) => choice.name),
   ).toEqual(shown)
+})
+
+test('lets a personal workspace without a company domain choose the official skills for a project', async () => {
+  const personal = sessionUser({ selfUploadEnabled: true })
+  const carbon = await publishSkillFolder(personal, named('carbon'))
+  sqliteRef
+    .current!.prepare(
+      `UPDATE skill_versions SET source_url = ? WHERE version_id =
+        (SELECT current_version_id FROM shareables WHERE id = ?)`,
+    )
+    .run(
+      `https://github.com/artifactshare/skills/tree/${'c'.repeat(40)}/skills/carbon`,
+      carbon.id,
+    )
+  const mine = await publishSkillFolder(personal, named('a-private-one'))
+
+  expect(
+    (await projectSkillChoices(db, personal, 'p1')).map(
+      ({ id, membersCanOpen }) => ({ id, membersCanOpen }),
+    ),
+  ).toEqual([
+    { id: 'fluent', membersCanOpen: true },
+    { id: carbon.id, membersCanOpen: true },
+    { id: 'dads', membersCanOpen: true },
+    { id: mine.id, membersCanOpen: false },
+  ])
+  expect(
+    await setDefaultSkill(db, personal, {
+      projectId: 'p1',
+      skillId: carbon.id,
+    }),
+  ).toEqual({ kind: 'ok', skill: { id: carbon.id, name: 'carbon' } })
+  expect(
+    await setDefaultSkill(db, personal, { projectId: 'p1', skillId: mine.id }),
+  ).toEqual({ kind: 'skill-not-shared-with-project' })
 })
