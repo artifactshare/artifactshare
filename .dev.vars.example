@@ -28,6 +28,9 @@ STRIPE_PORTAL_CONFIGURATION=
 # GitHub issues a PKCS#1 key; convert it to PKCS#8 first:
 #   openssl pkcs8 -topk8 -nocrypt -in app.private-key.pem -out app.pkcs8.pem
 # and paste it in double quotes, or with each newline written as \n.
+# The App reads repository contents, and its webhook (/api/github/webhook)
+# subscribes to the push event, so a followed skill is checked at the next
+# five-minute scheduled run after a push instead of within the hour.
 GITHUB_APP_ID=
 GITHUB_APP_SLUG=
 GITHUB_APP_PRIVATE_KEY=

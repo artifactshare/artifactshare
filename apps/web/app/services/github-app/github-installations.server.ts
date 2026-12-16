@@ -1,4 +1,4 @@
-import type { Kysely } from 'kysely'
+import { type Kysely, sql } from 'kysely'
 import { nanoid } from 'nanoid'
 import { z } from 'zod'
 import { decodeBase64Url, encodeBase64Url } from '~/lib/base64url'
@@ -232,7 +232,24 @@ const installationEventSchema = z.object({
   }),
 })
 
-type GitHubWebhookOutcome = 'unlinked' | 'suspended' | 'unsuspended' | 'ignored'
+const pushEventSchema = z.object({
+  ref: z.string(),
+  deleted: z.boolean().optional(),
+  installation: z.object({ id: z.number().int().positive() }),
+  repository: z.object({
+    full_name: z.string().min(3).max(200),
+    default_branch: z.string().min(1),
+  }),
+})
+
+const BRANCH_REF = 'refs/heads/'
+
+type GitHubWebhookOutcome =
+  | 'unlinked'
+  | 'suspended'
+  | 'unsuspended'
+  | 'checks-due'
+  | 'ignored'
 
 export async function receiveGitHubWebhook(
   db: Kysely<DB>,
@@ -266,6 +283,7 @@ async function applyGitHubWebhook(
   payload: unknown,
   nowMs = Date.now(),
 ): Promise<GitHubWebhookOutcome> {
+  if (event === 'push') return markPushedSourcesDue(db, payload, nowMs)
   if (event !== 'installation') return 'ignored'
   const parsed = installationEventSchema.safeParse(payload)
   if (!parsed.success) return 'ignored'
@@ -291,6 +309,37 @@ async function applyGitHubWebhook(
     return action === 'suspend' ? 'suspended' : 'unsuspended'
   }
   return 'ignored'
+}
+
+async function markPushedSourcesDue(
+  db: Kysely<DB>,
+  payload: unknown,
+  nowMs: number,
+): Promise<GitHubWebhookOutcome> {
+  const parsed = pushEventSchema.safeParse(payload)
+  if (!parsed.success || parsed.data.deleted) return 'ignored'
+  const { ref, installation, repository } = parsed.data
+  if (!ref.startsWith(BRANCH_REF)) return 'ignored'
+  const branch = ref.slice(BRANCH_REF.length)
+  const now = new Date(nowMs).toISOString()
+  await db
+    .updateTable('skill_sources')
+    .set({ next_check_at: now })
+    .where('installation_id', '=', installation.id)
+    .where('follows', '=', 1)
+    .where(
+      sql<string>`lower(repository)`,
+      '=',
+      repository.full_name.toLowerCase(),
+    )
+    .where((eb) =>
+      branch === repository.default_branch
+        ? eb.or([eb('ref', '=', branch), eb('ref', 'is', null)])
+        : eb('ref', '=', branch),
+    )
+    .where('next_check_at', '>', now)
+    .execute()
+  return 'checks-due'
 }
 
 const SUGGESTED_INSTALLATIONS = 10
