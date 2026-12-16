@@ -40,6 +40,14 @@ declare namespace Cloudflare {
     GA4_MP_API_SECRET?: string
     STRIPE_WEBHOOK_SECRET?: string
     STRIPE_PRODUCT_STORAGE_OVERAGE: string
+    // GitHub App for reading private skill repositories. All six unset turns
+    // the feature off. The private key is PKCS#8 PEM.
+    GITHUB_APP_ID?: string
+    GITHUB_APP_SLUG?: string
+    GITHUB_APP_PRIVATE_KEY?: string
+    GITHUB_APP_CLIENT_ID?: string
+    GITHUB_APP_CLIENT_SECRET?: string
+    GITHUB_APP_WEBHOOK_SECRET?: string
     SLACK_SIGNING_SECRET?: string
     SLACK_BOT_TOKEN?: string
     SLACK_CLIENT_ID?: string

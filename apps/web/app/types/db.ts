@@ -171,6 +171,7 @@ export interface DB {
   comment_anchors: CommentAnchorsTable
   shareable_viewer_recency: ShareableViewerRecencyTable
   sandbox_token_uses: SandboxTokenUsesTable
+  github_installations: GitHubInstallationsTable
   slack_workspaces: SlackWorkspacesTable
   slack_user_links: SlackUserLinksTable
   container_slack_channels: ContainerSlackChannelsTable
@@ -896,6 +897,18 @@ interface ShareableViewerRecencyTable {
 interface SandboxTokenUsesTable {
   jti: string
   expires_at: string
+}
+
+export type GitHubAccountType = 'Organization' | 'User'
+
+interface GitHubInstallationsTable {
+  installation_id: number
+  account_login: string
+  account_type: GitHubAccountType
+  workspace_id: string
+  linked_by_id: string | null
+  linked_at: string
+  suspended_at: string | null
 }
 
 interface SlackWorkspacesTable {
