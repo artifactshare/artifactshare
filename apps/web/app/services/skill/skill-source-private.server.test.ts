@@ -9,7 +9,7 @@ import {
   type FakeInstallation,
 } from '~/test/github-fixtures'
 import { r2OnMemory } from '~/test/r2-on-memory'
-import { routeContext } from '~/test/route-args'
+import { loaderArgs, routeContext } from '~/test/route-args'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 
@@ -62,6 +62,7 @@ vi.mock('cloudflare:workers', async () => {
   }
 })
 import { action } from '~/routes/api.cli.skills'
+import { loader as repositoriesLoader } from '~/routes/api.skills.github-repositories'
 import { loadAuditEventsPage } from '~/modules/membership'
 import { followSkillSources } from './skill-source.server'
 
@@ -415,4 +416,114 @@ test("a stored installation of another workspace is never used, and the same row
     { commit_sha: SECOND, problem: null },
   ])
   expect(tokenRequests()).toEqual([OTHER_WORKSPACE])
+})
+
+function servesRepositories(byToken: Record<string, number>) {
+  const pages: string[] = []
+  const inner = github.fetcher
+  vi.stubGlobal('fetch', (async (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ) => {
+    const url = new URL(String(input))
+    if (url.pathname !== '/installation/repositories')
+      return await inner(input, init)
+    const token = new Headers(init?.headers)
+      .get('authorization')
+      ?.replace('Bearer ', '')
+    const count = byToken[token ?? ''] ?? 0
+    const page = Number(url.searchParams.get('page'))
+    const perPage = Number(url.searchParams.get('per_page'))
+    pages.push(`${token}:${page}`)
+    const names = Array.from(
+      { length: count },
+      (_, index) => `acme/repo-${String(index).padStart(3, '0')}`,
+    ).slice((page - 1) * perPage, page * perPage)
+    return Response.json({
+      total_count: count,
+      repositories: names.map((full_name) => ({ full_name })),
+    })
+  }) as typeof fetch)
+  return pages
+}
+
+async function suggestions(user = owner) {
+  try {
+    const response = await repositoriesLoader(
+      loaderArgs({
+        user,
+        url: 'https://artifactshare.test/api/skills/github-repositories',
+      }) as never,
+    )
+    return {
+      status: response.status,
+      body: (await response.json()) as { repositories: string[] },
+    }
+  } catch (error) {
+    if (error instanceof Response) return { status: error.status, body: null }
+    throw error
+  }
+}
+
+test("suggests the repositories the workspace's installations can read, page by page up to a cap", async () => {
+  linkOurs()
+  const pages = servesRepositories({
+    [TOKENS[OURS]]: 450,
+    [TOKENS[SUSPENDED]]: 5,
+    [TOKENS[OTHER_WORKSPACE]]: 5,
+  })
+
+  const answer = await suggestions()
+
+  expect(answer.status).toBe(200)
+  expect(answer.body?.repositories).toHaveLength(300)
+  expect(answer.body?.repositories.slice(0, 2)).toEqual([
+    'acme/repo-000',
+    'acme/repo-001',
+  ])
+  expect(pages).toEqual([
+    `${TOKENS[OURS]}:1`,
+    `${TOKENS[OURS]}:2`,
+    `${TOKENS[OURS]}:3`,
+  ])
+  expect(tokenRequests()).toEqual([OURS])
+})
+
+test('stops paging when GitHub returns a short page', async () => {
+  linkOurs()
+  const pages = servesRepositories({ [TOKENS[OURS]]: 120 })
+
+  const answer = await suggestions()
+
+  expect(answer.body?.repositories).toHaveLength(120)
+  expect(pages).toEqual([`${TOKENS[OURS]}:1`, `${TOKENS[OURS]}:2`])
+})
+
+test('suggests nothing, and asks GitHub nothing, when the workspace does not have the GitHub App', async () => {
+  linkOurs()
+  state.devFlags = 'skills'
+  const pages = servesRepositories({ [TOKENS[OURS]]: 5 })
+
+  const answer = await suggestions()
+
+  expect(answer).toEqual({ status: 200, body: { repositories: [] } })
+  expect(pages).toEqual([])
+  expect(github.calls).toEqual([])
+})
+
+test('refuses suggestions to someone who cannot post skills, and outside the skills flag', async () => {
+  linkOurs()
+  const pages = servesRepositories({ [TOKENS[OURS]]: 5 })
+
+  const cannotPost = await suggestions(
+    sessionUser({ selfUploadEnabled: false, hd: 'example.com' }),
+  )
+  state.devFlags = 'github-app'
+  const noSkills = await suggestions()
+
+  expect(cannotPost.status).toBe(403)
+  expect(noSkills.status).toBe(404)
+  expect(pages).toEqual([])
+  state.devFlags = 'skills,github-app'
+  expect((await suggestions()).status).toBe(200)
 })

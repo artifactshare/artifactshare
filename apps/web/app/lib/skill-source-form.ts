@@ -111,6 +111,8 @@ export async function readSkillSourceCheck(
   )
 }
 
+export type SkillRepositorySuggestions = { repositories: string[] }
+
 const SOURCE_REQUIRED = 'skills.publish.github.required' satisfies TKey
 
 function sourceRefusal(input: string): TKey {

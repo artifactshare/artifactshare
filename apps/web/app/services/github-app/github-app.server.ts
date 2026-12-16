@@ -232,3 +232,31 @@ export async function findUserInstallation(
   }
   return null
 }
+
+const installationRepositoriesSchema = z.object({
+  repositories: z.array(z.object({ full_name: z.string().min(3).max(200) })),
+})
+
+export async function listInstallationRepositories(
+  token: string,
+  fetcher: typeof fetch,
+  maxPages: number,
+): Promise<string[]> {
+  const names: string[] = []
+  for (let page = 1; page <= maxPages; page += 1) {
+    const response = await fetcher(
+      `${GITHUB_API}/installation/repositories?per_page=${PAGE_SIZE}&page=${page}`,
+      { headers: githubHeaders(token) },
+    )
+    if (!response.ok) {
+      await response.body?.cancel()
+      throw new GitHubApiError('installation repositories', response.status)
+    }
+    const { repositories } = installationRepositoriesSchema.parse(
+      await response.json(),
+    )
+    names.push(...repositories.map((repository) => repository.full_name))
+    if (repositories.length < PAGE_SIZE) break
+  }
+  return names
+}

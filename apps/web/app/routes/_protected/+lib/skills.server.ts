@@ -20,12 +20,16 @@ import {
   skillSourceFormSchema,
   type SkillPosted,
   type SkillPublishRefusal,
+  type SkillRepositorySuggestions,
   type SkillSourceCheck,
   type SkillSourceProblem,
 } from '~/lib/skill-source-form'
 import { ctxContext, requireUser } from '~/middleware/context'
 import { listPlacementProjects } from '~/modules/organize'
 import { createDb } from '~/services/db.server'
+import { gitHubAppForWorkspace } from '~/services/github-app/github-app-env.server'
+import { workspaceRepositorySuggestions } from '~/services/github-app/github-installations.server'
+import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import {
   skillCatalog,
   skillCatalogDetail,
@@ -187,6 +191,24 @@ export async function loadSkillsAboutPage(
 ): Promise<null> {
   await requireSkills(context)
   return null
+}
+
+export async function loadSkillRepositorySuggestions(
+  context: Readonly<RouterContextProvider>,
+): Promise<SkillRepositorySuggestions> {
+  const user = await requireSkills(context)
+  if (checkUploadAccess(user).kind !== 'allowed')
+    throw new Response('Forbidden', { status: 403 })
+  const config = await gitHubAppForWorkspace(user.workspaceId)
+  return {
+    repositories: config
+      ? await workspaceRepositorySuggestions(
+          createDb(),
+          config,
+          user.workspaceId,
+        )
+      : [],
+  }
 }
 
 const SKILL_MD_PROBLEMS = {
