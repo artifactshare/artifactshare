@@ -3,6 +3,7 @@ import { nanoid } from 'nanoid'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import { nowIso } from '~/lib/datetime'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
+import { officialsFirstInOrder, officialStarterOf } from '~/lib/skill-starters'
 import type { Visibility } from '~/lib/shareable-types'
 import type { SessionUser } from '~/lib/user'
 import {
@@ -242,6 +243,7 @@ export async function projectSkillChoices(
       'skill_versions.name',
       displayTitleSql('shareables').as('title'),
       'skill_versions.description',
+      'skill_versions.source_url',
     ])
     .where('shareables.artifact_kind', '=', 'skill')
     .orderBy('skill_versions.name')
@@ -252,13 +254,18 @@ export async function projectSkillChoices(
       id: row.id,
       name: row.name,
       title: row.title,
+      official: officialStarterOf(row.source_url)?.id ?? null,
       description: row.description,
       membersCanOpen: membersCanOpen(
         { visibility: row.visibility, containerId: row.container_id },
         projectId,
       ),
     }))
-    .sort((a, b) => Number(b.membersCanOpen) - Number(a.membersCanOpen))
+    .sort(
+      (a, b) =>
+        Number(b.membersCanOpen) - Number(a.membersCanOpen) ||
+        officialsFirstInOrder(a, b),
+    )
 }
 
 async function projectEditAccess(

@@ -11,6 +11,7 @@ import {
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 import { projectSkillChoices } from './skill-defaults.server'
+import { workspaceSkillChoices } from './workspace-skill-settings.server'
 
 const sqliteRef = vi.hoisted(() => ({ current: null as DatabaseSync | null }))
 const state = vi.hoisted(() => ({ bucket: null as R2Bucket | null }))
@@ -97,4 +98,37 @@ test("offers the manager's skills, marking the ones the project's members cannot
   expect(choices[0]?.description).toBe(
     "Writes the weekly report from the team's notes.",
   )
+})
+
+test('offers the official skills first, Fluent 2, Carbon, then dads, ahead of the other skills', async () => {
+  const add = async (name: string, official: boolean) => {
+    const skill = await publishSkillFolder(owner, named(name))
+    sqliteRef
+      .current!.prepare(
+        "UPDATE shareables SET visibility = 'workspace' WHERE id = ?",
+      )
+      .run(skill.id)
+    if (official)
+      sqliteRef
+        .current!.prepare(
+          `UPDATE skill_versions SET source_url = ? WHERE version_id =
+            (SELECT current_version_id FROM shareables WHERE id = ?)`,
+        )
+        .run(
+          `https://github.com/artifactshare/skills/tree/${'c'.repeat(40)}/skills/${name}`,
+          skill.id,
+        )
+  }
+  await add('aaa-team-notes', false)
+  await add('carbon', true)
+  await add('dads', true)
+  await add('fluent', true)
+
+  const shown = ['fluent', 'carbon', 'dads', 'aaa-team-notes']
+  expect(
+    (await projectSkillChoices(db, owner, 'p1')).map((choice) => choice.name),
+  ).toEqual(shown)
+  expect(
+    (await workspaceSkillChoices(db, owner)).map((choice) => choice.name),
+  ).toEqual(shown)
 })

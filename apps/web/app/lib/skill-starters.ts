@@ -38,6 +38,18 @@ export const SKILL_STARTERS: readonly SkillStarter[] = [
   designSystemSkill('dads'),
 ]
 
+const officialRank = (skill: { official?: SkillStarterId | null }) =>
+  skill.official
+    ? SKILL_STARTERS.findIndex((starter) => starter.id === skill.official)
+    : SKILL_STARTERS.length
+
+export function officialsFirstInOrder(
+  a: { official?: SkillStarterId | null },
+  b: { official?: SkillStarterId | null },
+): number {
+  return officialRank(a) - officialRank(b)
+}
+
 export function skillStarter(id: SkillStarterId): SkillStarter {
   return SKILL_STARTERS.find((starter) => starter.id === id)!
 }

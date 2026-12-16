@@ -3,7 +3,11 @@ import { daysBefore } from '~/lib/bot-inventory'
 import { nowIso } from '~/lib/datetime'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
 import type { SkillVisibility, Visibility } from '~/lib/shareable-types'
-import { officialStarterOf, type SkillStarterId } from '~/lib/skill-starters'
+import {
+  officialsFirstInOrder,
+  officialStarterOf,
+  type SkillStarterId,
+} from '~/lib/skill-starters'
 import { projectActionAllowedSql } from '~/modules/access'
 import type { DB } from '~/types/db'
 import {
@@ -237,7 +241,7 @@ async function loadCatalog(
   })
 
   return {
-    skills,
+    skills: skills.toSorted(officialsFirstInOrder),
     chain: chainOf(null, defaultsByProject.base),
   }
 }
