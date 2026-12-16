@@ -681,7 +681,10 @@ async function recordSkillRead(
     .execute()
   return {
     kind: 'ok',
-    skill: { ...skill, skillMd: new TextDecoder().decode(read.bytes) },
+    skill: {
+      ...skill,
+      skillMd: new TextDecoder('utf-8', { ignoreBOM: true }).decode(read.bytes),
+    },
   }
 }
 

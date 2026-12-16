@@ -64,7 +64,9 @@ function skillEntryOf(manifest: SkillManifest): Skill {
 function fileContent(bytes: ArrayBuffer, mimeType: string): SkillReadResult {
   try {
     return {
-      text: new TextDecoder('utf-8', { fatal: true }).decode(bytes),
+      text: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+        bytes,
+      ),
       mimeType,
     }
   } catch {
