@@ -185,8 +185,8 @@ test('a skill that follows GitHub answers in the shape CLI 0.26.1 reads', async 
   const published = await publishSkillFolder(owner)
   sqliteRef
     .current!.prepare(
-      `INSERT INTO skill_sources (shareable_id, repository, path, ref, commit_sha, follower_id, checked_at)
-       VALUES (?, 'acme/skills', 'notes', NULL, ?, 'u1', '2026-01-01T00:00:00.000Z')`,
+      `INSERT INTO skill_sources (shareable_id, repository, path, ref, commit_sha, checked_at)
+       VALUES (?, 'acme/skills', 'notes', NULL, ?, '2026-01-01T00:00:00.000Z')`,
     )
     .run(published.id, 'a'.repeat(40))
 

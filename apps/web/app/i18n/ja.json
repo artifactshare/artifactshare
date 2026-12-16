@@ -1572,7 +1572,7 @@
   "skill.panel.problem.folderNotFound": "新しいコミットの、このスキルの場所にファイルがありませんでした。場所を移していないか確かめてください。",
   "skill.panel.problem.folderTooLarge": "新しいコミットのファイルが、スキルに入れられる大きさを超えたため取り込めませんでした。",
   "skill.panel.problem.invalidSkill": "新しいコミットの SKILL.md に直すところがあるため取り込めませんでした。直してプッシュすると、次の確認で取り込みます。",
-  "skill.panel.problem.followerLostAccess": "自動更新を設定した人が、このスキルを更新できなくなりました。更新元からもう一度投稿すると、あなたの名前で自動更新が続きます。",
+  "skill.panel.problem.followerLostAccess": "このスキルの持ち主が、スキルを更新できなくなりました。自動更新を続けるには、更新できる人か bot にスキルの持ち主を変えてください。",
   "skill.panel.problem.publishFailed": "新しいコミットを取り込めませんでした。次の確認でやり直します。",
   "skill.panel.problem.checkFailed": "最後の確認がうまくいきませんでした。次の確認でやり直します。",
   "skill.panel.viewCommit": "コミットを見る",

@@ -212,8 +212,8 @@ test('get_skill tells the agent when the skill went back to an earlier version',
   const rolledBack = 'c'.repeat(40)
   sqliteRef
     .current!.prepare(
-      `INSERT INTO skill_sources (shareable_id, repository, path, ref, commit_sha, follower_id, checked_at, rolled_back_commit)
-       VALUES (?, 'acme/skills', 'notes', NULL, ?, 'u1', '2026-01-01T00:00:00.000Z', ?)`,
+      `INSERT INTO skill_sources (shareable_id, repository, path, ref, commit_sha, checked_at, rolled_back_commit)
+       VALUES (?, 'acme/skills', 'notes', NULL, ?, '2026-01-01T00:00:00.000Z', ?)`,
     )
     .run(skill.id, 'a'.repeat(40), rolledBack)
 
@@ -474,8 +474,8 @@ test('get_skill tells the agent to ask the user about a newer commit of a pinned
   const skill = await workspaceSkill()
   sqliteRef
     .current!.prepare(
-      `INSERT INTO skill_sources (shareable_id, repository, path, ref, commit_sha, follower_id, checked_at, follows, newer_commit)
-       VALUES (?, 'acme/skills', 'notes', NULL, ?, 'u1', '2026-01-01T00:00:00.000Z', 0, ?)`,
+      `INSERT INTO skill_sources (shareable_id, repository, path, ref, commit_sha, checked_at, follows, newer_commit)
+       VALUES (?, 'acme/skills', 'notes', NULL, ?, '2026-01-01T00:00:00.000Z', 0, ?)`,
     )
     .run(skill.id, 'a'.repeat(40), 'b'.repeat(40))
 

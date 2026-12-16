@@ -184,7 +184,7 @@ test('publishes a skill from a GitHub folder and follows it', async () => {
   ])
   expect(
     rows(
-      'SELECT repository, path, ref, commit_sha, follower_id, problem FROM skill_sources',
+      'SELECT repository, path, ref, commit_sha, problem FROM skill_sources',
     ),
   ).toEqual([
     {
@@ -192,7 +192,6 @@ test('publishes a skill from a GitHub folder and follows it', async () => {
       path: 'skills/notes',
       ref: 'main',
       commit_sha: FIRST,
-      follower_id: 'u1',
       problem: null,
     },
   ])
@@ -240,7 +239,7 @@ test('moves a skill published from a folder onto its GitHub source without makin
   ])
 })
 
-test('the hourly check publishes each new commit that changes the folder, under the follower, and nothing otherwise', async () => {
+test('the hourly check publishes each new commit that changes the folder, under the owner, and nothing otherwise', async () => {
   const skill = await published(
     await publish({ source: 'github:acme/skills/skills/notes' }),
   )

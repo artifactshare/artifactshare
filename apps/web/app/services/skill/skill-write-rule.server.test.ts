@@ -43,6 +43,7 @@ import { followSkillSources } from './skill-source.server'
 const AT = '2026-01-01T00:00:00.000Z'
 const FIRST = '1'.repeat(40)
 const SECOND = '2'.repeat(40)
+const THIRD = '3'.repeat(40)
 const OWNER_NAME = 'Olivia Owner'
 const SKILL_MD = (body: string) =>
   `---\nname: notes\ndescription: Notes.\n---\n# ${body}\n`
@@ -360,24 +361,78 @@ describe('following a GitHub source', () => {
     return skill.id
   }
 
-  test.each(HUMANS)(
-    'publishes the new commit under the %s who follows it: %s',
-    async (role, outcome) => {
+  const authors = (skillId: string) =>
+    sql<{ created_by_id: string }>(
+      'SELECT created_by_id FROM versions WHERE shareable_id = ? ORDER BY number',
+      skillId,
+    ).map((row) => row.created_by_id)
+
+  function pushThirdCommit() {
+    repository.commits[THIRD] = [
+      { path: 'skills/notes/SKILL.md', content: SKILL_MD('v3') },
+    ]
+    repository.head = THIRD
+    repository.refs['refs/heads/main'] = THIRD
+  }
+
+  test('publishes the new commit under the owner', async () => {
+    const skillId = await followedSkill()
+
+    await followSkillSources(db, new Date('2030-01-01T00:00:00.000Z'))
+
+    expect(authors(skillId)).toEqual(['owner', 'owner'])
+    expect(sql('SELECT problem FROM skill_sources')).toEqual([
+      { problem: null },
+    ])
+  })
+
+  test.each(['maintainer', 'admin'] as const)(
+    'the %s updating to the newer commit publishes it under them, and following goes on under the owner',
+    async (role) => {
       const skillId = await followedSkill()
       sqliteRef
         .current!.prepare(
-          'UPDATE skill_sources SET follower_id = ? WHERE shareable_id = ?',
+          'UPDATE skill_sources SET follows = 0, newer_commit = ? WHERE shareable_id = ?',
         )
-        .run(people[role].id, skillId)
+        .run(SECOND, skillId)
+      const response = await changeSourceAction({
+        request: new Request(
+          `https://artifactshare.test/api/cli/skills/${skillId}`,
+          { method: 'POST', body: JSON.stringify({ update: 'newer-commit' }) },
+        ),
+        context: routeContext({ ...asPerson(role), authSource: 'bearer' }),
+        params: { id: skillId },
+      } as never)
+      await expectOutcome(response, 'allowed')
+      sqliteRef
+        .current!.prepare(
+          'UPDATE skill_sources SET follows = 1 WHERE shareable_id = ?',
+        )
+        .run(skillId)
+      pushThirdCommit()
 
       await followSkillSources(db, new Date('2030-01-01T00:00:00.000Z'))
 
-      expect(versionCount(skillId)).toBe(outcome === 'allowed' ? 2 : 1)
-      expect(sql('SELECT problem FROM skill_sources')).toEqual([
-        {
-          problem: outcome === 'allowed' ? null : 'follower-lost-access',
-        },
-      ])
+      expect(authors(skillId)).toEqual(['owner', role, 'owner'])
+    },
+  )
+
+  test.each(['maintainer', 'admin'] as const)(
+    'the %s publishing the folder again publishes it under them, and following goes on under the owner',
+    async (role) => {
+      const skillId = await followedSkill()
+      await published(
+        await publish(
+          { skill_id: skillId, source: 'github:acme/skills/skills/notes' },
+          asPerson(role),
+          {},
+        ),
+      )
+      pushThirdCommit()
+
+      await followSkillSources(db, new Date('2030-01-01T00:00:00.000Z'))
+
+      expect(authors(skillId)).toEqual(['owner', role, 'owner'])
     },
   )
 

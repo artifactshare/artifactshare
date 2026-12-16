@@ -1572,7 +1572,7 @@
   "skill.panel.problem.folderNotFound": "The new commit has no files in this skill's folder. Check whether the folder moved.",
   "skill.panel.problem.folderTooLarge": "The folder in the new commit is larger than a skill can hold, so it was not brought in.",
   "skill.panel.problem.invalidSkill": "The new commit's SKILL.md needs fixing, so it was not brought in. Fix it and push, and the next check brings it in.",
-  "skill.panel.problem.followerLostAccess": "The person who set up updates can no longer change this skill. Publish it from its source again to keep it updating under your name.",
+  "skill.panel.problem.followerLostAccess": "This skill's owner can no longer change it. To keep it updating, make a person or bot who can publish it the owner.",
   "skill.panel.problem.publishFailed": "The new commit could not be brought in. The next check tries again.",
   "skill.panel.problem.checkFailed": "The last check did not finish. The next check tries again.",
   "skill.panel.viewCommit": "View commit",

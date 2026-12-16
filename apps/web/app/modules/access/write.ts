@@ -310,6 +310,18 @@ export function heldShareable(
     .where('shareables.container_id', '=', held.containerId)
 }
 
+export async function shareableOwnerId(
+  db: Kysely<DB>,
+  shareableId: string,
+): Promise<string | null> {
+  const row = await db
+    .selectFrom('shareables')
+    .select('shareables.owner_user_id')
+    .where('shareables.id', '=', shareableId)
+    .executeTakeFirst()
+  return row?.owner_user_id ?? null
+}
+
 export function ownedShareables(db: Kysely<DB>, userId: string) {
   return db
     .selectFrom('shareables')
