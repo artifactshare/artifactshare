@@ -23,6 +23,18 @@ STRIPE_PRICE_TEAM_YEARLY=
 STRIPE_PRODUCT_STORAGE_OVERAGE=
 STRIPE_PORTAL_CONFIGURATION=
 
+# GitHub App for following skills from private repositories. Optional; the
+# feature stays off unless all six are set and the github-app flag is on.
+# GitHub issues a PKCS#1 key; convert it to PKCS#8 first:
+#   openssl pkcs8 -topk8 -nocrypt -in app.private-key.pem -out app.pkcs8.pem
+# and paste it in double quotes, or with each newline written as \n.
+GITHUB_APP_ID=
+GITHUB_APP_SLUG=
+GITHUB_APP_PRIVATE_KEY=
+GITHUB_APP_CLIENT_ID=
+GITHUB_APP_CLIENT_SECRET=
+GITHUB_APP_WEBHOOK_SECRET=
+
 # Comma-separated non-production feature flag overrides.
 # bot-members enables the workspace bot creation UI in local dev.
 # skills enables skill publishing (`skill publish`) in local dev.
