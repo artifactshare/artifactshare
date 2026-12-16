@@ -10,7 +10,7 @@ import { InlineFields } from '~/components/form/inline-fields'
 import { SettingsPage } from '~/components/form/settings-page'
 import { SettingsSection } from '~/components/form/settings-section'
 import { inlineLinkClassName } from '~/components/form/settings-text-styles'
-import { PendingLabel, SubmitButton } from '~/components/form/submit-button'
+import { SubmitButton } from '~/components/form/submit-button'
 import { Button } from '~/components/ui/button'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import {
@@ -117,6 +117,7 @@ function MySkillForm({
   const error = field.errors?.[0]
   const problem = useResultProblem(lastResult)
   const formError = problem.text
+  const choosing = officialInFlight(fetcher.formData, field.name, officials)
   return (
     <fetcher.Form
       method="post"
@@ -176,9 +177,10 @@ function MySkillForm({
           size="sm"
           label={t('settings.mySkill.save')}
           pendingLabel={t('settings.saving')}
-          pending={pending}
+          pending={pending && choosing === null}
+          aria-disabled={pending || undefined}
           aria-describedby={formError ? form.errorId : undefined}
-          className="max-sm:min-h-11"
+          className="aria-disabled:not-aria-busy:opacity-50 max-sm:min-h-11"
         />
         {outcome?.ok ? <SavedStatus /> : null}
       </InlineFields>
@@ -197,11 +199,7 @@ function MySkillForm({
           officials={officials}
           current={selected}
           disabled={pending}
-          choosing={
-            pending
-              ? stringValue(fetcher.formData?.get(field.name) ?? null)
-              : null
-          }
+          choosing={choosing}
           onChoose={(value) => {
             intent.update({ name: field.name, value })
             void fetcher.submit(
@@ -283,21 +281,18 @@ function OfficialSkills({
                       aria-label={t('settings.mySkill.officialChooseNamed', {
                         title,
                       })}
-                      aria-busy={choosing === official.value || undefined}
-                      className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-sm:min-h-11"
+                      className="aria-disabled:not-aria-busy:cursor-not-allowed aria-disabled:not-aria-busy:opacity-50 max-sm:min-h-11"
+                      pending={choosing === official.value}
+                      pendingLabel={t(
+                        official.added
+                          ? 'settings.saving'
+                          : 'settings.mySkill.officialAdding',
+                      )}
                       onClick={
                         disabled ? undefined : () => onChoose(official.value)
                       }
                     >
-                      <PendingLabel
-                        label={t('settings.mySkill.officialChoose')}
-                        pendingLabel={t(
-                          official.added
-                            ? 'settings.saving'
-                            : 'settings.mySkill.officialAdding',
-                        )}
-                        pending={choosing === official.value}
-                      />
+                      {t('settings.mySkill.officialChoose')}
                     </Button>
                   ) : (
                     <p className="text-muted-foreground m-0 w-full text-xs leading-5 text-pretty">
@@ -403,4 +398,13 @@ function DestinationRow({ destination }: { destination: Destination }) {
       </TableCell>
     </TableRow>
   )
+}
+
+function officialInFlight(
+  formData: FormData | undefined,
+  name: string,
+  officials: MySkillLoaderData['officials'],
+) {
+  const value = stringValue(formData?.get(name) ?? null)
+  return officials.some((official) => official.value === value) ? value : null
 }

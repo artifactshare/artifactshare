@@ -25,7 +25,6 @@ import {
   landingSubClassName,
   landingTitleClassName,
 } from '~/components/app/landing-styles'
-import { PendingLabel } from '~/components/form/submit-button'
 import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
@@ -581,12 +580,10 @@ function DeviceApprovalActions({
             if (blocked) return onHold()
             void onDecision('approved')
           }}
+          pending={deciding === 'approved'}
+          pendingLabel={t('device.approving')}
         >
-          <PendingLabel
-            label={t('device.approve')}
-            pendingLabel={t('device.approving')}
-            pending={deciding === 'approved'}
-          />
+          {t('device.approve')}
         </Button>
         <Button
           type="button"
@@ -596,12 +593,10 @@ function DeviceApprovalActions({
           onClick={() => {
             if (!deciding) void onDecision('denied')
           }}
+          pending={deciding === 'denied'}
+          pendingLabel={t('device.denying')}
         >
-          <PendingLabel
-            label={t('device.deny')}
-            pendingLabel={t('device.denying')}
-            pending={deciding === 'denied'}
-          />
+          {t('device.deny')}
         </Button>
       </ConsentActions>
     </>

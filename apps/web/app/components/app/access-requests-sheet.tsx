@@ -38,7 +38,7 @@ function AccessRequestDetail({
   scope: AccessRequestScope
   error: AccessRequestError
   loading: boolean
-  submitting: boolean
+  submitting: 'approve' | 'reject' | null
   onScopeChange: (scope: AccessRequestScope) => void
   onRetry: () => void
   onDecide: (decision: 'approve' | 'reject') => void
@@ -136,7 +136,9 @@ function AccessRequestDetail({
         <Button
           type="button"
           variant="outline"
-          disabled={decisionBlocked}
+          disabled={submitting !== 'reject' && decisionBlocked}
+          pending={submitting === 'reject'}
+          pendingLabel={t('accessRequests.rejecting')}
           onClick={() => onDecide('reject')}
         >
           {t('accessRequests.reject')}
@@ -144,7 +146,9 @@ function AccessRequestDetail({
         <Button
           type="button"
           className="ml-auto"
-          disabled={approvalBlocked}
+          disabled={submitting !== 'approve' && approvalBlocked}
+          pending={submitting === 'approve'}
+          pendingLabel={t('accessRequests.approving')}
           onClick={() => onDecide('approve')}
         >
           {t('accessRequests.approve')}
@@ -274,7 +278,9 @@ export function AccessRequestsSheet({
     contextKey: string
     value: AccessRequestScope
   } | null>(null)
-  const [submitting, setSubmitting] = useState(false)
+  const [submitting, setSubmitting] = useState<'approve' | 'reject' | null>(
+    null,
+  )
   const [activeLoadId, setActiveLoadId] = useState<number | null>(null)
   const loading = activeLoadId !== null
   const [error, setError] = useState<AccessRequestError>(null)
@@ -359,7 +365,7 @@ export function AccessRequestsSheet({
   const decide = async (decision: 'approve' | 'reject') => {
     if (!selected) return
     const decidedId = selected.id
-    setSubmitting(true)
+    setSubmitting(decision)
     replaceError(null)
     try {
       const response = await fetch(`/api/access-requests/${selected.id}`, {
@@ -418,7 +424,7 @@ export function AccessRequestsSheet({
     } catch {
       if (selectedIdRef.current === decidedId) replaceError('action')
     } finally {
-      setSubmitting(false)
+      setSubmitting(null)
     }
   }
 
@@ -452,7 +458,7 @@ export function AccessRequestsSheet({
               variant="ghost"
               size="icon-sm"
               aria-label={t('accessRequests.back')}
-              disabled={submitting}
+              disabled={submitting !== null}
               onClick={backToList}
             >
               <CaretLeftIcon aria-hidden="true" />
@@ -506,13 +512,13 @@ function accessRequestDecisionState(
   request: ReceivedAccessRequest,
   error: AccessRequestError,
   loading: boolean,
-  submitting: boolean,
+  submitting: 'approve' | 'reject' | null,
 ) {
   const lacksDecisionCapability =
     !request.canGrantArtifact && !request.canGrantProject
   const displayedError = error ?? (lacksDecisionCapability ? 'changed' : null)
   const decisionBlocked =
-    submitting ||
+    submitting !== null ||
     loading ||
     displayedError === 'load' ||
     lacksDecisionCapability

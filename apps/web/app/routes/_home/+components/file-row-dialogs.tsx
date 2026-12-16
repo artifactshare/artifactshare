@@ -432,19 +432,17 @@ function ListRemoveDialog({
     <RemoveConfirmDialog
       open
       onOpenChange={onOpenChange}
-      onConfirm={() => {
-        void (async () => {
-          const response = await fetch(`/api/shareables/${file.id}`, {
-            method: 'DELETE',
-          })
-          if (!response.ok) {
-            toast.error(t('toast.removeFailed'))
-            return
-          }
-          toast(t('toast.removed'))
-          revalidator.revalidate()
-        })()
+      onConfirm={async () => {
+        const response = await fetch(`/api/shareables/${file.id}`, {
+          method: 'DELETE',
+        }).catch(() => null)
+        if (!response?.ok) {
+          toast.error(t('toast.removeFailed'))
+          return
+        }
         onOpenChange(false)
+        toast(t('toast.removed'))
+        void revalidator.revalidate()
       }}
     />
   )

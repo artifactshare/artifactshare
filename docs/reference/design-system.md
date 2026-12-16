@@ -279,6 +279,8 @@ shadcn `Button` (`ui/button.tsx`) を唯一のボタン実装とする。独自�
 - アイコンのみのボタンには `aria-label` を必ず付け、視覚補助は shadcn `Tooltip` (Provider は `root.tsx` に配置済み) で出す。省略テキストの全文提示だけはネイティブ `title` でよい。リンク先の preview は実リンクを trigger にした `HoverCard` を使えるが、内容内に操作を置かず、`HoverCard` を fallback の唯一の入口にしない。
 - レイアウト都合の調整 (全幅化・縦積みなど) は使用側の `className` で行い、`ui/button.tsx` は改変しない。
 - `Link` に適用するときは `asChild` で包む。
+- サーバーへ書き込むボタンは `pending` と `pendingLabel` を渡す。押したボタンだけが「〜しています…」に変わり、0.3 秒たっても終わらなければ先頭にスピナーを出す。幅は通常の文言と処理中の文言の長い方で固定し、`aria-disabled` と `aria-busy` で押し直しを止める。`disabled` で薄くするだけにしない。同じ処理を待つ周りのボタンは `disabled` にしてよい。確認ダイアログでは `AlertDialogAction` に同じ props を渡し、処理が終わるまでダイアログを閉じない。
+- 件数のある一括操作は、処理中の文言に「3/10 件」のように進み具合を入れる。
 
 アイコンだけの app 操作は shadcn `Button` を土台にした `IconButton` (`components/app/icon-button.tsx`) を使う。`sm` は 28px、`md` は viewer・comment・project 用の 30px。home topbar は `NavigationLink` の `topbar` variant、settings navigation はグループ別のサイドバーとモバイルの `Sheet` を使う。
 
@@ -546,6 +548,7 @@ visual 検出器の負の対照は `pnpm visual:fault-injection` で実行する
 | Unreleased | v0.29 | アイコンを Tabler から Phosphor へ移し、Bold を既定にし、現在地とオンの状態を Fill にする規則を §11.15 に定義 |
 | Unreleased | v0.30 | §12.3 の用語集を glossary.md に一本化した |
 | Unreleased | v0.31 | §11.12 に、フォーカスを入力へ移すフォームの `FieldError announce={false}` と、送信中も無効化しない `SubmitButton` を追加 |
+| Unreleased | v0.32 | §11.1 に、書き込むボタンの処理中表示 (`pending` / `pendingLabel`、遅延スピナー、一括操作の件数) を追加 |
 
 ### Grouped Settings navigation
 

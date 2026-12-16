@@ -55,9 +55,10 @@ export function PermissionDenied(props: PermissionDeniedProps) {
         ) : (
           <Button
             type="button"
-            disabled={fetcher.state !== 'idle'}
+            pending={fetcher.state !== 'idle'}
+            pendingLabel={t('accessRequest.requesting')}
             onClick={() => {
-              fetcher.submit(null, {
+              void fetcher.submit(null, {
                 method: 'POST',
                 action: `/api/shareables/${artifactId}/access-request`,
               })

@@ -10,13 +10,13 @@ export function useRemoveArtifact(artifactId: string) {
   return async () => {
     const res = await fetch(`/api/shareables/${artifactId}`, {
       method: 'DELETE',
-    })
-    if (!res.ok) {
-      toast.error('Failed to remove')
+    }).catch(() => null)
+    if (!res?.ok) {
+      toast.error(t('toast.removeFailed'))
       return
     }
     toast(t('toast.removed'))
-    revalidator.revalidate()
-    navigate('/')
+    void revalidator.revalidate()
+    void navigate('/')
   }
 }

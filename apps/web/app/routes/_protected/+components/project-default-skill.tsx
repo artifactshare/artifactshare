@@ -190,7 +190,9 @@ function ProjectDefaultSkillDialogContent({
           </Button>
           <Button
             type="button"
-            disabled={saving || selected === saved || selectedUnavailable}
+            disabled={selected === saved || selectedUnavailable}
+            pending={saving}
+            pendingLabel={t('settings.saving')}
             onClick={() => void save()}
           >
             {t('project.save')}
