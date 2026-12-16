@@ -421,6 +421,26 @@ const TEAM_INTEGRATIONS: IntegrationsLoaderData = {
       needsReauthorization: true,
     },
   ],
+  github: {
+    installations: [
+      {
+        installationId: 52_000_101,
+        accountLogin: 'aozora-studio',
+        accountType: 'Organization',
+        linkedAt: '2026-11-02T01:00:00.000Z',
+        linkedByName: 'Aoi Tanaka',
+        suspended: false,
+      },
+      {
+        installationId: 52_000_177,
+        accountLogin: 'kenji-sato',
+        accountType: 'User',
+        linkedAt: '2026-11-20T08:15:00.000Z',
+        linkedByName: 'Kenji Sato',
+        suspended: true,
+      },
+    ],
+  },
 }
 
 function event(

@@ -36,9 +36,12 @@ import { useT } from '~/hooks/use-t'
 import type { Locale } from '~/i18n/messages'
 import { useRelativeTime } from '~/components/app/render-clock'
 import type { SlackConnectionListItem } from '~/services/slack/slack.server'
+import type { GitHubInstallationListItem } from '~/services/github-app/github-installations.server'
+import { GitHubInstallations } from './github-installations'
 
 export interface IntegrationsLoaderData {
   connections: SlackConnectionListItem[]
+  github?: { installations: GitHubInstallationListItem[] } | null
   launchFailure?: string
 }
 
@@ -56,11 +59,12 @@ export default function IntegrationsPage({
   useFetcherResult(fetcher, (data) => {
     if (data.ok) setOpen(false)
   })
-  const connections = result?.ok
-    ? loaderData.connections.filter(
-        (connection) => connection.id !== result.connectionId,
-      )
-    : loaderData.connections
+  const connections =
+    result?.ok && result.intent === 'disconnect-slack'
+      ? loaderData.connections.filter(
+          (connection) => connection.id !== result.connectionId,
+        )
+      : loaderData.connections
   const { currentUserIsAdmin } = useOutletContext<SettingsLayoutContext>()
   const dialogRendered =
     open &&
@@ -96,6 +100,9 @@ export default function IntegrationsPage({
           setOpen(true)
         }}
       />
+      {loaderData.github && (
+        <GitHubInstallations installations={loaderData.github.installations} />
+      )}
     </SettingsPage>
   )
 }

@@ -93,6 +93,12 @@ type SettingsStatusKey =
   | 'restore-unavailable'
   | 'slack-team-in-use'
   | 'slack-team-mismatch'
+  | 'github-linked'
+  | 'github-unlinked'
+  | 'github-link-failed'
+  | 'github-not-authorized'
+  | 'github-installation-in-use'
+  | 'github-link-requested'
 
 export function StatusBanner({ status }: { status: string }) {
   const notice = settingsNotice(status)
@@ -177,6 +183,30 @@ const SETTINGS_STATUS_NOTICES: Record<
   'slack-team-mismatch': {
     message: 'team.integrations.slack.teamMismatch',
     kind: 'error',
+  },
+  'github-linked': {
+    message: 'team.integrations.github.linkedNotice',
+    kind: 'success',
+  },
+  'github-unlinked': {
+    message: 'team.integrations.github.unlinked',
+    kind: 'success',
+  },
+  'github-link-failed': {
+    message: 'team.integrations.github.linkFailed',
+    kind: 'error',
+  },
+  'github-not-authorized': {
+    message: 'team.integrations.github.notAuthorized',
+    kind: 'error',
+  },
+  'github-installation-in-use': {
+    message: 'team.integrations.github.inUse',
+    kind: 'error',
+  },
+  'github-link-requested': {
+    message: 'team.integrations.github.requested',
+    kind: 'warning',
   },
 }
 

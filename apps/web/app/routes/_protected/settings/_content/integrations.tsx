@@ -14,6 +14,11 @@ import {
   deleteWorkspaceSlackConnection,
   listWorkspaceSlackConnections,
 } from '~/services/slack/slack.server'
+import { gitHubAppForWorkspace } from '~/services/github-app/github-app-env.server'
+import {
+  listGitHubInstallationsForAdmin,
+  unlinkGitHubInstallation,
+} from '~/services/github-app/github-installations.server'
 import IntegrationsPage, {
   type IntegrationsLoaderData,
 } from '../+components/integrations-page'
@@ -24,20 +29,39 @@ export default IntegrationsPage
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const user = requireUser(context)
-  const [connections, notice] = await Promise.all([
-    listWorkspaceSlackConnections(createDb(), user.workspaceId),
+  const db = createDb()
+  const [connections, notice, github] = await Promise.all([
+    listWorkspaceSlackConnections(db, user.workspaceId),
     readSlackInstallFailure(request),
+    readGitHubInstallations(db, user),
   ])
   return data<IntegrationsLoaderData>(
-    { connections, ...(notice && { launchFailure: notice.code }) },
+    { connections, github, ...(notice && { launchFailure: notice.code }) },
     notice ? { headers: { 'Set-Cookie': notice.clearCookie } } : {},
   )
 }
 
-const IntegrationsFormSchema = z.object({
-  intent: z.literal('disconnect-slack'),
-  connectionId: z.string().min(1),
-})
+async function readGitHubInstallations(
+  db: ReturnType<typeof createDb>,
+  user: { id: string; workspaceId: string },
+) {
+  if (!(await gitHubAppForWorkspace(user.workspaceId))) return null
+  const installations = await listGitHubInstallationsForAdmin(db, user)
+  return installations && { installations }
+}
+
+const IntegrationsFormSchema = z.discriminatedUnion('intent', [
+  z.object({
+    intent: z.literal('disconnect-slack'),
+    connectionId: z.string().min(1),
+  }),
+  z.object({
+    intent: z.literal('unlink-github'),
+    installationId: z.number().int().positive(),
+  }),
+])
+
+const CONFIRMED_INTENTS = ['disconnect-slack', 'unlink-github']
 
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData()
@@ -49,6 +73,24 @@ export async function action({ request, context }: Route.ActionArgs) {
   const submit = async () => {
     const user = requireUser(context)
     if (!submission) return settingsFailure(intent, 'invalid')
+    if (submission.intent === 'unlink-github') {
+      const { installationId } = submission
+      const unlinked = await unlinkGitHubInstallation(
+        createDb(),
+        user,
+        installationId,
+      )
+      if (unlinked.kind !== 'ok') return settingsFailure(intent, unlinked.kind)
+      return data(
+        {
+          ok: true as const,
+          code: 'github-unlinked',
+          intent: submission.intent,
+          installationId,
+        },
+        { status: 200 },
+      )
+    }
     const { connectionId } = submission
     const result = await deleteWorkspaceSlackConnection(
       createDb(),
@@ -57,11 +99,18 @@ export async function action({ request, context }: Route.ActionArgs) {
     )
     if (result.kind !== 'ok') return settingsFailure(intent, result.kind)
     return data(
-      { ok: true as const, code: 'slack-disconnected', intent, connectionId },
+      {
+        ok: true as const,
+        code: 'slack-disconnected',
+        intent: submission.intent,
+        connectionId,
+      },
       { status: 200 },
     )
   }
-  return intent === 'disconnect-slack' ? runConfirmedMutation(submit) : submit()
+  return CONFIRMED_INTENTS.includes(intent)
+    ? runConfirmedMutation(submit)
+    : submit()
 }
 
 export async function clientAction({
@@ -69,7 +118,7 @@ export async function clientAction({
   serverAction,
 }: Route.ClientActionArgs) {
   const intent = (await request.clone().formData()).get('intent')
-  return intent === 'disconnect-slack'
+  return typeof intent === 'string' && CONFIRMED_INTENTS.includes(intent)
     ? confirmationResult(intent, serverAction)
     : serverAction()
 }

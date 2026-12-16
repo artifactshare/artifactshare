@@ -28,6 +28,11 @@ export function SettingsOutlet({ shell }: { shell: SettingsLoaderData }) {
 const INTEGRATION_RETURNS = [
   'slack-team-in-use',
   'slack-team-mismatch',
+  'github-linked',
+  'github-link-failed',
+  'github-not-authorized',
+  'github-installation-in-use',
+  'github-link-requested',
   'not-found',
   'forbidden',
 ]
