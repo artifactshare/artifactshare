@@ -1178,6 +1178,25 @@ CREATE TABLE sandbox_token_uses (
 CREATE INDEX sandbox_token_uses_expires_at ON sandbox_token_uses(expires_at);
 
 -- ────────────────────────────────────────────────
+-- GitHub App installations
+-- ────────────────────────────────────────────────
+-- A workspace may read repositories through each installation linked here.
+-- installation_id is GitHub's id, so an installation belongs to at most one
+-- workspace. Uninstalling the App deletes the row; suspending sets suspended_at.
+
+CREATE TABLE github_installations (
+  installation_id INTEGER PRIMARY KEY CHECK (installation_id > 0),
+  account_login   TEXT NOT NULL CHECK (length(account_login) BETWEEN 1 AND 100),
+  account_type    TEXT NOT NULL CHECK (account_type IN ('Organization', 'User')),
+  workspace_id    TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  linked_by_id    TEXT REFERENCES users(id) ON DELETE SET NULL,
+  linked_at       TEXT NOT NULL,
+  suspended_at    TEXT
+);
+CREATE INDEX github_installations_workspace_id ON github_installations(workspace_id);
+CREATE INDEX github_installations_linked_by_id ON github_installations(linked_by_id);
+
+-- ────────────────────────────────────────────────
 -- Slack App Unfurl
 -- ────────────────────────────────────────────────
 

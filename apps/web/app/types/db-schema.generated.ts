@@ -281,6 +281,15 @@ export interface SchemaColumns {
     first_posted_at: 'notnull'
     user_id: 'notnull'
   }
+  github_installations: {
+    account_login: 'notnull'
+    account_type: 'notnull'
+    installation_id: 'notnull'
+    linked_at: 'notnull'
+    linked_by_id: 'nullable'
+    suspended_at: 'nullable'
+    workspace_id: 'notnull'
+  }
   jwks: {
     alg: 'nullable'
     createdAt: 'notnull'
