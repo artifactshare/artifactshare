@@ -1,0 +1,292 @@
+import type { Kysely } from 'kysely'
+import { nanoid } from 'nanoid'
+import { z } from 'zod'
+import { decodeBase64Url, encodeBase64Url } from '~/lib/base64url'
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
+import { constantTimeEqual, hmacSha256Base64Url } from '~/lib/hmac'
+import type { TeamMutationResult } from '~/lib/team-management'
+import { requireWorkspaceAdmin } from '~/modules/access'
+import type { DB, GitHubAccountType } from '~/types/db'
+import {
+  exchangeUserCode,
+  findUserInstallation,
+  verifyWebhookSignature,
+  type GitHubAppConfig,
+} from './github-app.server'
+
+type Actor = { id: string; workspaceId: string }
+
+const STATE_TTL_MS = 10 * 60 * 1000
+const STATE_PURPOSE = 'github-app-link'
+const ENCODER = new TextEncoder()
+const DECODER = new TextDecoder('utf-8', { fatal: true })
+
+const stateSchema = z.object({
+  user_id: z.string().min(1),
+  workspace_id: z.string().min(1),
+  exp: z.number(),
+  nonce: z.string().min(1),
+})
+
+function stateKey(config: Pick<GitHubAppConfig, 'clientSecret'>) {
+  return `${STATE_PURPOSE}:${config.clientSecret}`
+}
+
+export async function signGitHubLinkState(
+  config: Pick<GitHubAppConfig, 'clientSecret'>,
+  actor: Actor,
+  nowMs = Date.now(),
+): Promise<string> {
+  const body = encodeBase64Url(
+    ENCODER.encode(
+      JSON.stringify({
+        user_id: actor.id,
+        workspace_id: actor.workspaceId,
+        exp: nowMs + STATE_TTL_MS,
+        nonce: nanoid(12),
+      }),
+    ),
+  )
+  return `${body}.${await hmacSha256Base64Url(stateKey(config), body)}`
+}
+
+async function stateMatchesActor(
+  config: Pick<GitHubAppConfig, 'clientSecret'>,
+  state: string,
+  actor: Actor,
+  nowMs: number,
+): Promise<boolean> {
+  const [body, signature, ...rest] = state.split('.')
+  if (!body || !signature || rest.length > 0) return false
+  const expected = await hmacSha256Base64Url(stateKey(config), body)
+  if (!constantTimeEqual(signature, expected)) return false
+  let raw: unknown
+  try {
+    raw = JSON.parse(DECODER.decode(decodeBase64Url(body)))
+  } catch {
+    return false
+  }
+  const parsed = stateSchema.safeParse(raw)
+  return (
+    parsed.success &&
+    parsed.data.exp > nowMs &&
+    parsed.data.user_id === actor.id &&
+    parsed.data.workspace_id === actor.workspaceId
+  )
+}
+
+export type GitHubLinkResult =
+  | { kind: 'linked'; accountLogin: string }
+  | { kind: 'invalid-state' }
+  | { kind: 'forbidden' }
+  | { kind: 'not-authorized' }
+  | { kind: 'in-use' }
+  | { kind: 'github-failed' }
+
+function accountType(type: string): GitHubAccountType | null {
+  return type === 'Organization' || type === 'User' ? type : null
+}
+
+export async function completeGitHubLink({
+  db,
+  config,
+  actor,
+  installationId,
+  state,
+  code,
+  fetcher = fetch,
+  now = Date.now,
+}: {
+  db: Kysely<DB>
+  config: GitHubAppConfig
+  actor: Actor
+  installationId: number
+  state: string
+  code: string
+  fetcher?: typeof fetch
+  now?: () => number
+}): Promise<GitHubLinkResult> {
+  if (!(await stateMatchesActor(config, state, actor, now())))
+    return { kind: 'invalid-state' }
+  if ((await requireWorkspaceAdmin(db, actor)).kind !== 'ok')
+    return { kind: 'forbidden' }
+
+  let installation
+  try {
+    const userToken = await exchangeUserCode(config, code, fetcher)
+    installation = await findUserInstallation(
+      userToken,
+      installationId,
+      fetcher,
+    )
+  } catch (error) {
+    logErrorDiagnostic('github_app.link', error, { installationId })
+    return { kind: 'github-failed' }
+  }
+  const type = installation?.account && accountType(installation.account.type)
+  if (!installation?.account || !type) return { kind: 'not-authorized' }
+
+  const linkedAt = new Date(now()).toISOString()
+  await db
+    .insertInto('github_installations')
+    .values({
+      installation_id: installationId,
+      account_login: installation.account.login,
+      account_type: type,
+      workspace_id: actor.workspaceId,
+      linked_by_id: actor.id,
+      linked_at: linkedAt,
+      suspended_at: installation.suspended_at ?? null,
+    })
+    .onConflict((oc) =>
+      oc
+        .column('installation_id')
+        .doUpdateSet((eb) => ({
+          account_login: eb.ref('excluded.account_login'),
+          account_type: eb.ref('excluded.account_type'),
+          suspended_at: eb.ref('excluded.suspended_at'),
+        }))
+        .where('github_installations.workspace_id', '=', actor.workspaceId),
+    )
+    .execute()
+  const owner = await db
+    .selectFrom('github_installations')
+    .select('workspace_id')
+    .where('installation_id', '=', installationId)
+    .executeTakeFirst()
+  return owner?.workspace_id === actor.workspaceId
+    ? { kind: 'linked', accountLogin: installation.account.login }
+    : { kind: 'in-use' }
+}
+
+export type GitHubInstallationListItem = {
+  installationId: number
+  accountLogin: string
+  accountType: GitHubAccountType
+  linkedAt: string
+  linkedByName: string | null
+  suspended: boolean
+}
+
+async function listWorkspaceGitHubInstallations(
+  db: Kysely<DB>,
+  workspaceId: string,
+): Promise<GitHubInstallationListItem[]> {
+  const rows = await db
+    .selectFrom('github_installations')
+    .leftJoin('users', 'users.id', 'github_installations.linked_by_id')
+    .select([
+      'github_installations.installation_id as installationId',
+      'github_installations.account_login as accountLogin',
+      'github_installations.account_type as accountType',
+      'github_installations.linked_at as linkedAt',
+      'github_installations.suspended_at as suspendedAt',
+      'users.name as userName',
+      'users.email as userEmail',
+    ])
+    .where('github_installations.workspace_id', '=', workspaceId)
+    .orderBy('github_installations.linked_at', 'desc')
+    .execute()
+  return rows.map((row) => ({
+    installationId: row.installationId,
+    accountLogin: row.accountLogin,
+    accountType: row.accountType,
+    linkedAt: row.linkedAt,
+    linkedByName: row.userEmail ? row.userName?.trim() || row.userEmail : null,
+    suspended: row.suspendedAt !== null,
+  }))
+}
+
+export async function listGitHubInstallationsForAdmin(
+  db: Kysely<DB>,
+  actor: Actor,
+): Promise<GitHubInstallationListItem[] | null> {
+  if ((await requireWorkspaceAdmin(db, actor)).kind !== 'ok') return null
+  return listWorkspaceGitHubInstallations(db, actor.workspaceId)
+}
+
+export async function unlinkGitHubInstallation(
+  db: Kysely<DB>,
+  actor: Actor,
+  installationId: number,
+): Promise<TeamMutationResult> {
+  const authorized = await requireWorkspaceAdmin(db, actor)
+  if (authorized.kind !== 'ok') return authorized
+  const result = await db
+    .deleteFrom('github_installations')
+    .where('installation_id', '=', installationId)
+    .where('workspace_id', '=', actor.workspaceId)
+    .executeTakeFirst()
+  return Number(result.numDeletedRows) === 0
+    ? { kind: 'not-found' }
+    : { kind: 'ok' }
+}
+
+const installationEventSchema = z.object({
+  action: z.string(),
+  installation: z.object({
+    id: z.number().int().positive(),
+    suspended_at: z.string().nullable().optional(),
+  }),
+})
+
+type GitHubWebhookOutcome = 'unlinked' | 'suspended' | 'unsuspended' | 'ignored'
+
+export async function receiveGitHubWebhook(
+  db: Kysely<DB>,
+  webhookSecret: string,
+  request: Request,
+): Promise<Response> {
+  const body = await request.text()
+  const signed = await verifyWebhookSignature(
+    webhookSecret,
+    body,
+    request.headers.get('x-hub-signature-256'),
+  )
+  if (!signed) return new Response('Invalid signature', { status: 401 })
+  let payload: unknown
+  try {
+    payload = JSON.parse(body)
+  } catch {
+    return new Response('Invalid JSON', { status: 400 })
+  }
+  const outcome = await applyGitHubWebhook(
+    db,
+    request.headers.get('x-github-event'),
+    payload,
+  )
+  return Response.json({ outcome })
+}
+
+async function applyGitHubWebhook(
+  db: Kysely<DB>,
+  event: string | null,
+  payload: unknown,
+  nowMs = Date.now(),
+): Promise<GitHubWebhookOutcome> {
+  if (event !== 'installation') return 'ignored'
+  const parsed = installationEventSchema.safeParse(payload)
+  if (!parsed.success) return 'ignored'
+  const { action, installation } = parsed.data
+  if (action === 'deleted') {
+    await db
+      .deleteFrom('github_installations')
+      .where('installation_id', '=', installation.id)
+      .execute()
+    return 'unlinked'
+  }
+  if (action === 'suspend' || action === 'unsuspend') {
+    await db
+      .updateTable('github_installations')
+      .set({
+        suspended_at:
+          action === 'suspend'
+            ? (installation.suspended_at ?? new Date(nowMs).toISOString())
+            : null,
+      })
+      .where('installation_id', '=', installation.id)
+      .execute()
+    return action === 'suspend' ? 'suspended' : 'unsuspended'
+  }
+  return 'ignored'
+}
