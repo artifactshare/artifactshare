@@ -3,9 +3,13 @@ import { nanoid } from 'nanoid'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import { nowIso } from '~/lib/datetime'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
-import { officialsFirstInOrder, officialStarterOf } from '~/lib/skill-starters'
+import {
+  officialsFirstInOrder,
+  officialStarterOf,
+  SKILL_STARTERS,
+} from '~/lib/skill-starters'
 import type { Visibility } from '~/lib/shareable-types'
-import type { SessionUser } from '~/lib/user'
+import { isOrgWorkspace, type SessionUser } from '~/lib/user'
 import {
   openShareable,
   projectActionAllowedSql,
@@ -249,23 +253,35 @@ export async function projectSkillChoices(
     .orderBy('skill_versions.name')
     .orderBy('shareables.id')
     .execute()
-  return rows
-    .map((row) => ({
-      id: row.id,
-      name: row.name,
-      title: row.title,
-      official: officialStarterOf(row.source_url)?.id ?? null,
-      description: row.description,
-      membersCanOpen: membersCanOpen(
-        { visibility: row.visibility, containerId: row.container_id },
-        projectId,
-      ),
-    }))
-    .sort(
-      (a, b) =>
-        Number(b.membersCanOpen) - Number(a.membersCanOpen) ||
-        officialsFirstInOrder(a, b),
-    )
+  const added: ProjectSkillChoice[] = rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    title: row.title,
+    official: officialStarterOf(row.source_url)?.id ?? null,
+    description: row.description,
+    membersCanOpen: membersCanOpen(
+      { visibility: row.visibility, containerId: row.container_id },
+      projectId,
+    ),
+  }))
+  const notYetAdded: ProjectSkillChoice[] =
+    user.selfUploadEnabled === true
+      ? SKILL_STARTERS.filter(
+          (starter) => !added.some((choice) => choice.official === starter.id),
+        ).map((starter) => ({
+          id: starter.id,
+          name: starter.id,
+          title: starter.id,
+          official: starter.id,
+          description: '',
+          membersCanOpen: isOrgWorkspace(user),
+        }))
+      : []
+  return [...added, ...notYetAdded].sort(
+    (a, b) =>
+      Number(b.membersCanOpen) - Number(a.membersCanOpen) ||
+      officialsFirstInOrder(a, b),
+  )
 }
 
 async function projectEditAccess(

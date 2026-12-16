@@ -90,14 +90,43 @@ test("offers the manager's skills, marking the ones the project's members cannot
       membersCanOpen,
     })),
   ).toEqual([
+    { id: 'fluent', name: 'fluent', membersCanOpen: true },
+    { id: 'carbon', name: 'carbon', membersCanOpen: true },
+    { id: 'dads', name: 'dads', membersCanOpen: true },
     { id: everyone.id, name: 'everyone', membersCanOpen: true },
     { id: inProject.id, name: 'in-project', membersCanOpen: true },
     { id: mine.id, name: 'a-private-one', membersCanOpen: false },
     { id: elsewhere.id, name: 'b-other-project', membersCanOpen: false },
   ])
-  expect(choices[0]?.description).toBe(
+  expect(choices[3]?.description).toBe(
     "Writes the weekly report from the team's notes.",
   )
+})
+
+test('offers the official skills not yet in the workspace by name, so choosing one adds it', async () => {
+  const carbon = await publishSkillFolder(owner, named('carbon'))
+  sqliteRef
+    .current!.prepare(
+      `UPDATE skill_versions SET source_url = ? WHERE version_id =
+        (SELECT current_version_id FROM shareables WHERE id = ?)`,
+    )
+    .run(
+      `https://github.com/artifactshare/skills/tree/${'c'.repeat(40)}/skills/carbon`,
+      carbon.id,
+    )
+
+  expect(
+    (await projectSkillChoices(db, owner, 'p1')).map(
+      ({ id, official, membersCanOpen }) => ({ id, official, membersCanOpen }),
+    ),
+  ).toEqual([
+    { id: 'fluent', official: 'fluent', membersCanOpen: true },
+    { id: 'dads', official: 'dads', membersCanOpen: true },
+    { id: carbon.id, official: 'carbon', membersCanOpen: false },
+  ])
+  expect(
+    await projectSkillChoices(db, { ...owner, selfUploadEnabled: false }, 'p1'),
+  ).toEqual([expect.objectContaining({ id: carbon.id })])
 })
 
 test('offers the official skills first, Fluent 2, Carbon, then dads, ahead of the other skills', async () => {
