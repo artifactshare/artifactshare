@@ -131,23 +131,23 @@ async function askGitHub(
 ): Promise<ReadableStream | GitHubRefusal> {
   let target = new URL(url)
   let credential = authorization
+  // quirk(workerd): fetch called as reader.fetcher() throws Illegal invocation.
+  const { fetcher } = reader
   let response: Response | null = null
   for (let hops = 0; hops <= MAX_REDIRECTS; hops += 1) {
-    response = await reader
-      .fetcher(target, {
-        headers: {
-          'user-agent': 'artifactshare-skill-source',
-          ...(credential ? { authorization: credential } : {}),
-        },
-        redirect: 'manual',
+    response = await fetcher(target, {
+      headers: {
+        'user-agent': 'artifactshare-skill-source',
+        ...(credential ? { authorization: credential } : {}),
+      },
+      redirect: 'manual',
+    }).catch((error: unknown) => {
+      console.warn('github_request_failed', {
+        host: target.host,
+        error: error instanceof Error ? error.message : String(error),
       })
-      .catch((error: unknown) => {
-        console.warn('github_request_failed', {
-          host: target.host,
-          error: error instanceof Error ? error.message : String(error),
-        })
-        return null
-      })
+      return null
+    })
     const location = response?.headers.get('location')
     if (!response || !REDIRECTS.has(response.status) || !location) break
     await response.body?.cancel()
