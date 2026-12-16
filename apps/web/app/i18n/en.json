@@ -2369,6 +2369,7 @@
   "skills.publish.tab.local": "From your computer",
   "skills.publish.tab.ai": "Have AI write it",
   "skills.publish.github.url": "GitHub URL of the skill",
+  "skills.publish.github.suggestions": "Suggestions are the repositories that the GitHub accounts linked to this workspace can read. After choosing one, add the path to the skill's folder.",
   "skills.publish.github.required": "Enter the GitHub URL of the folder that holds SKILL.md.",
   "skills.publish.github.loading": "Reading from GitHub…",
   "skills.publish.github.found": "Found the skill at this URL",

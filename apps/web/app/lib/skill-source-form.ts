@@ -113,6 +113,17 @@ export async function readSkillSourceCheck(
 
 export type SkillRepositorySuggestions = { repositories: string[] }
 
+export async function readRepositorySuggestions(): Promise<string[]> {
+  const response = await fetch('/api/skills/github-repositories').catch(
+    () => null,
+  )
+  if (!response?.ok) return []
+  return response.json().then(
+    (answer) => (answer as SkillRepositorySuggestions).repositories,
+    () => [],
+  )
+}
+
 const SOURCE_REQUIRED = 'skills.publish.github.required' satisfies TKey
 
 function sourceRefusal(input: string): TKey {

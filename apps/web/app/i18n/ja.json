@@ -2369,6 +2369,7 @@
   "skills.publish.tab.local": "パソコンから",
   "skills.publish.tab.ai": "AI に作ってもらう",
   "skills.publish.github.url": "GitHub のスキルの URL",
+  "skills.publish.github.suggestions": "候補には、このワークスペースと連携した GitHub アカウントが読めるリポジトリが出ます。選んだあとに、SKILL.md のある場所までのパスを続けて入力してください。",
   "skills.publish.github.required": "SKILL.md がある場所の GitHub の URL を入れてください。",
   "skills.publish.github.loading": "GitHub から読み込んでいます…",
   "skills.publish.github.found": "この URL のスキルを読み込みました",
