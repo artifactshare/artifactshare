@@ -10,6 +10,8 @@ const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
 const MAX_FOLDER_BYTES = SKILL_UPLOAD_LIMITS.totalBytes
 const MAX_FOLDER_FILES = SKILL_UPLOAD_LIMITS.files
 const NOT_SERVED_TO_EVERYONE: ReadonlySet<number> = new Set([401, 404])
+const REDIRECTS: ReadonlySet<number> = new Set([301, 302, 303, 307, 308])
+const MAX_REDIRECTS = 3
 
 export function gitHubFolderLabel(folder: GitHubFolder): string {
   const path = folder.path ? `/${folder.path}` : ''
@@ -56,8 +58,18 @@ export function gitHubCompareUrl(
 
 export type GitRefs = { head: string | null; refs: ReadonlyMap<string, string> }
 
+export type GitHubReader = {
+  fetcher: typeof fetch
+  installation: { id: number; token: string } | null
+}
+
+export function anonymousGitHub(fetcher: typeof fetch = fetch): GitHubReader {
+  return { fetcher, installation: null }
+}
+
 export type GitHubRefusal =
   | { kind: 'repository-unavailable' }
+  | { kind: 'github-app-unavailable' }
   | { kind: 'github-unreachable' }
 
 export type ResolvedFolder =
@@ -67,12 +79,18 @@ export type ResolvedFolder =
 
 export async function resolveGitHubFolder(
   spec: GitHubFolderSpec,
-  fetcher: typeof fetch = fetch,
+  reader: GitHubReader,
 ): Promise<ResolvedFolder> {
-  const refs = await fetchGitRefs(spec.repository, fetcher)
-  if (refs.kind !== 'ok') return refs
+  const refs = await fetchGitRefs(spec.repository, reader)
+  return refs.kind === 'ok' ? folderAt(spec, refs.refs) : refs
+}
+
+export function folderAt(
+  spec: GitHubFolderSpec,
+  refs: GitRefs,
+): ResolvedFolder {
   for (const choice of spec.choices) {
-    const commit = commitOf(refs.refs, choice.ref)
+    const commit = commitOf(refs, choice.ref)
     if (commit) return { kind: 'ok', folder: choice, commit }
   }
   return { kind: 'ref-not-found' }
@@ -91,11 +109,13 @@ export function commitOf(refs: GitRefs, ref: string | null): string | null {
 
 export async function fetchGitRefs(
   repository: string,
-  fetcher: typeof fetch = fetch,
+  reader: GitHubReader,
 ): Promise<{ kind: 'ok'; refs: GitRefs } | GitHubRefusal> {
+  const token = reader.installation?.token
   const advertisement = await askGitHub(
     `https://github.com/${repository}.git/info/refs?service=git-upload-pack`,
-    fetcher,
+    token ? `Basic ${btoa(`x-access-token:${token}`)}` : null,
+    reader,
   )
   if (!(advertisement instanceof ReadableStream)) return advertisement
   return {
@@ -106,25 +126,49 @@ export async function fetchGitRefs(
 
 async function askGitHub(
   url: string,
-  fetcher: typeof fetch,
+  authorization: string | null,
+  reader: GitHubReader,
 ): Promise<ReadableStream | GitHubRefusal> {
-  const response = await fetcher(url, {
-    headers: { 'user-agent': 'artifactshare-skill-source' },
-  }).catch((error: unknown) => {
-    console.warn('github_request_failed', {
-      host: new URL(url).host,
-      error: error instanceof Error ? error.message : String(error),
-    })
-    return null
-  })
+  let target = new URL(url)
+  let credential = authorization
+  let response: Response | null = null
+  for (let hops = 0; hops <= MAX_REDIRECTS; hops += 1) {
+    response = await reader
+      .fetcher(target, {
+        headers: {
+          'user-agent': 'artifactshare-skill-source',
+          ...(credential ? { authorization: credential } : {}),
+        },
+        redirect: 'manual',
+      })
+      .catch((error: unknown) => {
+        console.warn('github_request_failed', {
+          host: target.host,
+          error: error instanceof Error ? error.message : String(error),
+        })
+        return null
+      })
+    const location = response?.headers.get('location')
+    if (!response || !REDIRECTS.has(response.status) || !location) break
+    await response.body?.cancel()
+    const next = new URL(location, target)
+    if (next.protocol !== 'https:') {
+      response = null
+      break
+    }
+    if (next.origin !== target.origin) credential = null
+    target = next
+  }
   if (response?.ok && response.body) return response.body
   await response?.body?.cancel()
   const status = response?.status ?? null
   if (status !== null)
-    console.warn('github_request_failed', { host: new URL(url).host, status })
-  return status !== null && NOT_SERVED_TO_EVERYONE.has(status)
-    ? { kind: 'repository-unavailable' }
-    : { kind: 'github-unreachable' }
+    console.warn('github_request_failed', { host: target.host, status })
+  if (status === null || !NOT_SERVED_TO_EVERYONE.has(status))
+    return { kind: 'github-unreachable' }
+  return reader.installation
+    ? { kind: 'github-app-unavailable' }
+    : { kind: 'repository-unavailable' }
 }
 
 function parseGitRefs(advertisement: string): GitRefs {
@@ -160,11 +204,15 @@ export type DownloadedFolder =
 export async function downloadGitHubFolder(
   folder: GitHubFolder,
   commit: string,
-  fetcher: typeof fetch = fetch,
+  reader: GitHubReader,
 ): Promise<DownloadedFolder> {
+  const token = reader.installation?.token
   const archive = await askGitHub(
-    `https://codeload.github.com/${folder.repository}/tar.gz/${commit}`,
-    fetcher,
+    token
+      ? `https://api.github.com/repos/${folder.repository}/tarball/${commit}`
+      : `https://codeload.github.com/${folder.repository}/tar.gz/${commit}`,
+    token ? `Bearer ${token}` : null,
+    reader,
   )
   if (!(archive instanceof ReadableStream)) return archive
   const prefix = folder.path ? `${folder.path}/` : ''

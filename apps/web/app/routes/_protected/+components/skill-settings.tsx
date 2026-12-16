@@ -113,6 +113,7 @@ export function SourceSection({
 const FOLLOW_PROBLEM_KEYS = {
   'github-unreachable': 'skill.panel.problem.githubUnreachable',
   'repository-unavailable': 'skill.panel.problem.repositoryUnavailable',
+  'github-app-unavailable': 'skill.panel.problem.githubAppUnavailable',
   'ref-not-found': 'skill.panel.problem.refNotFound',
   'folder-not-found': 'skill.panel.problem.folderNotFound',
   'folder-too-large': 'skill.panel.problem.folderTooLarge',

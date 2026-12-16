@@ -189,6 +189,7 @@ function skillPublishResponse(
         400,
       )
     case 'repository-unavailable':
+    case 'github-app-unavailable':
       return errorResponse(
         'skill-source-unavailable',
         sourceProblemText(result),

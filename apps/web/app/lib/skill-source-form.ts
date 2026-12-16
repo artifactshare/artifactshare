@@ -9,6 +9,7 @@ export const SKILL_SOURCE_MAX = 2048
 export const SKILL_SOURCE_PROBLEM_KEYS = {
   'invalid-source': 'skills.publish.problem.invalidSource',
   'repository-unavailable': 'skills.publish.problem.repositoryUnavailable',
+  'github-app-unavailable': 'skills.publish.problem.githubAppUnavailable',
   'github-unreachable': 'skills.publish.problem.githubUnreachable',
   'ref-not-found': 'skills.publish.problem.refNotFound',
   'folder-not-found': 'skills.publish.problem.folderNotFound',
@@ -28,6 +29,7 @@ export function isSkillSourceProblem(kind: string): kind is SkillSourceProblem {
 const FOLLOW_PROBLEMS = [
   'github-unreachable',
   'repository-unavailable',
+  'github-app-unavailable',
   'ref-not-found',
   'folder-not-found',
   'folder-too-large',
@@ -106,6 +108,19 @@ export async function readSkillSourceCheck(
   return response.json().then(
     (answer) => answer as SkillSourceCheck,
     () => 'offline' as const,
+  )
+}
+
+export type SkillRepositorySuggestions = { repositories: string[] }
+
+export async function readRepositorySuggestions(): Promise<string[]> {
+  const response = await fetch('/api/skills/github-repositories').catch(
+    () => null,
+  )
+  if (!response?.ok) return []
+  return response.json().then(
+    (answer) => (answer as SkillRepositorySuggestions).repositories,
+    () => [],
   )
 }
 

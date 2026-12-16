@@ -2022,7 +2022,7 @@ npx --yes @artifactshare/cli ai-tools list --json`,
 const skillPublishDefinition = define({
   name: 'publish',
   description:
-    'Publish a skill folder (SKILL.md and its files), from this machine or from a public GitHub repository; publishing the same skill name again adds a version at the same URL.',
+    'Publish a skill folder (SKILL.md and its files), from this machine or from a GitHub repository (a private one through a GitHub App installation linked to the workspace); publishing the same skill name again adds a version at the same URL.',
   toKebab: true,
   args: {
     ...commonArgs,

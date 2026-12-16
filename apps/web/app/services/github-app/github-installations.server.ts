@@ -10,6 +10,8 @@ import type { DB, GitHubAccountType } from '~/types/db'
 import {
   exchangeUserCode,
   findUserInstallation,
+  installationAccessToken,
+  listInstallationRepositories,
   verifyWebhookSignature,
   type GitHubAppConfig,
 } from './github-app.server'
@@ -289,4 +291,50 @@ async function applyGitHubWebhook(
     return action === 'suspend' ? 'suspended' : 'unsuspended'
   }
   return 'ignored'
+}
+
+const SUGGESTED_INSTALLATIONS = 10
+const SUGGESTED_PAGES = 3
+const SUGGESTED_REPOSITORIES = 500
+
+export async function workspaceRepositorySuggestions(
+  db: Kysely<DB>,
+  config: Pick<GitHubAppConfig, 'appId' | 'privateKey'>,
+  workspaceId: string,
+  fetcher: typeof fetch = fetch,
+): Promise<string[]> {
+  const installations = await db
+    .selectFrom('github_installations')
+    .select('installation_id')
+    .where('workspace_id', '=', workspaceId)
+    .where('suspended_at', 'is', null)
+    .orderBy('linked_at')
+    .limit(SUGGESTED_INSTALLATIONS)
+    .execute()
+  const lists = await Promise.all(
+    installations.map(async ({ installation_id: installationId }) => {
+      try {
+        const { token } = await installationAccessToken(installationId, {
+          config,
+          fetcher,
+        })
+        return await listInstallationRepositories(
+          token,
+          fetcher,
+          SUGGESTED_PAGES,
+        )
+      } catch (error) {
+        logErrorDiagnostic('github_app.repositories', error, {
+          installationId,
+        })
+        return []
+      }
+    }),
+  )
+  const byName = new Map(
+    lists.flat().map((name) => [name.toLowerCase(), name] as const),
+  )
+  return [...byName.values()]
+    .sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }))
+    .slice(0, SUGGESTED_REPOSITORIES)
 }

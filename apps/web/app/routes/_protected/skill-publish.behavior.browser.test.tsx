@@ -80,13 +80,21 @@ async function mount({
   locale = 'en',
   check = async () => FOUND,
   publish = async () => redirect('/skills/s1'),
-}: { locale?: Locale; check?: Check; publish?: Publish } = {}) {
+  repositories = [],
+}: {
+  locale?: Locale
+  check?: Check
+  publish?: Publish
+  repositories?: string[]
+} = {}) {
   copy = bindI18n(locale).t
   const checked: string[] = []
   const posted: FormData[] = []
   const network = globalThis.fetch
   vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
     const url = new URL(String(input), location.href)
+    if (url.pathname === '/api/skills/github-repositories')
+      return Response.json({ repositories })
     if (url.pathname !== '/api/skills/source-check') return network(input)
     const source = url.searchParams.get('source') ?? ''
     checked.push(source)
@@ -1065,6 +1073,45 @@ test('a short description shows no hint about cut descriptions', async () => {
   expect(
     document.body.textContent?.includes(
       copy('skills.publish.github.descriptionLead'),
+    ),
+  ).toBe(false)
+})
+
+test('offers the repositories the workspace can read as suggestions, and typing still checks the URL', async () => {
+  const { checked } = await mount({
+    repositories: ['acme/private-skills', 'acme/tools'],
+  })
+  await userEvent.click(opener())
+  await expect.element(dialog()).toBeVisible()
+  const field = page.getByRole('combobox', {
+    name: copy('skills.publish.github.url'),
+  })
+
+  await expect
+    .element(field)
+    .toHaveAccessibleDescription(copy('skills.publish.github.suggestions'))
+  const input = field.element() as HTMLInputElement
+  expect(
+    Array.from(input.list?.options ?? [], (option) => option.value),
+  ).toEqual([
+    'https://github.com/acme/private-skills',
+    'https://github.com/acme/tools',
+  ])
+
+  await userEvent.fill(field, FOLDER)
+  await userEvent.tab()
+  await expect.poll(() => checked).toEqual([FOLDER])
+})
+
+test('shows no suggestions or their help when the workspace has none', async () => {
+  await mount({ repositories: [] })
+  await userEvent.click(opener())
+  await expect.element(urlField()).toBeVisible()
+
+  expect((urlField().element() as HTMLInputElement).list).toBeNull()
+  expect(
+    document.body.textContent?.includes(
+      copy('skills.publish.github.suggestions'),
     ),
   ).toBe(false)
 })

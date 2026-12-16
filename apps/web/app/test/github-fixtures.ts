@@ -92,33 +92,108 @@ export type FakeGitHubRepository = {
   head: string
   refs: Record<string, string>
   commits: Record<string, TarEntry[]>
+  readableWith?: string[]
 }
 
-export function fakeGitHub(repositories: Record<string, FakeGitHubRepository>) {
+export type FakeGitHubRequest = {
+  method: string
+  url: string
+  authorization: string | null
+}
+
+export type FakeInstallation = { token: string } | { status: number }
+
+function tokenOf(authorization: string | null, scheme: 'Basic' | 'Bearer') {
+  if (!authorization?.startsWith(`${scheme} `)) return null
+  const value = authorization.slice(scheme.length + 1)
+  if (scheme === 'Bearer') return value
+  const [user, token] = atob(value).split(':')
+  return user === 'x-access-token' ? (token ?? null) : null
+}
+
+export function fakeGitHub(
+  repositories: Record<string, FakeGitHubRepository>,
+  installations: Record<number, FakeInstallation> = {},
+) {
   const requests: string[] = []
-  const fetcher = (async (input: RequestInfo | URL) => {
+  const calls: FakeGitHubRequest[] = []
+  const canRead = (repository: FakeGitHubRepository, token: string | null) =>
+    !repository.readableWith ||
+    (token !== null && repository.readableWith.includes(token))
+  const tarballOf = async (name: string, commit: string) => {
+    const entries = repositories[name]?.commits[commit]
+    return entries
+      ? new Response(await gitHubTarball(name, commit, entries))
+      : new Response('Not found', { status: 404 })
+  }
+  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input))
+    const authorization = new Headers(init?.headers).get('authorization')
     requests.push(url.toString())
+    calls.push({
+      method: init?.method ?? 'GET',
+      url: url.toString(),
+      authorization,
+    })
+    const token = /^\/app\/installations\/(\d+)\/access_tokens$/u.exec(
+      url.pathname,
+    )
+    if (url.hostname === 'api.github.com' && token) {
+      const installation = installations[Number(token[1])]
+      if (!installation) return new Response('Not found', { status: 404 })
+      if ('status' in installation)
+        return new Response('Refused', { status: installation.status })
+      return Response.json({
+        token: installation.token,
+        expires_at: new Date(Date.now() + 60_000).toISOString(),
+      })
+    }
     const refs = /^\/([^/]+\/[^/]+)\.git\/info\/refs$/u.exec(url.pathname)
     if (url.hostname === 'github.com' && refs) {
       const repository = repositories[refs[1]!]
       if (!repository) return new Response('Not found', { status: 401 })
+      if (!canRead(repository, tokenOf(authorization, 'Basic')))
+        return new Response('Not found', {
+          status: authorization ? 404 : 401,
+        })
       return new Response(
         gitRefsAdvertisement(repository.head, repository.refs),
       )
     }
+    const api = /^\/repos\/([^/]+\/[^/]+)\/tarball\/([0-9a-f]{40})$/u.exec(
+      url.pathname,
+    )
+    if (url.hostname === 'api.github.com' && api) {
+      const repository = repositories[api[1]!]
+      if (!repository || !canRead(repository, tokenOf(authorization, 'Bearer')))
+        return new Response('Not found', { status: 404 })
+      return new Response(null, {
+        status: 302,
+        headers: {
+          location: `https://codeload.github.com/${api[1]}/legacy.tar.gz/${api[2]}?token=signed`,
+        },
+      })
+    }
+    const legacy = /^\/([^/]+\/[^/]+)\/legacy\.tar\.gz\/([0-9a-f]{40})$/u.exec(
+      url.pathname,
+    )
+    if (
+      url.hostname === 'codeload.github.com' &&
+      legacy &&
+      url.searchParams.get('token') === 'signed' &&
+      authorization === null
+    )
+      return await tarballOf(legacy[1]!, legacy[2]!)
     const tarball = /^\/([^/]+\/[^/]+)\/tar\.gz\/([0-9a-f]{40})$/u.exec(
       url.pathname,
     )
     if (url.hostname === 'codeload.github.com' && tarball) {
       const repository = repositories[tarball[1]!]
-      const entries = repository?.commits[tarball[2]!]
-      if (!entries) return new Response('Not found', { status: 404 })
-      return new Response(
-        await gitHubTarball(tarball[1]!, tarball[2]!, entries),
-      )
+      if (!repository || !canRead(repository, null))
+        return new Response('Not found', { status: 404 })
+      return await tarballOf(tarball[1]!, tarball[2]!)
     }
     return new Response('Not found', { status: 404 })
   }) as typeof fetch
-  return { fetcher, requests }
+  return { fetcher, requests, calls }
 }

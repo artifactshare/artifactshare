@@ -1198,8 +1198,8 @@ const SKILL_API_ERRORS = new Map<string, CliErrorArgs>([
     {
       code: 'skill_source_unavailable',
       message: 'GitHub did not answer for that repository.',
-      why: 'Artifact Share follows public GitHub repositories only; the repository may be private, renamed, or deleted.',
-      hint: 'Check the repository name, or publish the folder from this machine with skill publish <folder>.',
+      why: 'GitHub did not serve the repository: it may be private, renamed, or deleted. Artifact Share reads a private repository only through a GitHub App installation linked to the workspace.',
+      hint: 'Check the repository name, ask a workspace admin to link the Artifact Share GitHub App for the repository owner, or publish the folder from this machine with skill publish <folder>.',
       agentRecoverable: true,
       requiresHuman: false,
       recovery: { kind: 'change_input' },

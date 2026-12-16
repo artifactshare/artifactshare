@@ -17,14 +17,15 @@ import { loadWorkspaceUser } from '~/services/mcp/identity.server'
 import type { DB } from '~/types/db'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { parseFollowProblem, type FollowProblem } from '~/lib/skill-source-form'
+import { openGitHubRepository, sourceReader } from './github-access.server'
 import {
   commitOf,
   downloadGitHubFolder,
-  fetchGitRefs,
+  folderAt,
+  type GitHubReader,
   type GitHubRefusal,
   gitHubTreeUrl,
   parseGitHubFolder,
-  resolveGitHubFolder,
   sameGitHubFolder,
   type GitHubFolder,
 } from './github-folder.server'
@@ -82,9 +83,12 @@ export async function publishSkillFromSource(
   },
   fetcher: typeof fetch = fetch,
 ): Promise<PublishFromSourceResult> {
-  const spec = parseGitHubFolder(input.source)
-  if (!spec) return { kind: 'invalid-source' }
-  const resolved = await resolveGitHubFolder(spec, fetcher)
+  const resolved = await resolveSource(
+    db,
+    user.workspaceId,
+    input.source,
+    fetcher,
+  )
   if (resolved.kind !== 'ok') return resolved
   const published = await publishCommit(
     db,
@@ -96,7 +100,7 @@ export async function publishSkillFromSource(
       source: input.skillId === null ? 'github' : 'to',
       sourceUrl: gitHubTreeUrl(resolved.folder, resolved.commit),
     },
-    fetcher,
+    resolved.reader,
   )
   if (published.kind !== 'ok') return published
   const [current, workspaceFollows] = await Promise.all([
@@ -123,6 +127,7 @@ export async function publishSkillFromSource(
     rolled_back_commit: null,
     follows: follows ? 1 : 0,
     newer_commit: null,
+    installation_id: resolved.reader.installation?.id ?? null,
   }
   await db
     .insertInto('skill_sources')
@@ -156,6 +161,31 @@ export async function publishSkillFromSource(
   }
 }
 
+async function resolveSource(
+  db: Kysely<DB>,
+  workspaceId: string,
+  source: string,
+  fetcher: typeof fetch,
+): Promise<
+  | { kind: 'ok'; folder: GitHubFolder; commit: string; reader: GitHubReader }
+  | SkillSourceProblem
+> {
+  const spec = parseGitHubFolder(source)
+  if (!spec) return { kind: 'invalid-source' }
+  const opened = await openGitHubRepository(
+    db,
+    workspaceId,
+    spec.repository,
+    null,
+    fetcher,
+  )
+  if (opened.kind !== 'ok') return opened
+  const resolved = folderAt(spec, opened.refs)
+  return resolved.kind === 'ok'
+    ? { ...resolved, reader: opened.reader }
+    : resolved
+}
+
 export type SkillSourcePreview =
   | {
       kind: 'ok'
@@ -176,17 +206,17 @@ export type SkillSourcePreview =
     }
 
 export async function previewSkillSource(
+  db: Kysely<DB>,
+  workspaceId: string,
   source: string,
   fetcher: typeof fetch = fetch,
 ): Promise<SkillSourcePreview> {
-  const spec = parseGitHubFolder(source)
-  if (!spec) return { kind: 'invalid-source' }
-  const resolved = await resolveGitHubFolder(spec, fetcher)
+  const resolved = await resolveSource(db, workspaceId, source, fetcher)
   if (resolved.kind !== 'ok') return resolved
   const downloaded = await downloadGitHubFolder(
     resolved.folder,
     resolved.commit,
-    fetcher,
+    resolved.reader,
   )
   if (downloaded.kind === 'too-large') return { kind: 'folder-too-large' }
   if (downloaded.kind !== 'ok') return downloaded
@@ -240,6 +270,13 @@ export async function updateSkillToNewerCommit(
   if (source.newer_commit === null) return { kind: 'up-to-date' }
   const folder = folderOf(source)
   const commit = source.newer_commit
+  const reader = await sourceReader(
+    db,
+    user.workspaceId,
+    source.installation_id,
+    fetcher,
+  )
+  if (reader.kind !== 'ok') return reader
   const published = await publishCommit(
     db,
     user,
@@ -251,7 +288,7 @@ export async function updateSkillToNewerCommit(
       source: 'follow',
       sourceUrl: gitHubTreeUrl(folder, commit),
     },
-    fetcher,
+    reader.reader,
   )
   if (published.kind !== 'ok') return published
   await db
@@ -372,9 +409,22 @@ async function followOne(
   if (!owner) return { problem: 'follower-lost-access', failed: true }
   if (!(await isFlagOn('skills', { workspaceId: owner.workspaceId })))
     return { problem: null, failed: false }
-  const refs = await fetchGitRefs(source.repository, fetcher)
-  if (refs.kind !== 'ok') return refusedCheck(source, refs)
-  const commit = commitOf(refs.refs, source.ref)
+  const opened = await openGitHubRepository(
+    db,
+    owner.workspaceId,
+    source.repository,
+    source.installation_id,
+    fetcher,
+  )
+  if (opened.kind !== 'ok') return refusedCheck(source, opened)
+  const installationId = opened.reader.installation?.id ?? null
+  if (installationId !== source.installation_id)
+    await db
+      .updateTable('skill_sources')
+      .set({ installation_id: installationId })
+      .where('shareable_id', '=', source.shareable_id)
+      .execute()
+  const commit = commitOf(opened.refs, source.ref)
   if (!commit) return { problem: 'ref-not-found', failed: true }
   if (commit === source.commit_sha) return { problem: null, failed: false }
   if (commit === source.rolled_back_commit)
@@ -388,7 +438,7 @@ async function followOne(
     return { problem: null, failed: false }
   }
   const folder = folderOf(source)
-  const downloaded = await downloadGitHubFolder(folder, commit, fetcher)
+  const downloaded = await downloadGitHubFolder(folder, commit, opened.reader)
   if (downloaded.kind === 'too-large')
     return { problem: 'folder-too-large', failed: true }
   if (downloaded.kind === 'folder-not-found')
@@ -406,8 +456,8 @@ async function followOne(
 }
 
 function refusedCheck(source: SourceRow, refusal: GitHubRefusal): Check {
-  if (refusal.kind === 'repository-unavailable')
-    return { problem: 'repository-unavailable', failed: true }
+  if (refusal.kind !== 'github-unreachable')
+    return { problem: refusal.kind, failed: true }
   return {
     problem:
       source.failures + 1 >= UNREACHABLE_CHECKS_BEFORE_PROBLEM
@@ -635,9 +685,9 @@ async function publishCommit(
     sourceUrl: string
     waitUntil?: (promise: Promise<unknown>) => void
   },
-  fetcher: typeof fetch,
+  reader: GitHubReader,
 ): Promise<PublishSkillResult | SkillSourceProblem> {
-  const downloaded = await downloadGitHubFolder(folder, commit, fetcher)
+  const downloaded = await downloadGitHubFolder(folder, commit, reader)
   if (downloaded.kind === 'too-large') return { kind: 'folder-too-large' }
   if (downloaded.kind !== 'ok') return downloaded
   return await publishSkill(db, user, { ...input, files: downloaded.files })
@@ -648,6 +698,8 @@ const SOURCE_PROBLEMS: Record<SkillSourceProblem['kind'], string> = {
     'Give a folder of a GitHub repository as github:owner/repo/path[@ref] or as its https://github.com/owner/repo/tree/ref/path URL.',
   'repository-unavailable':
     'GitHub does not serve the repository to everyone. It may be private, renamed, or deleted; Artifact Share reads public repositories only.',
+  'github-app-unavailable':
+    'No GitHub account linked to this workspace can read the repository. A workspace admin can install the Artifact Share GitHub App for its owner, or relink or reinstall it, in Settings > Integrations, and give it access to the repository.',
   'github-unreachable':
     'GitHub did not answer this time. Try again in a few minutes.',
   'ref-not-found': 'The repository has no branch, tag, or commit by that name.',

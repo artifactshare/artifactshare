@@ -56,6 +56,7 @@ import type { TKey } from '~/i18n/messages'
 import { useForm, useIntent } from '~/lib/forms'
 import { signInReturnHref } from '~/lib/session-expired'
 import {
+  readRepositorySuggestions,
   readSkillSourceCheck,
   SKILL_ONLY_ME_PLACE,
   SKILL_PUBLISH_INTENT,
@@ -110,6 +111,7 @@ const CHECK_FAILURE_KEYS = {
   unavailable: 'skills.publish.check.unavailable',
 } as const satisfies Record<SkillSourceCheckFailure, TKey>
 const CHECK_FAILURE_ID = 'skill-source-check-failure'
+const REPOSITORIES_ID = 'skill-source-repositories'
 
 type PublishTab = 'github' | 'local' | 'ai'
 type AudienceControl = ReturnType<typeof useControl<string>>
@@ -299,6 +301,7 @@ function GitHubSourceForm({
     pending,
   )
   const sourceCheck = useSourceCheck()
+  const suggestions = useRepositorySuggestions()
   const { form, fields, intent } = useForm(skillSourceFormSchema, {
     id: SOURCE_FORM_ID,
     lastResult,
@@ -370,6 +373,8 @@ function GitHubSourceForm({
         field={fields.source}
         readOnly={pending || waiting}
         focusRef={focus === 'field' ? focusNode : undefined}
+        repositories={suggestions.repositories}
+        onFocus={suggestions.load}
       />
       <CheckAnnouncement text={spoken} />
       {typed.trim() === '' ? null : (
@@ -518,17 +523,40 @@ function useSourceCheck() {
   }
 }
 
+function useRepositorySuggestions() {
+  const [repositories, setRepositories] = useState<string[] | null>(null)
+  return {
+    repositories: repositories ?? [],
+    load() {
+      if (repositories !== null) return
+      setRepositories([])
+      void readRepositorySuggestions().then(setRepositories)
+    },
+  }
+}
+
 function SourceField({
   field,
   readOnly,
   focusRef,
+  repositories,
+  onFocus,
 }: {
   field: FieldMetadata<string, TKey[]>
   readOnly: boolean
   focusRef: Ref<HTMLInputElement> | undefined
+  repositories: string[]
+  onFocus: () => void
 }) {
   const { t } = useT()
   const error = field.errors?.[0]
+  const suggested = repositories.length > 0
+  const describedBy = [
+    error ? field.errorId : null,
+    suggested ? field.descriptionId : null,
+  ]
+    .filter(Boolean)
+    .join(' ')
   return (
     <Field data-invalid={error ? true : undefined}>
       <FieldLabel htmlFor={field.id}>
@@ -546,10 +574,30 @@ function SourceField({
         required
         readOnly={readOnly}
         placeholder="https://github.com/owner/repo/tree/main/skills/name"
+        list={suggested ? REPOSITORIES_ID : undefined}
+        onFocus={onFocus}
         aria-invalid={field.ariaInvalid}
-        aria-describedby={error ? field.errorId : undefined}
+        aria-describedby={describedBy || undefined}
         className="font-mono text-xs"
       />
+      {suggested ? (
+        <>
+          <datalist id={REPOSITORIES_ID}>
+            {repositories.map((repository) => (
+              <option
+                key={repository}
+                value={`https://github.com/${repository}`}
+              />
+            ))}
+          </datalist>
+          <p
+            id={field.descriptionId}
+            className="text-muted-foreground m-0 text-xs leading-5 text-pretty"
+          >
+            {t('skills.publish.github.suggestions')}
+          </p>
+        </>
+      ) : null}
       {error ? (
         <FieldError id={field.errorId} announce={false}>
           {t(error)}

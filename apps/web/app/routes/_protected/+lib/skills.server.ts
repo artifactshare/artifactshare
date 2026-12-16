@@ -20,12 +20,16 @@ import {
   skillSourceFormSchema,
   type SkillPosted,
   type SkillPublishRefusal,
+  type SkillRepositorySuggestions,
   type SkillSourceCheck,
   type SkillSourceProblem,
 } from '~/lib/skill-source-form'
 import { ctxContext, requireUser } from '~/middleware/context'
 import { listPlacementProjects } from '~/modules/organize'
 import { createDb } from '~/services/db.server'
+import { gitHubAppForWorkspace } from '~/services/github-app/github-app-env.server'
+import { workspaceRepositorySuggestions } from '~/services/github-app/github-installations.server'
+import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import {
   skillCatalog,
   skillCatalogDetail,
@@ -189,6 +193,24 @@ export async function loadSkillsAboutPage(
   return null
 }
 
+export async function loadSkillRepositorySuggestions(
+  context: Readonly<RouterContextProvider>,
+): Promise<SkillRepositorySuggestions> {
+  const user = await requireSkills(context)
+  if (checkUploadAccess(user).kind !== 'allowed')
+    throw new Response('Forbidden', { status: 403 })
+  const config = await gitHubAppForWorkspace(user.workspaceId)
+  return {
+    repositories: config
+      ? await workspaceRepositorySuggestions(
+          createDb(),
+          config,
+          user.workspaceId,
+        )
+      : [],
+  }
+}
+
 const SKILL_MD_PROBLEMS = {
   missing: 'skill-md-missing',
   frontmatter: 'skill-md-frontmatter',
@@ -201,10 +223,11 @@ export async function checkSkillSource(
   source: string,
 ): Promise<SkillSourceCheck> {
   const user = await requireSkills(context)
+  const db = createDb()
   const preview =
     source.length > SKILL_SOURCE_MAX
       ? ({ kind: 'invalid-source' } as const)
-      : await previewSkillSource(source)
+      : await previewSkillSource(db, user.workspaceId, source)
   if (preview.kind !== 'ok')
     return {
       ok: false,
@@ -213,7 +236,6 @@ export async function checkSkillSource(
           ? SKILL_MD_PROBLEMS[preview.reason]
           : preview.kind,
     }
-  const db = createDb()
   const [followsByDefault, placements] = await Promise.all([
     followsSourcesByDefault(db, user.workspaceId),
     listPlacementProjects(db, user.workspaceId, user),
