@@ -165,7 +165,7 @@
       "category": "public-ci-reachability",
       "path": "^\\.github/workflows/release-cli\\.yml$",
       "pattern": "^pnpm publish$",
-      "reason": "CLI publishing is isolated to the tag-only OIDC release workflow"
+      "reason": "CLI publishing is isolated to the OIDC release workflow that publishes an unpublished version from main"
     },
     {
       "category": "public-ci-reachability",
