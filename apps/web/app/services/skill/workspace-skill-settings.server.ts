@@ -2,6 +2,11 @@ import type { Kysely } from 'kysely'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import { nowIso } from '~/lib/datetime'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
+import {
+  officialsFirstInOrder,
+  officialStarterOf,
+  type SkillStarterId,
+} from '~/lib/skill-starters'
 import type { SessionUser } from '~/lib/user'
 import { isHomeWorkspaceAdmin, visibleShareables } from '~/modules/access'
 import type { DB } from '~/types/db'
@@ -12,6 +17,7 @@ export type WorkspaceSkillChoice = {
   name: string
   title: string
   description: string
+  official?: SkillStarterId | null
 }
 
 export type WorkspaceSkillSettings = {
@@ -61,7 +67,7 @@ export async function workspaceSkillChoices(
   db: Kysely<DB>,
   user: SessionUser,
 ): Promise<WorkspaceSkillChoice[]> {
-  return await visibleShareables(
+  const rows = await visibleShareables(
     db,
     {
       kind: 'workspace',
@@ -80,12 +86,19 @@ export async function workspaceSkillChoices(
       'skill_versions.name',
       displayTitleSql('shareables').as('title'),
       'skill_versions.description',
+      'skill_versions.source_url',
     ])
     .where('shareables.artifact_kind', '=', 'skill')
     .where('shareables.visibility', '=', 'workspace')
     .orderBy('skill_versions.name')
     .orderBy('shareables.id')
     .execute()
+  return rows
+    .map(({ source_url, ...row }) => ({
+      ...row,
+      official: officialStarterOf(source_url)?.id ?? null,
+    }))
+    .sort(officialsFirstInOrder)
 }
 
 export async function updateWorkspaceSkillSettings(

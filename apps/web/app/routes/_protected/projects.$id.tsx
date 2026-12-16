@@ -52,7 +52,6 @@ import { projectSkillChoices } from '~/services/skill/skill-defaults.server'
 import {
   chainSkillIds,
   markChainOfficial,
-  markOfficial,
   officialIdsAmong,
 } from '~/services/skill/skill-official.server'
 import {
@@ -405,13 +404,10 @@ async function loadProjectDefaultSkill(
     isHomeWorkspaceAdmin(db, user, user.workspaceId),
   ])
   if (!chain) return null
-  const officials = await officialIdsAmong(db, viewer, [
-    ...chainSkillIds(chain),
-    ...(choices ?? []).map((choice) => choice.id),
-  ])
+  const officials = await officialIdsAmong(db, viewer, chainSkillIds(chain))
   return {
     chain: markChainOfficial(chain, officials),
-    choices: choices?.map((choice) => markOfficial(choice, officials)) ?? null,
+    choices,
     canChangeWorkspace,
   }
 }

@@ -133,7 +133,7 @@ try {
         .getAttribute('href'),
     ),
   )
-  if (hrefs.join() !== '/skills/official/carbon,/skills/official/fluent,/skills/official/dads')
+  if (hrefs.join() !== '/skills/official/fluent,/skills/official/carbon,/skills/official/dads')
     throw new Error(`unexpected official links: ${hrefs}`)
   await capture(run, FEATURE, '01-team-list-before', ownerPage)
   await ownerPage.goto(`${run.appOrigin}/settings/skills`)
@@ -194,7 +194,7 @@ try {
     throw new Error('whoami is not a local persona')
   const listed = cli('11-skill-list-before', ['skill', 'list'], plusToken)
   const officialsBefore = listed.officials.map((o) => [o.id, o.skill_id])
-  if (JSON.stringify(officialsBefore) !== JSON.stringify([['carbon', null], ['fluent', null], ['dads', null]]))
+  if (JSON.stringify(officialsBefore) !== JSON.stringify([['fluent', null], ['carbon', null], ['dads', null]]))
     throw new Error(`skill list officials: ${JSON.stringify(officialsBefore)}`)
   if (query(OFFICIAL_SKILLS, 'Artifact Share Local Dev Plus').length !== 0)
     throw new Error('the Plus workspace already holds an official skill')
