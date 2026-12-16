@@ -409,6 +409,7 @@ async function loadProjectDefaultSkill(
     chain: markChainOfficial(chain, officials),
     choices,
     canChangeWorkspace,
+    canShareWithWorkspace: isOrgWorkspace(user),
   }
 }
 
@@ -846,6 +847,7 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
           projectId={project.id}
           current={loaderData.defaultSkill.chain.project}
           choices={loaderData.defaultSkill.choices}
+          canShareWithWorkspace={loaderData.defaultSkill.canShareWithWorkspace}
         />
       ) : null}
     </>

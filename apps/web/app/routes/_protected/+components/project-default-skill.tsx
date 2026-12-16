@@ -47,6 +47,7 @@ export type ProjectDefaultSkill = {
   chain: SkillDefaultChain
   choices: ProjectSkillChoice[] | null
   canChangeWorkspace: boolean
+  canShareWithWorkspace: boolean
 }
 
 type CurrentSkill = { id: string; title: string } | null
@@ -62,12 +63,14 @@ export function ProjectDefaultSkillDialog({
   projectId,
   current,
   choices,
+  canShareWithWorkspace,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   projectId: string
   current: CurrentSkill
   choices: ProjectSkillChoice[]
+  canShareWithWorkspace: boolean
 }) {
   if (!open) return null
   return (
@@ -76,6 +79,7 @@ export function ProjectDefaultSkillDialog({
       projectId={projectId}
       current={current}
       choices={choices}
+      canShareWithWorkspace={canShareWithWorkspace}
     />
   )
 }
@@ -85,11 +89,13 @@ function ProjectDefaultSkillDialogContent({
   projectId,
   current,
   choices,
+  canShareWithWorkspace,
 }: {
   onOpenChange: (open: boolean) => void
   projectId: string
   current: CurrentSkill
   choices: ProjectSkillChoice[]
+  canShareWithWorkspace: boolean
 }) {
   const { t } = useT()
   const revalidator = useRevalidator()
@@ -174,7 +180,11 @@ function ProjectDefaultSkillDialogContent({
           ) : null}
           {someUnavailable ? (
             <p className="text-muted-foreground text-xs">
-              {t('project.defaultSkill.unavailableHelp')}
+              {t(
+                canShareWithWorkspace
+                  ? 'project.defaultSkill.unavailableHelp'
+                  : 'project.defaultSkill.unavailableHelpPersonal',
+              )}
             </p>
           ) : null}
         </Stack>
