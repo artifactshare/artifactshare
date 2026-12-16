@@ -1,0 +1,47 @@
+name: macOS CLI
+
+# The merge queue does not wait for macOS: hosted macOS runners are often
+# short, and a cancelled lane blocked every merge. This runs the same upload
+# boundary tests on pull requests that touch the CLI and after each merge.
+on:
+  pull_request:
+    paths: &cli-paths
+      - packages/cli/**
+      - packages/contract/**
+      - packages/viewer-kit/**
+      - pnpm-lock.yaml
+      - .github/workflows/macos-cli.yml
+  push:
+    branches: [main]
+    paths: *cli-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-cli-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  upload-boundary:
+    name: CLI upload boundary (macos-latest)
+    runs-on: macos-latest
+    env:
+      ARTIFACTSHARE_DISABLE_NATIVE_TOKEN_STORE: '1'
+      ARTIFACTSHARE_TOKEN: ''
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.3
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm --filter @artifactshare/cli build
+      - run: pnpm --filter @artifactshare/cli exec vitest run src/upload-boundary.test.ts src/upload-boundary-commands.test.ts

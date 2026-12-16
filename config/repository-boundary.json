@@ -210,7 +210,8 @@
       ".github/workflows/release-cli.yml",
       ".github/workflows/release-npm-reserved.yml",
       ".github/workflows/flaky-detector.yml",
-      ".github/workflows/nightly-journeys.yml"
+      ".github/workflows/nightly-journeys.yml",
+      ".github/workflows/macos-cli.yml"
     ]
   }
 }

@@ -576,7 +576,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS runs outside the merge queue in macos-cli.yml: hosted macOS
+        # runner shortages cancelled it often enough to block every merge.
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     env:
       ARTIFACTSHARE_DISABLE_NATIVE_TOKEN_STORE: '1'
