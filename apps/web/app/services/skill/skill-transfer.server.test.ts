@@ -33,6 +33,7 @@ vi.mock('cloudflare:workers', async () => {
 import {
   createWorkspaceBot,
   loadAuditEventsPage,
+  stopWorkspaceBot,
   transferRemovedMemberAssets,
 } from '~/modules/membership'
 import { action as publishAction } from '~/routes/api.cli.skills'
@@ -265,11 +266,30 @@ function maintainerIds(id = skillId) {
   ).map((row) => row.user_id)
 }
 
-function follower(id = skillId) {
-  return sqlRows<{ follower_id: string | null }>(
-    'SELECT follower_id FROM skill_sources WHERE shareable_id = ?',
+async function followNewCommit() {
+  repository.commits[SECOND] = [
+    {
+      path: 'skills/notes/SKILL.md',
+      content: SKILL_MD('notes', 'Better notes.'),
+    },
+  ]
+  repository.head = SECOND
+  repository.refs['refs/heads/main'] = SECOND
+  await followSkillSources(db, new Date('2030-01-01T00:00:00.000Z'))
+}
+
+function versionAuthors(id = skillId) {
+  return sqlRows<{ created_by_id: string }>(
+    'SELECT created_by_id FROM versions WHERE shareable_id = ? ORDER BY number',
     id,
-  )[0]?.follower_id
+  ).map((row) => row.created_by_id)
+}
+
+function sourceState(id = skillId) {
+  return sqlRows(
+    'SELECT commit_sha, problem FROM skill_sources WHERE shareable_id = ?',
+    id,
+  )
 }
 
 function transferAudits() {
@@ -395,33 +415,25 @@ test('with keep_previous false the previous owner is not a maintainer', async ()
 
 test('moves GitHub following to the new owner, and a later commit is published under them', async () => {
   await transferred(await transfer(asPerson('owner'), { to: bot.user.email }))
-  repository.commits[SECOND] = [
-    {
-      path: 'skills/notes/SKILL.md',
-      content: SKILL_MD('notes', 'Better notes.'),
-    },
-  ]
-  repository.head = SECOND
-  repository.refs['refs/heads/main'] = SECOND
 
-  await followSkillSources(db, new Date('2030-01-01T00:00:00.000Z'))
+  await followNewCommit()
 
-  expect(follower()).toBe(bot.user.id)
-  expect(
-    sqlRows(
-      'SELECT number, created_by_id FROM versions WHERE shareable_id = ? ORDER BY number',
-      skillId,
-    ),
-  ).toEqual([
-    { number: 1, created_by_id: 'owner' },
-    { number: 2, created_by_id: bot.user.id },
+  expect(versionAuthors()).toEqual(['owner', bot.user.id])
+  expect(sourceState()).toEqual([{ commit_sha: SECOND, problem: null }])
+})
+
+test('a skill owned by a stopped bot stops updating and says its owner can no longer publish it', async () => {
+  await transferred(await transfer(asPerson('owner'), { to: bot.user.email }))
+  expect(await stopWorkspaceBot(db, people.admin, bot.user.id)).toEqual({
+    kind: 'ok',
+  })
+
+  await followNewCommit()
+
+  expect(versionAuthors()).toEqual(['owner'])
+  expect(sourceState()).toEqual([
+    { commit_sha: FIRST, problem: 'follower-lost-access' },
   ])
-  expect(
-    sqlRows(
-      'SELECT commit_sha, problem FROM skill_sources WHERE shareable_id = ?',
-      skillId,
-    ),
-  ).toEqual([{ commit_sha: SECOND, problem: null }])
 })
 
 test('leaves every default that points at the skill, and its versions, in place', async () => {
@@ -578,7 +590,7 @@ describe('a skill in the owner’s own files', () => {
   })
 })
 
-test('the admin’s transfer of a removed member’s files moves following to the recipient', async () => {
+test('the admin’s transfer of a removed member’s files moves following to the recipient, and a later commit is published under them', async () => {
   exec(
     "UPDATE workspace_members SET status = 'removed' WHERE user_id = 'owner'",
   )
@@ -587,6 +599,9 @@ test('the admin’s transfer of a removed member’s files moves following to th
     await transferRemovedMemberAssets(db, people.admin, 'owner', 'member'),
   ).toEqual({ kind: 'ok' })
 
+  await followNewCommit()
+
   expect(ownerOf().owner_user_id).toBe('member')
-  expect(follower()).toBe('member')
+  expect(versionAuthors()).toEqual(['owner', 'member'])
+  expect(sourceState()).toEqual([{ commit_sha: SECOND, problem: null }])
 })

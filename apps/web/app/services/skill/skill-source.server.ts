@@ -8,7 +8,11 @@ import {
   isIgnoredStaticSiteUploadPath,
   normalizeBundlePath,
 } from '~/lib/static-site-bundle-paths'
-import { findWritableShareable, openShareable } from '~/modules/access'
+import {
+  findWritableShareable,
+  openShareable,
+  shareableOwnerId,
+} from '~/modules/access'
 import { loadWorkspaceUser } from '~/services/mcp/identity.server'
 import type { DB } from '~/types/db'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
@@ -128,7 +132,6 @@ export async function publishSkillFromSource(
       path: resolved.folder.path,
       ref: resolved.folder.ref,
       commit_sha: resolved.commit,
-      follower_id: user.id,
       ...settled,
     })
     .onConflict((conflict) =>
@@ -137,7 +140,6 @@ export async function publishSkillFromSource(
         path: eb.ref('excluded.path'),
         ref: eb.ref('excluded.ref'),
         commit_sha: eb.ref('excluded.commit_sha'),
-        follower_id: eb.ref('excluded.follower_id'),
         ...settled,
       })),
     )
@@ -259,7 +261,6 @@ export async function updateSkillToNewerCommit(
       newer_commit: null,
       rolled_back_commit: null,
       problem: null,
-      follower_id: user.id,
     })
     .where('shareable_id', '=', skillId)
     .execute()
@@ -367,9 +368,9 @@ async function followOne(
   now: Date,
   fetcher: typeof fetch,
 ): Promise<Check> {
-  const follower = await followerOf(db, source)
-  if (!follower) return { problem: 'follower-lost-access', failed: true }
-  if (!(await isFlagOn('skills', { workspaceId: follower.workspaceId })))
+  const owner = await ownerOf(db, source)
+  if (!owner) return { problem: 'follower-lost-access', failed: true }
+  if (!(await isFlagOn('skills', { workspaceId: owner.workspaceId })))
     return { problem: null, failed: false }
   const refs = await fetchGitRefs(source.repository, fetcher)
   if (refs.kind !== 'ok') return refusedCheck(source, refs)
@@ -395,7 +396,7 @@ async function followOne(
   if (downloaded.kind !== 'ok') return refusedCheck(source, downloaded)
   const problem = await publishFollowedCommit(
     db,
-    follower,
+    owner,
     source,
     commit,
     downloaded.files,
@@ -416,10 +417,9 @@ function refusedCheck(source: SourceRow, refusal: GitHubRefusal): Check {
   }
 }
 
-async function followerOf(db: Kysely<DB>, source: SourceRow) {
-  return source.follower_id === null
-    ? null
-    : await loadWorkspaceUser(db, source.follower_id)
+async function ownerOf(db: Kysely<DB>, source: SourceRow) {
+  const ownerId = await shareableOwnerId(db, source.shareable_id)
+  return ownerId === null ? null : await loadWorkspaceUser(db, ownerId)
 }
 
 function folderOf(source: SourceRow): GitHubFolder {
@@ -510,15 +510,15 @@ async function judgeFollowedVersion(
   source: SourceRow,
   now: Date,
 ): Promise<'keep-watching' | 'roll-back' | 'stop-watching'> {
-  const follower = await followerOf(db, source)
+  const owner = await ownerOf(db, source)
   if (
-    !follower ||
+    !owner ||
     !source.followed_version_id ||
     !source.previous_version_id ||
     !source.followed_at
   )
     return 'stop-watching'
-  const current = await currentVersionOf(db, follower, source.shareable_id)
+  const current = await currentVersionOf(db, owner, source.shareable_id)
   if (current?.versionId !== source.followed_version_id) return 'stop-watching'
   const [fresh, earlier] = await Promise.all([
     failureRate(db, source.followed_version_id, null),
@@ -561,9 +561,9 @@ async function failureRate(
 }
 
 async function rollBack(db: Kysely<DB>, source: SourceRow) {
-  const follower = await followerOf(db, source)
+  const owner = await ownerOf(db, source)
   const previous = source.previous_version_id
-  if (!follower || !previous) return
+  if (!owner || !previous) return
   const version = await db
     .selectFrom('skill_versions')
     .innerJoin('versions', 'versions.id', 'skill_versions.version_id')
@@ -580,7 +580,7 @@ async function rollBack(db: Kysely<DB>, source: SourceRow) {
     .$narrowType<{ number: number }>()
     .executeTakeFirst()
   if (!version) return
-  const published = await republishSkillVersion(db, follower, {
+  const published = await republishSkillVersion(db, owner, {
     skillId: source.shareable_id,
     from: version,
     source: 'rollback',
@@ -680,6 +680,6 @@ export function sourceProblemText(
   if (result.kind === 'invalid-skill')
     return `The new commit's ${result.path} is not a valid skill: ${result.problem}`
   if (FOLLOWER_LOST_ACCESS.has(result.kind))
-    return 'The person who set up following can no longer publish this skill. Publish it from its source again to follow it under your name.'
+    return "The skill's owner can no longer publish it. Transfer it to a person or bot who can, and following goes on under them."
   return `Publishing the new commit failed (${result.kind}).`
 }

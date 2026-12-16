@@ -229,11 +229,6 @@ function transferQueries(
       .where('shareable_id', '=', skill.id)
       .where('owner_user_id', '=', from.id)
       .where(({ exists }) => exists(stillHeld())),
-    db
-      .updateTable('skill_sources')
-      .set({ follower_id: to.id })
-      .where('shareable_id', '=', skill.id)
-      .where(({ exists }) => exists(stillHeld())),
     ...(input.keepPrevious
       ? [
           db

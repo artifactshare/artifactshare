@@ -11,6 +11,7 @@ export {
   heldShareable,
   isBotOwnedArtifactAdmin,
   ownedShareables,
+  shareableOwnerId,
   skillMaintainerManagerSql,
   skillWriterSql,
   writableShareableSql,
