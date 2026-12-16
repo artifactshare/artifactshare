@@ -676,7 +676,6 @@ interface SkillSourcesTable {
   path: string
   ref: string | null
   commit_sha: string
-  follower_id: string | null
   checked_at: string
   problem: string | null
   failures: Generated<number>

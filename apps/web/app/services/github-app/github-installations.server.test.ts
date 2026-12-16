@@ -394,6 +394,131 @@ describe('GitHub App installation links', () => {
       await expect(rows()).resolves.toEqual(before)
     })
 
+    describe('push', () => {
+      const LATER = '2027-01-01T00:00:00.000Z'
+      const sources = {
+        main: { ref: 'main' },
+        'default-branch': { ref: null },
+        feature: { ref: 'feature' },
+        tag: { ref: 'v1' },
+        'other-repository': { ref: 'main', repository: 'example-org/other' },
+        'other-installation': { ref: 'main', installation_id: 43 },
+        pinned: { ref: 'main', follows: 0 },
+        public: { ref: 'main', installation_id: null },
+      } satisfies Record<
+        string,
+        {
+          ref: string | null
+          repository?: string
+          installation_id?: number | null
+          follows?: number
+        }
+      >
+
+      beforeEach(async () => {
+        await db
+          .insertInto('github_installations')
+          .values({
+            installation_id: 43,
+            account_login: 'example-org',
+            account_type: 'Organization',
+            workspace_id: 'workspace-a',
+            linked_by_id: admin.id,
+            linked_at: '2026-12-01T00:00:00.000Z',
+          })
+          .execute()
+        await seedSkillSources(
+          db,
+          Object.entries(sources).map(([id, source]) => ({
+            shareable_id: id,
+            repository: 'Example-Org/Skills',
+            installation_id: 42,
+            follows: 1,
+            next_check_at: LATER,
+            ...source,
+          })),
+        )
+      })
+
+      const push = (
+        ref: string,
+        extra: {
+          installation?: number
+          default_branch?: string
+          deleted?: boolean
+        } = {},
+      ) => {
+        const {
+          installation = 42,
+          default_branch = 'main',
+          deleted = false,
+        } = extra
+        return {
+          ref,
+          before: '1'.repeat(40),
+          after: '2'.repeat(40),
+          deleted,
+          repository: { full_name: 'example-org/skills', default_branch },
+          installation: { id: installation },
+        }
+      }
+
+      async function due() {
+        const marked = await db
+          .selectFrom('skill_sources')
+          .select('shareable_id')
+          .where('next_check_at', '<', LATER)
+          .orderBy('shareable_id')
+          .execute()
+        return marked.map((row) => row.shareable_id)
+      }
+
+      test('a push to the default branch makes its followed folders due, and those following the default branch', async () => {
+        await expect(deliver('push', push('refs/heads/main'))).resolves.toEqual(
+          { status: 200, outcome: 'checks-due' },
+        )
+        await expect(due()).resolves.toEqual(['default-branch', 'main'])
+      })
+
+      test('a push to another branch makes only folders following that branch due', async () => {
+        await deliver('push', push('refs/heads/feature'))
+        await expect(due()).resolves.toEqual(['feature'])
+      })
+
+      test('a push to a branch that is no longer the default leaves the default-branch folders alone', async () => {
+        await deliver(
+          'push',
+          push('refs/heads/main', { default_branch: 'trunk' }),
+        )
+        await expect(due()).resolves.toEqual(['main'])
+      })
+
+      test('only the installation that sent the push matches', async () => {
+        await deliver('push', push('refs/heads/main', { installation: 43 }))
+        await expect(due()).resolves.toEqual(['other-installation'])
+      })
+
+      test('tags, deleted branches and unknown installations make nothing due', async () => {
+        for (const payload of [
+          push('refs/tags/v1'),
+          push('refs/heads/main', { deleted: true }),
+          push('refs/heads/main', { installation: 7 }),
+        ]) {
+          await deliver('push', payload)
+        }
+        await expect(due()).resolves.toEqual([])
+      })
+
+      test('a forged push makes nothing due', async () => {
+        await expect(
+          deliver('push', push('refs/heads/main'), (body) =>
+            signature('wrong-secret', body),
+          ),
+        ).resolves.toEqual({ status: 401, outcome: null })
+        await expect(due()).resolves.toEqual([])
+      })
+    })
+
     test('events for an installation nobody linked change nothing', async () => {
       const before = await rows()
       await deliver('installation', {
@@ -454,6 +579,59 @@ async function seed(db: Kysely<DB>) {
         status: 'active' as const,
         created_at: now,
         updated_at: now,
+      })),
+    )
+    .execute()
+}
+
+async function seedSkillSources(
+  db: Kysely<DB>,
+  sources: {
+    shareable_id: string
+    repository: string
+    ref: string | null
+    installation_id: number | null
+    follows: number
+    next_check_at: string
+  }[],
+) {
+  const now = '2026-12-01T00:00:00.000Z'
+  await db
+    .insertInto('artifact_containers')
+    .values({
+      id: 'inbox-a',
+      workspace_id: 'workspace-a',
+      kind: 'inbox',
+      owner_user_id: admin.id,
+      name: 'Files',
+      created_at: now,
+      updated_at: now,
+    })
+    .execute()
+  await db
+    .insertInto('shareables')
+    .values(
+      sources.map((source) => ({
+        id: source.shareable_id,
+        workspace_id: 'workspace-a',
+        owner_user_id: admin.id,
+        container_id: 'inbox-a',
+        name: source.shareable_id,
+        artifact_kind: 'skill',
+        visibility: 'private' as const,
+        created_at: now,
+        updated_at: now,
+      })),
+    )
+    .execute()
+  await db
+    .insertInto('skill_sources')
+    .values(
+      sources.map((source) => ({
+        ...source,
+        path: 'skills/notes',
+        commit_sha: '1'.repeat(40),
+        checked_at: now,
       })),
     )
     .execute()

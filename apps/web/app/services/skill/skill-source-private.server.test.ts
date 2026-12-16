@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { SkillPublishResponseSchema } from '@artifactshare/contract'
 import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { hmacSha256 } from '~/lib/hmac'
 import { sessionUser } from '~/test/auth-fixtures'
 import {
   fakeGitHub,
@@ -63,6 +64,7 @@ vi.mock('cloudflare:workers', async () => {
 })
 import { action } from '~/routes/api.cli.skills'
 import { action as changeSource } from '~/routes/api.cli.skills.$id'
+import { action as webhook } from '~/routes/api.github.webhook'
 import { loader as repositoriesLoader } from '~/routes/api.skills.github-repositories'
 import { loadAuditEventsPage } from '~/modules/membership'
 import { followSkillSources } from './skill-source.server'
@@ -553,4 +555,42 @@ test('updating a pinned private skill to the newer commit reads it through the s
     ['api.github.com', `Bearer ${TOKENS[OURS]}`],
     ['codeload.github.com', null],
   ])
+})
+
+async function deliverPush(ref: string) {
+  const body = JSON.stringify({
+    ref,
+    deleted: false,
+    repository: { full_name: 'Acme/secret', default_branch: 'main' },
+    installation: { id: OURS },
+  })
+  const digest = new Uint8Array(await hmacSha256('webhook-secret', body))
+  const response = await webhook({
+    request: new Request('https://artifactshare.test/api/github/webhook', {
+      method: 'POST',
+      headers: {
+        'x-github-event': 'push',
+        'x-hub-signature-256': `sha256=${Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('')}`,
+      },
+      body,
+    }),
+  } as never)
+  return (await response.json()) as { outcome: string }
+}
+
+test('a push to the followed branch publishes the new commit at the next scheduled run, not an hour later', async () => {
+  linkOurs()
+  await published(await publish('github:Acme/secret/skills/notes'))
+  pushCommit(SECOND, 'Better private notes.')
+  const commit = () => rows('SELECT commit_sha FROM skill_sources')
+
+  await followSkillSources(db, new Date())
+  expect(commit()).toEqual([{ commit_sha: FIRST }])
+
+  expect(await deliverPush('refs/heads/main')).toEqual({
+    outcome: 'checks-due',
+  })
+  await followSkillSources(db, new Date())
+
+  expect(commit()).toEqual([{ commit_sha: SECOND }])
 })
