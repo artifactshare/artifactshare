@@ -1529,6 +1529,7 @@
   "project.defaultSkill.noneDetail": "AI reads the poster's own default, or else the workspace default.",
   "project.defaultSkill.unavailable": "Project members can't open this skill",
   "project.defaultSkill.unavailableHelp": "To use a skill marked unavailable, move it into this project or share it with everyone at your company.",
+  "project.defaultSkill.unavailableHelpPersonal": "To use a skill marked unavailable, move it into this project.",
   "project.defaultSkill.empty": "No skills yet. Skills posted with the CLI's skill publish command appear here.",
   "project.defaultSkill.saved": "Default skill set to {name}",
   "project.defaultSkill.cleared": "Default skill cleared",

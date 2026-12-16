@@ -15,6 +15,7 @@ const server = {
   choices: [] as ProjectSkillChoice[],
   requests: [] as unknown[],
   refuse: false,
+  canShareWithWorkspace: true,
 }
 
 let root: Root | undefined
@@ -30,12 +31,17 @@ function ProjectPage() {
       projectId="p1"
       current={null}
       choices={choices}
+      canShareWithWorkspace={server.canShareWithWorkspace}
     />
   )
 }
 
-function mountDialog(choices: ProjectSkillChoice[]) {
+function mountDialog(
+  choices: ProjectSkillChoice[],
+  { canShareWithWorkspace = true } = {},
+) {
   server.choices = choices
+  server.canShareWithWorkspace = canShareWithWorkspace
   server.requests = []
   server.refuse = false
   vi.stubGlobal(
@@ -111,6 +117,21 @@ test('a skill the members cannot open is offered disabled, with what to do about
   await expect
     .element(page.getByRole('radio', { name: /weekly-report/ }))
     .toBeEnabled()
+})
+
+test('a personal workspace is told only to move the skill into the project, since it has no company to share with', async () => {
+  mountDialog([weekly, notes], { canShareWithWorkspace: false })
+
+  await expect
+    .element(
+      page.getByText(
+        'To use a skill marked unavailable, move it into this project.',
+      ),
+    )
+    .toBeVisible()
+  await expect
+    .element(page.getByText(/everyone at your company/))
+    .not.toBeInTheDocument()
 })
 
 test('an official skill is offered under its own title with the official mark, and a skill of the workspace without it', async () => {
@@ -222,6 +243,7 @@ test('a manager sees the project default applied, the others dimmed, and can cha
       },
       choices: [weekly],
       canChangeWorkspace: false,
+      canShareWithWorkspace: true,
     },
     changed,
   )
@@ -253,6 +275,7 @@ test('a member sees their own default applied, the others dimmed, and that only 
     },
     choices: null,
     canChangeWorkspace: false,
+    canShareWithWorkspace: true,
   })
   await page
     .getByRole('button', { name: /^Default skill: Minutes · your default\./ })
@@ -278,6 +301,7 @@ test('a workspace admin can reach the workspace default from the chain', async (
     },
     choices: null,
     canChangeWorkspace: true,
+    canShareWithWorkspace: true,
   })
   await page
     .getByRole('button', {

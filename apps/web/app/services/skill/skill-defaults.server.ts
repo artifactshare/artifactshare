@@ -48,7 +48,7 @@ export async function setDefaultSkill(
   if (
     skill &&
     target.projectId !== null &&
-    !membersCanOpen(skill.placement, target.projectId)
+    !membersCanOpen(user, skill.placement, target.projectId)
   )
     return { kind: 'skill-not-shared-with-project' }
   const chosen = skill?.skill ?? null
@@ -260,7 +260,12 @@ export async function projectSkillChoices(
     official: officialStarterOf(row.source_url)?.id ?? null,
     description: row.description,
     membersCanOpen: membersCanOpen(
-      { visibility: row.visibility, containerId: row.container_id },
+      user,
+      {
+        visibility: row.visibility,
+        containerId: row.container_id,
+        official: officialStarterOf(row.source_url) !== undefined,
+      },
       projectId,
     ),
   }))
@@ -274,7 +279,7 @@ export async function projectSkillChoices(
           title: starter.id,
           official: starter.id,
           description: '',
-          membersCanOpen: isOrgWorkspace(user),
+          membersCanOpen: true,
         }))
       : []
   return [...added, ...notYetAdded].sort(
@@ -310,10 +315,19 @@ async function projectEditAccess(
   return { kind: 'ok' }
 }
 
-type SkillPlacement = { visibility: Visibility; containerId: string | null }
+type SkillPlacement = {
+  visibility: Visibility
+  containerId: string | null
+  official: boolean
+}
 
-function membersCanOpen(placement: SkillPlacement, projectId: string): boolean {
+function membersCanOpen(
+  user: SessionUser,
+  placement: SkillPlacement,
+  projectId: string,
+): boolean {
   return (
+    (placement.official && !isOrgWorkspace(user)) ||
     placement.visibility === 'workspace' ||
     (placement.visibility === 'project' && placement.containerId === projectId)
   )
@@ -346,6 +360,7 @@ async function openWorkspaceSkill(
           'shareables.visibility',
           'shareables.container_id',
           'skill_versions.name',
+          'skill_versions.source_url',
         ]),
   )
   if (opened.kind !== 'open' || opened.shareable.artifact_kind !== 'skill')
@@ -358,6 +373,7 @@ async function openWorkspaceSkill(
     placement: {
       visibility: opened.shareable.visibility,
       containerId: opened.shareable.container_id,
+      official: officialStarterOf(opened.shareable.source_url) !== undefined,
     },
   }
 }

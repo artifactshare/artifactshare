@@ -1529,6 +1529,7 @@
   "project.defaultSkill.noneDetail": "AI は投稿する人の既定を、それもなければワークスペースの既定を読みます。",
   "project.defaultSkill.unavailable": "プロジェクトのメンバーが開けないため選べません",
   "project.defaultSkill.unavailableHelp": "選べないスキルは、このプロジェクトに移動するか、共有範囲を「社内全員」にすると選べるようになります。",
+  "project.defaultSkill.unavailableHelpPersonal": "選べないスキルは、このプロジェクトに移動すると選べるようになります。",
   "project.defaultSkill.empty": "まだスキルがありません。CLI の skill publish で投稿したスキルがここに並びます。",
   "project.defaultSkill.saved": "既定のスキルを「{name}」にしました",
   "project.defaultSkill.cleared": "既定のスキルを解除しました",
