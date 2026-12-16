@@ -1,6 +1,6 @@
 import type { Locale, TKey } from '~/i18n/messages'
 
-export type SkillStarterId = 'carbon' | 'fluent' | 'dads'
+export type SkillStarterId = 'fluent' | 'carbon' | 'dads'
 
 export type SkillStarter = {
   id: SkillStarterId
@@ -33,8 +33,8 @@ function designSystemSkill(id: SkillStarterId): SkillStarter {
 }
 
 export const SKILL_STARTERS: readonly SkillStarter[] = [
-  designSystemSkill('carbon'),
   designSystemSkill('fluent'),
+  designSystemSkill('carbon'),
   designSystemSkill('dads'),
 ]
 

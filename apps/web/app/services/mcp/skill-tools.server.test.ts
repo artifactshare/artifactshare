@@ -698,8 +698,8 @@ test('an AI sees the official skills before anyone adds them, and making one its
     }>
   expect((await officials()).map(({ id, skill_id }) => [id, skill_id])).toEqual(
     [
-      ['carbon', null],
       ['fluent', null],
+      ['carbon', null],
       ['dads', null],
     ],
   )
@@ -713,7 +713,7 @@ test('an AI sees the official skills before anyone adds them, and making one its
   })
   expect(saved.isError).toBeFalsy()
   const id = (saved.structuredContent!.skill as { id: string }).id
-  expect((await officials())[0]).toMatchObject({ id: 'carbon', skill_id: id })
+  expect((await officials())[1]).toMatchObject({ id: 'carbon', skill_id: id })
 
   const read = await callTool('u1', 'get_skill', { name: 'Carbon' })
   expect(read.structuredContent).toMatchObject({

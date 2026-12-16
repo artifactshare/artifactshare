@@ -179,8 +179,8 @@ test('makes an official skill the default, adding it to the workspace only once'
 
   const before = await myPage()
   expect(before.officials.map((official) => official.value)).toEqual([
-    'carbon',
     'fluent',
+    'carbon',
     'dads',
   ])
   expect(before.choices).toEqual([])
@@ -221,8 +221,8 @@ test('makes an official skill the default, adding it to the workspace only once'
       canChoose,
     ]),
   ).toEqual([
-    ['carbon', true],
     ['fluent', false],
+    ['carbon', true],
     ['dads', false],
   ])
   expect(
@@ -252,8 +252,8 @@ test('shows official skills to every member, and refuses to add one where the wo
       canChoose,
     ]),
   ).toEqual([
-    ['carbon', false],
     ['fluent', false],
+    ['carbon', false],
     ['dads', false],
   ])
   expect(

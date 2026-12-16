@@ -200,7 +200,7 @@ test('the list and an official skill’s page show it without adding it, and mak
     const after = await list(user)
     expect(after.catalog.skills).toEqual([])
     expect(after.catalog.chain.effective).toBe('user')
-    expect(after.officials[1]).toMatchObject({
+    expect(after.officials[0]).toMatchObject({
       starter: 'fluent',
       instance: { id: body.skill.id, name: 'fluent' },
       myDefault: true,
