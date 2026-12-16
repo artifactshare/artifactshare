@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import { fakeGitHub } from '~/test/github-fixtures'
 import {
+  anonymousGitHub,
   downloadGitHubFolder,
+  fetchGitRefs,
   gitHubFolderLabel,
   gitHubTreeUrl,
   parseGitHubFolder,
@@ -37,6 +39,8 @@ const github = fakeGitHub({
   },
 })
 
+const anonymous = anonymousGitHub(github.fetcher)
+
 describe('a folder label and its links', () => {
   test('labels a folder the way a person types it and links its commit', () => {
     const folder = {
@@ -65,7 +69,7 @@ describe('resolving the commit a folder is at', () => {
   ])('%s is at the commit its ref names', async (text, commit, ref) => {
     const resolved = await resolveGitHubFolder(
       parseGitHubFolder(text)!,
-      github.fetcher,
+      anonymous,
     )
     expect(resolved).toMatchObject({ kind: 'ok', commit, folder: { ref } })
   })
@@ -74,14 +78,11 @@ describe('resolving the commit a folder is at', () => {
     await expect(
       resolveGitHubFolder(
         parseGitHubFolder('github:acme/skills@v9')!,
-        github.fetcher,
+        anonymous,
       ),
     ).resolves.toEqual({ kind: 'ref-not-found' })
     await expect(
-      resolveGitHubFolder(
-        parseGitHubFolder('github:acme/private')!,
-        github.fetcher,
-      ),
+      resolveGitHubFolder(parseGitHubFolder('github:acme/private')!, anonymous),
     ).resolves.toEqual({ kind: 'repository-unavailable' })
   })
 
@@ -91,13 +92,16 @@ describe('resolving the commit a folder is at', () => {
       const busy = (async () =>
         new Response('', { status })) as unknown as typeof fetch
       await expect(
-        resolveGitHubFolder(parseGitHubFolder('github:acme/skills')!, busy),
+        resolveGitHubFolder(
+          parseGitHubFolder('github:acme/skills')!,
+          anonymousGitHub(busy),
+        ),
       ).resolves.toEqual({ kind: 'github-unreachable' })
       await expect(
         downloadGitHubFolder(
           { repository: 'acme/skills', path: '', ref: null },
           MAIN,
-          busy,
+          anonymousGitHub(busy),
         ),
       ).resolves.toEqual({ kind: 'github-unreachable' })
     },
@@ -109,7 +113,7 @@ describe('downloading a folder at a commit', () => {
     const downloaded = await downloadGitHubFolder(
       { repository: 'acme/skills', path: 'skills/notes', ref: null },
       MAIN,
-      github.fetcher,
+      anonymous,
     )
 
     expect(downloaded.kind).toBe('ok')
@@ -133,7 +137,7 @@ describe('downloading a folder at a commit', () => {
     const downloaded = await downloadGitHubFolder(
       { repository: 'acme/skills', path: '', ref: null },
       MAIN,
-      github.fetcher,
+      anonymous,
     )
     expect(
       downloaded.kind === 'ok' && downloaded.files.map((file) => file.name),
@@ -145,8 +149,91 @@ describe('downloading a folder at a commit', () => {
       downloadGitHubFolder(
         { repository: 'acme/skills', path: 'skills/missing', ref: null },
         MAIN,
-        github.fetcher,
+        anonymous,
       ),
     ).resolves.toEqual({ kind: 'folder-not-found' })
+  })
+})
+
+describe('reading a private repository through a GitHub App installation', () => {
+  const TOKEN = 'ghs_installation'
+  const privateGitHub = () =>
+    fakeGitHub({
+      'acme/private': {
+        head: MAIN,
+        refs: { 'refs/heads/main': MAIN },
+        commits: {
+          [MAIN]: [{ path: 'skills/notes/SKILL.md', content: 'private\n' }],
+        },
+        readableWith: [TOKEN],
+      },
+    })
+  const folder = { repository: 'acme/private', path: 'skills/notes', ref: null }
+
+  test('sends the token as git Basic auth for refs and as a Bearer token for the tarball, and none to the redirect', async () => {
+    const privateRepo = privateGitHub()
+    const reader = {
+      fetcher: privateRepo.fetcher,
+      installation: { id: 7, token: TOKEN },
+    }
+
+    const refs = await fetchGitRefs('acme/private', reader)
+    const downloaded = await downloadGitHubFolder(folder, MAIN, reader)
+
+    expect(refs).toMatchObject({ kind: 'ok' })
+    expect(
+      downloaded.kind === 'ok' && downloaded.files.map((f) => f.name),
+    ).toEqual(['SKILL.md'])
+    expect(privateRepo.calls).toEqual([
+      {
+        method: 'GET',
+        url: 'https://github.com/acme/private.git/info/refs?service=git-upload-pack',
+        authorization: `Basic ${btoa(`x-access-token:${TOKEN}`)}`,
+      },
+      {
+        method: 'GET',
+        url: `https://api.github.com/repos/acme/private/tarball/${MAIN}`,
+        authorization: `Bearer ${TOKEN}`,
+      },
+      {
+        method: 'GET',
+        url: `https://codeload.github.com/acme/private/legacy.tar.gz/${MAIN}?token=signed`,
+        authorization: null,
+      },
+    ])
+  })
+
+  test('sends no Authorization header without an installation', async () => {
+    const privateRepo = privateGitHub()
+
+    await expect(
+      fetchGitRefs('acme/private', anonymousGitHub(privateRepo.fetcher)),
+    ).resolves.toEqual({ kind: 'repository-unavailable' })
+    await expect(
+      downloadGitHubFolder(folder, MAIN, anonymousGitHub(privateRepo.fetcher)),
+    ).resolves.toEqual({ kind: 'repository-unavailable' })
+    expect(privateRepo.calls.map((call) => call.authorization)).toEqual([
+      null,
+      null,
+    ])
+    expect(privateRepo.calls.map((call) => new URL(call.url).host)).toEqual([
+      'github.com',
+      'codeload.github.com',
+    ])
+  })
+
+  test('names the installation, not the repository, when GitHub refuses its token', async () => {
+    const privateRepo = privateGitHub()
+    const reader = {
+      fetcher: privateRepo.fetcher,
+      installation: { id: 7, token: 'ghs_other' },
+    }
+
+    await expect(fetchGitRefs('acme/private', reader)).resolves.toEqual({
+      kind: 'github-app-unavailable',
+    })
+    await expect(downloadGitHubFolder(folder, MAIN, reader)).resolves.toEqual({
+      kind: 'github-app-unavailable',
+    })
   })
 })

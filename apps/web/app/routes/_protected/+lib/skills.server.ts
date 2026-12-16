@@ -201,10 +201,11 @@ export async function checkSkillSource(
   source: string,
 ): Promise<SkillSourceCheck> {
   const user = await requireSkills(context)
+  const db = createDb()
   const preview =
     source.length > SKILL_SOURCE_MAX
       ? ({ kind: 'invalid-source' } as const)
-      : await previewSkillSource(source)
+      : await previewSkillSource(db, user.workspaceId, source)
   if (preview.kind !== 'ok')
     return {
       ok: false,
@@ -213,7 +214,6 @@ export async function checkSkillSource(
           ? SKILL_MD_PROBLEMS[preview.reason]
           : preview.kind,
     }
-  const db = createDb()
   const [followsByDefault, placements] = await Promise.all([
     followsSourcesByDefault(db, user.workspaceId),
     listPlacementProjects(db, user.workspaceId, user),
