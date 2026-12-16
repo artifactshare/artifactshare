@@ -108,6 +108,30 @@ describe('resolving the commit a folder is at', () => {
   )
 })
 
+describe('calling fetch the way Workers allows', () => {
+  test('calls the fetcher on its own, not as a method of the reader', async () => {
+    // Workers' fetch throws "Illegal invocation" when `this` is not the global.
+    const strictFetch = function (
+      this: unknown,
+      ...args: Parameters<typeof fetch>
+    ) {
+      if (this !== undefined) throw new TypeError('Illegal invocation')
+      return github.fetcher(...args)
+    } as typeof fetch
+    const reader = anonymousGitHub(strictFetch)
+    await expect(fetchGitRefs('acme/skills', reader)).resolves.toMatchObject({
+      kind: 'ok',
+    })
+    await expect(
+      downloadGitHubFolder(
+        { repository: 'acme/skills', path: 'skills/notes', ref: null },
+        MAIN,
+        reader,
+      ),
+    ).resolves.toMatchObject({ kind: 'ok' })
+  })
+})
+
 describe('downloading a folder at a commit', () => {
   test('keeps only the regular files inside the folder, with paths relative to it, long ones included', async () => {
     const downloaded = await downloadGitHubFolder(
