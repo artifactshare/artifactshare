@@ -34,7 +34,11 @@ import { useMediaQuery } from '~/hooks/use-media-query'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import { saveDefaultSkill } from '~/lib/skill-default'
-import { shownSkillDescription, shownSkillTitle } from '~/lib/skill-starters'
+import {
+  shownSkillDescription,
+  shownSkillTitle,
+  starterOfId,
+} from '~/lib/skill-starters'
 import { cn } from '~/lib/utils'
 import type { SkillDefaultChain } from '~/services/skill/skill-default-chain.server'
 import type { ProjectSkillChoice } from '~/services/skill/skill-defaults.server'
@@ -192,7 +196,11 @@ function ProjectDefaultSkillDialogContent({
             type="button"
             disabled={selected === saved || selectedUnavailable}
             pending={saving}
-            pendingLabel={t('settings.saving')}
+            pendingLabel={t(
+              starterOfId(selected)
+                ? 'settings.mySkill.officialAdding'
+                : 'settings.saving',
+            )}
             onClick={() => void save()}
           >
             {t('project.save')}
