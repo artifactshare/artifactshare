@@ -842,14 +842,16 @@ CREATE TABLE skill_versions (
 
 -- ────────────────────────────────────────────────
 -- skill_sources
--- The public GitHub folder a skill follows: repository is owner/name, path
+-- The GitHub folder a skill follows: repository is owner/name, path
 -- the folder inside it ('' for the top), ref the branch, tag or commit it
 -- follows (NULL for the default branch), commit_sha the commit its current
 -- version came from. New versions are published under the right of the
 -- skill's owner (shareables.owner_user_id) to publish it. checked_at is the
 -- last check of the folder; problem says why that check could not update the
 -- skill, NULL when it could. follower_id is no longer read or written; it
--- is dropped once no deployed worker writes it.
+-- is dropped once no deployed worker writes it. installation_id is the GitHub
+-- App installation of the skill's workspace the folder is read through, NULL
+-- to read it anonymously; deleting the installation clears it.
 -- Publishing a folder from the user's machine to the skill deletes the row.
 -- ────────────────────────────────────────────────
 
@@ -869,9 +871,11 @@ CREATE TABLE skill_sources (
   followed_at  TEXT,
   rolled_back_commit TEXT CHECK (rolled_back_commit IS NULL OR length(rolled_back_commit) = 40),
   follows      INTEGER NOT NULL DEFAULT 1 CHECK (follows IN (0, 1)),
-  newer_commit TEXT CHECK (newer_commit IS NULL OR length(newer_commit) = 40)
+  newer_commit TEXT CHECK (newer_commit IS NULL OR length(newer_commit) = 40),
+  installation_id INTEGER REFERENCES github_installations(installation_id) ON DELETE SET NULL
 );
 CREATE INDEX skill_sources_follower_id ON skill_sources(follower_id);
+CREATE INDEX skill_sources_installation_id ON skill_sources(installation_id);
 CREATE INDEX skill_sources_next_check_at ON skill_sources(next_check_at);
 CREATE INDEX skill_sources_followed_at ON skill_sources(followed_at) WHERE followed_at IS NOT NULL;
 

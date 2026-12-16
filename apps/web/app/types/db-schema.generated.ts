@@ -734,6 +734,7 @@ export interface SchemaColumns {
     followed_version_id: 'nullable'
     follower_id: 'nullable'
     follows: 'notnull'
+    installation_id: 'nullable'
     newer_commit: 'nullable'
     next_check_at: 'notnull'
     path: 'notnull'

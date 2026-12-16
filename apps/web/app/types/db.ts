@@ -687,6 +687,7 @@ interface SkillSourcesTable {
   rolled_back_commit: string | null
   follows: Generated<number>
   newer_commit: string | null
+  installation_id: number | null
 }
 
 interface SkillMaintainersTable {
