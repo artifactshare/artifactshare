@@ -670,6 +670,37 @@ metadata:
   })
 })
 
+test('the skills extension serves each file byte for byte, so a SKILL.md or file that starts with a BOM matches its digest', async () => {
+  const bom = '\uFEFF'
+  const skill = await publishSkillFolder(owner, {
+    'SKILL.md': `${bom}${SKILL_FOLDER['SKILL.md']}`,
+    'references/format.md': `${bom}${SKILL_FOLDER['references/format.md']}`,
+  })
+  const root = `skill://${skill.id}/weekly-report`
+  state.devFlags = 'skills,mcp-skills-extension'
+
+  const got = await callMcp('u1', 'skills/get', { uri: `${root}/SKILL.md` })
+  const manifest = (
+    got.result!.skill as { resources: Array<{ uri: string; digest: string }> }
+  ).resources
+  const served = await Promise.all(
+    ['SKILL.md', 'references/format.md'].map(async (path) => {
+      const read = await callMcp('u1', 'resources/read', {
+        uri: `${root}/${path}`,
+      })
+      const [content] = read.result!.contents as Array<{ text: string }>
+      return {
+        uri: `${root}/${path}`,
+        digest: `sha256:${await computeTextSha256Hex(content!.text)}`,
+      }
+    }),
+  )
+
+  expect(manifest).toEqual(
+    expect.arrayContaining(served.map((file) => expect.objectContaining(file))),
+  )
+})
+
 test('an AI sees the official skills before anyone adds them, and making one its default or reading it by name adds it once', async () => {
   const commit = 'c'.repeat(40)
   vi.stubGlobal(
