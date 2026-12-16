@@ -68,6 +68,7 @@ import { action as webhook } from '~/routes/api.github.webhook'
 import { loader as repositoriesLoader } from '~/routes/api.skills.github-repositories'
 import { loadAuditEventsPage } from '~/modules/membership'
 import { followSkillSources } from './skill-source.server'
+import { forgetInstallationToken } from '~/services/github-app/github-app.server'
 
 const AT = '2026-01-01T00:00:00.000Z'
 const owner = sessionUser({ selfUploadEnabled: true, hd: 'example.com' })
@@ -156,6 +157,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  for (const id of Object.keys(TOKENS)) forgetInstallationToken(Number(id))
   vi.unstubAllGlobals()
   sqliteRef.current?.close()
   sqliteRef.current = null
@@ -366,7 +368,24 @@ test('a suspended stored installation is reported without asking GitHub for a to
   expect(rows('SELECT problem, installation_id FROM skill_sources')).toEqual([
     { problem: 'github-app-unavailable', installation_id: OURS },
   ])
-  expect(github.calls).toEqual([])
+  expect(tokenRequests()).toEqual([])
+  expect(authorizations()).toEqual([['github.com', null]])
+})
+
+test('a repository made public keeps updating after its installation stops reading it', async () => {
+  linkOurs()
+  await published(await publish('github:Acme/secret/skills/notes'))
+  pushCommit(SECOND, 'Better private notes.')
+  delete secret.readableWith
+  sqliteRef.current!.exec(
+    `UPDATE github_installations SET suspended_at = '${AT}' WHERE installation_id = ${OURS}`,
+  )
+
+  await followSkillSources(db, new Date('2030-01-01T00:00:00.000Z'))
+
+  expect(
+    rows('SELECT commit_sha, problem, installation_id FROM skill_sources'),
+  ).toEqual([{ commit_sha: SECOND, problem: null, installation_id: null }])
 })
 
 test('GitHub refusing the installation token is reported as a GitHub App problem', async () => {
@@ -395,7 +414,25 @@ test('GitHub no longer serving the repository to the installation is reported as
   ])
 })
 
-test("a stored installation of another workspace is never used, and the same row of the skill's workspace is", async () => {
+test('a repository given back to the installation is read with a fresh token, not the refused one', async () => {
+  const HOUR = 60 * 60 * 1000
+  installations[OURS] = { token: TOKENS[OURS], expiresInMs: HOUR }
+  linkOurs()
+  await published(await publish('github:Acme/secret/skills/notes'))
+  pushCommit(SECOND, 'Better private notes.')
+  secret.readableWith = []
+  await followSkillSources(db, new Date('2030-01-01T00:00:00.000Z'))
+
+  installations[OURS] = { token: 'ghs_fresh', expiresInMs: HOUR }
+  secret.readableWith = ['ghs_fresh']
+  await followSkillSources(db, new Date('2030-02-01T00:00:00.000Z'))
+
+  expect(rows('SELECT commit_sha, problem FROM skill_sources')).toEqual([
+    { commit_sha: SECOND, problem: null },
+  ])
+})
+
+test("a stored installation of another workspace is never used, and the check finds the workspace's own", async () => {
   linkOurs()
   await published(await publish('github:Acme/secret/skills/notes'))
   pushCommit(SECOND, 'Better private notes.')
@@ -406,20 +443,10 @@ test("a stored installation of another workspace is never used, and the same row
 
   await followSkillSources(db, new Date('2030-01-01T00:00:00.000Z'))
 
-  expect(rows('SELECT commit_sha, problem FROM skill_sources')).toEqual([
-    { commit_sha: FIRST, problem: 'github-app-unavailable' },
-  ])
-  expect(github.calls).toEqual([])
-
-  sqliteRef.current!.exec(
-    `UPDATE github_installations SET workspace_id = 'ws1' WHERE installation_id = ${OTHER_WORKSPACE}`,
-  )
-  await followSkillSources(db, new Date('2030-02-01T00:00:00.000Z'))
-
-  expect(rows('SELECT commit_sha, problem FROM skill_sources')).toEqual([
-    { commit_sha: SECOND, problem: null },
-  ])
-  expect(tokenRequests()).toEqual([OTHER_WORKSPACE])
+  expect(
+    rows('SELECT commit_sha, problem, installation_id FROM skill_sources'),
+  ).toEqual([{ commit_sha: SECOND, problem: null, installation_id: OURS }])
+  expect(tokenRequests()).toEqual([OURS])
 })
 
 function servesRepositories(byToken: Record<string, number>) {

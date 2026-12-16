@@ -144,6 +144,13 @@ export async function installationAccessToken(
   return token
 }
 
+export function forgetInstallationToken(
+  installationId: number,
+  cache: InstallationTokenCache = installationTokens,
+): void {
+  cache.delete(installationId)
+}
+
 export async function verifyWebhookSignature(
   secret: string,
   rawBody: string,

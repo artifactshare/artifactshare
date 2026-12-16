@@ -1,6 +1,7 @@
 import { type Kysely, sql } from 'kysely'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import {
+  forgetInstallationToken,
   GitHubApiError,
   installationAccessToken,
   type GitHubAppConfig,
@@ -28,8 +29,10 @@ export async function openGitHubRepository(
   fetcher: typeof fetch = fetch,
 ): Promise<Opened | GitHubRefusal> {
   if (installationId !== null) {
-    const reader = await sourceReader(db, workspaceId, installationId, fetcher)
-    return reader.kind === 'ok' ? withRefs(repository, reader.reader) : reader
+    const pinned = await sourceReader(db, workspaceId, installationId, fetcher)
+    const opened =
+      pinned.kind === 'ok' ? await withRefs(repository, pinned.reader) : pinned
+    if (opened.kind !== 'github-app-unavailable') return opened
   }
   const anonymous = await withRefs(repository, anonymousGitHub(fetcher))
   if (anonymous.kind !== 'repository-unavailable') return anonymous
@@ -41,6 +44,7 @@ export async function openGitHubRepository(
     workspaceId,
     repository,
   )) {
+    if (candidate === installationId) continue
     const reader = await tokenReader(config, candidate, fetcher)
     const opened =
       reader.kind === 'ok' ? await withRefs(repository, reader.reader) : reader
@@ -77,6 +81,8 @@ async function withRefs(
   reader: GitHubReader,
 ): Promise<Opened | GitHubRefusal> {
   const refs = await fetchGitRefs(repository, reader)
+  if (refs.kind === 'github-app-unavailable' && reader.installation)
+    forgetInstallationToken(reader.installation.id)
   return refs.kind === 'ok' ? { kind: 'ok', reader, refs: refs.refs } : refs
 }
 
