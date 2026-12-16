@@ -101,7 +101,9 @@ export type FakeGitHubRequest = {
   authorization: string | null
 }
 
-export type FakeInstallation = { token: string } | { status: number }
+export type FakeInstallation =
+  | { token: string; expiresInMs?: number }
+  | { status: number }
 
 function tokenOf(authorization: string | null, scheme: 'Basic' | 'Bearer') {
   if (!authorization?.startsWith(`${scheme} `)) return null
@@ -145,7 +147,9 @@ export function fakeGitHub(
         return new Response('Refused', { status: installation.status })
       return Response.json({
         token: installation.token,
-        expires_at: new Date(Date.now() + 60_000).toISOString(),
+        expires_at: new Date(
+          Date.now() + (installation.expiresInMs ?? 60_000),
+        ).toISOString(),
       })
     }
     const refs = /^\/([^/]+\/[^/]+)\.git\/info\/refs$/u.exec(url.pathname)

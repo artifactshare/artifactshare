@@ -373,12 +373,12 @@ describe('GitHub App installation links', () => {
       await expect(rows()).resolves.toMatchObject([{ suspended_at: null }])
     })
 
-    test('repository changes and unknown events are accepted and store nothing', async () => {
+    test('removed repositories and unknown events are accepted and store nothing', async () => {
       const before = await rows()
       for (const [name, payload] of [
         [
           'installation_repositories',
-          { action: 'added', installation: { id: 42 } },
+          { action: 'removed', installation: { id: 42 } },
         ],
         ['installation', event('new_permissions_accepted')],
         ['push', { ref: 'refs/heads/main' }],
@@ -477,7 +477,11 @@ describe('GitHub App installation links', () => {
         await expect(deliver('push', push('refs/heads/main'))).resolves.toEqual(
           { status: 200, outcome: 'checks-due' },
         )
-        await expect(due()).resolves.toEqual(['default-branch', 'main'])
+        await expect(due()).resolves.toEqual([
+          'default-branch',
+          'main',
+          'public',
+        ])
       })
 
       test('a push to another branch makes only folders following that branch due', async () => {
@@ -490,12 +494,12 @@ describe('GitHub App installation links', () => {
           'push',
           push('refs/heads/main', { default_branch: 'trunk' }),
         )
-        await expect(due()).resolves.toEqual(['main'])
+        await expect(due()).resolves.toEqual(['main', 'public'])
       })
 
-      test('only the installation that sent the push matches', async () => {
+      test('the installation that sent the push matches, and so do folders read without one', async () => {
         await deliver('push', push('refs/heads/main', { installation: 43 }))
-        await expect(due()).resolves.toEqual(['other-installation'])
+        await expect(due()).resolves.toEqual(['other-installation', 'public'])
       })
 
       test('tags, deleted branches and unknown installations make nothing due', async () => {
@@ -516,6 +520,62 @@ describe('GitHub App installation links', () => {
           ),
         ).resolves.toEqual({ status: 401, outcome: null })
         await expect(due()).resolves.toEqual([])
+      })
+    })
+
+    describe('access coming back', () => {
+      const LATER = '2027-01-01T00:00:00.000Z'
+
+      beforeEach(async () => {
+        await seedSkillSources(
+          db,
+          [
+            ['no-app', 'example-org/skills', 'github-app-unavailable'],
+            ['not-public', 'Example-Org/private', 'repository-unavailable'],
+            ['other-owner', 'someone/skills', 'github-app-unavailable'],
+            ['other-problem', 'example-org/skills', 'folder-not-found'],
+            ['healthy', 'example-org/skills', null],
+          ].map(([id, repository, problem]) => ({
+            shareable_id: id!,
+            repository: repository!,
+            ref: null,
+            installation_id: null,
+            follows: 1,
+            next_check_at: LATER,
+            problem,
+          })),
+        )
+      })
+
+      async function due() {
+        const marked = await db
+          .selectFrom('skill_sources')
+          .select('shareable_id')
+          .where('next_check_at', '<', LATER)
+          .orderBy('shareable_id')
+          .execute()
+        return marked.map((row) => row.shareable_id)
+      }
+
+      test("repositories added to the installation make its owner's waiting folders due", async () => {
+        await expect(
+          deliver('installation_repositories', event('added')),
+        ).resolves.toEqual({ status: 200, outcome: 'checks-due' })
+        await expect(due()).resolves.toEqual(['no-app', 'not-public'])
+      })
+
+      test('unsuspending makes them due, suspending does not', async () => {
+        await deliver('installation', event('suspend'))
+        await expect(due()).resolves.toEqual([])
+        await deliver('installation', event('unsuspend'))
+        await expect(due()).resolves.toEqual(['no-app', 'not-public'])
+      })
+
+      test('linking the installation again makes them due', async () => {
+        await expect(link(admin)).resolves.toMatchObject({
+          result: { kind: 'linked' },
+        })
+        await expect(due()).resolves.toEqual(['no-app', 'not-public'])
       })
     })
 
@@ -593,6 +653,7 @@ async function seedSkillSources(
     installation_id: number | null
     follows: number
     next_check_at: string
+    problem?: string | null
   }[],
 ) {
   const now = '2026-12-01T00:00:00.000Z'

@@ -156,9 +156,40 @@ export async function completeGitHubLink({
     .select('workspace_id')
     .where('installation_id', '=', installationId)
     .executeTakeFirst()
-  return owner?.workspace_id === actor.workspaceId
-    ? { kind: 'linked', accountLogin: installation.account.login }
-    : { kind: 'in-use' }
+  if (owner?.workspace_id !== actor.workspaceId) return { kind: 'in-use' }
+  await markWaitingSourcesDue(db, installationId, now())
+  return { kind: 'linked', accountLogin: installation.account.login }
+}
+
+const WAITING_FOR_ACCESS = [
+  'github-app-unavailable',
+  'repository-unavailable',
+] as const
+
+async function markWaitingSourcesDue(
+  db: Kysely<DB>,
+  installationId: number,
+  nowMs: number,
+): Promise<void> {
+  const installation = await db
+    .selectFrom('github_installations')
+    .select('account_login')
+    .where('installation_id', '=', installationId)
+    .where('suspended_at', 'is', null)
+    .executeTakeFirst()
+  if (!installation) return
+  const now = new Date(nowMs).toISOString()
+  await db
+    .updateTable('skill_sources')
+    .set({ next_check_at: now })
+    .where('problem', 'in', WAITING_FOR_ACCESS)
+    .where('next_check_at', '>', now)
+    .where(
+      sql<string>`lower(substr(repository, 1, instr(repository, '/') - 1))`,
+      '=',
+      installation.account_login.toLowerCase(),
+    )
+    .execute()
 }
 
 export type GitHubInstallationListItem = {
@@ -284,10 +315,15 @@ async function applyGitHubWebhook(
   nowMs = Date.now(),
 ): Promise<GitHubWebhookOutcome> {
   if (event === 'push') return markPushedSourcesDue(db, payload, nowMs)
-  if (event !== 'installation') return 'ignored'
   const parsed = installationEventSchema.safeParse(payload)
   if (!parsed.success) return 'ignored'
   const { action, installation } = parsed.data
+  if (event === 'installation_repositories') {
+    if (action !== 'added') return 'ignored'
+    await markWaitingSourcesDue(db, installation.id, nowMs)
+    return 'checks-due'
+  }
+  if (event !== 'installation') return 'ignored'
   if (action === 'deleted') {
     await db
       .deleteFrom('github_installations')
@@ -306,7 +342,9 @@ async function applyGitHubWebhook(
       })
       .where('installation_id', '=', installation.id)
       .execute()
-    return action === 'suspend' ? 'suspended' : 'unsuspended'
+    if (action === 'suspend') return 'suspended'
+    await markWaitingSourcesDue(db, installation.id, nowMs)
+    return 'unsuspended'
   }
   return 'ignored'
 }
@@ -320,12 +358,23 @@ async function markPushedSourcesDue(
   if (!parsed.success || parsed.data.deleted) return 'ignored'
   const { ref, installation, repository } = parsed.data
   if (!ref.startsWith(BRANCH_REF)) return 'ignored'
+  const linked = await db
+    .selectFrom('github_installations')
+    .select('installation_id')
+    .where('installation_id', '=', installation.id)
+    .executeTakeFirst()
+  if (!linked) return 'ignored'
   const branch = ref.slice(BRANCH_REF.length)
   const now = new Date(nowMs).toISOString()
   await db
     .updateTable('skill_sources')
     .set({ next_check_at: now })
-    .where('installation_id', '=', installation.id)
+    .where((eb) =>
+      eb.or([
+        eb('installation_id', '=', installation.id),
+        eb('installation_id', 'is', null),
+      ]),
+    )
     .where('follows', '=', 1)
     .where(
       sql<string>`lower(repository)`,
