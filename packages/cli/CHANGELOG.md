@@ -3,8 +3,9 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
-## 0.35.0 - 2026-12-15
+## 0.35.0 - 2026-12-16
 
+- `skill publish github:<owner>/<repository>/<path>` also reads a private repository, through the Artifact Share GitHub App when a workspace admin has linked it for the repository's owner in Settings > Integrations, and `--follow` keeps following it. Without the App, a private repository still fails with `skill_source_unavailable`, and its hint now says how to link the App.
 - A skill's `url` in `skill list`, `skill show`, `skill get`, `skill publish`, `skill restore`, and `skill copy` is now its page in the skills menu, `https://<app>/skills/<id>`. Skill commands take that URL as well as the ID; an older `/a/<id>` URL still works. A skill no longer opens as a file: `/a/<id>` sends people to the skill page.
 - A skill cannot be shared by link. `edit <skill> --visibility link` fails with `validation_failed` (server code `skill-link-unavailable`); share it with the workspace, a project, or people by name with `--grant-email`. Skills that were shared by link are now shared with the workspace, and `audience` no longer has the `link` kind. Update the bundled skill to version 82.
 
