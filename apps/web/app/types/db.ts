@@ -568,6 +568,7 @@ interface VerificationsTable {
 
 interface ShareablesTable {
   activity_at: Generated<string>
+  created_via: Generated<'web' | 'cli' | 'mcp' | null>
   assigned_publisher_client_id: Generated<string | null>
   created_by_publisher_client_id: Generated<string | null>
   retain_versions: Generated<number | null>

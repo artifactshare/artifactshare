@@ -31,9 +31,11 @@ const connectorUrlCopyButtonClassName = cn(
 export function ConnectorUrlCopy({
   url,
   labels,
+  onCopy,
 }: {
   url: string
   labels?: CopyLabels
+  onCopy?: () => void
 }) {
   const { t } = useT()
   const { state, copy } = useCopyState(url)
@@ -55,7 +57,10 @@ export function ConnectorUrlCopy({
       <code className={connectorUrlCopyCodeClassName}>{url}</code>
       <button
         type="button"
-        onClick={copy}
+        onClick={() => {
+          onCopy?.()
+          copy()
+        }}
         className={connectorUrlCopyButtonClassName}
       >
         {state === 'copied' && (

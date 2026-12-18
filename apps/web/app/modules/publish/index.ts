@@ -216,6 +216,7 @@ async function publishWithDb(
       return await intent.content.session.publish({
         db,
         user: normalizedUser,
+        createdVia: actor.channel.via,
         authority,
         target: intent.target,
         containerId: null,
@@ -288,6 +289,7 @@ async function publishWithDb(
     return await createIntent.content.session.publish({
       db,
       user: normalizedUser,
+      createdVia: actor.channel.via,
       authority,
       target: createIntent.target,
       containerId,
@@ -298,6 +300,7 @@ async function publishWithDb(
   }
 
   return await uploadShareable(db, normalizedUser, {
+    createdVia: actor.channel.via,
     file: fileFromEntry(createIntent.content),
     visibility: visibility,
     grantEmails: createIntent.grantEmails ?? [],

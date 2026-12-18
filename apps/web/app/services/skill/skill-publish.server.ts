@@ -242,6 +242,7 @@ export async function publishSkillCopy(
     input.containerId,
     from.name,
     {
+      createdVia: null,
       skill: {
         name: from.name,
         description: from.description,
@@ -418,7 +419,7 @@ async function beginSkillSession(
     user,
     input.containerId,
     skill.name,
-    { skill, ...scope },
+    { createdVia: null, skill, ...scope },
   )
   if (begun.kind !== 'ok') return begun
   return { kind: 'ok', target: 'create', session: begun.session } as const

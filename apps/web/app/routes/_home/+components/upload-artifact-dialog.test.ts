@@ -29,6 +29,8 @@ vi.mock('react-router', async (importOriginal) => ({
   useNavigate: () => () => {},
   useLocation: () => ({ pathname: '/', search: '' }),
   useRevalidator: () => ({ revalidate: () => {} }),
+  Link: ({ children, to }: { children: ReactNode; to: string }) =>
+    createElement('a', { href: to }, children),
 }))
 vi.mock('~/components/ui/dialog', () => ({
   Dialog: ({ children }: { children: ReactNode }) => children,
@@ -74,6 +76,35 @@ describe('UploadInitialGrants', () => {
 })
 
 describe('UploadArtifactDialog upload validation', () => {
+  test.each([
+    ['en', '/connect', 'Share straight from your AI without downloading'],
+    ['ja', '/ja/connect', 'ダウンロードせずに AI から直接共有する'],
+  ] as const)(
+    'offers the AI connection guide below the pickers (%s)',
+    (locale, href, label) => {
+      const html = renderToStaticMarkup(
+        createElement(LocaleProvider, {
+          locale,
+          children: createElement(UploadArtifactDialog, {
+            open: true,
+            onOpenChange: () => {},
+            defaultVisibility: 'private',
+            availableVisibilities: ['private'],
+            user: {
+              id: 'u-owner',
+              email: 'owner@example.com',
+              name: 'Owner',
+              image: null,
+              initial: 'O',
+            },
+          }),
+        }),
+      )
+      expect(html).toContain(`href="${href}"`)
+      expect(html).toContain(label)
+    },
+  )
+
   test.each([
     [
       'en',

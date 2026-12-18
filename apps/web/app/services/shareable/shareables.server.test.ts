@@ -753,6 +753,7 @@ describe('uploadShareable', () => {
         )
         if (kind !== 'static_site')
           return await uploadShareable(db, user, {
+            createdVia: 'web',
             file: file,
             visibility: visibility,
           })
@@ -768,6 +769,7 @@ describe('uploadShareable', () => {
         ).session.publish({
           db,
           user,
+          createdVia: 'web',
           authority: null,
           target: { kind: 'create' },
           containerId: null,
@@ -797,6 +799,27 @@ describe('uploadShareable', () => {
     },
   )
 
+  test.each(['web', 'cli', 'mcp'] as const)(
+    'records the %s channel on the new file',
+    async (createdVia) => {
+      const result = await uploadShareable(db, OWNER, {
+        createdVia,
+        file: htmlFile('channel.html', '<p>channel</p>'),
+        visibility: 'private',
+      })
+
+      expect(result.kind).toBe('ok')
+      if (result.kind !== 'ok') return
+      await expect(
+        db
+          .selectFrom('shareables')
+          .select('created_via')
+          .where('id', '=', result.id)
+          .executeTakeFirstOrThrow(),
+      ).resolves.toEqual({ created_via: createdVia })
+    },
+  )
+
   test('records a link-visible file creation in the durable ledger', async () => {
     await db
       .updateTable('workspaces')
@@ -805,6 +828,7 @@ describe('uploadShareable', () => {
       .execute()
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('linked.html', '<p>linked</p>'),
       visibility: 'link',
     })
@@ -837,6 +861,7 @@ describe('uploadShareable', () => {
     const arrayBufferSpy = vi.spyOn(file, 'arrayBuffer')
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: file,
       visibility: 'private',
     })
@@ -856,6 +881,7 @@ describe('uploadShareable', () => {
     async (name, text) => {
       const bytes = new TextEncoder().encode(text)
       const result = await uploadShareable(db, OWNER, {
+        createdVia: 'web',
         file: new File([bytes], name, { type: '' }),
         visibility: 'private',
       })
@@ -898,6 +924,7 @@ describe('uploadShareable', () => {
     'rejects %s (%s) as unsupported without persistence',
     async (name, type, text) => {
       const result = await uploadShareable(db, OWNER, {
+        createdVia: 'web',
         file: new File([text], name, { type }),
         visibility: 'private',
       })
@@ -919,6 +946,7 @@ describe('uploadShareable', () => {
 
   test('stores text under a .pdf name by its MIME type, not as a PDF', async () => {
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: new File(['# Notes\n'], 'deck.pdf', { type: 'text/markdown' }),
       visibility: 'private',
     })
@@ -938,6 +966,7 @@ describe('uploadShareable', () => {
     const bytes = new Uint8Array(25 * MB + 1)
     bytes.set(new TextEncoder().encode('%PDF-1.4\n'))
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: new File([bytes], 'big.pdf', { type: 'application/pdf' }),
       visibility: 'private',
     })
@@ -970,6 +999,7 @@ describe('uploadShareable', () => {
     async (name) => {
       const bytes = mp4Bytes()
       const result = await uploadShareable(db, OWNER, {
+        createdVia: 'web',
         file: new File([bytes], name, { type: '' }),
         visibility: 'private',
       })
@@ -1014,6 +1044,7 @@ describe('uploadShareable', () => {
     'rejects %s (%s) as unsupported without persistence',
     async (name, type, content) => {
       const result = await uploadShareable(db, OWNER, {
+        createdVia: 'web',
         file: new File([content], name, { type }),
         visibility: 'private',
       })
@@ -1028,6 +1059,7 @@ describe('uploadShareable', () => {
 
   test('stores text under a .mp4 name by its MIME type, not as a video', async () => {
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: new File(['# Notes\n'], 'notes.mp4', { type: 'text/markdown' }),
       visibility: 'private',
     })
@@ -1047,6 +1079,7 @@ describe('uploadShareable', () => {
     const bytes = new Uint8Array(25 * MB + 1)
     bytes.set(mp4Bytes())
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: new File([bytes], 'long.mp4', { type: 'video/mp4' }),
       visibility: 'private',
     })
@@ -1066,6 +1099,7 @@ describe('uploadShareable', () => {
       .execute()
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('team.html', '<p>'.repeat(100)),
       visibility: 'private',
     })
@@ -1086,6 +1120,7 @@ describe('uploadShareable', () => {
       .execute()
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('team-overage.html', '<p>'.repeat(100)),
       visibility: 'private',
     })
@@ -1112,6 +1147,7 @@ describe('uploadShareable', () => {
       .execute()
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('plus-overage.html', '<p>'.repeat(100)),
       visibility: 'private',
     })
@@ -1132,6 +1168,7 @@ describe('uploadShareable', () => {
       .execute()
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('inactive-plus-full.html', '<p>'.repeat(100)),
       visibility: 'private',
     })
@@ -1152,6 +1189,7 @@ describe('uploadShareable', () => {
       .execute()
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('team-no-sub.html', '<p>'.repeat(100)),
       visibility: 'private',
     })
@@ -1171,6 +1209,7 @@ describe('uploadShareable', () => {
       db,
       { id: 'u5', emailVerified: true, workspaceId: 'ws-a', hd: 'example.com' },
       {
+        createdVia: 'web',
         file: htmlFile('fourth.html', '<p>blocked</p>'),
         visibility: 'private',
         grantEmails: [],
@@ -1231,6 +1270,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
         hd: 'example.com',
       },
       {
+        createdVia: 'web',
         file: htmlFile('bot.html', '<p>bot upload</p>'),
         visibility: 'private',
         grantEmails: [],
@@ -1268,6 +1308,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       db,
       { id: 'u5', emailVerified: true, workspaceId: 'ws-a', hd: 'example.com' },
       {
+        createdVia: 'web',
         file: htmlFile('human.html', '<p>blocked</p>'),
         visibility: 'private',
         grantEmails: [],
@@ -1316,6 +1357,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
         hd: 'example.com',
       },
       {
+        createdVia: 'web',
         file: htmlFile('stopped-bot.html', '<p>rejected</p>'),
         visibility: 'private',
       },
@@ -1335,6 +1377,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       db,
       { id: 'u5', emailVerified: true, workspaceId: 'ws-a', hd: 'example.com' },
       {
+        createdVia: 'web',
         file: htmlFile('fourth-default.html', '<p>ok</p>'),
         visibility: 'private',
       },
@@ -1365,6 +1408,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
         hd: 'example.com',
       },
       {
+        createdVia: 'web',
         file: htmlFile('one-hundred-first-default.html', '<p>ok</p>'),
         visibility: 'private',
       },
@@ -1397,6 +1441,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
         hd: 'example.com',
       },
       {
+        createdVia: 'web',
         file: htmlFile('removed.html', '<p>blocked</p>'),
         visibility: 'private',
       },
@@ -1449,6 +1494,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
         hd: 'example.com',
       },
       {
+        createdVia: 'web',
         file: htmlFile('raced-removal.html', '<p>blocked</p>'),
         visibility: 'private',
       },
@@ -1499,6 +1545,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       db,
       { id: 'u5', emailVerified: true, workspaceId: 'ws-a', hd: 'example.com' },
       {
+        createdVia: 'web',
         file: htmlFile('third.html', '<p>ok</p>'),
         visibility: 'private',
         grantEmails: [],
@@ -1522,6 +1569,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     }
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('again.html', '<p>again</p>'),
       visibility: 'private',
     })
@@ -1558,6 +1606,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
         hd: 'example.com',
       },
       {
+        createdVia: 'web',
         file: htmlFile('hundredth.html', '<p>ok</p>'),
         visibility: 'private',
         grantEmails: [],
@@ -1575,6 +1624,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
         hd: 'example.com',
       },
       {
+        createdVia: 'web',
         file: htmlFile('hundred-first.html', '<p>blocked</p>'),
         visibility: 'private',
         grantEmails: [],
@@ -1599,6 +1649,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     } as unknown as File
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: file,
       visibility: 'private',
     })
@@ -1612,6 +1663,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     'rejects the single-file name %j because it names no file',
     async (name) => {
       const result = await uploadShareable(db, OWNER, {
+        createdVia: 'web',
         file: htmlFile(name, '<p>hi</p>'),
         visibility: 'private',
       })
@@ -1628,6 +1680,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       'v-index',
     )
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('INDEX.html', '<!doctype html>'),
       visibility: 'private',
     })
@@ -1667,6 +1720,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       .execute()
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('edge.html', body),
       visibility: 'private',
     })
@@ -1684,6 +1738,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     const body = '<p>hello</p>'
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('hello.html', body),
       visibility: 'private',
     })
@@ -1736,6 +1791,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       .execute()
 
     const finiteResult = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('finite.html', '<p>finite</p>'),
       visibility: 'link',
       grantEmails: [],
@@ -1748,6 +1804,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     expect(finiteResult.linkExpiresAt).toBe(finite)
 
     const defaultResult = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('default.html', '<p>default</p>'),
       visibility: 'link',
     })
@@ -1761,6 +1818,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       .where('id', '=', OWNER.workspaceId)
       .execute()
     const unlimitedResult = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('unlimited.html', '<p>unlimited</p>'),
       visibility: 'link',
       grantEmails: [],
@@ -1775,6 +1833,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
 
   test('returns distinct link write failures before storage work', async () => {
     const freeDisabled = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('free-link.html', '<p>free</p>'),
       visibility: 'link',
     })
@@ -1786,12 +1845,14 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       .where('id', '=', OWNER.workspaceId)
       .execute()
     const disabled = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('disabled-link.html', '<p>disabled</p>'),
       visibility: 'link',
     })
     expect(disabled).toEqual({ kind: 'link-sharing-disabled' })
 
     const invalid = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('invalid-link.html', '<p>invalid</p>'),
       visibility: 'private',
       grantEmails: [],
@@ -1812,6 +1873,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       await seedExternalProject(db, { role, plan })
 
       const result = await uploadShareable(db, OWNER, {
+        createdVia: 'web',
         file: htmlFile('ext.html', '<p>external</p>'),
         visibility: 'private',
         grantEmails: [],
@@ -1846,6 +1908,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     await seedExternalProject(db, { role: 'viewer' })
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('ext.html', '<p>x</p>'),
       visibility: 'private',
       grantEmails: [],
@@ -1862,6 +1925,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       db,
       { ...OWNER, email: 'Owner@Example.com' },
       {
+        createdVia: 'web',
         file: htmlFile('hello.html', '<p>hello</p>'),
         visibility: 'private',
         grantEmails: [
@@ -1901,6 +1965,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     await seedProjectShareDefault(db, 'pg-2', 'owner@example.com')
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('hello.html', '<p>hello</p>'),
       visibility: 'private',
       grantEmails: ['Manual@example.com', 'project@example.com'],
@@ -1926,6 +1991,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     await seedProjectContainer(db)
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('hello.html', '<p>hello</p>'),
       visibility: 'private',
       grantEmails: [],
@@ -1948,6 +2014,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     await seedProjectShareDefault(db, 'pg-1', 'Project@example.com')
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('hello.html', '<p>hello</p>'),
       visibility: 'project',
       grantEmails: ['Manual@example.com'],
@@ -1984,6 +2051,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     await seedProjectShareDefault(db, 'pg-1', 'project@example.com')
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('hello.html', '<p>hello</p>'),
       visibility: 'private',
       grantEmails: [],
@@ -2010,6 +2078,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
 
   test('coerces project visibility to private when the container is not a project', async () => {
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('hello.html', '<p>hello</p>'),
       visibility: 'project',
       grantEmails: [],
@@ -2029,6 +2098,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
 
   test('rejects a single file upload when the requested container is not a project', async () => {
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('hello.html', '<p>hello</p>'),
       visibility: 'private',
       grantEmails: [],
@@ -2061,6 +2131,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       .execute()
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('hello.html', '<p>hello</p>'),
       visibility: 'private',
       grantEmails: [],
@@ -2097,6 +2168,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       .execute()
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('hello.html', '<p>hello</p>'),
       visibility: 'private',
       grantEmails: [],
@@ -2108,6 +2180,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
 
   test('accepts exactly 50 normalized initial grants', async () => {
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('hello.html', '<p>hello</p>'),
       visibility: 'private',
       grantEmails: numberedEmails(50),
@@ -2125,6 +2198,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
 
   test('rejects more than 50 normalized initial grants before storage write', async () => {
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('hello.html', '<p>hello</p>'),
       visibility: 'private',
       grantEmails: numberedEmails(51),
@@ -2144,6 +2218,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     }
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('hello.html', '<p>hello</p>'),
       visibility: 'private',
       grantEmails: ['manual@example.com'],
@@ -2156,6 +2231,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     sqliteRef.failNextBatch = true
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('hello.html', '<p>hello</p>'),
       visibility: 'private',
     })
@@ -2184,6 +2260,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       db,
       { ...OWNER, email: 'owner@example.com' },
       {
+        createdVia: 'web',
         file: htmlFile('hello.html', '<p>hello</p>'),
         visibility: 'private',
         grantEmails: ['viewer@example.com'],
@@ -2226,6 +2303,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     const body = '<p>race</p>'
     const result = await withMutedConsoleWarn(() =>
       uploadShareable(db, OWNER, {
+        createdVia: 'web',
         file: htmlFile('race.html', body),
         visibility: 'private',
       }),
@@ -2271,6 +2349,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     const body = '<p>publication id race</p>'
     const result = await withMutedConsoleWarn(() =>
       uploadShareable(db, OWNER, {
+        createdVia: 'web',
         file: htmlFile('publication-race.html', body),
         visibility: 'private',
       }),
@@ -2331,6 +2410,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     }
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('quota-race.html', '<p>quota race</p>'),
       visibility: 'link',
     })
@@ -2370,6 +2450,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     }
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('non-constraint.html', '<p>fail</p>'),
       visibility: 'private',
     })
@@ -2405,6 +2486,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
 
     const result = await withMutedConsoleWarn(() =>
       uploadShareable(db, OWNER, {
+        createdVia: 'web',
         file: htmlFile('exhaust-late.html', '<p>race</p>'),
         visibility: 'private',
       }),
@@ -3188,6 +3270,34 @@ describe('commitDialogChanges', () => {
 })
 
 describe('StaticSiteBundleUploadSession', () => {
+  test.each(['web', 'cli', 'mcp', null] as const)(
+    'records the %s channel on the new site',
+    async (createdVia) => {
+      const begun = await beginStaticSiteBundleUploadSession(
+        db,
+        OWNER,
+        null,
+        null,
+        {
+          createdVia,
+        },
+      )
+      if (begun.kind !== 'ok') throw new Error('expected ok')
+      await begun.session.addFile(siteFile('/index.html', 16, 'text/html'))
+
+      await expect(begun.session.commit('private')).resolves.toMatchObject({
+        kind: 'ok',
+      })
+      await expect(
+        db
+          .selectFrom('shareables')
+          .select('created_via')
+          .where('id', '=', begun.session.shareableId)
+          .executeTakeFirstOrThrow(),
+      ).resolves.toEqual({ created_via: createdVia })
+    },
+  )
+
   let db: Kysely<DB>
 
   beforeEach(async () => {
@@ -3280,6 +3390,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       const result = await content.session.publish({
         db,
         user: { ...bot, emailVerified: true, msTenantId: null },
+        createdVia: 'cli',
         authority,
         target: { kind: 'create' },
         containerId: 'project-a',
@@ -3307,6 +3418,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     }).session.publish({
       db,
       user: { ...OWNER, msTenantId: null },
+      createdVia: 'web',
       authority: null,
       target: { kind: 'create' },
       containerId: null,
@@ -3331,7 +3443,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       .set({ link_sharing_enabled: 1 })
       .where('id', '=', 'ws-a')
       .execute()
-    const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      OWNER,
+      null,
+      null,
+      { createdVia: 'web' },
+    )
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') return
     await begun.session.addFile(siteFile('/index.html', 16, 'text/html'))
@@ -3353,7 +3471,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   })
 
   test('stores each file as it is accepted, then commits manifest rows', async () => {
-    const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      OWNER,
+      null,
+      null,
+      { createdVia: 'web' },
+    )
 
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') throw new Error('expected ok')
@@ -3443,7 +3567,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       .set({ plan: 'plus', link_sharing_enabled: 1 })
       .where('id', '=', OWNER.workspaceId)
       .execute()
-    const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      OWNER,
+      null,
+      null,
+      { createdVia: 'web' },
+    )
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') throw new Error('expected ok')
     await begun.session.addFile(siteFile('/index.html', 16, 'text/html'))
@@ -3466,10 +3596,16 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   })
 
   test('commits initial grants with static site rows', async () => {
-    const begun = await beginStaticSiteBundleUploadSession(db, {
-      ...OWNER,
-      email: 'owner@example.com',
-    })
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      {
+        ...OWNER,
+        email: 'owner@example.com',
+      },
+      null,
+      null,
+      { createdVia: 'web' },
+    )
 
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') throw new Error('expected ok')
@@ -3509,10 +3645,16 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       'pg-static-1',
       'project-static@example.com',
     )
-    const begun = await beginStaticSiteBundleUploadSession(db, {
-      ...OWNER,
-      email: 'owner@example.com',
-    })
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      {
+        ...OWNER,
+        email: 'owner@example.com',
+      },
+      null,
+      null,
+      { createdVia: 'web' },
+    )
 
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') throw new Error('expected ok')
@@ -3551,6 +3693,8 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
         email: 'owner@example.com',
       },
       'project-a',
+      null,
+      { createdVia: 'web' },
     )
 
     expect(begun.kind).toBe('ok')
@@ -3585,6 +3729,8 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
         email: 'owner@example.com',
       },
       'project-a',
+      null,
+      { createdVia: 'web' },
     )
 
     expect(begun.kind).toBe('ok')
@@ -3626,10 +3772,16 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   })
 
   test('rejects static site initial grants beyond 50 and removes uploaded files', async () => {
-    const begun = await beginStaticSiteBundleUploadSession(db, {
-      ...OWNER,
-      email: 'owner@example.com',
-    })
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      {
+        ...OWNER,
+        email: 'owner@example.com',
+      },
+      null,
+      null,
+      { createdVia: 'web' },
+    )
 
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') throw new Error('expected ok')
@@ -3667,7 +3819,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       },
       null,
       null,
-      { contributorGuardrailLimit: 3 },
+      { createdVia: 'web', contributorGuardrailLimit: 3 },
     )
 
     expect(begun.kind).toBe('ok')
@@ -3693,7 +3845,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   })
 
   test('normalizes root entrypoint casing before storing R2 keys', async () => {
-    const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      OWNER,
+      null,
+      null,
+      { createdVia: 'web' },
+    )
 
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') throw new Error('expected ok')
@@ -3725,7 +3883,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   })
 
   test('normalizes Unicode paths to NFC before duplicate checks and R2 keys', async () => {
-    const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      OWNER,
+      null,
+      null,
+      { createdVia: 'web' },
+    )
     const nfcPath = '/assets/café.html'
     const nfdPath = '/assets/cafe\u0301.html'
 
@@ -3774,7 +3938,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   })
 
   test('ignores OS metadata files in static site bundles', async () => {
-    const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      OWNER,
+      null,
+      null,
+      { createdVia: 'web' },
+    )
 
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') throw new Error('expected ok')
@@ -3798,7 +3968,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   })
 
   test('ignores trailing OS metadata after reaching the static site file limit', async () => {
-    const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      OWNER,
+      null,
+      null,
+      { createdVia: 'web' },
+    )
 
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') throw new Error('expected ok')
@@ -3825,7 +4001,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   })
 
   test('uses an HTML entrypoint title as the static site display title', async () => {
-    const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      OWNER,
+      null,
+      null,
+      { createdVia: 'web' },
+    )
 
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') throw new Error('expected ok')
@@ -3863,7 +4045,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   })
 
   test('uses a Markdown entrypoint heading as the static site display title', async () => {
-    const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      OWNER,
+      null,
+      null,
+      { createdVia: 'web' },
+    )
 
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') throw new Error('expected ok')
@@ -3902,7 +4090,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   test.each(['', 'text/html'])(
     'stores WASM and Parquet in create and update sessions with client MIME %j',
     async (type) => {
-      const created = await beginStaticSiteBundleUploadSession(db, OWNER)
+      const created = await beginStaticSiteBundleUploadSession(
+        db,
+        OWNER,
+        null,
+        null,
+        { createdVia: 'web' },
+      )
       if (created.kind !== 'ok') throw new Error('expected create session')
       const assets = [
         {
@@ -3971,7 +4165,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   )
 
   test('a static site session refuses use after it was committed or aborted', async () => {
-    const committed = await beginStaticSiteBundleUploadSession(db, OWNER)
+    const committed = await beginStaticSiteBundleUploadSession(
+      db,
+      OWNER,
+      null,
+      null,
+      { createdVia: 'web' },
+    )
     if (committed.kind !== 'ok') throw new Error('expected ok')
     await committed.session.addFile(siteFile('/index.html', 16, 'text/html'))
     expect((await committed.session.commit('private')).kind).toBe('ok')
@@ -3982,7 +4182,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       'static_site_upload_session_closed',
     )
 
-    const aborted = await beginStaticSiteBundleUploadSession(db, OWNER)
+    const aborted = await beginStaticSiteBundleUploadSession(
+      db,
+      OWNER,
+      null,
+      null,
+      { createdVia: 'web' },
+    )
     if (aborted.kind !== 'ok') throw new Error('expected ok')
     await aborted.session.abort()
     await expect(aborted.session.commit('private')).rejects.toThrow(
@@ -3991,7 +4197,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   })
 
   test('accepts framework sidecars and MP4 video in static site bundles', async () => {
-    const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      OWNER,
+      null,
+      null,
+      { createdVia: 'web' },
+    )
 
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') throw new Error('expected ok')
@@ -4078,7 +4290,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   ])(
     'commits the $name sample fixture as a static site bundle',
     async (sample) => {
-      const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
+      const begun = await beginStaticSiteBundleUploadSession(
+        db,
+        OWNER,
+        null,
+        null,
+        { createdVia: 'web' },
+      )
       const fixture = await loadStaticSiteFixture(sample.name)
 
       expect(begun.kind).toBe('ok')
@@ -4134,7 +4352,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   )
 
   test('rejects control characters in bundle paths before reading or writing file content', async () => {
-    const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      OWNER,
+      null,
+      null,
+      { createdVia: 'web' },
+    )
 
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') throw new Error('expected ok')
@@ -4156,7 +4380,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       .set({ storage_used_bytes: 104857600 - 10 })
       .where('id', '=', OWNER.workspaceId)
       .execute()
-    const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      OWNER,
+      null,
+      null,
+      { createdVia: 'web' },
+    )
 
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') throw new Error('expected ok')
@@ -4176,7 +4406,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   })
 
   test('cleans up uploaded files when commit validation fails', async () => {
-    const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      OWNER,
+      null,
+      null,
+      { createdVia: 'web' },
+    )
 
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') throw new Error('expected ok')
@@ -4200,7 +4436,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   })
 
   test('maps a late shareable id collision to id-exhausted after cleanup', async () => {
-    const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      OWNER,
+      null,
+      null,
+      { createdVia: 'web' },
+    )
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') throw new Error('expected ok')
     await expect(
@@ -4233,7 +4475,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   })
 
   test('maps an active publication id collision to id-exhausted after cleanup', async () => {
-    const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      OWNER,
+      null,
+      null,
+      { createdVia: 'web' },
+    )
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') throw new Error('expected ok')
     await expect(
@@ -4288,7 +4536,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
         })),
       )
       .execute()
-    const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      OWNER,
+      null,
+      null,
+      { createdVia: 'web' },
+    )
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') throw new Error('expected ok')
     await expect(
@@ -4344,6 +4598,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
         OWNER,
         EXT_PROJECT,
         null,
+        { createdVia: 'web' },
       )
 
       expect(begun).toEqual({ kind: 'invalid-container' })
@@ -4361,6 +4616,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       OWNER,
       EXT_PROJECT,
       null,
+      { createdVia: 'web' },
     )
     expect(begun).toEqual({ kind: 'invalid-container' })
   })
@@ -4426,6 +4682,7 @@ describe('generateUniqueShareableId', () => {
     nanoidMock.push(ID_ALPHABET, 'smokeid001')
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('smoke.html', '<p>hello</p>'),
       visibility: 'private',
     })
@@ -4449,6 +4706,7 @@ describe('generateUniqueShareableId', () => {
     nanoidMock.push(ID_ALPHABET, ...Array(5).fill('collide1234'))
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('exhaust.html', '<p>hi</p>'),
       visibility: 'private',
     })
@@ -6278,7 +6536,13 @@ describe('createVersion', () => {
       })
       let versionId: string
       if (path === 'static-new' || path === 'static-version') {
-        const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
+        const begun = await beginStaticSiteBundleUploadSession(
+          db,
+          OWNER,
+          null,
+          null,
+          { createdVia: 'web' },
+        )
         if (begun.kind !== 'ok') throw new Error('site admission failed')
         expect(
           await begun.session.addFile(
@@ -6317,6 +6581,7 @@ describe('createVersion', () => {
         const result =
           path === 'new'
             ? await uploadShareable(db, OWNER, {
+                createdVia: 'web',
                 file: htmlFile('search.html', '<p>searchbody</p>'),
                 visibility: 'private',
               })
@@ -6680,6 +6945,7 @@ describe('cross-workspace owner operations', () => {
 
   test('getOwnedShareableSummary reports an unreadable artifact_kind as null', async () => {
     const uploaded = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('kind.html', '<p>kind</p>'),
       visibility: 'private',
       grantEmails: [],
@@ -7012,6 +7278,7 @@ describe('cross-workspace owner operations', () => {
       .where('id', '=', OWNER.workspaceId)
       .execute()
     const uploaded = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('shared.html', '<body>owner</body>'),
       visibility: 'private',
       grantEmails: ['ADMIN@CLIENT.EXAMPLE'],
@@ -7035,6 +7302,7 @@ describe('cross-workspace owner operations', () => {
       .where('id', '=', OWNER.workspaceId)
       .execute()
     const uploaded = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('shared.html', '<p>owner</p>'),
       visibility: 'private',
       grantEmails: ['ADMIN@CLIENT.EXAMPLE'],
@@ -7081,6 +7349,7 @@ describe('cross-workspace owner operations', () => {
         .execute(),
     ).toEqual([])
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('external.html', '<p>external</p>'),
       visibility: 'private',
       grantEmails: [],
@@ -7105,6 +7374,7 @@ describe('cross-workspace owner operations', () => {
       .execute()
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('external-after-removal.html', '<p>external</p>'),
       visibility: 'private',
       grantEmails: [],
@@ -7120,7 +7390,13 @@ describe('cross-workspace owner operations', () => {
       .set({ plan: 'plus' })
       .where('id', '=', OWNER.workspaceId)
       .execute()
-    const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
+    const begun = await beginStaticSiteBundleUploadSession(
+      db,
+      OWNER,
+      null,
+      null,
+      { createdVia: 'web' },
+    )
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') throw new Error('expected ok')
     await begun.session.addFile(
@@ -7172,6 +7448,7 @@ describe('cross-workspace owner operations', () => {
   test('explicit project visibility requires final project placement, while placement-only home moves stay private', async () => {
     await seedProjectContainer(db)
     const uploaded = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('report.html', '<p>Report</p>'),
       visibility: 'workspace',
     })
@@ -7237,6 +7514,7 @@ describe('cross-workspace owner operations', () => {
       .where('id', '=', 'ws-a')
       .execute()
     const uploaded = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('mixed.html', '<p>mixed</p>'),
       visibility: 'private',
     })
@@ -7305,6 +7583,7 @@ describe('cross-workspace owner operations', () => {
         .where('id', '=', 'ws-a')
         .execute()
       const uploaded = await uploadShareable(db, OWNER, {
+        createdVia: 'web',
         file: htmlFile('long-title.html', '<p>long</p>'),
         visibility: 'private',
       })
@@ -7348,6 +7627,7 @@ describe('cross-workspace owner operations', () => {
       .where('id', '=', OWNER.workspaceId)
       .execute()
     const uploaded = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('mixed-quota.html', '<p>mixed quota</p>'),
       visibility: 'private',
       grantEmails: [],
@@ -7468,6 +7748,7 @@ describe('cross-workspace owner operations', () => {
       .where('id', '=', OWNER.workspaceId)
       .execute()
     const uploaded = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('missing-mixed.html', '<p>missing</p>'),
       visibility: 'private',
     })
@@ -7519,6 +7800,7 @@ describe('cross-workspace owner operations', () => {
       .where('id', '=', 'ws-a')
       .execute()
     const uploaded = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('pinned.html', '<p>pinned</p>'),
       visibility: 'private',
       grantEmails: [],
@@ -7562,6 +7844,7 @@ describe('cross-workspace owner operations', () => {
       .where('id', '=', 'ws-a')
       .execute()
     const uploaded = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('summary.html', '<p>summary</p>'),
       visibility: 'private',
     })
@@ -7634,6 +7917,7 @@ describe('cross-workspace owner operations', () => {
       .where('id', '=', OWNER.workspaceId)
       .execute()
     const uploaded = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('ordinary-edits.html', '<p>ordinary</p>'),
       visibility: 'link',
       grantEmails: [],
@@ -7705,6 +7989,7 @@ describe('cross-workspace owner operations', () => {
       .where('id', '=', 'ws-a')
       .execute()
     const uploaded = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('mixed.html', '<p>mixed</p>'),
       visibility: 'private',
     })
@@ -7760,6 +8045,7 @@ describe('cross-workspace owner operations', () => {
 
   test('active workspace members can version and rename workspace-visible artifacts but not private ones', async () => {
     const uploaded = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('shared.html', '<p>owner</p>'),
       visibility: 'workspace',
       grantEmails: [],
@@ -7814,6 +8100,7 @@ describe('cross-workspace owner operations', () => {
       collaborator.email,
     )
     const projectArtifact = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('project.html', '<p>project</p>'),
       visibility: 'project',
       grantEmails: [],
@@ -8717,6 +9004,7 @@ describe('stable keys (publish --key)', () => {
 
   test('uploadShareable with a stable key inserts the key row alongside the shareable', async () => {
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('report.html', '<p>v1</p>'),
       visibility: 'project',
       grantEmails: [],
@@ -8740,6 +9028,7 @@ describe('stable keys (publish --key)', () => {
     await seedSlackChannel(db, 'project-a')
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('slack-notified.html', '<p>notified</p>'),
       visibility: 'project',
       grantEmails: [],
@@ -8765,6 +9054,7 @@ describe('stable keys (publish --key)', () => {
     await seedSlackChannel(db, 'project-a')
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('slack-not-disabled.html', '<p>not notified</p>'),
       visibility: 'project',
       grantEmails: [],
@@ -8796,6 +9086,7 @@ describe('stable keys (publish --key)', () => {
       .execute()
 
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('slack-expired.html', '<p>saved</p>'),
       visibility: 'project',
       grantEmails: [],
@@ -8824,6 +9115,7 @@ describe('stable keys (publish --key)', () => {
     expect(first).toEqual({ kind: 'create', containerId: 'project-a' })
 
     const uploaded = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('report.html', '<p>v1</p>'),
       visibility: 'project',
       grantEmails: [],
@@ -8858,6 +9150,7 @@ describe('stable keys (publish --key)', () => {
 
   test('resolveArtifactKey fails on kind mismatch and on a moved shareable', async () => {
     const uploaded = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('report.html', '<p>v1</p>'),
       visibility: 'project',
       grantEmails: [],
@@ -8911,6 +9204,7 @@ describe('stable keys (publish --key)', () => {
 
   test('uploadShareable returns key-conflict and rolls back when the key already exists', async () => {
     const first = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('report.html', '<p>v1</p>'),
       visibility: 'project',
       grantEmails: [],
@@ -8920,6 +9214,7 @@ describe('stable keys (publish --key)', () => {
     expect(first.kind).toBe('ok')
 
     const second = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('report.html', '<p>v2</p>'),
       visibility: 'project',
       grantEmails: [],
@@ -8935,6 +9230,7 @@ describe('stable keys (publish --key)', () => {
 
   test('createVersion with touchArtifactKeyId bumps the key row updated_at', async () => {
     const uploaded = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('report.html', '<p>v1</p>'),
       visibility: 'project',
       grantEmails: [],
@@ -8968,6 +9264,7 @@ describe('stable keys (publish --key)', () => {
       OWNER,
       'project-a',
       'site-key',
+      { createdVia: 'web' },
     )
     expect(begun.kind).toBe('ok')
     if (begun.kind !== 'ok') return
@@ -8989,6 +9286,7 @@ describe('stable keys (publish --key)', () => {
 
   test('deleting the shareable cascades the key away so it can be reused', async () => {
     const uploaded = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('report.html', '<p>v1</p>'),
       visibility: 'project',
       grantEmails: [],
@@ -9008,6 +9306,7 @@ describe('stable keys (publish --key)', () => {
 
   test('resolveArtifactKey returns key-target-moved when user workspace differs from shareable workspace', async () => {
     const uploaded = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('report.html', '<p>v1</p>'),
       visibility: 'project',
       grantEmails: [],
@@ -9200,6 +9499,7 @@ describe('member removal credential blocking', () => {
 
   async function uploadMemberArtifact(stableKey: string | null = null) {
     const uploaded = await uploadShareable(db, removedMemberUser(TEAM_WS), {
+      createdVia: 'web',
       file: htmlFile('member-report.html', '<p>member artifact</p>'),
       visibility: 'workspace',
       grantEmails: [],
@@ -9285,6 +9585,7 @@ describe('member removal credential blocking', () => {
           member,
           TEAM_PROJECT,
           null,
+          { createdVia: 'web' },
         )
         if (begun.kind !== 'ok') throw new Error('expected session')
         await begun.session.addFile(siteFile('/index.html', 16, 'text/html'))
@@ -9437,6 +9738,7 @@ describe('member removal credential blocking', () => {
         hd: 'example.com',
       },
       {
+        createdVia: 'web',
         file: htmlFile('blocked.html', '<p>blocked</p>'),
         visibility: 'private',
         grantEmails: [],
@@ -9459,6 +9761,7 @@ describe('member removal credential blocking', () => {
         hd: 'example.com',
       },
       {
+        createdVia: 'web',
         file: htmlFile('allowed.html', '<p>allowed</p>'),
         visibility: 'private',
       },
@@ -9528,6 +9831,7 @@ describe('member removal credential blocking', () => {
     expect(access?.shareableId).toBe(uploaded.id)
 
     const adminArtifact = await uploadShareable(db, TEAM_ADMIN, {
+      createdVia: 'web',
       file: htmlFile('admin-owned.html', '<p>admin</p>'),
       visibility: 'workspace',
       grantEmails: [],
@@ -9580,6 +9884,7 @@ describe('publisher single-file provenance', () => {
   })
   async function create() {
     const result = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('dashboard.html', '<p>first</p>'),
       visibility: 'private',
       grantEmails: [],
@@ -9890,6 +10195,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
           OWNER,
           'project-a',
           family.startsWith('keyed') ? 'stable-key' : null,
+          { createdVia: 'web' },
         )
         if (started.kind !== 'ok') throw new Error('setup failed')
         expect((await started.session.addFile(file())).kind).toBe('ok')
@@ -9899,6 +10205,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
         versionId = created.versionId
       } else {
         const created = await uploadShareable(db, OWNER, {
+          createdVia: 'web',
           file: file(),
           visibility: 'project',
           grantEmails: [],
@@ -9965,6 +10272,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     let result: { kind: string }
     if (family === 'file-create')
       result = await uploadShareable(db, OWNER, {
+        createdVia: 'web',
         file: file(),
         visibility: 'project',
         grantEmails: [],
@@ -9977,6 +10285,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
         OWNER,
         'project-a',
         'stable-key',
+        { createdVia: 'web' },
       )
       if (started.kind !== 'ok') throw new Error('begin failed')
       expect((await started.session.addFile(file())).kind).toBe('ok')
@@ -10041,6 +10350,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
 
   test('agent append denies an unapproved destination before reading source', async () => {
     const created = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('index.html', 'source'),
       visibility: 'private',
       grantEmails: [],
@@ -10059,6 +10369,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     'agent append retains destination authority at commit (revoked=%s)',
     async (revoked) => {
       const created = await uploadShareable(db, OWNER, {
+        createdVia: 'web',
         file: htmlFile('index.html', '<p>source</p>'),
         visibility: 'project',
         grantEmails: [],
@@ -10158,6 +10469,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     'placement-only title edit preserves %s after sharing policies change',
     async (visibility) => {
       const created = await uploadShareable(db, OWNER, {
+        createdVia: 'web',
         file: htmlFile('index.html', '<p>source</p>'),
         visibility: visibility,
       })
@@ -10224,6 +10536,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     'link edit to home checks live membership: removed=%s',
     async (removed) => {
       const created = await uploadShareable(db, OWNER, {
+        createdVia: 'web',
         file: htmlFile('index.html', '<p>source</p>'),
         visibility: 'project',
         grantEmails: [],
@@ -10258,6 +10571,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
 
   test('home placement converts a concurrent project visibility without restoring the stale link', async () => {
     const created = await uploadShareable(db, OWNER, {
+      createdVia: 'web',
       file: htmlFile('index.html', '<p>source</p>'),
       visibility: 'link',
       grantEmails: [],
@@ -10302,6 +10616,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     'mixed placement / %s rolls back title, grants and visibility on denial',
     async (visibility) => {
       const created = await uploadShareable(db, OWNER, {
+        createdVia: 'web',
         file: htmlFile('index.html', '<p>source</p>'),
         visibility: 'private',
       })

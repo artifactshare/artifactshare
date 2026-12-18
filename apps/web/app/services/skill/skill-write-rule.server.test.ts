@@ -570,6 +570,7 @@ test.each(SETTINGS_OUTCOMES)(
 describe('files that are not skills keep the rule of their visibility and project roles', () => {
   async function page(visibility: 'workspace' | 'project') {
     const uploaded = await uploadShareable(db, people.owner, {
+      createdVia: 'web',
       file: new File(['<p>v1</p>'], 'report.html', { type: 'text/html' }),
       visibility,
       grantEmails: [],

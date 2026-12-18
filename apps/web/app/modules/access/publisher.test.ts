@@ -167,7 +167,7 @@ test('publisher bundle, assignment, guarded retention and delete batches', async
       user,
       null,
       null,
-      { authority },
+      { createdVia: 'web', authority },
     )
     if (create.kind !== 'ok') throw new Error(create.kind)
     await create.session.addFile(

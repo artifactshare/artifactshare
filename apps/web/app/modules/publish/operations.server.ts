@@ -26,6 +26,7 @@ import {
   publisherAuthoritySql,
   uploadPlacementSql,
   findWritableShareable,
+  type ActorChannel,
   type WritableShareable,
   writableShareableSql,
 } from '~/modules/access'
@@ -82,6 +83,7 @@ type UploadOptions = {
 }
 
 export type UploadRequest = UploadOptions & {
+  createdVia: ActorChannel['via']
   file: File
   visibility: Visibility
   grantEmails?: ReadonlyArray<string>
@@ -152,6 +154,7 @@ export async function uploadShareable(
   upload: UploadRequest,
 ): Promise<UploadShareableResult> {
   const {
+    createdVia,
     file,
     visibility,
     grantEmails = [],
@@ -165,6 +168,7 @@ export async function uploadShareable(
   return await createNewShareableFromFile(
     db,
     user,
+    createdVia,
     file,
     visibility,
     grantEmails,
@@ -607,6 +611,7 @@ async function createNewShareableFromFile(
     emailVerified: boolean
     workspaceId: string
   },
+  createdVia: ActorChannel['via'],
   file: File,
   visibility: Visibility,
   initialGrantEmails: ReadonlyArray<string>,
@@ -768,6 +773,7 @@ async function createNewShareableFromFile(
       last_accessed_at: null,
       created_by_agent_profile_id: options?.agentProfileId ?? null,
       created_by_publisher_client_id: publisher?.publisherClientId ?? null,
+      created_via: createdVia,
     }
     const shareableInsert = publisher
       ? db

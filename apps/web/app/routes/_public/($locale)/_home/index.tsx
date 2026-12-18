@@ -46,6 +46,14 @@ import { t as translate } from '~/lib/i18n'
 import { RecentListBody } from '../../../_home/+components/recent-content'
 import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
 import { HomeUnopenedFiles } from '../../../_home/+components/home-unopened-files'
+import {
+  HomeAiArrived,
+  HomeAiConnectButton,
+  HomeAiFirstRun,
+  useHomeAiReturnRefresh,
+} from '../../../_home/+components/home-ai-entry'
+import type { HomeAiEntry } from '~/lib/home-ai-entry'
+import { homeAiEntry } from '~/services/home/home-ai-entry.server'
 
 import ViewerRoute, {
   meta as viewerMeta,
@@ -94,7 +102,10 @@ type LoaderData =
         now: string
       }
       total?: number
+      aiEntry?: HomeAiEntry
     }
+
+const HOLDOUT: HomeAiEntry = { kind: 'holdout' }
 
 export function meta(
   { loaderData }: Pick<Route.MetaArgs, 'loaderData'> = {
@@ -170,6 +181,7 @@ export async function loader(
     projectsResult,
     recentCountResult,
     recentCardinalityResult,
+    aiEntry,
   ] = await Promise.all([
     listMyArtifactsLimited(db, user.id, user.workspaceId, 5, user.email).catch(
       () => null,
@@ -189,6 +201,7 @@ export async function loader(
     ),
     countRecentArtifacts(db, user, { relation, unread }).catch(() => null),
     recentHistoryCardinality(db, user).catch(() => null),
+    homeAiEntry(db, user.id, new Date(now)).catch(() => HOLDOUT),
   ])
   const convert = (rows: ShareableFileRow[]) =>
     rows.map((r) =>
@@ -244,6 +257,7 @@ export async function loader(
         recentCardinalityResult == null,
       now,
     },
+    aiEntry,
   }
 }
 
@@ -271,12 +285,36 @@ export default function HomeRoute({ loaderData }: Route.ComponentProps) {
   return <Home loaderData={loaderData} />
 }
 
+function homeAiView(loaderData: LoaderData, layoutData: HomeLayoutContext) {
+  const entry =
+    loaderData.signedIn && layoutData.signedIn && layoutData.selfUploadEnabled
+      ? (loaderData.aiEntry ?? HOLDOUT)
+      : HOLDOUT
+  const empty =
+    loaderData.signedIn &&
+    loaderData.rail?.files.length === 0 &&
+    !loaderData.rail.errors.files &&
+    loaderData.recent?.historyCardinality === 0 &&
+    !loaderData.recent.error
+  return {
+    entry,
+    firstRun: (entry.kind === 'connect' || entry.kind === 'waiting') && empty,
+  }
+}
+
+function purposeKey(firstRun: boolean, showsUnopened: boolean) {
+  if (firstRun) return 'home.firstRunPurpose'
+  return showsUnopened ? 'home.unopenedPurpose' : 'home.recentPurpose'
+}
+
 function Home({ loaderData }: { loaderData: LoaderData }) {
   const mainRef = useRef<HTMLDivElement | null>(null)
   const location = useLocation()
   const locationState = location.state
   const layoutData = useOutletContext<HomeLayoutContext>()
   const { t } = useT()
+  const ai = homeAiView(loaderData, layoutData)
+  const markConnectStarted = useHomeAiReturnRefresh(ai.entry)
 
   useEffect(() => {
     if (!shouldFocusGalleryFallback(locationState)) return
@@ -307,6 +345,11 @@ function Home({ loaderData }: { loaderData: LoaderData }) {
           </AppPageHeaderMain>
           {selfUploadEnabled ? (
             <AppPageHeaderActions>
+              <HomeAiConnectButton
+                entry={ai.entry}
+                firstRun={ai.firstRun}
+                onStart={markConnectStarted}
+              />
               <Button size="sm" onClick={openUploadDialog}>
                 <PlusIcon size={14} aria-hidden="true" />
                 {t('tb.addFile')}
@@ -315,10 +358,11 @@ function Home({ loaderData }: { loaderData: LoaderData }) {
           ) : null}
         </AppPageHeader>
         <p className="text-muted-foreground mb-6 text-sm">
-          {t(showsUnopened ? 'home.unopenedPurpose' : 'home.recentPurpose')}
+          {t(purposeKey(ai.firstRun, showsUnopened))}
         </p>
         <div className="max-stack:grid-cols-1 mx-auto grid grid-cols-[minmax(0,1fr)_300px] gap-8">
           <div>
+            <HomeAiArrived entry={ai.entry} />
             {unopened ? (
               <HomeUnopenedFiles
                 files={unopened.files}
@@ -327,38 +371,45 @@ function Home({ loaderData }: { loaderData: LoaderData }) {
                 now={recent.now}
               />
             ) : null}
-            <section className={sectionClassName}>
-              <AppSectionHeader
-                titleId="home-recent-heading"
-                title={t('home.recentViewed')}
-                meta={t('recent.order')}
-                actions={
-                  <AppMoreLink
-                    className="text-xs"
-                    to={recentUrl({
-                      relation: recent.relation,
-                      unread: recent.unread,
-                    })}
-                  >
-                    {t('home.seeAll')}
-                  </AppMoreLink>
-                }
+            {ai.firstRun ? (
+              <HomeAiFirstRun
+                waiting={ai.entry.kind === 'waiting'}
+                onStart={markConnectStarted}
               />
-              <RecentListBody
-                files={recent.rows}
-                relation={recent.relation}
-                unread={recent.unread}
-                total={recent.total}
-                historyCardinality={recent.historyCardinality}
-                now={recent.now}
-                unreadEnabled
-                homeCompact
-                singleLineTitle
-                dateRail
-                olderHistoryLink
-                error={recent.error}
-              />
-            </section>
+            ) : (
+              <section className={sectionClassName}>
+                <AppSectionHeader
+                  titleId="home-recent-heading"
+                  title={t('home.recentViewed')}
+                  meta={t('recent.order')}
+                  actions={
+                    <AppMoreLink
+                      className="text-xs"
+                      to={recentUrl({
+                        relation: recent.relation,
+                        unread: recent.unread,
+                      })}
+                    >
+                      {t('home.seeAll')}
+                    </AppMoreLink>
+                  }
+                />
+                <RecentListBody
+                  files={recent.rows}
+                  relation={recent.relation}
+                  unread={recent.unread}
+                  total={recent.total}
+                  historyCardinality={recent.historyCardinality}
+                  now={recent.now}
+                  unreadEnabled
+                  homeCompact
+                  singleLineTitle
+                  dateRail
+                  olderHistoryLink
+                  error={recent.error}
+                />
+              </section>
+            )}
           </div>
           <HomeRail {...loaderData.rail} variant="without-recent" />
         </div>

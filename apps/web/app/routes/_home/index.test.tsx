@@ -31,6 +31,7 @@ vi.mock('react-router', async (importOriginal) => {
     useFetcher: () => ({ formData: undefined, submit: () => {} }),
     useSearchParams: () => [new URLSearchParams(layoutContext.query)],
     useRouteLoaderData: () => ({ maintenance: false }),
+    useRevalidator: () => ({ state: 'idle', revalidate: async () => {} }),
     useOutletContext: () =>
       layoutContext.signedIn
         ? {
@@ -107,6 +108,27 @@ describe('/ home loader', () => {
     ])
     expect(result.unopened?.total).toBe(3)
     expect(result.recent?.rows).toBeDefined()
+  })
+
+  test('computes the AI entry for a user in the experiment', async () => {
+    const result = await loadHome(sessionUser({ id: 'u-owner' }))
+    expect(result.signedIn && result.aiEntry).toEqual({ kind: 'connect' })
+  })
+
+  test('renders Home as today when the AI entry query fails', async () => {
+    dbHolder.db = db.withPlugin({
+      transformQuery({ node }) {
+        if (JSON.stringify(node).includes('oauthConsent'))
+          throw new Error('AI entry query failed')
+        return node
+      },
+      async transformResult({ result }) {
+        return result
+      },
+    })
+    const result = await loadHome(sessionUser({ id: 'u-owner' }))
+    expect(result.signedIn && result.aiEntry).toEqual({ kind: 'holdout' })
+    expect(result.signedIn && result.rail?.errors.files).toBe(false)
   })
 
   test.each(['count', 'list'])(
@@ -404,6 +426,96 @@ describe('/ home page', () => {
     )
     expect(html).not.toContain('home.noActivity')
     expect(html).not.toContain('feed=')
+  })
+
+  describe('AI entry', () => {
+    const fileRow = { id: 's-1', title: 'Report' }
+    function renderAiHome(
+      aiEntry: unknown,
+      {
+        owned = false,
+        history = 0,
+      }: { owned?: boolean; history?: number } = {},
+    ) {
+      return renderToStaticMarkup(
+        <TooltipProvider>
+          {createElement(Home, {
+            loaderData: {
+              signedIn: true,
+              ...(aiEntry ? { aiEntry } : {}),
+              recent: {
+                rows: [],
+                relation: 'all',
+                unread: false,
+                total: 0,
+                historyCardinality: history,
+                error: false,
+                now: TS,
+              },
+              rail: {
+                files: owned ? [{ ...fileRow, name: 'report.html' }] : [],
+                projects: [],
+                errors: { files: false, projects: false },
+              },
+            },
+          } as never)}
+        </TooltipProvider>,
+      )
+    }
+    const en = (key: Parameters<typeof translate>[1]) => translate('en', key)
+
+    test.each([
+      ['holdout', { kind: 'holdout' }],
+      ['done', { kind: 'done' }],
+      ['a missing entry', undefined],
+    ])('renders Home as today for %s', (_, aiEntry) => {
+      const html = renderAiHome(aiEntry)
+      expect(html).not.toContain(en('home.ai.connect'))
+      expect(html).not.toContain(en('home.ai.firstRunTitle'))
+      expect(html).toContain(en('home.recentViewed'))
+      expect(html).toContain(en('home.recentPurpose'))
+    })
+
+    test('offers the first-run panel, without the duplicate button, to an empty user', () => {
+      const html = renderAiHome({ kind: 'connect' })
+      expect(html).not.toContain(en('home.ai.connect'))
+      expect(html).toContain(en('home.ai.firstRunTitle'))
+      expect(html).toContain(en('home.firstRunPurpose'))
+      expect(html).toContain('npx --yes @artifactshare/cli init')
+      expect(html).toContain('https://artifactshare.com/mcp')
+      expect(html).toContain(en('tb.addFile'))
+      expect(html).not.toContain(en('home.recentViewed'))
+    })
+
+    test.each([
+      ['owns files', { owned: true }],
+      ['has viewing history', { history: 1 }],
+    ])(
+      'keeps the recent section and only the button when the user %s',
+      (_, state) => {
+        const html = renderAiHome({ kind: 'connect' }, state)
+        expect(html).toContain(en('home.ai.connect'))
+        expect(html).not.toContain(en('home.ai.firstRunTitle'))
+        expect(html).toContain(en('home.recentViewed'))
+      },
+    )
+
+    test('tells a connected user the file is on its way', () => {
+      const html = renderAiHome({ kind: 'waiting' })
+      expect(html).not.toContain(en('home.ai.connect'))
+      expect(html).toContain(en('home.ai.waitingTitle'))
+      expect(html).toContain(en('home.ai.waitingLead'))
+      expect(html).not.toContain(en('home.ai.firstRunTitle'))
+    })
+
+    test('announces the first AI file with a link to it', () => {
+      const html = renderAiHome({ kind: 'arrived', file: fileRow })
+      expect(html).toContain(en('home.ai.arrived'))
+      expect(html).toContain('Report')
+      expect(html).toContain('href="/a/s-1"')
+      expect(html).not.toContain(en('home.ai.connect'))
+      expect(html).toContain(en('home.recentViewed'))
+    })
   })
 
   test('rail errors remain without a global activity error region', () => {

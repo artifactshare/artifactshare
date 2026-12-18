@@ -332,7 +332,11 @@ describe(
                 user,
                 b,
                 'stable',
-                { authority, agentProfileId: authority.agentProfileId },
+                {
+                  createdVia: 'web',
+                  authority,
+                  agentProfileId: authority.agentProfileId,
+                },
               )
               if (begun.kind !== 'ok') throw new Error(begun.kind)
               await begun.session.addFile(file())
@@ -342,6 +346,7 @@ describe(
               versionId = created.versionId
             } else {
               const created = await uploadShareable(db, user, {
+                createdVia: 'web',
                 file: file(),
                 visibility: 'project',
                 grantEmails: [],
@@ -421,6 +426,7 @@ describe(
               })
             else if (operation === 'file-create')
               result = await uploadShareable(guarded, user, {
+                createdVia: 'web',
                 file: file(),
                 visibility: 'project',
                 grantEmails: [],
@@ -435,7 +441,11 @@ describe(
                 user,
                 b,
                 'new',
-                { authority, agentProfileId: authority.agentProfileId },
+                {
+                  createdVia: 'web',
+                  authority,
+                  agentProfileId: authority.agentProfileId,
+                },
               )
               if (begun.kind !== 'ok') throw new Error(begun.kind)
               await begun.session.addFile(file())
@@ -491,6 +501,7 @@ describe(
               expect(
                 (
                   await uploadShareable(db, user, {
+                    createdVia: 'web',
                     file: file(),
                     visibility: 'project',
                     grantEmails: [],
@@ -857,6 +868,7 @@ test('migrating to the destination tables leaves existing bot authentication unt
     })
     for (const project of ['migration-project', 'migration-b']) {
       const created = await uploadShareable(db, user, {
+        createdVia: 'web',
         file: file(),
         visibility: 'project',
         grantEmails: [],
@@ -916,6 +928,7 @@ test('migrating to the destination tables leaves existing bot authentication unt
     expect(
       (
         await uploadShareable(db, user, {
+          createdVia: 'web',
           file: file(),
           visibility: 'project',
           grantEmails: [],
@@ -929,6 +942,7 @@ test('migrating to the destination tables leaves existing bot authentication unt
     expect(
       (
         await uploadShareable(db, user, {
+          createdVia: 'web',
           file: file(),
           visibility: 'project',
           grantEmails: [],
@@ -1018,6 +1032,7 @@ test('a bot downgraded to view only keeps read and comment access and cannot pos
     kind: 'bot' as const,
   }
   const report = await uploadShareable(db, user, {
+    createdVia: 'web',
     file: new File(['Report'], 'report.html', { type: 'text/html' }),
     visibility: 'project',
     grantEmails: [],

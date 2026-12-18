@@ -1043,12 +1043,14 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const first = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# First', 'markdown'),
       visibility: 'private',
       grantEmails: [],
       containerId: null,
     })
     const second = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Second', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -1142,12 +1144,14 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const markdown = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Derived title\n\nbody', 'markdown'),
       visibility: 'private',
       grantEmails: [],
       containerId: null,
     })
     const html = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile(
         '<html><head><title>HTML title</title></head><body></body></html>',
         'html',
@@ -1270,6 +1274,7 @@ describe('headless publish wiring', () => {
     if (!mate) throw new Error('seed failed')
     const source = '# Unlisted link resource'
     const published = await uploadShareable(db, mate, {
+      createdVia: 'web',
       file: buildArtifactFile(source, 'markdown'),
       visibility: 'link',
       grantEmails: [],
@@ -1333,6 +1338,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const unsupported = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Unsupported', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -1340,6 +1346,7 @@ describe('headless publish wiring', () => {
     })
     const multibyteSource = `# 日本語\n\n${'界'.repeat(70_000)}`
     const multibyte = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile(multibyteSource, 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -1413,6 +1420,7 @@ describe('headless publish wiring', () => {
       })
       .execute()
     const published = await uploadShareable(db, externalOwner, {
+      createdVia: 'web',
       file: buildArtifactFile('# Shared project resource', 'markdown'),
       visibility: 'project',
       grantEmails: [],
@@ -1442,6 +1450,7 @@ describe('headless publish wiring', () => {
     const decodedSource = '界'.repeat(200_000)
     const storedSource = `\uFEFF${decodedSource}`
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile(storedSource, 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -1464,6 +1473,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const small = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Small', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -1473,6 +1483,7 @@ describe('headless publish wiring', () => {
     const oversizedSource = 'x'.repeat(200_001)
     for (let index = 0; index < 11; index += 1) {
       const oversized = await uploadShareable(db, user, {
+        createdVia: 'web',
         file: buildArtifactFile(oversizedSource, 'markdown'),
         visibility: 'private',
         grantEmails: [],
@@ -1505,6 +1516,7 @@ describe('headless publish wiring', () => {
     if (!user) throw new Error('seed failed')
     for (let index = 0; index < 50; index += 1) {
       const published = await uploadShareable(db, user, {
+        createdVia: 'web',
         file: buildArtifactFile(`# Resource ${index}`, 'markdown'),
         visibility: 'private',
         grantEmails: [],
@@ -1514,6 +1526,7 @@ describe('headless publish wiring', () => {
     }
     const oversizedSource = 'x'.repeat(200_001)
     const oversized = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile(oversizedSource, 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -1550,6 +1563,7 @@ describe('headless publish wiring', () => {
       const user = await loadMcpUser(db, 'owner-1')
       if (!user) throw new Error('seed failed')
       const published = await uploadShareable(db, user, {
+        createdVia: 'web',
         file: buildArtifactFile(source, format),
         visibility: 'private',
         grantEmails: [],
@@ -1574,6 +1588,7 @@ describe('headless publish wiring', () => {
     if (!user) throw new Error('seed failed')
     const source = '# Resource with viewer state'
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile(source, 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -1600,6 +1615,7 @@ describe('headless publish wiring', () => {
     if (!mate) throw new Error('seed failed')
     const source = '# Shared resource'
     const published = await uploadShareable(db, mate, {
+      createdVia: 'web',
       file: buildArtifactFile(source, 'markdown'),
       visibility: 'workspace',
       grantEmails: [],
@@ -1625,6 +1641,7 @@ describe('headless publish wiring', () => {
     const mate = await loadMcpUser(db, 'mate-resource')
     if (!mate) throw new Error('seed failed')
     const published = await uploadShareable(db, mate, {
+      createdVia: 'web',
       file: buildArtifactFile('# Private', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -1653,6 +1670,7 @@ describe('headless publish wiring', () => {
       const user = await loadMcpUser(db, 'owner-1')
       if (!user) throw new Error('seed failed')
       const published = await uploadShareable(db, user, {
+        createdVia: 'web',
         file: buildArtifactFile('# Bundle', 'markdown'),
         visibility: 'private',
         grantEmails: [],
@@ -1686,6 +1704,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Large', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -1732,6 +1751,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Missing source', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -1759,6 +1779,7 @@ describe('headless publish wiring', () => {
       inferFormat('<!DOCTYPE html><html></html>'),
     )
     const result = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: file,
       visibility: 'workspace',
       grantEmails: [],
@@ -1794,6 +1815,7 @@ describe('headless publish wiring', () => {
       inferFormat('# Roadmap'),
     )
     const result = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: file,
       visibility: 'private',
       grantEmails: [],
@@ -1816,6 +1838,7 @@ describe('headless publish wiring', () => {
     if (!user) throw new Error('seed failed')
 
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('<p>v1</p>', 'html'),
       visibility: 'private',
       grantEmails: [],
@@ -1857,6 +1880,7 @@ describe('headless publish wiring', () => {
       })
       .execute()
     const published = await uploadShareable(db, author, {
+      createdVia: 'web',
       file: buildArtifactFile('# Shared title', 'markdown'),
       visibility: 'workspace',
       grantEmails: [],
@@ -1887,6 +1911,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# First', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -1925,6 +1950,7 @@ describe('headless publish wiring', () => {
     if (!user) throw new Error('seed failed')
     const source = '<html><body><p>First</p></body></html>'
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile(source, 'html'),
       visibility: 'private',
       grantEmails: [],
@@ -1955,6 +1981,7 @@ describe('headless publish wiring', () => {
 
     for (let i = 0; i < 3; i++) {
       const published = await uploadShareable(db, user, {
+        createdVia: 'web',
         file: buildArtifactFile(`<p>n${i}</p>`, 'html'),
         visibility: 'private',
         grantEmails: [],
@@ -2265,6 +2292,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Filed doc', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -2289,6 +2317,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Loose doc', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -2347,6 +2376,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Loose doc', 'markdown'),
       visibility: 'workspace',
       grantEmails: [],
@@ -2383,6 +2413,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Filed, then unfiled', 'markdown'),
       visibility: 'project',
       grantEmails: [],
@@ -2429,6 +2460,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Kept private', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -2487,6 +2519,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Members', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -2521,6 +2554,7 @@ describe('headless publish wiring', () => {
       const user = await loadMcpUser(db, 'owner-1')
       if (!user) throw new Error('seed failed')
       const published = await uploadShareable(db, user, {
+        createdVia: 'web',
         file: buildArtifactFile('# Secret', 'markdown'),
         visibility: 'private',
         grantEmails: [],
@@ -2553,6 +2587,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Opt in', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -2587,6 +2622,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Reparented', 'markdown'),
       visibility: 'project',
       grantEmails: [],
@@ -2619,6 +2655,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Stays put', 'markdown'),
       visibility: 'workspace',
       grantEmails: [],
@@ -2651,6 +2688,7 @@ describe('headless publish wiring', () => {
       baseVisibility: 'workspace',
     })
     const theirs = await uploadShareable(db, mate, {
+      createdVia: 'web',
       file: buildArtifactFile('# Theirs', 'markdown'),
       visibility: 'workspace',
       grantEmails: [],
@@ -2714,6 +2752,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Private then shared', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -2743,6 +2782,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Shared with people', 'markdown'),
       visibility: 'private',
       grantEmails: ['early@example.com'],
@@ -2776,6 +2816,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Everything at once', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -2865,6 +2906,7 @@ describe('headless publish wiring', () => {
     const mate = await loadMcpUser(db, 'mate-2')
     if (!mate) throw new Error('seed failed')
     const theirs = await uploadShareable(db, mate, {
+      createdVia: 'web',
       file: buildArtifactFile('# Theirs', 'markdown'),
       visibility: 'workspace',
       grantEmails: [],
@@ -2887,6 +2929,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('<p>v1</p>', 'html'),
       visibility: 'private',
       grantEmails: [],
@@ -2930,6 +2973,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const artifact = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('<p>body needle</p>', 'html'),
       visibility: 'workspace',
       grantEmails: [],
@@ -3033,6 +3077,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('<p>a</p>', 'html'),
       visibility: 'workspace',
       grantEmails: [],
@@ -3074,6 +3119,7 @@ describe('headless publish wiring', () => {
       baseVisibility: 'workspace',
     })
     const filed = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Filed doc', 'markdown'),
       visibility: 'workspace',
       grantEmails: [],
@@ -3081,6 +3127,7 @@ describe('headless publish wiring', () => {
     })
     if (filed.kind !== 'ok') throw new Error('publish failed')
     const loose = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Loose doc', 'markdown'),
       visibility: 'workspace',
       grantEmails: [],
@@ -3108,6 +3155,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const report = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Quarterly Report', 'markdown'),
       visibility: 'workspace',
       grantEmails: [],
@@ -3115,6 +3163,7 @@ describe('headless publish wiring', () => {
     })
     if (report.kind !== 'ok') throw new Error('publish failed')
     const notes = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Meeting Notes', 'markdown'),
       visibility: 'workspace',
       grantEmails: [],
@@ -3139,6 +3188,7 @@ describe('headless publish wiring', () => {
       baseVisibility: 'workspace',
     })
     const theirs = await uploadShareable(db, mate, {
+      createdVia: 'web',
       file: buildArtifactFile('# Their doc', 'markdown'),
       visibility: 'workspace',
       grantEmails: [],
@@ -3171,6 +3221,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const literal = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# 100% complete', 'markdown'),
       visibility: 'workspace',
       grantEmails: [],
@@ -3178,6 +3229,7 @@ describe('headless publish wiring', () => {
     })
     if (literal.kind !== 'ok') throw new Error('publish failed')
     await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Half done', 'markdown'),
       visibility: 'workspace',
       grantEmails: [],
@@ -3195,6 +3247,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Title\n\nbody', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -3236,6 +3289,7 @@ describe('headless publish wiring', () => {
         const user = await loadMcpUser(db, owner ? 'owner-1' : 'mate-7')
         if (!user) throw new Error('seed failed')
         const published = await uploadShareable(db, user, {
+          createdVia: 'web',
           file: buildArtifactFile('original source', format),
           visibility: 'workspace',
           grantEmails: [],
@@ -3304,6 +3358,7 @@ describe('headless publish wiring', () => {
         if (!owner)
           expect(result.structuredContent).not.toHaveProperty('versions')
         const other = await uploadShareable(db, user, {
+          createdVia: 'web',
           file: buildArtifactFile('other source', format),
           visibility: 'workspace',
           grantEmails: [],
@@ -3379,6 +3434,7 @@ describe('headless publish wiring', () => {
     if (!user) throw new Error('seed failed')
     const big = `${'x'.repeat(200_000)}tail`
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile(big, 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -3424,6 +3480,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile(
         '<!DOCTYPE html><html><head><title>T</title></head><body>hi</body></html>',
         'html',
@@ -3452,6 +3509,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# x', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -3490,6 +3548,7 @@ describe('headless publish wiring', () => {
       0xff,
     ])
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: new File([mp4], 'demo.mp4', { type: 'video/mp4' }),
       visibility: 'private',
       grantEmails: [],
@@ -3516,6 +3575,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Title\n\nbody', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -3554,6 +3614,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# x', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -3589,6 +3650,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# x', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -3625,6 +3687,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('<p>v1</p>', 'html'),
       visibility: 'private',
       grantEmails: [],
@@ -3740,6 +3803,7 @@ describe('headless publish wiring', () => {
     // A workspace-visible artifact mate published; owner-1 (the caller) can view
     // it but does not own it.
     const published = await uploadShareable(db, mate, {
+      createdVia: 'web',
       file: buildArtifactFile('# Shared doc\n\nbody', 'markdown'),
       visibility: 'workspace',
       grantEmails: [],
@@ -3773,6 +3837,7 @@ describe('headless publish wiring', () => {
     const mate = await loadMcpUser(db, 'mate-7')
     if (!mate) throw new Error('seed failed')
     const published = await uploadShareable(db, mate, {
+      createdVia: 'web',
       file: buildArtifactFile('# Theirs\n\nbody', 'markdown'),
       visibility: 'workspace',
       grantEmails: [],
@@ -3803,6 +3868,7 @@ describe('headless publish wiring', () => {
     if (!mate) throw new Error('seed failed')
     // Same workspace, but private and not granted to owner-1 — must stay hidden.
     const published = await uploadShareable(db, mate, {
+      createdVia: 'web',
       file: buildArtifactFile('# Mate private', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -3824,6 +3890,7 @@ describe('headless publish wiring', () => {
     const other = await loadMcpUser(db, 'other-1')
     if (!other) throw new Error('seed failed')
     const published = await uploadShareable(db, other, {
+      createdVia: 'web',
       file: buildArtifactFile('# secret', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -3893,6 +3960,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('# Link comments', 'markdown'),
       visibility: 'link',
       grantEmails: [],
@@ -4054,6 +4122,7 @@ describe('headless publish wiring', () => {
     const other = await loadMcpUser(db, 'other-1')
     if (!other) throw new Error('seed failed')
     const published = await uploadShareable(db, other, {
+      createdVia: 'web',
       file: buildArtifactFile('# secret', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -4694,6 +4763,7 @@ describe('headless publish wiring', () => {
     if (!mate) throw new Error('seed failed')
     const mateSession = mcpUserAsSessionUser(mate)
     const published = await uploadShareable(db, mate, {
+      createdVia: 'web',
       file: buildArtifactFile('# Mate doc', 'markdown'),
       visibility: 'workspace',
       grantEmails: [],
@@ -5197,6 +5267,7 @@ describe('headless publish wiring', () => {
     const poster = await loadMcpUser(db, posterId)
     if (!poster) throw new Error('seed failed')
     const posted = await uploadShareable(db, poster, {
+      createdVia: 'web',
       file: buildArtifactFile('# Posted', 'markdown'),
       visibility: 'project',
       grantEmails: [],
@@ -5342,6 +5413,7 @@ describe('headless publish wiring', () => {
     if (!host) throw new Error('seed failed')
     const projectFile = await postIntoProject(projectId, 'host-b')
     const granted = await uploadShareable(db, host, {
+      createdVia: 'web',
       file: buildArtifactFile('# Granted', 'markdown'),
       visibility: 'private',
       grantEmails: [],
@@ -5546,6 +5618,7 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const published = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile(source, 'markdown'),
       visibility: 'workspace',
       grantEmails: [],
@@ -5659,6 +5732,7 @@ describe('headless publish wiring', () => {
 
     expect(defaultVisibilityFor(isOrgWorkspace(user))).toBe('private')
     const result = await uploadShareable(db, user, {
+      createdVia: 'web',
       file: buildArtifactFile('<p>x</p>', 'html'),
       visibility: 'workspace',
       grantEmails: [],

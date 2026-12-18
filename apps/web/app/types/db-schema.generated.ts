@@ -640,6 +640,7 @@ export interface SchemaColumns {
     created_at: 'notnull'
     created_by_agent_profile_id: 'nullable'
     created_by_publisher_client_id: 'nullable'
+    created_via: 'nullable'
     current_version_id: 'nullable'
     derived_title: 'nullable'
     description: 'nullable'
