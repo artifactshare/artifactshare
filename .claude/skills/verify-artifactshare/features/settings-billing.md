@@ -46,6 +46,7 @@ Preconditions:
 
 ## Gotchas
 
+- The GitHub section of `Integrations` (`/settings/integrations`: `Link GitHub`, linked installations, `Unlink`) and the `/integrations/github/install` and `/callback` routes need the `github-app` flag and the `GITHUB_APP_*` values, which `.dev.vars.example` leaves off. Locally the section is absent and those routes answer 404; report the GitHub App flow as unverified.
 - Stripe is not configured locally. Checkout (`Choose Plus`), plan changes, and the customer portal are unverified: the fixture pages show the buttons, and clicking them reaches no Stripe. Report those as unverified. A fixture step proves how the page renders a state, not that the webhook sync produces that state; that is the `verify-billing-sync` skill's job.
 - The bill estimate formats its dates in the viewer's locale after hydration and renders `—` until then. Wait for the network to go idle before capturing or asserting a date, or the capture shows `— の請求が未払い`.
 - The fixture dates are fixed (the period starts 2029-12-01 UTC), so a date in the viewer's time zone can be the day before. Assert that a digit fills the date slot, not the exact date.

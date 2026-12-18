@@ -39,8 +39,8 @@ const step = (name, detail = {}) => {
 }
 const ja = { locale: 'ja-JP', extraHTTPHeaders: { 'Accept-Language': 'ja' } }
 const TITLES = [
-  'Carbon Design System',
   'Fluent 2 Design System',
+  'Carbon Design System',
   'デジタル庁デザインシステム',
 ]
 
@@ -124,15 +124,10 @@ try {
     if ((await row.getByRole('button').count()) !== 0)
       throw new Error(`${title} still has a button on the list`)
   }
-  const hrefs = await Promise.all(
-    TITLES.map((title) =>
-      ownerPage
-        .getByRole('listitem')
-        .filter({ hasText: title })
-        .getByRole('link', { name: title })
-        .getAttribute('href'),
-    ),
-  )
+  const hrefs = await ownerPage
+    .getByRole('listitem')
+    .locator('a[href^="/skills/official/"]')
+    .evaluateAll((links) => [...new Set(links.map((link) => link.getAttribute('href')))])
   if (hrefs.join() !== '/skills/official/fluent,/skills/official/carbon,/skills/official/dads')
     throw new Error(`unexpected official links: ${hrefs}`)
   await capture(run, FEATURE, '01-team-list-before', ownerPage)
@@ -164,9 +159,9 @@ try {
   if (afterMember.length !== 1 || afterMember[0].id !== afterOwner[0].id)
     throw new Error(`the member's pick did not reuse the copy: ${JSON.stringify(afterMember)}`)
   await memberPage.goto(`${run.appOrigin}/skills`)
-  const carbon = memberPage
-    .getByRole('listitem')
-    .filter({ hasText: 'Carbon Design System' })
+  const carbon = memberPage.getByRole('listitem').filter({
+    has: memberPage.getByRole('link', { name: 'Carbon Design System', exact: true }),
+  })
   await carbon.getByText('あなたの既定').waitFor()
   const memberHref = await carbon
     .getByRole('link', { name: 'Carbon Design System' })
@@ -213,7 +208,7 @@ try {
   if (reads.length !== 1 || reads[0].surface !== 'cli')
     throw new Error(`reads: ${JSON.stringify(reads)}`)
   const listedAfter = cli('13-skill-list-after', ['skill', 'list'], plusToken)
-  if (listedAfter.officials[0].skill_id !== added[0].id)
+  if (listedAfter.officials.find((o) => o.id === 'carbon')?.skill_id !== added[0].id)
     throw new Error('skill list does not point carbon at the added skill')
   const again = cli('14-skill-get-carbon-again', ['skill', 'get', '--name', 'Carbon Design System'], plusToken)
   if (again.skill?.id !== added[0].id || query(OFFICIAL_SKILLS, 'Artifact Share Local Dev Plus').length !== 1)
