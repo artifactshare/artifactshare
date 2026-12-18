@@ -59,7 +59,9 @@ export async function homeAiEntry(
       .select((eb) => [
         eb
           .selectFrom('mcp_artifact_posts')
-          .select((post) => post.fn.min('mcp_artifact_posts.created_at').as('at'))
+          .select((post) =>
+            post.fn.min('mcp_artifact_posts.created_at').as('at'),
+          )
           .where('mcp_artifact_posts.user_id', '=', userId)
           .as('mcp_posted_at'),
         eb
@@ -128,10 +130,7 @@ export async function homeAiEntry(
       : { kind: 'done' }
   }
   if (earlierAiUseAt !== Number.POSITIVE_INFINITY) return { kind: 'done' }
-  const connectedAt = maxTime([
-    user?.cli_connected_at,
-    user?.mcp_connected_at,
-  ])
+  const connectedAt = maxTime([user?.cli_connected_at, user?.mcp_connected_at])
   if (connectedAt === Number.NEGATIVE_INFINITY) return { kind: 'connect' }
   return now.getTime() - connectedAt < WAITING_FOR_MS
     ? { kind: 'waiting' }
