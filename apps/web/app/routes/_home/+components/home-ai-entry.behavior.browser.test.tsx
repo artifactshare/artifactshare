@@ -62,7 +62,7 @@ test('opens both connection routes from the Home button and closes on Escape', a
     .element(popover.getByRole('link', { name: 'Connect AI tools' }))
     .toHaveAttribute('href', '/connect')
   await expect
-    .element(popover.getByText('Connected.', { exact: false }))
+    .element(popover.getByText('Connection complete.', { exact: false }))
     .not.toBeInTheDocument()
 
   await userEvent.keyboard('{Escape}')
@@ -98,7 +98,7 @@ test('leads with the waiting message once an AI is connected', async () => {
     .element(
       page
         .getByRole('dialog', { name: 'Share straight from your AI' })
-        .getByText('Connected.', { exact: false }),
+        .getByText('Connection complete.', { exact: false }),
     )
     .toBeVisible()
 })
