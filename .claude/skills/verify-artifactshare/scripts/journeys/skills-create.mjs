@@ -106,7 +106,11 @@ try {
     await dialog.getByRole('link', { name: 'dads を開く', exact: true }).click()
   }
   await page.waitForURL(/\/skills\/[a-z0-9]+$/u, { timeout: 60_000 })
-  await page.getByRole('heading', { level: 1, name: 'dads' }).waitFor()
+  // The folder is the official dads source, so its page carries the official
+  // title in the viewer's language rather than the folder name.
+  await page
+    .getByRole('heading', { level: 1, name: /^(?:dads|デジタル庁デザインシステム)$/u })
+    .waitFor()
   await page.getByText('自分だけ').first().waitFor()
   let notice = null
   if (posting) {
