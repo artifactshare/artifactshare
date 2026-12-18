@@ -36,10 +36,21 @@ const LISTED_COVERS = [
 ]
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..')
-const ACCESS_DECISIONS =
-  /^(visibleShareables|visibleFiles|viewedShareables|canListSql|canOpenSql|userCanOpenShareableSql|viewerAccessAllowed|projectAccessAllowedSql|projectAccessAllowed|projectActionAllowedSql|projectRoleRankSql|projectActionReaches|workspaceAccessRevokedSql|anonymousLinkAllowedSql|activeLinkExpiry)$/
-const ACCESS_IMPORT =
-  /import\s*\{([^}]*)\}\s*from\s*'(?:~\/modules\/access|(?:\.\.\/)+modules\/access)(?:\/[^']*)?'/g
+// Each module that exports access decisions, with the decisions a list reads.
+// The skill lists read scope workspace and everywhere through
+// skill-default-chain.server.ts visibleSkills and visibleTo.
+const ACCESS_DECISIONS = [
+  {
+    module: /^(?:~\/|(?:\.\.\/)+)modules\/access(?:\/|$)/,
+    names:
+      /^(visibleShareables|visibleFiles|viewedShareables|canListSql|canOpenSql|userCanOpenShareableSql|viewerAccessAllowed|projectAccessAllowedSql|projectAccessAllowed|projectActionAllowedSql|projectRoleRankSql|projectActionReaches|workspaceAccessRevokedSql|anonymousLinkAllowedSql|activeLinkExpiry)$/,
+  },
+  {
+    module: /(?:^~\/services\/skill\/|^\.\/)skill-default-chain\.server$/,
+    names: /^(visibleSkills|visibleTo)$/,
+  },
+]
+const NAMED_IMPORT = /import\s*\{([^}]*)\}\s*from\s*'([^']+)'/g
 
 function* sourceFiles(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -58,11 +69,19 @@ function accessDecisionImporters() {
   for (const directory of ['apps/web/app', 'apps/web/workers'])
     for (const path of sourceFiles(join(ROOT, directory))) {
       const source = readFileSync(path, 'utf8')
-      const imported = [...source.matchAll(ACCESS_IMPORT)].flatMap((match) =>
-        match[1].split(',').map((name) => name.trim().split(/\s+as\s+/)[0]),
+      const importsDecision = [...source.matchAll(NAMED_IMPORT)].some(
+        ([, names, from]) =>
+          ACCESS_DECISIONS.some(
+            (decisions) =>
+              decisions.module.test(from) &&
+              names
+                .split(',')
+                .some((name) =>
+                  decisions.names.test(name.trim().split(/\s+as\s+/)[0]),
+                ),
+          ),
       )
-      if (imported.some((name) => ACCESS_DECISIONS.test(name)))
-        files.push(relative(ROOT, path))
+      if (importsDecision) files.push(relative(ROOT, path))
     }
   return files
 }
