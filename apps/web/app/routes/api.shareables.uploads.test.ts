@@ -168,6 +168,7 @@ describe('/api/shareables/uploads', () => {
         return await intent.content.session.publish({
           db: intent.db,
           user,
+          createdVia: intent.actor.channel.via,
           authority: intent.actor.authority ?? null,
           target: intent.target,
           containerId:
@@ -1122,6 +1123,7 @@ describe('/api/shareables/uploads', () => {
       },
       null,
       null,
+      { createdVia: 'web' },
     )
     expect(addFile).toHaveBeenCalledTimes(4)
     for (const [offset, name] of [
@@ -2060,6 +2062,7 @@ describe('/api/shareables/uploads', () => {
       expect.objectContaining({ id: 'u1' }),
       null,
       'site-key',
+      { createdVia: 'web' },
     )
   })
 })
