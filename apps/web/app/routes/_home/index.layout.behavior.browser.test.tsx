@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { listMainClassName } from '~/components/app/page-shell-styles'
@@ -129,7 +129,11 @@ async function mount(element: ReactNode) {
   document.body.replaceChildren(host)
   root = createRoot(host)
   root.render(
-    createElement(MemoryRouter, { initialEntries: ['/'] }, element) as never,
+    createElement(RouterProvider, {
+      router: createMemoryRouter([{ path: '*', element }], {
+        initialEntries: ['/'],
+      }),
+    }) as never,
   )
   await vi.waitFor(() => expect(host.querySelector('h1')).not.toBeNull())
   await waitForBrowserLayout()
