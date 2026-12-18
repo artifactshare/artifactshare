@@ -31,6 +31,11 @@ function analyticsTypeChecks(
     channel: 'web',
     engagement_time_msec: 1,
   })
+  trackEvent('ai_connect_started', { channel: 'mcp' })
+  // @ts-expect-error — an AI connection never starts from the web channel.
+  trackEvent('ai_connect_started', { channel: 'web' })
+  // @ts-expect-error — the AI connection channel is required.
+  trackEvent('ai_connect_started')
   // @ts-expect-error — required page parameters cannot be omitted.
   trackEvent('page_view')
   // @ts-expect-error — required server event parameters cannot be omitted.

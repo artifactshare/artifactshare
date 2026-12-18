@@ -772,6 +772,7 @@ describe(
             user,
             projectId,
             family === 'keyed-bundle-version' ? 'stable' : null,
+            { createdVia: 'web' },
           )
           if (started.kind !== 'ok') throw new Error(`setup: ${started.kind}`)
           expect((await started.session.addFile(file())).kind).toBe('ok')
@@ -788,6 +789,7 @@ describe(
           ].includes(family)
         ) {
           const created = await uploadShareable(db, user, {
+            createdVia: 'web',
             file: file(),
             visibility: 'project',
             grantEmails: [],
@@ -893,6 +895,7 @@ describe(
             })
           else if (family === 'file-create')
             result = await uploadShareable(guardedDb, user, {
+              createdVia: 'web',
               file: file(),
               visibility: 'project',
               grantEmails: ['viewer@example.com'],
@@ -905,6 +908,7 @@ describe(
               user,
               projectId,
               'new-key',
+              { createdVia: 'web' },
             )
             if (started.kind !== 'ok') throw new Error(`begin: ${started.kind}`)
             expect((await started.session.addFile(file())).kind).toBe('ok')
@@ -1005,6 +1009,7 @@ describe(
           .run()
         const db = createDb(database)
         const created = await uploadShareable(db, user, {
+          createdVia: 'web',
           file: new File(['<p>home</p>'], 'index.html', { type: 'text/html' }),
           visibility: 'project',
           grantEmails: [],
@@ -1102,6 +1107,7 @@ describe(
           let result: { kind: string }
           if (kind === 'file')
             result = await uploadShareable(db, user, {
+              createdVia: 'web',
               file: file,
               visibility: 'private',
               grantEmails: [],
@@ -1112,6 +1118,8 @@ describe(
               db,
               user,
               projectId,
+              null,
+              { createdVia: 'web' },
             )
           expect(result.kind).toBe('invalid-container')
           expect(await placementSnapshot(`${prefix}-ws`)).toEqual(before)

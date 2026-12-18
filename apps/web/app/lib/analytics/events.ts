@@ -34,6 +34,7 @@ export const ANALYTICS_EVENTS = defineUniqueAnalyticsValues({
   signUp: 'sign_up',
   workspaceCreated: 'workspace_created',
   firstArtifactPosted: 'first_artifact_posted',
+  aiConnectStarted: 'ai_connect_started',
 } as const)
 export type AnalyticsEventName =
   (typeof ANALYTICS_EVENTS)[keyof typeof ANALYTICS_EVENTS]
@@ -125,6 +126,12 @@ export type AnalyticsEventParams = {
   [ANALYTICS_EVENTS.firstArtifactPosted]: {
     [ANALYTICS_PARAMS.channel]: AnalyticsParamValues[typeof ANALYTICS_PARAMS.channel]
     engagement_time_msec: number
+  }
+  [ANALYTICS_EVENTS.aiConnectStarted]: {
+    [ANALYTICS_PARAMS.channel]: Exclude<
+      AnalyticsParamValues[typeof ANALYTICS_PARAMS.channel],
+      'web'
+    >
   }
 }
 

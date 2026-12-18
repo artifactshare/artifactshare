@@ -314,6 +314,7 @@ test('a bot reads, lists, finds, comments on and posts to exactly the projects w
   for (const [name, projectId] of Object.entries(projects))
     for (const visibility of ['workspace', 'project'] as const) {
       const uploaded = await uploadShareable(db, owner, {
+        createdVia: 'web',
         file: new File(['<p>Report</p>'], `${name}.html`, {
           type: 'text/html',
         }),
@@ -493,6 +494,7 @@ test("a bot's CLI list call reads no more D1 rows than a person's agent token li
   for (const projectId of projects)
     for (let i = 0; i < 15; i++) {
       const uploaded = await uploadShareable(db, owner, {
+        createdVia: 'web',
         file: new File(['<p>Report</p>'], `report-${i}.html`, {
           type: 'text/html',
         }),

@@ -47,6 +47,7 @@ export function CopyableCodeBlock({
   className,
   copyButtonVariant,
   secret = false,
+  onCopy,
 }: {
   code: string
   secret?: boolean
@@ -58,6 +59,7 @@ export function CopyableCodeBlock({
   copyTabIndex?: number
   className?: string
   copyButtonVariant?: 'default' | 'ghost'
+  onCopy?: () => void
 }) {
   const { state, copy } = useCopyState(code)
   const label =
@@ -110,7 +112,10 @@ export function CopyableCodeBlock({
               iconSize="auto"
               aria-label={label}
               tabIndex={copyTabIndex}
-              onClick={copy}
+              onClick={() => {
+                onCopy?.()
+                copy()
+              }}
               className={cn(
                 copyableCodeCopyButtonClassName,
                 copyButtonVariant !== 'default' &&

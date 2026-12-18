@@ -36,6 +36,7 @@ import {
   findWritableShareable,
   writableShareableSql,
   publisherAuthoritySql,
+  type ActorChannel,
 } from '~/modules/access'
 import {
   resolveUploadContainer,
@@ -326,9 +327,9 @@ export async function beginStaticSiteBundleUploadSession(
     workspaceId: string
     hd?: string | null
   },
-  containerId: string | null = null,
-  stableKey: string | null = null,
-  options?: UploadOptions,
+  containerId: string | null,
+  stableKey: string | null,
+  options: UploadOptions & { createdVia: ActorChannel['via'] | null },
 ): Promise<StaticSiteBundleUploadSessionResult> {
   if (
     containerId === null &&
@@ -396,6 +397,7 @@ export async function beginStaticSiteBundleUploadSession(
       ),
       {
         kind: 'create',
+        createdVia: options.createdVia,
         authority: options?.authority ?? null,
         destination,
         stableKey,
@@ -613,6 +615,7 @@ type StaticSiteAddFileResult =
 
 type CreateTarget = {
   kind: 'create'
+  createdVia: ActorChannel['via'] | null
   authority: CliAuthority | null
   destination: UploadDestination
   stableKey: string | null
@@ -936,6 +939,7 @@ export class StaticSiteBundleUploadSession<
       last_accessed_at: null,
       created_by_agent_profile_id: this.target.agentProfileId,
       created_by_publisher_client_id: publisher?.publisherClientId ?? null,
+      created_via: this.target.createdVia,
     }
     const shareableInsert = publisher
       ? this.db

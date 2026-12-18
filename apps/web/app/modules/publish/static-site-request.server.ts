@@ -168,6 +168,7 @@ async function publishStaticSiteCreate(
           context.containerId,
           context.idempotencyKey,
           {
+            createdVia: context.createdVia,
             agentProfileId: agentAuthority.agentProfileId,
             authority: context.authority,
           },
@@ -177,9 +178,12 @@ async function publishStaticSiteCreate(
           context.user,
           context.containerId,
           context.idempotencyKey,
-          ...(context.authority?.kind === 'publisher'
-            ? [{ authority: context.authority }]
-            : []),
+          {
+            createdVia: context.createdVia,
+            ...(context.authority?.kind === 'publisher'
+              ? { authority: context.authority }
+              : {}),
+          },
         )
   if (begun.kind !== 'ok') return begun
   const { session } = begun

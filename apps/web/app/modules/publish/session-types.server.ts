@@ -1,5 +1,6 @@
 import type { Kysely } from 'kysely'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
+import type { ActorChannel } from '~/modules/access'
 import type { Visibility } from '~/lib/shareable-types'
 import type {
   UpdateStaticSiteBundleResult,
@@ -27,6 +28,7 @@ export type StaticSiteContentSessionContext = {
     hd: string | null
     msTenantId: string | null
   }
+  createdVia: ActorChannel['via']
   authority: CliAuthority | null
   target: PublishTarget
   containerId: string | null

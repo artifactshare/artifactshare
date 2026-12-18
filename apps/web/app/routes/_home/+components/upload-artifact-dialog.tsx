@@ -24,6 +24,7 @@ import {
   DialogTitle,
 } from '~/components/ui/dialog'
 import { UserKindBadge } from '~/components/app/user-kind-badge'
+import { AppMoreLink } from '~/components/app/app-more-link'
 import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
 import { useProblemFocus } from '~/hooks/use-problem-focus'
 import { useClientSubmitLock } from '~/hooks/use-submit-lock'
@@ -41,6 +42,7 @@ import {
 import type { Translator } from '~/lib/i18n'
 import { lockedClassName } from '~/lib/locked-class-name'
 import { signInReturnHref } from '~/lib/session-expired'
+import { withLang } from '~/lib/connect-link'
 import type {
   EditableVisibility,
   ProjectBaseVisibility,
@@ -611,11 +613,37 @@ export function UploadArtifactDialog({
             </Button>
           ) : null}
         </div>
+        <UploadConnectAiLink
+          hidden={uploading}
+          onNavigate={() => onOpenChange(false)}
+        />
         <p role="status" className="sr-only">
           {run.announcement}
         </p>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function UploadConnectAiLink({
+  hidden,
+  onNavigate,
+}: {
+  hidden: boolean
+  onNavigate: () => void
+}) {
+  const { locale, t } = useT()
+  if (hidden) return null
+  return (
+    <p className="m-0 text-center">
+      <AppMoreLink
+        className="text-xs"
+        to={withLang('/connect', locale)}
+        onClick={onNavigate}
+      >
+        {t('upload.connectAi')}
+      </AppMoreLink>
+    </p>
   )
 }
 

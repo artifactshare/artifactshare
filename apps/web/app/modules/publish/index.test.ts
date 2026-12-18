@@ -90,7 +90,7 @@ describe('publish', () => {
     expect(grants).toEqual([])
     expect(containerId).toBeNull()
     expect(key).toBeNull()
-    expect(options).toEqual({ slackNotify: false })
+    expect(options).toEqual({ createdVia: 'web', slackNotify: false })
   })
 
   test('delegates an update intent with its optimistic version and authority', async () => {

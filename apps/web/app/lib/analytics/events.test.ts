@@ -58,9 +58,12 @@ describe('analytics definitions', () => {
         'sign_up',
         'workspace_created',
         'first_artifact_posted',
+        'ai_connect_started',
       ]),
     )
   })
   test('marks sign_up as a key event', () =>
     expect(ANALYTICS_KEY_EVENTS).toContain('sign_up'))
+  test('keeps ai_connect_started out of the key events', () =>
+    expect(ANALYTICS_KEY_EVENTS).not.toContain('ai_connect_started'))
 })
