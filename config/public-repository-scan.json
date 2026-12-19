@@ -228,13 +228,13 @@
     },
     {
       "category": "production-resource",
-      "path": "^apps/web/wrangler(?:\\.sandbox)?\\.jsonc$",
+      "path": "^apps/(?:web/wrangler(?:\\.sandbox)?\\.jsonc|sandbox/wrangler\\.jsonc|(?:web|sandbox)/cloudflare\\.config\\.ts)$",
       "pattern": "(?:database_id|namespace_id|account_id|zone_id)\"?[ \\t]*:[ \\t]*\"?(?:0{32}|00000000-0000-0000-0000-000000000000)",
       "reason": "all-zero local resource placeholder"
     },
     {
       "category": "production-resource",
-      "path": "^apps/web/wrangler(?:\\.production|\\.alerts|\\.og-image|\\.sandbox)\\.jsonc$",
+      "path": "^apps/(?:web/wrangler(?:\\.production|\\.alerts|\\.og-image|\\.sandbox)\\.jsonc|(?:alerts|og-image|sandbox)/wrangler\\.jsonc|(?:web|alerts|og-image|sandbox|skill-runner)/cloudflare\\.config\\.ts)$",
       "pattern": "(?:prod|production|G-|price_|bpc_|database_id|namespace_id|account_id|zone_id)",
       "reason": "non-secret production topology is intentionally public and restricted to deployment configuration"
     },
