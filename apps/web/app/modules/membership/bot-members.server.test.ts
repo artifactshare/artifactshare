@@ -387,19 +387,46 @@ describe('createWorkspaceBot', () => {
     expect(result.kind).toBe('bot-destination-invalid')
   })
 
-  test('enforces the free-plan cap of one active bot', async () => {
-    seedProject('proj1')
-    const first = await createWorkspaceBot(db, ADMIN, {
-      name: 'Bot A',
-      projectId: 'proj1',
-    })
-    expect(first.kind).toBe('ok')
-    const second = await createWorkspaceBot(db, ADMIN, {
-      name: 'Bot B',
-      projectId: 'proj1',
-    })
-    expect(second.kind).toBe('bot-limit-reached')
-  })
+  function seedActiveBots(count: number) {
+    const insert = sqlite.prepare(
+      `INSERT INTO users (id, email, email_verified, name, created_at, updated_at, workspace_id, kind)
+       VALUES (?, ?, 1, ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'ws1', 'bot')`,
+    )
+    for (let i = 0; i < count; i++)
+      insert.run(
+        `seeded-bot-${i}`,
+        `seeded-bot-${i}@example.com`,
+        `Seeded ${i}`,
+      )
+  }
+
+  test.each([
+    { plan: 'free', businessBotLimit: false, limit: 1 },
+    { plan: 'plus', businessBotLimit: false, limit: 10 },
+    { plan: 'team', businessBotLimit: false, limit: 10 },
+    { plan: 'free', businessBotLimit: true, limit: 10_000 },
+  ])(
+    '$plan with business-bot-limit $businessBotLimit allows $limit active bots',
+    async ({ plan, businessBotLimit, limit }) => {
+      sqlite
+        .prepare(`UPDATE workspaces SET plan = ? WHERE id = 'ws1'`)
+        .run(plan)
+      seedProject('proj1')
+      seedActiveBots(limit - 1)
+      const last = await createWorkspaceBot(db, ADMIN, {
+        name: 'Last',
+        projectId: 'proj1',
+        businessBotLimit,
+      })
+      expect(last.kind).toBe('ok')
+      const over = await createWorkspaceBot(db, ADMIN, {
+        name: 'Over',
+        projectId: 'proj1',
+        businessBotLimit,
+      })
+      expect(over.kind).toBe('bot-limit-reached')
+    },
+  )
 
   test('a stopped bot frees the cap and its name', async () => {
     seedProject('proj1')
@@ -430,23 +457,6 @@ describe('createWorkspaceBot', () => {
       projectId: 'proj1',
     })
     expect(second.kind).toBe('bot-name-taken')
-  })
-
-  test('paid plans allow up to ten active bots', async () => {
-    sqlite.prepare(`UPDATE workspaces SET plan = 'team' WHERE id = 'ws1'`).run()
-    seedProject('proj1')
-    for (let i = 0; i < 10; i++) {
-      const result = await createWorkspaceBot(db, ADMIN, {
-        name: `Bot ${i}`,
-        projectId: 'proj1',
-      })
-      expect(result.kind).toBe('ok')
-    }
-    const over = await createWorkspaceBot(db, ADMIN, {
-      name: 'Bot 10',
-      projectId: 'proj1',
-    })
-    expect(over.kind).toBe('bot-limit-reached')
   })
 })
 
@@ -1145,7 +1155,11 @@ describe('bots a project manager issues', () => {
       .prepare(
         "SELECT actor_user_id, subject_id, payload FROM activities WHERE type = 'bot.create'",
       )
-      .all() as { actor_user_id: string; subject_id: string; payload: string }[]
+      .all() as {
+      actor_user_id: string
+      subject_id: string
+      payload: string
+    }[]
     expect(audits).toHaveLength(1)
     expect(audits[0]).toMatchObject({
       actor_user_id: 'mgr',

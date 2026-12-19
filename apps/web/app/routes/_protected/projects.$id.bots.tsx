@@ -90,7 +90,13 @@ function createProjectBot(
   const actor = { id: user.id, workspaceId: user.workspaceId }
   return submitBotCreate(form, projectBotCreateFormSchema, async (bot) =>
     (await isFlagOn('bot-members', { workspaceId: user.workspaceId }))
-      ? createWorkspaceBot(createDb(), actor, { ...bot, projectId })
+      ? createWorkspaceBot(createDb(), actor, {
+          ...bot,
+          projectId,
+          businessBotLimit: await isFlagOn('business-bot-limit', {
+            workspaceId: user.workspaceId,
+          }),
+        })
       : { kind: 'feature-not-available' as const },
   )
 }

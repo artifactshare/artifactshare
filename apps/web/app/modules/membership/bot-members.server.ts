@@ -33,8 +33,8 @@ import {
   createRequestQueries,
 } from '~/services/create-requests.server'
 import { nowIso } from '~/lib/datetime'
-import { isPaidPlan, PAID_TIERS } from '~/lib/plan-tier'
-import { planInTierSql } from '~/lib/plan-tier-sql.server'
+import type { BillingPlan } from '~/lib/billing-prices'
+import { normalizePlan } from '~/lib/plan-tier'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { REFRESH_CREDENTIAL_TTL_MS } from '~/lib/product-contracts'
@@ -46,8 +46,30 @@ import {
 } from '~/modules/access'
 import type { DB } from '~/types/db'
 
-const FREE_PLAN_ACTIVE_BOT_LIMIT = 1
-const PAID_PLAN_ACTIVE_BOT_LIMIT = 10
+const ACTIVE_BOT_LIMITS = {
+  free: 1,
+  plus: 10,
+  team: 10,
+} as const satisfies Record<BillingPlan, number>
+
+const BUSINESS_RUNAWAY_BOT_LIMIT = 10_000
+
+function activeBotLimitSql(businessBotLimit: boolean): RawBuilder<number> {
+  if (businessBotLimit)
+    return sql<number>`${sql.lit(BUSINESS_RUNAWAY_BOT_LIMIT)}`
+  const cases = Object.entries(ACTIVE_BOT_LIMITS).map(
+    ([plan, limit]) => sql`WHEN ${sql.lit(plan)} THEN ${sql.lit(limit)}`,
+  )
+  return sql<number>`CASE ${sql.ref('workspaces.plan')} ${sql.join(cases, sql` `)} ELSE ${sql.lit(ACTIVE_BOT_LIMITS.free)} END`
+}
+
+function activeBotLimit(
+  plan: BillingPlan | null | undefined,
+  businessBotLimit: boolean,
+): number {
+  if (businessBotLimit) return BUSINESS_RUNAWAY_BOT_LIMIT
+  return ACTIVE_BOT_LIMITS[normalizePlan(plan)]
+}
 
 export type WorkspaceBotRow = {
   id: string
@@ -305,8 +327,10 @@ export async function createWorkspaceBot(
     projectId: string
     role?: string
     idempotencyKey?: string
+    businessBotLimit?: boolean
   },
 ): Promise<CreateWorkspaceBotResult> {
+  const businessBotLimit = input.businessBotLimit ?? false
   const role = input.role ?? 'contributor'
   if (role !== 'contributor' && role !== 'viewer')
     return { kind: 'bot-role-invalid' }
@@ -397,7 +421,7 @@ export async function createWorkspaceBot(
         .where(
           activeBotCountQuery(db, actor.workspaceId),
           '<',
-          sql<number>`CASE WHEN ${planInTierSql('workspaces.plan', PAID_TIERS)} THEN ${PAID_PLAN_ACTIVE_BOT_LIMIT} ELSE ${FREE_PLAN_ACTIVE_BOT_LIMIT} END`,
+          activeBotLimitSql(businessBotLimit),
         )
         .select([
           eb.val(botUserId).as('id'),
@@ -665,7 +689,12 @@ export async function createWorkspaceBot(
     const replayed = await earlierBot()
     if (replayed.bot) return replayed.bot
     logErrorDiagnostic('bot.create', error)
-    return await classifyCreateFailure(db, actor.workspaceId, name)
+    return await classifyCreateFailure(
+      db,
+      actor.workspaceId,
+      name,
+      businessBotLimit,
+    )
   }
 
   const created = await db
@@ -684,7 +713,12 @@ export async function createWorkspaceBot(
       .where(projectPlacementSql(actor, input.projectId))
       .executeTakeFirst()
     if (!destination) return { kind: 'bot-destination-invalid' }
-    return await classifyCreateFailure(db, actor.workspaceId, name)
+    return await classifyCreateFailure(
+      db,
+      actor.workspaceId,
+      name,
+      businessBotLimit,
+    )
   }
 
   const complete = await db
@@ -745,6 +779,7 @@ async function classifyCreateFailure(
   db: Kysely<DB>,
   workspaceId: string,
   name: string,
+  businessBotLimit: boolean,
 ): Promise<CreateWorkspaceBotResult> {
   const sameName = await db
     .selectFrom('users')
@@ -760,9 +795,7 @@ async function classifyCreateFailure(
     .select('plan')
     .where('id', '=', workspaceId)
     .executeTakeFirst()
-  const cap = isPaidPlan(workspace?.plan)
-    ? PAID_PLAN_ACTIVE_BOT_LIMIT
-    : FREE_PLAN_ACTIVE_BOT_LIMIT
+  const cap = activeBotLimit(workspace?.plan, businessBotLimit)
   const activeCount = await activeBotCountQuery(
     db,
     workspaceId,
