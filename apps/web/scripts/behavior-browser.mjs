@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { buildPublicWorkers } from '../app/test/public-worker-builds.ts'
 
 const PROJECTS = ['chromium', 'webkit']
 const vitest = join(
@@ -58,6 +59,7 @@ function run(argv, label) {
   }
 }
 
+buildPublicWorkers()
 const runs = []
 for (const signal of ['SIGINT', 'SIGTERM'])
   process.on(signal, () => {
