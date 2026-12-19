@@ -35,7 +35,7 @@
     "test:visual-browser:update": "cd ../.. && docker compose -f compose.playwright.yml run --rm visual-update",
     "test:watch": "pnpm --filter @artifactshare/contract build && PUBLIC_TEST=1 vitest --config vitest.config.ts",
     "db:apply:local": "WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler d1 migrations apply DB --local",
-    "db:apply:remote:production": "WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler d1 migrations apply DB -c wrangler.production.jsonc --remote",
+    "db:apply:remote:production": "WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler d1 migrations apply DB -c wrangler.production.jsonc --remote --force",
     "build:alerts": "WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler deploy -c wrangler.alerts.jsonc --dry-run --outdir ../../build/alerts",
     "build:og-image": "WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler deploy -c wrangler.og-image.jsonc --dry-run --outdir ../../build/og-image",
     "build:skill-runner": "WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler deploy -c wrangler.skill-runner.jsonc --dry-run --outdir ../../build/skill-runner",
@@ -98,8 +98,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "1.70.0",
-    "@cloudflare/workers-types": "5.20261117.1",
+    "@cloudflare/vite-plugin": "1.72.3",
+    "@cloudflare/workers-types": "5.20261216.1",
     "@react-router/dev": "8.5.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "24.19.2",
@@ -118,6 +118,6 @@
     "vite": "8.3.8",
     "vite-plus": "1.7.0",
     "vitest": "5.1.0",
-    "wrangler": "4.163.0"
+    "wrangler": "4.176.0"
   }
 }
