@@ -14,23 +14,29 @@ import {
 import test from 'node:test'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
-import { unstable_readConfig } from 'wrangler'
 import YAML from 'yaml'
 
-function config(file, env) {
-  return unstable_readConfig(
-    { config: `apps/web/${file}`, ...(env ? { env } : {}) },
-    { hideWarnings: true },
+async function config(project, mode) {
+  const { default: define } = await import(
+    new URL(`../apps/${project}/cloudflare.config.ts`, import.meta.url)
   )
+  const resolved =
+    typeof define === 'function' ? await define({ mode }) : define
+  return resolved.worker
 }
 
-const app = config('wrangler.production.jsonc')
-const alerts = config('../alerts/wrangler.jsonc', 'production')
-const ogImage = config('../og-image/wrangler.jsonc', 'production')
-const skillRunner = config('../skill-runner/wrangler.jsonc', 'production')
-const sandbox = config('../sandbox/wrangler.jsonc', 'production')
-const previewApp = config('wrangler.jsonc')
-const previewSandbox = config('../sandbox/wrangler.jsonc')
+const app = await config('web', 'production')
+const alerts = await config('alerts', 'production')
+const ogImage = await config('og-image', 'production')
+const skillRunner = await config('skill-runner', 'production')
+const sandbox = await config('sandbox', 'production')
+const previewApp = await config('web', 'public')
+const previewSandbox = await config('sandbox', 'public')
+const skillRunnerTopology = await import(
+  new URL('../apps/skill-runner/cloudflare.config.ts', import.meta.url)
+).then(({ default: define }) => define({ mode: 'production' }))
+const packageScripts = (project) =>
+  JSON.parse(fs.readFileSync(`apps/${project}/package.json`, 'utf8')).scripts
 const webPackage = JSON.parse(fs.readFileSync('apps/web/package.json', 'utf8'))
 const workflow = YAML.parse(
   fs.readFileSync('.github/workflows/deploy-production.yml', 'utf8'),
@@ -63,33 +69,34 @@ test('content deployment scripts are explicitly inside the public boundary', () 
   )
 })
 
-test('default deployment runner invokes only the ordered Wrangler commands and propagates failure', async (t) => {
+test('default deployment runner rebuilds the app per stage, deploys with cf, and propagates failure', async (t) => {
+  const appDeploy = (stage) => [
+    [['build:production'], stage],
+    [['deploy:production:app'], undefined],
+  ]
   for (const stage of ['refuse', 'usercontent']) {
     const expected = [
-      ...(stage === 'usercontent'
-        ? []
-        : [['--var', 'ARTIFACT_DELIVERY_STAGE:refuse']]),
-      ['-c', '../sandbox/wrangler.jsonc', '--env', 'production'],
-      ['--var', 'ARTIFACT_DELIVERY_STAGE:usercontent'],
-    ].map((args) => ['exec', 'wrangler', 'deploy', ...args])
+      ...(stage === 'usercontent' ? [] : appDeploy('refuse')),
+      [['--filter', '@artifactshare/sandbox', 'deploy:production'], undefined],
+      ...appDeploy('usercontent'),
+    ]
     for (const failure of [null, 'status', 'signal', 'error']) {
       const calls = []
       const mocked = t.mock.method(
         childProcess,
         'spawnSync',
         (command, args, options) => {
-          calls.push(args)
+          calls.push([args, options.env.ARTIFACTSHARE_DELIVERY_STAGE])
           assert.equal(command, 'pnpm')
-          assert.deepEqual(options, {
-            stdio: 'inherit',
-            env: { ...process.env, WRANGLER_LOG_PATH: '../../.wrangler/logs' },
-          })
+          assert.equal(options.stdio, 'inherit')
           if (failure === 'error') return { error: new Error('spawn failed') }
           if (failure === 'signal') return { status: null, signal: 'SIGTERM' }
           return { status: failure === 'status' ? 1 : 0 }
         },
       )
       syncBuiltinESMExports()
+      const previous = process.env.ARTIFACTSHARE_DELIVERY_STAGE
+      delete process.env.ARTIFACTSHARE_DELIVERY_STAGE
       try {
         const result = deployContentCutover({
           readStage: () => stage,
@@ -99,6 +106,8 @@ test('default deployment runner invokes only the ordered Wrangler commands and p
         else await result
         assert.deepEqual(calls, failure ? expected.slice(0, 1) : expected)
       } finally {
+        if (previous !== undefined)
+          process.env.ARTIFACTSHARE_DELIVERY_STAGE = previous
         mocked.mock.restore()
         syncBuiltinESMExports()
       }
@@ -107,54 +116,44 @@ test('default deployment runner invokes only the ordered Wrangler commands and p
 })
 
 test('production configs preserve the five public Worker entrypoints', () => {
-  assert.match(app.main, /\/workers\/app\.ts$/u)
-  assert.match(alerts.main, /\/workers\/alerts\.ts$/u)
-  assert.match(ogImage.main, /\/workers\/og-image\.ts$/u)
-  assert.match(skillRunner.main, /\/workers\/skill-runner\.ts$/u)
-  assert.match(sandbox.main, /\/workers\/sandbox\.ts$/u)
+  assert.match(app.entrypoint, /\/workers\/app\.ts$/u)
+  assert.match(alerts.entrypoint, /\/workers\/alerts\.ts$/u)
+  assert.match(ogImage.entrypoint, /\/workers\/og-image\.ts$/u)
+  assert.match(skillRunner.entrypoint, /\/workers\/skill-runner\.ts$/u)
+  assert.match(sandbox.entrypoint, /\/workers\/sandbox\.ts$/u)
   for (const worker of [app, alerts, ogImage, skillRunner, sandbox]) {
-    assert.equal(worker.vars.APP_ENV, 'production')
+    assert.equal(worker.env.APP_ENV.value, 'production')
     assert.ok(worker.name)
   }
 })
 
 test('only production sends analytics hits to Google', () => {
   // Local development, screen captures and browser tests run on the
-  // development config. Without a Measurement ID the app never loads gtag.js,
+  // public config. Without a Measurement ID the app never loads gtag.js,
   // so none of them sends hits to Google.
-  assert.equal(previewApp.vars.GA4_MEASUREMENT_ID, '')
-  assert.match(app.vars.GA4_MEASUREMENT_ID, /^G-[A-Z0-9]+$/u)
+  assert.equal(previewApp.env.GA4_MEASUREMENT_ID.value, '')
+  assert.match(app.env.GA4_MEASUREMENT_ID.value, /^G-[A-Z0-9]+$/u)
 })
 
 test('production app and sandbox share D1 and artifact storage', () => {
-  assert.equal(app.d1_databases[0].binding, 'DB')
-  assert.equal(sandbox.d1_databases[0].binding, 'DB')
-  assert.equal(
-    app.d1_databases[0].database_id,
-    sandbox.d1_databases[0].database_id,
-  )
-  assert.equal(app.r2_buckets[0].binding, 'BUCKET')
-  assert.equal(app.r2_buckets[0].bucket_name, sandbox.r2_buckets[0].bucket_name)
-  assert.equal(app.services[0].service, ogImage.name)
-  assert.equal(app.tail_consumers[0].service, alerts.name)
+  assert.equal(app.env.DB.type, 'd1')
+  assert.equal(app.env.DB.id, sandbox.env.DB.id)
+  assert.equal(app.env.BUCKET.type, 'r2')
+  assert.equal(app.env.BUCKET.name, sandbox.env.BUCKET.name)
+  assert.equal(app.env.OG_IMAGE_WORKER.worker, ogImage.name)
+  assert.equal(app.tailConsumers[0].worker, alerts.name)
 })
 
 test('production skill runner reads skill files from the app bucket in containers', () => {
   assert.equal(skillRunner.name, 'artifactshare-skill-runner')
-  assert.equal(skillRunner.r2_buckets[0].binding, 'BUCKET')
-  assert.equal(
-    skillRunner.r2_buckets[0].bucket_name,
-    app.r2_buckets[0].bucket_name,
-  )
-  assert.deepEqual(
-    skillRunner.containers.map((container) => container.class_name),
-    ['SkillScriptContainer'],
-  )
+  assert.equal(skillRunner.env.BUCKET.name, app.env.BUCKET.name)
+  assert.ok(skillRunner.exports.SkillScriptContainer.container)
+  assert.equal(skillRunnerTopology.containers.length, 1)
 })
 
 test('app and sandbox logs redact credential query strings in every environment', () => {
   for (const worker of [app, sandbox, previewApp, previewSandbox]) {
-    assert.equal(worker.observability.redact_query_string, true)
+    assert.equal(worker.observability.redactQueryString, true)
   }
 })
 
@@ -168,13 +167,11 @@ test('production deployment keeps migration and Workers in one order', () => {
     ' && ' +
     webPackage.scripts['deploy:production:built']
   const expectedOrder = [
-    'build:production',
-    'build:alerts:production',
-    'build:og-image:production',
-    'build:sandbox:production',
+    'pnpm build:production',
+    '--filter @artifactshare/alerts --filter @artifactshare/og-image --filter @artifactshare/sandbox build:production',
     'db:apply:remote:production',
-    '../alerts/wrangler.jsonc --env production',
-    '../og-image/wrangler.jsonc --env production',
+    '@artifactshare/alerts deploy:production',
+    '@artifactshare/og-image deploy:production',
     'node ../../scripts/deploy-content-cutover.mjs',
   ]
   let cursor = -1
@@ -183,9 +180,23 @@ test('production deployment keeps migration and Workers in one order', () => {
     assert.ok(next > cursor, `deployment marker out of order: ${marker}`)
     cursor = next
   }
-  assert.doesNotMatch(
-    command,
-    /wrangler deploy -c wrangler\.production\.jsonc/u,
+  assert.equal(
+    webPackage.scripts['db:apply:remote:production'],
+    `cf d1 migrations apply ${app.env.DB.id} --dir db/migrations`,
+  )
+  for (const project of ['alerts', 'og-image', 'sandbox', 'skill-runner']) {
+    assert.equal(
+      packageScripts(project)['deploy:production'],
+      'cf deploy --prebuilt --mode production',
+    )
+    assert.equal(
+      packageScripts(project)['build:production'],
+      'cf build --mode production',
+    )
+  }
+  assert.equal(
+    webPackage.scripts['deploy:production:app'],
+    'cf deploy --prebuilt --mode production',
   )
 })
 
@@ -198,14 +209,7 @@ test('the skill runner deploys in its own job after the app, so its failure cann
   assert.doesNotMatch(JSON.stringify(workflow.jobs.deploy), /skill-runner/u)
   for (const script of ['build:production:topology', 'deploy:production:built'])
     assert.doesNotMatch(webPackage.scripts[script], /skill-runner/u)
-  assert.equal(
-    webPackage.scripts['deploy:production:skill-runner'],
-    'WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler deploy -c ../skill-runner/wrangler.jsonc --env production',
-  )
-  assert.equal(
-    app.services.find((service) => service.binding === 'SKILL_RUNNER')?.service,
-    skillRunner.name,
-  )
+  assert.equal(app.env.SKILL_RUNNER.worker, skillRunner.name)
 })
 
 test('production writes require the protected environment and never a pull request', () => {
@@ -242,8 +246,8 @@ test('every job verifies SHA before one token-free prebuild and only its product
     ],
     [
       'skill-runner',
-      'pnpm --filter @artifactshare/web build:skill-runner:production',
-      'pnpm --filter @artifactshare/web deploy:production:skill-runner',
+      'pnpm --filter @artifactshare/skill-runner build:production',
+      'pnpm --filter @artifactshare/skill-runner deploy:production',
     ],
   ]) {
     const job = workflow.jobs[name]
@@ -301,9 +305,7 @@ test('a failure of any prebuild prevents the following write command', () => {
   const trace = join(directory, 'trace.jsonl')
   const commands = [
     'build:production',
-    'build:alerts:production',
-    'build:og-image:production',
-    'build:sandbox:production',
+    '--filter @artifactshare/alerts --filter @artifactshare/og-image --filter @artifactshare/sandbox build:production',
   ]
   try {
     const stub = join(directory, 'pnpm')
@@ -311,7 +313,7 @@ test('a failure of any prebuild prevents the following write command', () => {
       stub,
       `#!/usr/bin/env node
 const fs = require('node:fs')
-const command = process.argv[2]
+const command = process.argv.slice(2).join(' ')
 fs.appendFileSync(process.env.PRODUCTION_TEST_TRACE, JSON.stringify(command) + '\\n')
 if (command === process.env.PRODUCTION_TEST_FAIL) process.exit(7)
 `,
@@ -323,7 +325,7 @@ if (command === process.env.PRODUCTION_TEST_FAIL) process.exit(7)
         'bash',
         [
           '-c',
-          webPackage.scripts['build:production:topology'] +
+          packageScripts('web')['build:production:topology'] +
             ' && pnpm __write_marker__',
         ],
         {
@@ -364,22 +366,21 @@ test('production deploy verifies the complete public origin with retries', () =>
 })
 
 test('new content route and fail-closed app default are deployment owned', () => {
-  assert.ok(
-    sandbox.routes.some(
-      (route) =>
-        route.pattern === '*.artifactshareusercontent.com/*' &&
-        route.zone_name === 'artifactshareusercontent.com',
-    ),
+  const patterns = (worker) =>
+    worker.triggers
+      .filter((trigger) => trigger.type === 'fetch')
+      .map((trigger) => [trigger.pattern, trigger.zone])
+  assert.deepEqual(patterns(sandbox), [
+    ['*.artifactshareusercontent.com/*', 'artifactshareusercontent.com'],
+    ['*.sandbox.artifactshare.com/*', 'artifactshare.com'],
+  ])
+  assert.deepEqual(patterns(app), [
+    ['*.artifactshare.link/*', 'artifactshare.link'],
+  ])
+  assert.equal(
+    app.env.ARTIFACT_DELIVERY_STAGE.value,
+    process.env.ARTIFACTSHARE_DELIVERY_STAGE ?? 'refuse',
   )
-  assert.ok(
-    sandbox.routes.some(
-      (route) => route.pattern === '*.sandbox.artifactshare.com/*',
-    ),
-  )
-  assert.ok(
-    app.routes.some((route) => route.pattern === '*.artifactshare.link/*'),
-  )
-  assert.equal(app.vars.ARTIFACT_DELIVERY_STAGE, 'refuse')
 })
 
 for (const initialStage of ['refuse', 'usercontent', 'unknown']) {
@@ -388,12 +389,12 @@ for (const initialStage of ['refuse', 'usercontent', 'unknown']) {
       ...(initialStage === 'usercontent'
         ? []
         : [
-            ['deploy', '--var', 'ARTIFACT_DELIVERY_STAGE:refuse'],
+            ['deploy', 'app', 'refuse'],
             ['verify', 'app-refusal'],
           ]),
-      ['deploy', '-c', '../sandbox/wrangler.jsonc', '--env', 'production'],
+      ['deploy', 'sandbox'],
       ['verify', 'sandbox-ready'],
-      ['deploy', '--var', 'ARTIFACT_DELIVERY_STAGE:usercontent'],
+      ['deploy', 'app', 'usercontent'],
       ['verify', 'final'],
     ]
     for (let failure = -1; failure < expected.length; failure++) {

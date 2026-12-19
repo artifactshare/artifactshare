@@ -1,5 +1,8 @@
-import { fileURLToPath } from 'node:url'
-import { createTestHarness } from 'wrangler'
+import {
+  createD1TestServer,
+  d1TestWorker,
+  D1_MIGRATIONS,
+} from '~/test/d1-test-server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
@@ -17,11 +20,8 @@ import {
 import { type CommentAccess } from './comment-access.server'
 import type { SessionUser } from '~/lib/user'
 
-const server = createTestHarness({
-  root: fileURLToPath(new URL('../../..', import.meta.url)),
-  workers: [{ configPath: '../sandbox/wrangler.jsonc' }],
-})
-const worker = server.getWorker<{ DB: D1Database }>()
+const server = createD1TestServer()
+const worker = d1TestWorker(server)
 let database: D1Database
 const at = '2026-05-01T00:00:00.000Z'
 const actor: SessionUser = {
@@ -52,7 +52,7 @@ const access: CommentAccess = {
 
 beforeAll(async () => {
   await server.listen()
-  await worker.applyD1Migrations('DB')
+  await worker.applyD1Migrations('DB', D1_MIGRATIONS)
   database = (await worker.getEnv()).DB
   await database.batch([
     database

@@ -43,8 +43,8 @@ type ScheduledRun = {
   at: Date
 }
 
-// 本番の wrangler.production.jsonc の crons と 1 対 1 で対応する表。既定の
-// wrangler.jsonc はローカルとプレビュー用で、*/5 だけを持つ。
+// cloudflare.config.ts の本番の cron と 1 対 1 で対応する表。公開用の設定は
+// ローカルとプレビュー用で、*/5 だけを持つ。
 // 「*/5 以外は全部 reconciliation」だと、reconciliation の cron を 0 17 から
 // 0 18 に書き換えてもテストが通ってしまい、cron の打ち間違いも本番で
 // reconciliation として走る。表にない cron は null を返し、呼び出し側に

@@ -9,6 +9,7 @@ node_modules/
 .turbo/
 .react-router/
 .wrangler/
+.cloudflare/
 .next/
 out/
 build/

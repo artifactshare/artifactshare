@@ -16,16 +16,23 @@ const visualConfig = fs.readFileSync(
   'utf8',
 )
 const visualCompose = fs.readFileSync('compose.playwright.yml', 'utf8')
-const previewWrangler = fs.readFileSync('apps/web/wrangler.jsonc', 'utf8')
+const previewApp = await import(
+  new URL('../apps/web/cloudflare.config.ts', import.meta.url)
+).then(({ default: define }) => define({ mode: 'public' }))
 
 const publicPackagePaths = [
   'package.json',
   'apps/web/package.json',
+  'apps/alerts/package.json',
+  'apps/og-image/package.json',
+  'apps/sandbox/package.json',
+  'apps/skill-runner/package.json',
   'packages/cli/package.json',
   'packages/npm-reserved/package.json',
   'tools/static-site-fixtures/package.json',
 ]
 
+const cfDeploy = 'cf deploy --prebuilt --mode production'
 const productionCommands = new Map([
   [
     'apps/web/package.json#deploy:production',
@@ -33,12 +40,17 @@ const productionCommands = new Map([
   ],
   [
     'apps/web/package.json#deploy:production:built',
-    'pnpm db:apply:remote:production && WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler deploy -c ../alerts/wrangler.jsonc --env production && WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler deploy -c ../og-image/wrangler.jsonc --env production && node ../../scripts/deploy-content-cutover.mjs',
+    'pnpm db:apply:remote:production && pnpm --filter @artifactshare/alerts deploy:production && pnpm --filter @artifactshare/og-image deploy:production && node ../../scripts/deploy-content-cutover.mjs',
   ],
   [
-    'apps/web/package.json#deploy:production:skill-runner',
-    'WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler deploy -c ../skill-runner/wrangler.jsonc --env production',
+    'apps/web/package.json#db:apply:remote:production',
+    'cf d1 migrations apply 918da770-3045-43d2-ac95-6198407ab396 --dir db/migrations',
   ],
+  ['apps/web/package.json#deploy:production:app', cfDeploy],
+  ['apps/alerts/package.json#deploy:production', cfDeploy],
+  ['apps/og-image/package.json#deploy:production', cfDeploy],
+  ['apps/sandbox/package.json#deploy:production', cfDeploy],
+  ['apps/skill-runner/package.json#deploy:production', cfDeploy],
 ])
 
 export function assertPublicPackageScriptsAreSafe(packages) {
@@ -62,14 +74,25 @@ export function assertPublicPackageScriptsAreSafe(packages) {
           label,
         )
         assert.doesNotMatch(segment, /\bnpm\s+publish\b/i, label)
-        if (/\bwrangler\s+deploy\b/i.test(segment))
+        if (/\b(?:wrangler|cf)\s+deploy\b/i.test(segment))
           assert.match(segment, /(?:^|\s)--dry-run(?:\s|$)/u, label)
+        assert.doesNotMatch(segment, /\bcf\b[^&;|]*\bsecrets?\b/i, label)
+        if (
+          /\b(?:wrangler|cf)\s+d1\s+(?:migrations\s+apply|execute|raw|query)\b/i.test(
+            segment,
+          )
+        )
+          assert.match(segment, /(?:^|\s)--local(?:\s|$)/u, label)
       }
     }
 }
 
 test('public preview configuration has no remote Flagship binding', () => {
-  assert.doesNotMatch(previewWrangler, /["']flagship["']\s*:/u)
+  assert.ok(
+    Object.values(previewApp.worker.env).every(
+      (binding) => binding.type !== 'flagship',
+    ),
+  )
 })
 
 const sameRepositoryGate =
@@ -758,6 +781,10 @@ test('package script reachability rejects deploy, publish, and credentials', () 
   for (const command of [
     'wrangler deploy',
     'wrangler secret put TOKEN',
+    'cf deploy',
+    'cf deploy --prebuilt',
+    'cf workers secrets put TOKEN',
+    'cf d1 migrations apply 00000000-0000-4000-8000-000000000001',
     'pnpm --filter app deploy',
     'pnpm publish',
     'npm publish',
@@ -794,6 +821,7 @@ test('production command exceptions reject extra publishing or credential comman
       ' && npm publish',
       ' && wrangler secret put TOKEN',
       ' && pnpm exec wrangler deploy',
+      ' && cf deploy',
     ]) {
       assert.throws(() =>
         assertPublicPackageScriptsAreSafe([

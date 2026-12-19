@@ -6,12 +6,8 @@ import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { Window } from 'happy-dom'
 import { buildUsercontentApp } from '../app/test/usercontent-build'
-import { integrationWorkerConfig } from '../app/test/integration-worker-config'
-import {
-  createTestHarness,
-  unstable_readConfig,
-  unstable_splitSqlQuery,
-} from 'wrangler'
+import { createPublicTopology } from '../app/test/worker-projects'
+import { unstable_splitSqlQuery } from 'wrangler'
 
 test('production document errors render localized root and Settings content', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'error-pages-'))
@@ -35,41 +31,19 @@ test('production document errors render localized root and Settings content', as
         await writeFile(path, injected)
       }
     })
-    const build = join(directory, 'build/server')
-    const built = JSON.parse(
-      await readFile(join(build, 'wrangler.json'), 'utf8'),
-    )
-    const config = integrationWorkerConfig(built, {
-      ...unstable_readConfig(
-        { config: join(webRoot, 'wrangler.jsonc') },
-        { hideWarnings: true },
-      ),
-    })
-    const configPath = join(build, 'wrangler.error-pages.json')
-    await writeFile(configPath, JSON.stringify(config))
     const secret = 'error-pages-test-only-'.repeat(3)
-    const harness = createTestHarness({
-      root: webRoot,
-      workers: [
-        {
-          configPath,
-          vars: {
-            APP_ENV: 'production',
-            BETTER_AUTH_URL: 'https://artifactshare.com',
-          },
-          secrets: { BETTER_AUTH_SECRET: secret },
-        },
-        {
-          configPath: '../sandbox/wrangler.jsonc',
-          secrets: { BETTER_AUTH_SECRET: secret },
-        },
-        { configPath: '../og-image/wrangler.jsonc' },
-        { configPath: '../alerts/wrangler.jsonc' },
-      ],
+    const { server: harness } = createPublicTopology({
+      appProjectDir: join(directory, 'apps/web'),
+      app: {
+        APP_ENV: 'production',
+        BETTER_AUTH_URL: 'https://artifactshare.com',
+        BETTER_AUTH_SECRET: secret,
+      },
+      sandbox: { BETTER_AUTH_SECRET: secret },
     })
     try {
       await harness.listen()
-      const worker = harness.getWorker(built.name)
+      const worker = harness.getWorker()
       const { DB } = await worker.getEnv()
       const schema = await readFile(join(webRoot, 'db/schema.sql'), 'utf8')
       await DB.batch(

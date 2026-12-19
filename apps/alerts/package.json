@@ -1,5 +1,14 @@
 {
   "name": "@artifactshare/alerts",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "build": "cf build --mode public",
+    "build:production": "cf build --mode production",
+    "deploy:production": "cf deploy --prebuilt --mode production"
+  },
+  "devDependencies": {
+    "cf": "1.2.0",
+    "wrangler": "4.176.0"
+  }
 }

@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { integrationWorkerConfig } from '../app/test/integration-worker-config'
+import { createPublicTopology } from '../app/test/worker-projects'
 // Bot member lifecycle against a real D1 (Workers test harness). Rollback and
 // atomicity assertions live here on purpose: the SQLite service tests run
 // batches sequentially without a transaction, so only this suite can verify
@@ -15,7 +15,7 @@ import {
   vi,
 } from 'vitest'
 import { mkdirSync } from 'node:fs'
-import { readFile, readdir, writeFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import type { Kysely } from 'kysely'
 import type { DB } from '../app/types/db'
 import {
@@ -29,88 +29,25 @@ mkdirSync(new URL('../../.wrangler/integration-logs', import.meta.url), {
 process.env.WRANGLER_LOG_PATH = fileURLToPath(
   new URL('../../.wrangler/integration-logs', import.meta.url),
 )
-const { createTestHarness, unstable_readConfig, unstable_splitSqlQuery } =
-  await import('wrangler')
+const { unstable_splitSqlQuery } = await import('wrangler')
 
 const BETTER_AUTH_SECRET = 'integration-test-only-'.repeat(3)
-const productionConfigUrl = new URL(
-  '../build/server/wrangler.json',
-  import.meta.url,
-)
-const integrationConfigUrl = new URL(
-  '../build/server/wrangler.bot-members-integration.json',
-  import.meta.url,
-)
-const productionConfig = JSON.parse(
-  await readFile(productionConfigUrl, 'utf8'),
-) as Record<string, unknown>
-const publicIntegration = process.env.PUBLIC_INTEGRATION === '1'
-const runtimeConfig = unstable_readConfig(
-  {
-    config: fileURLToPath(
-      new URL(
-        publicIntegration
-          ? '../wrangler.jsonc'
-          : '../wrangler.production.jsonc',
-        import.meta.url,
-      ),
-    ),
+const { server: harness } = createPublicTopology({
+  app: {
+    APP_ENV: 'development',
+    INTEGRATION_TEST: 'true',
+    BETTER_AUTH_URL: 'http://localhost',
+    DEFAULT_LOCALE: 'en',
+    D1_BACKUP_ACCOUNT_ID: 'test-account',
+    D1_BACKUP_DATABASE_ID: 'test-database',
+    BETTER_AUTH_SECRET,
+    D1_REST_API_TOKEN: 'test-token',
+    STRIPE_SECRET_KEY: ['sk', 'test', 'integration'].join('_'),
+    STRIPE_WEBHOOK_SECRET: ['whsec', 'integration'].join('_'),
   },
-  { hideWarnings: true },
-)
-const integrationConfig = integrationWorkerConfig(productionConfig, {
-  ...runtimeConfig,
+  sandbox: { APP_ENV: 'development', BETTER_AUTH_SECRET },
 })
-await writeFile(integrationConfigUrl, JSON.stringify(integrationConfig))
-const sandboxName = unstable_readConfig(
-  {
-    config: fileURLToPath(
-      new URL('../../sandbox/wrangler.jsonc', import.meta.url),
-    ),
-    ...(publicIntegration ? {} : { env: 'production' }),
-  },
-  { hideWarnings: true },
-).name
-const harness = createTestHarness({
-  root: fileURLToPath(new URL('..', import.meta.url)),
-  workers: [
-    {
-      configPath: 'build/server/wrangler.bot-members-integration.json',
-      vars: {
-        APP_ENV: 'development',
-        INTEGRATION_TEST: 'true',
-        BETTER_AUTH_URL: 'http://localhost',
-        DEFAULT_LOCALE: 'en',
-        D1_BACKUP_ACCOUNT_ID: 'test-account',
-        D1_BACKUP_DATABASE_ID: 'test-database',
-      },
-      secrets: {
-        BETTER_AUTH_SECRET,
-        D1_REST_API_TOKEN: 'test-token',
-        STRIPE_SECRET_KEY: ['sk', 'test', 'integration'].join('_'),
-        STRIPE_WEBHOOK_SECRET: ['whsec', 'integration'].join('_'),
-      },
-    },
-    {
-      configPath: '../og-image/wrangler.jsonc',
-      ...(publicIntegration ? {} : { env: 'production' }),
-    },
-    {
-      configPath: '../alerts/wrangler.jsonc',
-      ...(publicIntegration ? {} : { env: 'production' }),
-    },
-    {
-      configPath: '../sandbox/wrangler.jsonc',
-      ...(publicIntegration ? {} : { env: 'production' }),
-      vars: { APP_ENV: 'development' },
-      secrets: { BETTER_AUTH_SECRET },
-    },
-  ],
-})
-if (typeof integrationConfig.name !== 'string')
-  throw new Error('Main Worker config is missing its name')
-const worker = harness.getWorker(integrationConfig.name)
-if (!sandboxName) throw new Error('Sandbox Worker config is missing its name')
+const worker = harness.getWorker()
 
 // The services under test read env.DB through 'cloudflare:workers'. Point
 // that import at the harness's real D1 binding, wrapped so a test can inject
@@ -172,7 +109,9 @@ async function applyProductionD1Schema() {
       env.DB.prepare('INSERT INTO d1_migrations (name) VALUES (?)').bind(name),
     ),
   )
-  await worker.applyD1Migrations('DB')
+  await worker.applyD1Migrations('DB', {
+    dir: fileURLToPath(new URL('../db/migrations', import.meta.url)),
+  })
 }
 
 const NOW = '2026-08-01T00:00:00.000Z'

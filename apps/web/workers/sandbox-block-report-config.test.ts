@@ -1,33 +1,35 @@
-import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
+import define from '../cloudflare.config'
 
 type RateLimit = {
   name: string
-  namespace_id: string
+  namespace: string
   simple: { limit: number; period: number }
 }
 
-function readRateLimits(config: string): RateLimit[] {
-  // These configs contain trailing commas, but no comments inside their rate limits.
-  const source = readFileSync(new URL(`../${config}`, import.meta.url), 'utf8')
-  const block = source.match(/"ratelimits":\s*(\[[\s\S]*?\])/)
-  expect(block, config).not.toBeNull()
-  return JSON.parse(block![1]!.replace(/,\s*([}\]])/g, '$1'))
+function readRateLimits(mode: string): RateLimit[] {
+  const { worker } = define({ mode } as Parameters<typeof define>[0])
+  return Object.entries(worker.env)
+    .filter(([, binding]) => binding.type === 'rate-limit')
+    .map(([name, binding]) => ({
+      name,
+      ...(binding as Omit<RateLimit, 'name'>),
+    }))
 }
 
 const byName = (limits: RateLimit[]) =>
   [...limits].sort((one, other) => one.name.localeCompare(other.name))
 
 test('application topologies have independent identical report budgets', () => {
-  const development = readRateLimits('wrangler.jsonc')
-  const production = readRateLimits('wrangler.production.jsonc')
+  const development = readRateLimits('public')
+  const production = readRateLimits('production')
   expect(byName(production)).toEqual(byName(development))
 
   for (const limits of [development, production]) {
     expect(limits.map((limit) => limit.name)).toContain(
       'SANDBOX_BLOCK_REPORT_RATELIMIT',
     )
-    expect(new Set(limits.map((limit) => limit.namespace_id)).size).toBe(
+    expect(new Set(limits.map((limit) => limit.namespace)).size).toBe(
       limits.length,
     )
     for (const limit of limits) {

@@ -6,7 +6,8 @@
     "app/**/.server/**/*",
     "app/**/.client/**/*",
     "workers/**/*",
-    "worker-configuration.d.ts",
+    ".cloudflare/types/index.d.ts",
+    "cloudflare.config.ts",
     "resolve-alias.ts",
     "../../packages/contract/src/**/*",
     "../../packages/viewer-kit/src/**/*"

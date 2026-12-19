@@ -195,10 +195,9 @@ describe('Worker integration harness: runtime', () => {
       visibility: string
     }
     expect(uploaded.visibility).toBe('private')
-    const index = await worker.getDurableObjectStorage(
-      'WORKSPACE_SEARCH_INDEX',
-      { name: `${owner.workspaceId}:0@apac-ne` },
-    )
+    const index = await worker.getDurableObjectStorage('WorkspaceSearchIndex', {
+      name: `${owner.workspaceId}:0@apac-ne`,
+    })
     await vi.waitFor(
       async () => {
         expect(
@@ -885,7 +884,7 @@ describe('Worker integration harness: runtime', () => {
         ),
       ),
     )
-    const introspector = await worker.introspectWorkflow('D1_BACKUP_WORKFLOW')
+    const introspector = await worker.introspectWorkflow('D1BackupWorkflow')
     const route = await worker.fetch('/__workflows/d1-backup', {
       method: 'POST',
       body: JSON.stringify({ reason: 'integration-test' }),
@@ -893,7 +892,7 @@ describe('Worker integration harness: runtime', () => {
     expect(route.status).toBe(202)
     const { id } = (await route.json()) as { id: string }
     const instance = await worker.introspectWorkflowInstance(
-      'D1_BACKUP_WORKFLOW',
+      'D1BackupWorkflow',
       id,
     )
     try {
@@ -940,7 +939,7 @@ describe('Worker integration harness: runtime', () => {
     const secondSocket = second.webSocket!
     secondSocket.accept()
     await joined
-    await worker.evictDurableObject('ARTIFACT_LIVE', {
+    await worker.evictDurableObject('ArtifactLiveRoom', {
       name: 'integration-room',
       webSockets: 'hibernate',
     })
@@ -956,14 +955,20 @@ describe('Worker integration harness: runtime', () => {
     const left = waitForPresence(secondSocket, ['u2'])
     firstSocket.close(1000, 'integration test')
     await left
-    const wrangler = await readFile(
-      new URL('../build/server/wrangler.json', import.meta.url),
+    const built = await readFile(
+      new URL(
+        '../.cloudflare/output/v1/workers/default/worker.config.json',
+        import.meta.url,
+      ),
       'utf8',
     )
-    expect(JSON.parse(wrangler).migrations.at(-1).new_sqlite_classes).toContain(
-      'WorkspaceSearchIndex',
+    expect(JSON.parse(built).exports.WorkspaceSearchIndex).toEqual({
+      type: 'durable-object',
+      storage: 'sqlite',
+    })
+    expect(await worker.listDurableObjectIds('ArtifactLiveRoom')).toHaveLength(
+      1,
     )
-    expect(await worker.listDurableObjectIds('ARTIFACT_LIVE')).toHaveLength(1)
     secondSocket.close(1000, 'integration test')
   })
 
@@ -987,7 +992,7 @@ describe('Worker integration harness: runtime', () => {
     const control = controlResponse.webSocket!
     expiring.accept()
     control.accept()
-    await worker.evictDurableObject('ARTIFACT_LIVE', {
+    await worker.evictDurableObject('ArtifactLiveRoom', {
       name: roomName,
       webSockets: 'hibernate',
     })
@@ -1254,13 +1259,15 @@ describe('Worker integration harness: runtime', () => {
       { headers: { Upgrade: 'websocket' } },
     )
     expect(socketResponse.status).toBe(101)
-    const workflows = await worker.introspectWorkflow('D1_BACKUP_WORKFLOW')
+    const workflows = await worker.introspectWorkflow('D1BackupWorkflow')
     const workflowResponse = await worker.fetch('/__workflows/d1-backup', {
       method: 'POST',
       body: '{}',
     })
     expect(workflowResponse.status).toBe(202)
-    expect(await worker.listDurableObjectIds('ARTIFACT_LIVE')).toHaveLength(1)
+    expect(await worker.listDurableObjectIds('ArtifactLiveRoom')).toHaveLength(
+      1,
+    )
     expect(await workflows.get()).toHaveLength(1)
     await workflows.dispose()
   })
@@ -1274,8 +1281,8 @@ describe('Worker integration harness: runtime', () => {
         "SELECT jti FROM sandbox_token_uses WHERE jti = 'integration-isolation'",
       ).first(),
     ).toBeNull()
-    expect(await worker.listDurableObjectIds('ARTIFACT_LIVE')).toEqual([])
-    const workflows = await worker.introspectWorkflow('D1_BACKUP_WORKFLOW')
+    expect(await worker.listDurableObjectIds('ArtifactLiveRoom')).toEqual([])
+    const workflows = await worker.introspectWorkflow('D1BackupWorkflow')
     expect(await workflows.get()).toEqual([])
     await workflows.dispose()
     const value = await env.DB.prepare(

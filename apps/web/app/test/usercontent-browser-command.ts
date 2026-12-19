@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import type { Cookie, Download, Page } from 'playwright'
 import { execFile } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
 import { createServer as createHttpsServer } from 'node:https'
 import { connect } from 'node:net'
@@ -33,7 +33,7 @@ import {
   SANDBOX_PROBE_MARKER,
   SANDBOX_PROBE_PATH,
 } from '../lib/sandbox-block-report.js'
-import { withoutContainerServiceBindings } from './integration-worker-config'
+import { createPublicTopology } from './worker-projects'
 
 const run = promisify(execFile)
 const webRoot = fileURLToPath(new URL('../..', import.meta.url))
@@ -64,16 +64,6 @@ function allowedHost(host: string): boolean {
     host.endsWith('.usercontent.example')
   )
 }
-function localBindings(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(localBindings)
-  if (!value || typeof value !== 'object') return value
-  return Object.fromEntries(
-    Object.entries(value).map(([key, child]) => [
-      key,
-      key === 'remote' ? false : localBindings(child),
-    ]),
-  )
-}
 function sessionCookie(token: string): string {
   const signature = createHmac('sha256', secret).update(token).digest('base64')
   return encodeURIComponent(`${token}.${signature}`)
@@ -90,54 +80,22 @@ async function delivery(page: Page, buildDirectory: string, blockAll = false) {
     return path
   }
   try {
-    const { createTestHarness, unstable_splitSqlQuery } =
-      await import('wrangler')
-    const sourceConfig = JSON.parse(
-      await readFile(
-        join(buildDirectory, 'build/server/wrangler.json'),
-        'utf8',
-      ),
-    )
-    delete sourceConfig.ai
-    delete sourceConfig.flagship
-    delete sourceConfig.configPath
-    delete sourceConfig.userConfigPath
-    // This config belongs to one harness; its immutable build can be shared.
-    sourceConfig.main = join(buildDirectory, 'build/server/index.js')
-    sourceConfig.base_dir = join(buildDirectory, 'build/server')
-    sourceConfig.assets.directory = join(buildDirectory, 'build/client')
-    const configFile = join(directory, 'wrangler.usercontent-browser.json')
-    await writeFile(
-      configFile,
-      JSON.stringify(
-        localBindings(withoutContainerServiceBindings(sourceConfig)),
-      ),
-    )
-    const harness = createTestHarness({
-      root: webRoot,
-      workers: [
-        {
-          configPath: configFile,
-          vars: {
-            APP_ENV: 'production',
-            ARTIFACT_DELIVERY_STAGE: 'usercontent',
-            BETTER_AUTH_URL: 'https://artifactshare.com',
-            DEFAULT_LOCALE: 'en',
-            GA4_MEASUREMENT_ID: '',
-          },
-          secrets: { BETTER_AUTH_SECRET: secret },
-        },
-        {
-          configPath: '../sandbox/wrangler.jsonc',
-          vars: { APP_ENV: 'production' },
-          secrets: { BETTER_AUTH_SECRET: secret },
-        },
-        { configPath: '../og-image/wrangler.jsonc' },
-        { configPath: '../alerts/wrangler.jsonc' },
-      ],
+    const { unstable_splitSqlQuery } = await import('wrangler')
+    const topology = createPublicTopology({
+      appProjectDir: join(buildDirectory, 'apps/web'),
+      app: {
+        APP_ENV: 'production',
+        ARTIFACT_DELIVERY_STAGE: 'usercontent',
+        BETTER_AUTH_URL: 'https://artifactshare.com',
+        DEFAULT_LOCALE: 'en',
+        GA4_MEASUREMENT_ID: '',
+        BETTER_AUTH_SECRET: secret,
+      },
+      sandbox: { APP_ENV: 'production', BETTER_AUTH_SECRET: secret },
     })
-    const app = harness.getWorker(sourceConfig.name)
-    const sandbox = harness.getWorker('artifactshare-sandbox-public-preview')
+    const harness = topology.server
+    const app = harness.getWorker(topology.appName)
+    const sandbox = harness.getWorker(topology.sandboxName)
     let omitStandaloneCookies = false
     const network = setupServer(
       http.get(
@@ -1323,7 +1281,6 @@ async function delivery(page: Page, buildDirectory: string, blockAll = false) {
       )
       closed.push(...(await Promise.allSettled([harness.close()])))
       network.close()
-      await rm(configFile, { force: true })
       await Promise.all(
         closed.map((result) =>
           result.status === 'rejected'

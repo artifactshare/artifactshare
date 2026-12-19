@@ -5,13 +5,22 @@ import {
   verifyContentCutover,
 } from './verify-content-cutover.mjs'
 
-function deploy(args) {
-  const result = spawnSync('pnpm', ['exec', 'wrangler', 'deploy', ...args], {
+function pnpm(args, env = {}) {
+  const result = spawnSync('pnpm', args, {
     stdio: 'inherit',
-    env: { ...process.env, WRANGLER_LOG_PATH: '../../.wrangler/logs' },
+    env: { ...process.env, ...env },
   })
   if (result.error || result.status !== 0)
     throw new Error('Content deployment failed')
+}
+
+function deploy([target, stage]) {
+  if (target === 'sandbox') {
+    pnpm(['--filter', '@artifactshare/sandbox', 'deploy:production'])
+    return
+  }
+  pnpm(['build:production'], { ARTIFACTSHARE_DELIVERY_STAGE: stage })
+  pnpm(['deploy:production:app'])
 }
 
 export async function deployContentCutover({
@@ -25,12 +34,12 @@ export async function deployContentCutover({
     path: stage === 'usercontent' ? 'steady-state' : 'transition',
   })
   if (stage !== 'usercontent') {
-    await run(['--var', 'ARTIFACT_DELIVERY_STAGE:refuse'])
+    await run(['app', 'refuse'])
     await verify('app-refusal')
   }
-  await run(['-c', '../sandbox/wrangler.jsonc', '--env', 'production'])
+  await run(['sandbox'])
   await verify('sandbox-ready')
-  await run(['--var', 'ARTIFACT_DELIVERY_STAGE:usercontent'])
+  await run(['app', 'usercontent'])
   await verify('final')
 }
 

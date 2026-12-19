@@ -1,21 +1,21 @@
-import { fileURLToPath } from 'node:url'
+import { bindings } from 'cf/config'
 import { applyBrowserFixtureSchema } from './browser-fixture-schema'
-
-const webRoot = fileURLToPath(new URL('../..', import.meta.url))
+import { d1TestWorker } from './d1-test-server'
+import { publicWorkerProject } from './worker-projects'
 
 async function startSandboxWorker(secret: string) {
-  const { createTestHarness } = await import('wrangler')
-  const harness = createTestHarness({
-    root: webRoot,
+  const { createTestServer } = await import('@cloudflare/test-server')
+  const harness = createTestServer({
+    remoteBindings: false,
     workers: [
       {
-        configPath: '../sandbox/wrangler.jsonc',
-        secrets: { BETTER_AUTH_SECRET: secret },
+        projectDir: publicWorkerProject('sandbox').projectDir,
+        envOverrides: { BETTER_AUTH_SECRET: bindings.text(secret) },
       },
     ],
   })
   try {
-    const worker = harness.getWorker<{ DB: D1Database; BUCKET: R2Bucket }>()
+    const worker = d1TestWorker(harness)
     await harness.listen()
     await applyBrowserFixtureSchema((await worker.getEnv()).DB)
     return { harness, worker }
@@ -27,7 +27,7 @@ async function startSandboxWorker(secret: string) {
 
 const started = new Map<string, ReturnType<typeof startSandboxWorker>>()
 
-// Starts the real sandbox Worker (../sandbox/wrangler.jsonc) with the current
+// Starts the real sandbox Worker (its public Build Output) with the current
 // schema once per secret and keeps it until closeSandboxWorkers runs when
 // Vitest closes. Every scenario seeds its own workspace, artifact and version
 // under random ids and reaches them through its own signed hostname, so

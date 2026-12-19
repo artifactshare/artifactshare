@@ -2,8 +2,11 @@ import {
   currentVersionNumberSelect,
   latestPublishedAtSelect,
 } from '../services/home/home.server'
-import { fileURLToPath } from 'node:url'
-import { createTestHarness } from 'wrangler'
+import {
+  createD1TestServer,
+  d1TestWorker,
+  D1_MIGRATIONS,
+} from '../test/d1-test-server'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 vi.mock('cloudflare:workers', () => ({ env: { BUCKET: { delete: vi.fn() } } }))
 import { createDb } from '../services/db.server'
@@ -16,15 +19,12 @@ import {
   saveRetention,
 } from '../services/retention-settings.server'
 
-const server = createTestHarness({
-  root: fileURLToPath(new URL('../..', import.meta.url)),
-  workers: [{ configPath: '../sandbox/wrangler.jsonc' }],
-})
-const worker = server.getWorker<{ DB: D1Database }>()
+const server = createD1TestServer()
+const worker = d1TestWorker(server)
 let database: D1Database
 beforeAll(async () => {
   await server.listen()
-  await worker.applyD1Migrations('DB')
+  await worker.applyD1Migrations('DB', D1_MIGRATIONS)
   database = (await worker.getEnv()).DB
 })
 afterAll(async () => {

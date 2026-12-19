@@ -141,7 +141,7 @@ describe('Worker integration harness: search index', () => {
       error: { code: 'invalid-container' },
     })
     const destination = await worker.getDurableObjectStorage(
-      'WORKSPACE_SEARCH_INDEX',
+      'WorkspaceSearchIndex',
       { name: 'ws-project:0@apac-ne' },
     )
     expect(
@@ -192,7 +192,7 @@ describe('Worker integration harness: search index', () => {
       }
       expect(await stub.nextAlarm()).toBeLessThan(Date.now() + 60_000)
       const index = await worker.getDurableObjectStorage(
-        'WORKSPACE_SEARCH_INDEX',
+        'WorkspaceSearchIndex',
         { name: 'ws-signal:0@apac-ne' },
       )
       await vi.waitFor(
@@ -249,7 +249,7 @@ describe('Worker integration harness: search index', () => {
       const stub = searchProbe('ws-race')
       await stub.sync('ws-race')
       const index = await worker.getDurableObjectStorage(
-        'WORKSPACE_SEARCH_INDEX',
+        'WorkspaceSearchIndex',
         { name: 'ws-race:0@apac-ne' },
       )
       expect(await index.exec('SELECT count(*) AS count FROM active')).toEqual([
@@ -310,7 +310,7 @@ describe('Worker integration harness: search index', () => {
       expect(
         await index.exec("SELECT cursor FROM cleanup WHERE id='changing'"),
       ).toEqual([{ cursor: expect.any(String) }])
-      await worker.evictDurableObject('WORKSPACE_SEARCH_INDEX', {
+      await worker.evictDurableObject('WorkspaceSearchIndex', {
         name: 'ws-race:0@apac-ne',
       })
       const recoveredAt = removedAt + 23 * 60 * 60_000
@@ -352,7 +352,7 @@ describe('Worker integration harness: search index', () => {
           'ws-race-destination:0@apac-ne',
         ).sync('ws-race-destination')
         const moved = await worker.getDurableObjectStorage(
-          'WORKSPACE_SEARCH_INDEX',
+          'WorkspaceSearchIndex',
           { name: 'ws-race-destination:0@apac-ne' },
         )
         expect(
@@ -389,7 +389,7 @@ describe('Worker integration harness: search index', () => {
     }
     const tables = (name: string) =>
       worker
-        .getDurableObjectStorage('WORKSPACE_SEARCH_INDEX', { name })
+        .getDurableObjectStorage('WorkspaceSearchIndex', { name })
         .then((storage) =>
           storage.exec(
             "SELECT name FROM sqlite_master WHERE type='table' AND name!='__miniflare_do_name'",
@@ -399,7 +399,7 @@ describe('Worker integration harness: search index', () => {
     await env.BUCKET.put(`search-text/@apac-ne/${workspace}/file/x`, 'current')
     const seed = async (name: string, recorded: boolean) => {
       const storage = await worker.getDurableObjectStorage(
-        'WORKSPACE_SEARCH_INDEX',
+        'WorkspaceSearchIndex',
         { name },
       )
       await storage.exec(
@@ -411,7 +411,7 @@ describe('Worker integration harness: search index', () => {
           workspace,
         )
       // A new instance starts from that storage, as a deployed one would.
-      await worker.evictDurableObject('WORKSPACE_SEARCH_INDEX', { name })
+      await worker.evictDurableObject('WorkspaceSearchIndex', { name })
     }
     // A leftover deletes its storage when it runs, and when it is asked to
     // sync, which it refuses.
@@ -436,11 +436,11 @@ describe('Worker integration harness: search index', () => {
     // The workspace's own index with tables but no recorded workspace starts
     // over on its sync: the old tables are deleted and created again.
     await seed(`${workspace}:0@apac-ne`, false)
-    const own = await worker.getDurableObjectStorage('WORKSPACE_SEARCH_INDEX', {
+    const own = await worker.getDurableObjectStorage('WorkspaceSearchIndex', {
       name: `${workspace}:0@apac-ne`,
     })
     await own.exec('CREATE TABLE stale_marker (id INTEGER)')
-    await worker.evictDurableObject('WORKSPACE_SEARCH_INDEX', {
+    await worker.evictDurableObject('WorkspaceSearchIndex', {
       name: `${workspace}:0@apac-ne`,
     })
     expect(await named('syncNamed', `${workspace}:0@apac-ne`)).toBe('ok')
@@ -462,7 +462,7 @@ describe('Worker integration harness: search index', () => {
     expect(await response.json()).toBe('search_partition_mismatch')
     expect(
       await (
-        await worker.getDurableObjectStorage('WORKSPACE_SEARCH_INDEX', {
+        await worker.getDurableObjectStorage('WorkspaceSearchIndex', {
           name: `${workspace}:0@apac-ne`,
         })
       ).exec('SELECT workspace FROM state'),
@@ -472,7 +472,7 @@ describe('Worker integration harness: search index', () => {
   test('an index drops the failure counts and readiness record of earlier versions', async () => {
     const name = 'ws-columns:0@apac-ne'
     const storage = await worker.getDurableObjectStorage(
-      'WORKSPACE_SEARCH_INDEX',
+      'WorkspaceSearchIndex',
       { name },
     )
     await storage.exec(
@@ -484,7 +484,7 @@ describe('Worker integration harness: search index', () => {
     await storage.exec(
       'CREATE TABLE placement (singleton INTEGER PRIMARY KEY CHECK(singleton=1), ready_at TEXT NOT NULL)',
     )
-    await worker.evictDurableObject('WORKSPACE_SEARCH_INDEX', { name })
+    await worker.evictDurableObject('WorkspaceSearchIndex', { name })
     await searchProbe('ws-columns').nextAlarm()
     expect(
       (await storage.exec('PRAGMA table_info(pending)')).map(
@@ -545,7 +545,7 @@ describe('Worker integration harness: search index', () => {
     expect(retryAt).toEqual(expect.any(Number))
     expect(retryAt!).toBeGreaterThan(Date.now() + 60_000)
     const storage = await worker.getDurableObjectStorage(
-      'WORKSPACE_SEARCH_INDEX',
+      'WorkspaceSearchIndex',
       {
         name: `${owner.workspaceId}:0@apac-ne`,
       },
@@ -622,10 +622,9 @@ describe('Worker integration harness: search index', () => {
       if ((await probe.nextAlarm()) === null) break
       await probe.resume()
     }
-    const index = await worker.getDurableObjectStorage(
-      'WORKSPACE_SEARCH_INDEX',
-      { name: 'ws-idle:0@apac-ne' },
-    )
+    const index = await worker.getDurableObjectStorage('WorkspaceSearchIndex', {
+      name: 'ws-idle:0@apac-ne',
+    })
     expect(await index.exec('SELECT count(*) AS count FROM active')).toEqual([
       { count: 60 },
     ])
@@ -853,10 +852,9 @@ describe('Worker integration harness: search index', () => {
     await expect(
       worker.scheduled({ cron: '*/5 * * * *' }),
     ).resolves.toMatchObject({ outcome: 'ok' })
-    const index = await worker.getDurableObjectStorage(
-      'WORKSPACE_SEARCH_INDEX',
-      { name: 'ws-search:0@apac-ne' },
-    )
+    const index = await worker.getDurableObjectStorage('WorkspaceSearchIndex', {
+      name: 'ws-search:0@apac-ne',
+    })
     expect(await index.exec('SELECT count(*) AS count FROM active')).toEqual([
       { count: 5 },
     ])
@@ -1125,7 +1123,7 @@ describe('Worker integration harness: search index', () => {
         ),
       ).toEqual(columns)
     }
-    await worker.evictDurableObject('WORKSPACE_SEARCH_INDEX', {
+    await worker.evictDurableObject('WorkspaceSearchIndex', {
       name: 'ws-search:0@apac-ne',
     })
     await env.DB.prepare("DELETE FROM shareables WHERE id='html'").run()
@@ -1211,7 +1209,7 @@ describe('Worker integration harness: search index', () => {
       }
       const env = await worker.getEnv()
       const index = await worker.getDurableObjectStorage(
-        'WORKSPACE_SEARCH_INDEX',
+        'WorkspaceSearchIndex',
         { name: `${owner.workspaceId}:0@apac-ne` },
       )
       await vi.waitFor(
@@ -1376,10 +1374,9 @@ describe('Worker integration harness: search index', () => {
           : '<p>searchablebody</p>',
       )
     }
-    const index = await worker.getDurableObjectStorage(
-      'WORKSPACE_SEARCH_INDEX',
-      { name: 'ws-backfill:0@apac-ne' },
-    )
+    const index = await worker.getDurableObjectStorage('WorkspaceSearchIndex', {
+      name: 'ws-backfill:0@apac-ne',
+    })
     // The pause trigger needs the tables a first sync creates.
     await searchProbe('ws-backfill').ensureSchema()
     expect(await index.exec('SELECT * FROM active')).toEqual([])
@@ -1389,7 +1386,7 @@ describe('Worker integration harness: search index', () => {
     await expect(
       worker.scheduled({ cron: '*/5 * * * *' }),
     ).resolves.toMatchObject({ outcome: 'ok' })
-    await worker.evictDurableObject('WORKSPACE_SEARCH_INDEX', {
+    await worker.evictDurableObject('WorkspaceSearchIndex', {
       name: 'ws-backfill:0@apac-ne',
     })
     expect(
@@ -1508,7 +1505,7 @@ describe('Worker integration harness: search index', () => {
     const servingBefore = await index.exec(
       'SELECT count(*) AS count FROM serving_chunks',
     )
-    await worker.evictDurableObject('WORKSPACE_SEARCH_INDEX', {
+    await worker.evictDurableObject('WorkspaceSearchIndex', {
       name: 'ws-backfill:0@apac-ne',
     })
     expect(
@@ -1586,7 +1583,7 @@ describe('Worker integration harness: search index', () => {
         "SELECT count(*) AS count FROM chunks c JOIN documents d ON d.id=c.document JOIN staging s ON s.generation=d.generation WHERE d.shareable='backfill-00'",
       ),
     ).toEqual([{ count: 1 }])
-    await worker.evictDurableObject('WORKSPACE_SEARCH_INDEX', {
+    await worker.evictDurableObject('WorkspaceSearchIndex', {
       name: 'ws-backfill:0@apac-ne',
     })
     expect(
@@ -1643,7 +1640,7 @@ describe('Worker integration harness: search index', () => {
       worker.scheduled({ cron: '*/5 * * * *' }),
     ).resolves.toMatchObject({ outcome: 'ok' })
     const destination = await worker.getDurableObjectStorage(
-      'WORKSPACE_SEARCH_INDEX',
+      'WorkspaceSearchIndex',
       { name: 'ws-destination:0@apac-ne' },
     )
     await vi.waitFor(
@@ -1762,10 +1759,9 @@ describe('Worker integration harness: search index', () => {
     await env.WORKSPACE_SEARCH_INDEX.getByName(
       'ws-search-large:0@apac-ne',
     ).sync('ws-search-large')
-    const index = await worker.getDurableObjectStorage(
-      'WORKSPACE_SEARCH_INDEX',
-      { name: 'ws-search-large:0@apac-ne' },
-    )
+    const index = await worker.getDurableObjectStorage('WorkspaceSearchIndex', {
+      name: 'ws-search-large:0@apac-ne',
+    })
     await vi.waitFor(
       async () => {
         expect(

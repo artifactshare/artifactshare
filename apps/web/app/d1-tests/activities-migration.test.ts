@@ -1,13 +1,10 @@
 import { readFileSync, readdirSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import { createTestHarness, unstable_splitSqlQuery } from 'wrangler'
+import { unstable_splitSqlQuery } from 'wrangler'
+import { createD1TestServer, d1TestWorker } from '../test/d1-test-server'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 
-const server = createTestHarness({
-  root: fileURLToPath(new URL('../..', import.meta.url)),
-  workers: [{ configPath: '../sandbox/wrangler.jsonc' }],
-})
-const worker = server.getWorker<{ DB: D1Database }>()
+const server = createD1TestServer()
+const worker = d1TestWorker(server)
 let database: D1Database
 
 const at = '2026-12-01T00:00:00.000Z'

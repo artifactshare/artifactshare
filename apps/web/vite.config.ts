@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import type { IncomingMessage } from 'node:http'
 import { reactRouter } from '@react-router/dev/vite'
 import { cloudflare } from '@cloudflare/vite-plugin'
+import { bindings } from 'cf/config'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
@@ -71,6 +72,12 @@ function loadDevVars(files: DevServerFiles): Record<string, string> {
           ? [line, '']
           : [line.slice(0, separator), line.slice(separator + 1)]
       }),
+  )
+}
+
+function textBindings(values: Record<string, string>) {
+  return Object.fromEntries(
+    Object.entries(values).map(([name, value]) => [name, bindings.text(value)]),
   )
 }
 
@@ -223,19 +230,21 @@ export default defineConfig(({ command, isPreview }) => {
           ]
         : []),
       cloudflare({
-        configPath: process.env.WRANGLER_CONFIG_PATH ?? 'wrangler.jsonc',
         config: topology
           ? (config) => ({
-              vars: {
-                ...config.vars,
-                ...loadDevVars(files),
-                ...topology.vars,
+              ...config,
+              worker: {
+                ...config.worker,
+                env: {
+                  ...config.worker.env,
+                  ...textBindings({ ...loadDevVars(files), ...topology.vars }),
+                },
               },
             })
           : undefined,
-        persistState: process.env.ARTIFACTSHARE_DEV_PERSIST_PATH
-          ? { path: process.env.ARTIFACTSHARE_DEV_PERSIST_PATH }
-          : true,
+        persistState: {
+          path: process.env.ARTIFACTSHARE_DEV_PERSIST_PATH ?? '.wrangler/state',
+        },
         ...(topology?.inspectorPort === undefined
           ? {}
           : { inspectorPort: topology.inspectorPort }),

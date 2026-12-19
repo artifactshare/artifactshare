@@ -1,7 +1,6 @@
-// Augments the wrangler-generated Cloudflare.Env with secrets.
-// Secrets live in `.dev.vars` (local) / `wrangler secret put` (remote);
-// they are never written to wrangler.jsonc, so they don't get typed
-// automatically. Mirror the names here.
+// Narrows the Cloudflare.Env that `cf workers types` generates from
+// cloudflare.config.ts: optional secrets, typed Durable Object stubs, and
+// typed workflow payloads.
 
 declare namespace Cloudflare {
   interface Env {
@@ -32,6 +31,9 @@ declare namespace Cloudflare {
     VIEWER_RATELIMIT?: import('../services/viewer/viewer-rate-limit.server').ViewerRateLimiter
     ARTIFACT_LIVE: DurableObjectNamespace<
       import('../../workers/artifact-live-room').ArtifactLiveRoom
+    >
+    WORKSPACE_SEARCH_INDEX: DurableObjectNamespace<
+      import('../../workers/workspace-search-index').WorkspaceSearchIndex
     >
     OG_IMAGE_WORKER: Fetcher
     STRIPE_SECRET_KEY?: string
