@@ -314,6 +314,7 @@ test('creation picks one project and recovers from candidate failure and empty c
           name: 'Reports',
           projectId: 'b',
           idempotencyKey: expect.stringMatching(UUID),
+          businessBotLimit: true,
         },
       ]),
     )
@@ -777,6 +778,7 @@ test('Enter sends the name, and a name an active bot already uses is marked on t
         name: 'Reports',
         projectId: 'reports',
         idempotencyKey: expect.stringMatching(UUID),
+        businessBotLimit: true,
       },
     )
 
@@ -1129,6 +1131,7 @@ test('while the bot is being created, the projects read as unavailable, keep key
         name: 'Reports',
         projectId: 'other',
         idempotencyKey: expect.stringMatching(UUID),
+        businessBotLimit: true,
       },
     )
   } finally {
@@ -1209,6 +1212,7 @@ test('with no project chosen, or one the server refuses, the project picker carr
         name: 'Reports',
         projectId: 'other',
         idempotencyKey: expect.stringMatching(UUID),
+        businessBotLimit: true,
       },
     )
   } finally {
