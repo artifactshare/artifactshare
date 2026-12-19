@@ -384,7 +384,7 @@ export function configArgs(target, persistTo) {
       : resolve(process.cwd(), persistTo)
   return target === 'app'
     ? ['-c', 'wrangler.jsonc', '--persist-to', persistArg]
-    : ['-c', 'wrangler.sandbox.jsonc', '--persist-to', persistArg]
+    : ['-c', '../sandbox/wrangler.jsonc', '--persist-to', persistArg]
 }
 
 export function tableNames(rows) {

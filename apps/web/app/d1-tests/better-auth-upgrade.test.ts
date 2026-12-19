@@ -14,7 +14,7 @@ import { createAuth } from '../services/auth/auth.server'
 
 const server = createTestHarness({
   root: fileURLToPath(new URL('../..', import.meta.url)),
-  workers: [{ configPath: './wrangler.sandbox.jsonc' }],
+  workers: [{ configPath: '../sandbox/wrangler.jsonc' }],
 })
 const worker = server.getWorker<{ DB: D1Database }>()
 let database: D1Database

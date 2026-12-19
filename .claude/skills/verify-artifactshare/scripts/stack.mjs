@@ -255,7 +255,7 @@ async function up(options) {
       'wrangler',
       'dev',
       '-c',
-      'wrangler.sandbox.jsonc',
+      '../sandbox/wrangler.jsonc',
       '--env-file',
       varsPath,
       '--port',

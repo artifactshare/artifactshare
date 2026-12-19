@@ -600,7 +600,7 @@ async function preferencesFlow(
   }
 }
 
-// Runs the real sandbox Worker (wrangler.sandbox.jsonc) with a seeded
+// Runs the real sandbox Worker (../sandbox/wrangler.jsonc) with a seeded
 // link-shared video version. A loopback proxy forwards every browser request
 // unchanged to the Worker under the version's sandbox hostname; it only holds
 // the media element's own requests (controls) or fails the original

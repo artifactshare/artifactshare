@@ -9,7 +9,7 @@ async function startSandboxWorker(secret: string) {
     root: webRoot,
     workers: [
       {
-        configPath: 'wrangler.sandbox.jsonc',
+        configPath: '../sandbox/wrangler.jsonc',
         secrets: { BETTER_AUTH_SECRET: secret },
       },
     ],
@@ -27,7 +27,7 @@ async function startSandboxWorker(secret: string) {
 
 const started = new Map<string, ReturnType<typeof startSandboxWorker>>()
 
-// Starts the real sandbox Worker (wrangler.sandbox.jsonc) with the current
+// Starts the real sandbox Worker (../sandbox/wrangler.jsonc) with the current
 // schema once per secret and keeps it until closeSandboxWorkers runs when
 // Vitest closes. Every scenario seeds its own workspace, artifact and version
 // under random ids and reaches them through its own signed hostname, so

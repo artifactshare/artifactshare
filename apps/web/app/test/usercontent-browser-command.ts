@@ -128,12 +128,12 @@ async function delivery(page: Page, buildDirectory: string, blockAll = false) {
           secrets: { BETTER_AUTH_SECRET: secret },
         },
         {
-          configPath: 'wrangler.sandbox.jsonc',
+          configPath: '../sandbox/wrangler.jsonc',
           vars: { APP_ENV: 'production' },
           secrets: { BETTER_AUTH_SECRET: secret },
         },
-        { configPath: 'wrangler.og-image.jsonc' },
-        { configPath: 'wrangler.alerts.jsonc' },
+        { configPath: '../og-image/wrangler.jsonc' },
+        { configPath: '../alerts/wrangler.jsonc' },
       ],
     })
     const app = harness.getWorker(sourceConfig.name)

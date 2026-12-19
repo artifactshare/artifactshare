@@ -1,0 +1,5 @@
+{
+  "name": "@artifactshare/skill-runner",
+  "private": true,
+  "type": "module"
+}

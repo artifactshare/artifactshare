@@ -3,14 +3,14 @@
   "name": "artifactshare-sandbox-public-preview",
   "compatibility_date": "2026-12-10",
   "compatibility_flags": ["nodejs_compat"],
-  "main": "./workers/sandbox.ts",
+  "main": "../web/workers/sandbox.ts",
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true, "redact_query_string": true },
   // pdf.js files for the PDF viewer. The Worker always runs first and serves an
   // allowlisted subset under /__as_pdf/pdfjs/ after the artifact access check.
   "assets": {
-    "directory": "./node_modules/pdfjs-dist",
+    "directory": "../web/node_modules/pdfjs-dist",
     "binding": "PDFJS_ASSETS",
     "run_worker_first": true,
   },
@@ -19,7 +19,7 @@
       "binding": "DB",
       "database_name": "artifactshare-local",
       "database_id": "00000000-0000-0000-0000-000000000000",
-      "migrations_dir": "db/migrations",
+      "migrations_dir": "../web/db/migrations",
     },
   ],
   "r2_buckets": [
@@ -51,7 +51,7 @@
           "binding": "DB",
           "database_name": "artifactshare",
           "database_id": "918da770-3045-43d2-ac95-6198407ab396",
-          "migrations_dir": "db/migrations",
+          "migrations_dir": "../web/db/migrations",
         },
       ],
       "r2_buckets": [

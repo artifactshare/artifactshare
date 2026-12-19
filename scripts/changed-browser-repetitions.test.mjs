@@ -1460,7 +1460,7 @@ test('resolved dependency and harness configuration inputs retain conservative s
     'apps/web/package.json',
     'pnpm-workspace.yaml',
     'apps/web/vitest.behavior.browser.config.ts',
-    'apps/web/wrangler.sandbox.jsonc',
+    'apps/sandbox/wrangler.jsonc',
   ]
   assert.deepEqual(
     selectSourceFiles(inputs.map((input) => `M\0${input}\0`).join('')).inputs,

@@ -65,7 +65,7 @@ await writeFile(integrationConfigUrl, JSON.stringify(integrationConfig))
 const sandboxName = unstable_readConfig(
   {
     config: fileURLToPath(
-      new URL('../wrangler.sandbox.jsonc', import.meta.url),
+      new URL('../../sandbox/wrangler.jsonc', import.meta.url),
     ),
     ...(publicIntegration ? {} : { env: 'production' }),
   },
@@ -92,15 +92,15 @@ const harness = createTestHarness({
       },
     },
     {
-      configPath: 'wrangler.og-image.jsonc',
+      configPath: '../og-image/wrangler.jsonc',
       ...(publicIntegration ? {} : { env: 'production' }),
     },
     {
-      configPath: 'wrangler.alerts.jsonc',
+      configPath: '../alerts/wrangler.jsonc',
       ...(publicIntegration ? {} : { env: 'production' }),
     },
     {
-      configPath: 'wrangler.sandbox.jsonc',
+      configPath: '../sandbox/wrangler.jsonc',
       ...(publicIntegration ? {} : { env: 'production' }),
       vars: { APP_ENV: 'development' },
       secrets: { BETTER_AUTH_SECRET },
