@@ -63,10 +63,19 @@ test.each([
           { ARTIFACTSHARE_TOKEN: 'test-token' },
         )
         const payload = expectSuccess(result, 'share')
-        if ('skill_check' in extra)
+        if ('skill_check' in extra) {
           assert.deepEqual(payload.data.skill_check, DIFFERENT)
-        else assert.ok(!('skill_check' in payload.data))
-        assert.equal(result.stderr, '')
+          assert.deepEqual(JSON.parse(result.stderr), {
+            schema_version: 2,
+            warning: {
+              code: 'skill_check_different_skill',
+              message: DIFFERENT.message,
+            },
+          })
+        } else {
+          assert.ok(!('skill_check' in payload.data))
+          assert.equal(result.stderr, '')
+        }
       },
     )
     await file.cleanup()
@@ -104,7 +113,7 @@ test('update and append --json pass skill_check through', async () => {
   await file.cleanup()
 })
 
-test('human output puts a skill check that needs action on stderr', () => {
+test('a skill check that needs action goes to stderr in both output modes', () => {
   vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
   const stderr = vi
     .spyOn(process.stderr, 'write')
@@ -114,19 +123,31 @@ test('human output puts a skill check that needs action on stderr', () => {
     destination: { type: 'project', project_id: 'p1' },
     share: { visibility: 'project' },
   }
+  const notRead = {
+    status: 'not_read',
+    expected: DIFFERENT.expected,
+    message:
+      'No skill was read in the 2 hours before this share. If so, read it with `skill get`, then replace this version at the same URL with `update`.',
+  }
 
   writeSuccess('share', { ...shared, skill_check: DIFFERENT }, { json: false })
   expect(stderr).toHaveBeenCalledWith(`Skill check: ${DIFFERENT.message}\n`)
 
   stderr.mockClear()
-  writeSuccess(
-    'update',
-    {
-      ...shared,
-      skill_check: { ...DIFFERENT, status: 'match', message: 'Matched.' },
-    },
-    { json: false },
+  writeSuccess('update', { ...shared, skill_check: notRead }, { json: true })
+  expect(stderr).toHaveBeenCalledWith(
+    `${JSON.stringify({ schema_version: 2, warning: { code: 'skill_check_not_read', message: notRead.message } })}\n`,
   )
-  writeSuccess('share', { ...shared, skill_check: DIFFERENT }, { json: true })
+
+  stderr.mockClear()
+  for (const json of [false, true])
+    writeSuccess(
+      'update',
+      {
+        ...shared,
+        skill_check: { ...DIFFERENT, status: 'match', message: 'Matched.' },
+      },
+      { json },
+    )
   expect(stderr).not.toHaveBeenCalled()
 })

@@ -115,11 +115,34 @@ function emitSuccess(
       data: dataWithSkillAutoUpdate(data, autoUpdate),
     }
     process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`)
+    for (const warning of skillWarnings(data, autoUpdate))
+      process.stderr.write(
+        `${JSON.stringify({ schema_version: SCHEMA_VERSION, warning })}\n`,
+      )
     return
   }
   process.stdout.write(humanSuccess(command, data))
-  const notice = skillCheckNotice(data)
-  if (notice) process.stderr.write(`Skill check: ${notice}\n`)
+  const check = skillCheckNotice(data)
+  if (check) process.stderr.write(`Skill check: ${check.message}\n`)
+}
+
+function skillWarnings(
+  data: unknown,
+  autoUpdate: SkillAutoUpdateData | undefined,
+): Array<{ code: string; message: string }> {
+  const check = skillCheckNotice(data)
+  const stale = (autoUpdate?.targets ?? []).filter(
+    (target) => target.action === 'update_recommended',
+  )
+  return [
+    ...(check
+      ? [{ code: `skill_check_${check.status}`, message: check.message }]
+      : []),
+    ...stale.map((target) => ({
+      code: 'skill_update_recommended',
+      message: `The Artifact Share agent skill at ${target.path} is ${target.installed_version === null ? 'not the bundled version' : `v${target.installed_version}`}; this CLI bundles v${target.bundled_version}, which may add steps such as \`skill get\` before writing. ${target.update_command ? `Run \`${target.update_command}\`` : 'Update it'}, then read it again.${target.hint ? ` ${target.hint}` : ''}`,
+    })),
+  ]
 }
 
 const SKILL_CHECK_NOTICES = new Set([
@@ -128,13 +151,15 @@ const SKILL_CHECK_NOTICES = new Set([
   'not_read',
 ])
 
-function skillCheckNotice(data: unknown): string | null {
+function skillCheckNotice(
+  data: unknown,
+): { status: string; message: string } | null {
   if (!isRecord(data) || !isRecord(data.skill_check)) return null
   const { status, message } = data.skill_check
   return typeof status === 'string' &&
     SKILL_CHECK_NOTICES.has(status) &&
     typeof message === 'string'
-    ? message
+    ? { status, message }
     : null
 }
 

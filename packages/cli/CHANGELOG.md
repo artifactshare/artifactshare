@@ -3,6 +3,11 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.36.0 - 2026-12-19
+
+- A `skill_check` that needs the user (`not_read`, `different_skill`, or `older_version`) now also prints on stderr in JSON output, as one line `{"schema_version":2,"warning":{"code":"skill_check_not_read","message":...}}`, so an agent that filters stdout still sees it. Its `message` already says to read the skill with `skill get` and `update` the same URL, which links the file to the skill.
+- `share`, `update`, `append`, and the other commands that keep skills current now report a CLI-managed agent skill in the working folder (project scope, such as `.claude/skills/artifactshare` in a repository) that is older than the bundled one. The CLI does not rewrite it; it lists it in `data.skills.auto_update.targets` with `action: "update_recommended"` and the `ai-tools update` command, and prints a `skill_update_recommended` warning line on stderr. The bundled skill, now version 83, tells agents to read stderr and act on these warnings.
+
 ## 0.35.0 - 2026-12-16
 
 - `skill publish github:<owner>/<repository>/<path>` also reads a private repository, through the Artifact Share GitHub App when a workspace admin has linked it for the repository's owner in Settings > Integrations, and `--follow` keeps following it. Without the App, a private repository still fails with `skill_source_unavailable`, and its hint now says how to link the App.
