@@ -1,7 +1,7 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "artifactshare-alerts-public-preview",
-  "compatibility_date": "2026-06-03",
+  "compatibility_date": "2026-12-10",
   "compatibility_flags": ["nodejs_compat"],
   "main": "./workers/alerts.ts",
   "workers_dev": false,
