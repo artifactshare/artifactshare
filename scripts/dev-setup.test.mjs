@@ -24,7 +24,9 @@ import {
   schemaObjectNames,
   assertSupportedSchema,
   normalizeDefinition,
-  configArgs,
+  LOCAL_DATABASE_ID,
+  localDatabaseArgs,
+  sqlChunks,
   DEV_SERVICES,
   parseCliArgs,
   selectMissingDevServices,
@@ -89,32 +91,36 @@ test('dev launcher accepts only the expected service identity', () => {
   )
 })
 
-test('configArgs uses the shared default persist directory', () => {
-  assert.deepEqual(configArgs('app'), [
-    '-c',
-    'wrangler.jsonc',
-    '--persist-to',
-    '.wrangler/state',
-  ])
-  assert.deepEqual(configArgs('sandbox'), [
-    '-c',
-    '../sandbox/wrangler.jsonc',
+test('localDatabaseArgs uses the shared default persist directory', () => {
+  assert.deepEqual(localDatabaseArgs(), [
+    LOCAL_DATABASE_ID,
+    '--local',
     '--persist-to',
     '.wrangler/state',
   ])
 })
 
-test('configArgs resolves an explicit persist directory from cwd', () => {
+test('sqlChunks keeps each chunk under the argument limit', () => {
+  assert.deepEqual(sqlChunks(['select 1', 'select 2', 'select 3'], 20), [
+    'select 1;\nselect 2',
+    'select 3',
+  ])
+})
+
+test('localDatabaseArgs resolves an explicit persist directory from cwd', () => {
   assert.equal(
-    configArgs('app', 'tmp/check')[3],
+    localDatabaseArgs('tmp/check')[3],
     resolve(process.cwd(), 'tmp/check'),
   )
 })
 
-test('configArgs resolves an explicitly provided default-looking persist directory', () => {
-  assert.notEqual(configArgs('app', '.wrangler/state')[3], configArgs('app')[3])
+test('localDatabaseArgs resolves an explicitly provided default-looking persist directory', () => {
+  assert.notEqual(
+    localDatabaseArgs('.wrangler/state')[3],
+    localDatabaseArgs()[3],
+  )
   assert.equal(
-    configArgs('app', '.wrangler/state')[3],
+    localDatabaseArgs('.wrangler/state')[3],
     resolve(process.cwd(), '.wrangler/state'),
   )
 })
@@ -384,7 +390,7 @@ function isolatedSetupFixture(t) {
   writeFileSync(
     fake,
     `import { DatabaseSync } from 'node:sqlite'
-import { appendFileSync, readFileSync } from 'node:fs'
+import { appendFileSync } from 'node:fs'
 import { join } from 'node:path'
 const args = process.argv.slice(2)
 if (args[0] === 'fixtures:build') {
@@ -394,8 +400,16 @@ if (args[0] === 'fixtures:build') {
 const value = (flag) => args[args.indexOf(flag) + 1]
 appendFileSync(${JSON.stringify(calls)}, JSON.stringify({ args, registry: process.env.CLOUDFLARE_DEV_REGISTRY_PATH, wranglerRegistry: process.env.WRANGLER_REGISTRY_PATH, logs: process.env.WRANGLER_LOG_PATH }) + '\\n')
 const db = new DatabaseSync(join(value('--persist-to'), 'shared.sqlite'))
-if (args.includes('--file')) db.exec(readFileSync(value('--file'), 'utf8'))
-else console.log(JSON.stringify([{ results: db.prepare(value('--command')).all() }]))
+const sql = args.find((arg) => arg.startsWith('--sql=')).slice(6)
+if (!sql.startsWith('select ')) {
+  db.exec(sql)
+  console.log(JSON.stringify([{ results: { columns: [], rows: [] } }]))
+} else {
+  const statement = db.prepare(sql)
+  const columns = statement.columns().map((column) => column.name)
+  const rows = statement.all().map((row) => columns.map((column) => row[column]))
+  console.log(JSON.stringify([{ results: { columns, rows } }]))
+}
 `,
   )
   for (const [name, body] of [
@@ -456,7 +470,13 @@ test('local setup prepares only the given store, once, through the given environ
     ],
   )
   const calls = setup.calls()
-  assert.equal(calls.filter((call) => call.args.includes('--file')).length, 1)
+  const writes = calls.filter((call) =>
+    call.args.some(
+      (arg) => arg.startsWith('--sql=') && !arg.startsWith('--sql=select '),
+    ),
+  )
+  assert.ok(writes.length >= 1)
+  assert.ok(writes.every((call) => call.args.includes('raw')))
   for (const call of calls) {
     assert.equal(
       call.args[call.args.indexOf('--persist-to') + 1],

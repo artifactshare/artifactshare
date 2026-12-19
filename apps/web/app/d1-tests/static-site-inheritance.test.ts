@@ -1,5 +1,8 @@
-import { fileURLToPath } from 'node:url'
-import { createTestHarness } from 'wrangler'
+import {
+  createD1TestServer,
+  d1TestWorker,
+  D1_MIGRATIONS,
+} from '../test/d1-test-server'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 
 const storage = vi.hoisted(() => ({
@@ -13,15 +16,12 @@ import { createDb } from '~/services/db.server'
 import { beginStaticSiteBundleVersionUploadSession } from '~/services/static-site/static-site-upload-session.server'
 import { physicalVersionBytes } from '~/services/physical-storage.server'
 
-const server = createTestHarness({
-  root: fileURLToPath(new URL('../..', import.meta.url)),
-  workers: [{ configPath: '../sandbox/wrangler.jsonc' }],
-})
-const worker = server.getWorker<{ DB: D1Database }>()
+const server = createD1TestServer()
+const worker = d1TestWorker(server)
 let binding: D1Database
 beforeAll(async () => {
   await server.listen()
-  await worker.applyD1Migrations('DB')
+  await worker.applyD1Migrations('DB', D1_MIGRATIONS)
   binding = (await worker.getEnv()).DB
 })
 afterAll(async () => {

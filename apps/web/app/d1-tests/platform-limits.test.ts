@@ -1,14 +1,16 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createTestHarness, unstable_splitSqlQuery } from 'wrangler'
+import { unstable_splitSqlQuery } from 'wrangler'
+import {
+  createD1TestServer,
+  d1TestWorker,
+  D1_MIGRATIONS,
+} from '../test/d1-test-server'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-const server = createTestHarness({
-  root: fileURLToPath(new URL('../..', import.meta.url)),
-  workers: [{ configPath: '../sandbox/wrangler.jsonc' }],
-})
-const worker = server.getWorker<{ DB: D1Database }>()
+const server = createD1TestServer()
+const worker = d1TestWorker(server)
 let db: D1Database
 const migrationsDir = fileURLToPath(
   new URL('../../db/migrations', import.meta.url),
@@ -16,7 +18,7 @@ const migrationsDir = fileURLToPath(
 
 beforeAll(async () => {
   await server.listen()
-  await worker.applyD1Migrations('DB')
+  await worker.applyD1Migrations('DB', D1_MIGRATIONS)
   db = (await worker.getEnv()).DB
 })
 
@@ -932,7 +934,7 @@ describe('D1 compatibility', { concurrent: false }, () => {
 
 it('migrated D1 versions accept labels, default to NULL, and enforce code-point length', async () => {
   await server.reset()
-  await worker.applyD1Migrations('DB')
+  await worker.applyD1Migrations('DB', D1_MIGRATIONS)
   db = (await worker.getEnv()).DB
   const { containerId, userId } = await seedWorkspace(db, 'ws-label')
   await insertShareable(db, {

@@ -6,6 +6,10 @@ on:
     branches: [main]
     paths:
       - 'apps/web/**'
+      - 'apps/alerts/**'
+      - 'apps/og-image/**'
+      - 'apps/sandbox/**'
+      - 'apps/skill-runner/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
@@ -175,11 +179,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Build the skill runner without writing to Cloudflare
-        run: pnpm --filter @artifactshare/web build:skill-runner:production
+        run: pnpm --filter @artifactshare/skill-runner build:production
       - name: Deploy the skill runner
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: pnpm --filter @artifactshare/web deploy:production:skill-runner
+        run: pnpm --filter @artifactshare/skill-runner deploy:production
       - name: Summarize deployment
         run: |
           {

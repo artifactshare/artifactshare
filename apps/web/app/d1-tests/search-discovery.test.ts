@@ -1,7 +1,10 @@
-import { fileURLToPath } from 'node:url'
 import { Kysely } from 'kysely'
 import { D1Dialect } from 'kysely-d1'
-import { createTestHarness } from 'wrangler'
+import {
+  createD1TestServer,
+  d1TestWorker,
+  D1_MIGRATIONS,
+} from '../test/d1-test-server'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { d1CompatibilityPlugin } from '~/lib/d1-compatibility.server'
 import type { DB } from '~/types/db'
@@ -16,11 +19,8 @@ import { searchVisibilitySources } from '~/services/search/search-visibility.ser
 import { recording, unboundedShareableReads } from '../test/shareable-read-plan'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
-const server = createTestHarness({
-  root: fileURLToPath(new URL('../..', import.meta.url)),
-  workers: [{ configPath: '../sandbox/wrangler.jsonc' }],
-})
-const worker = server.getWorker<{ DB: D1Database }>()
+const server = createD1TestServer()
+const worker = d1TestWorker(server)
 let binding: D1Database
 let db: Kysely<DB>
 const now = '2026-09-15T00:00:00.000Z'
@@ -34,7 +34,7 @@ const input = {
 
 beforeAll(async () => {
   await server.listen()
-  await worker.applyD1Migrations('DB')
+  await worker.applyD1Migrations('DB', D1_MIGRATIONS)
   binding = (await worker.getEnv()).DB
   db = new Kysely<DB>({
     dialect: new D1Dialect({ database: binding }),

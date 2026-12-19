@@ -38,3 +38,4 @@ minimumReleaseAgeExclude:
   - 'yaml@2.9.1'
   - 'better-call@1.4.5'
   - 'kysely@0.29.9'
+  - cf@1.2.0

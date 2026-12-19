@@ -1570,7 +1570,7 @@ async function pageBridgeFlow(
   }
 }
 
-// Runs the real sandbox Worker (../sandbox/wrangler.jsonc, including its
+// Runs the real sandbox Worker (its public Build Output, including its
 // PDFJS_ASSETS binding) with a seeded link-shared PDF version. A loopback
 // proxy forwards every browser request unchanged to the Worker under the
 // version's sandbox hostname; it only injects the transport failure and the

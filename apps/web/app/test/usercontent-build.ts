@@ -8,9 +8,9 @@ import { promisify } from 'node:util'
 const run = promisify(execFile)
 const webRoot = fileURLToPath(new URL('../..', import.meta.url))
 
-// Cloudflare also writes .wrangler/deploy/config.json and React Router writes
-// generated metadata beneath the project root. Own that root as well as output
-// so the test cannot replace a normal build's deployment redirect or metadata.
+// Cloudflare writes its Build Output to .cloudflare/output and React Router
+// writes generated metadata beneath the project root. Own that root so the
+// test cannot replace a normal build's output or metadata.
 export async function buildUsercontentApp(
   directory: string,
   prepare?: (project: string) => Promise<void>,
@@ -26,6 +26,7 @@ export async function buildUsercontentApp(
         '.wrangler',
         '.react-router',
         '.vite',
+        '.cloudflare',
       ].includes(basename(source)),
   })
   await symlink(join(webRoot, 'node_modules'), join(project, 'node_modules'))
@@ -38,7 +39,7 @@ export async function buildUsercontentApp(
   // The behavior command already builds the contract package. Only compile the
   // copied app here; never rebuild shared package output from browser instances.
   await prepare?.(project)
-  await run('pnpm', ['exec', 'react-router', 'build'], {
+  await run('pnpm', ['exec', 'react-router', 'build', '--mode', 'public'], {
     cwd: project,
     timeout: 180_000,
     maxBuffer: 16 * 1024 * 1024,
@@ -46,7 +47,6 @@ export async function buildUsercontentApp(
       ...process.env,
       WRANGLER_SEND_METRICS: 'false',
       WRANGLER_LOG_PATH: join(directory, 'logs'),
-      ARTIFACTSHARE_TEST_BUILD_DIRECTORY: join(directory, 'build'),
     },
   })
 }

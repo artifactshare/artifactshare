@@ -3,6 +3,9 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { LOCAL_DATABASE_ID } from './dev-setup.mjs'
+
+const PRODUCTION_DATABASE_ID = '918da770-3045-43d2-ac95-6198407ab396'
 
 export function parseArgs(argv) {
   const options = { days: 7, remote: false }
@@ -60,29 +63,28 @@ function runQuery(sql, remote) {
     'apps',
     'web',
   )
-  const configPath = remote ? 'wrangler.production.jsonc' : 'wrangler.jsonc'
   const result = spawnSync(
     'pnpm',
     [
       'exec',
-      'wrangler',
+      'cf',
       'd1',
-      'execute',
-      'DB',
-      '-c',
-      configPath,
-      remote ? '--remote' : '--local',
-      '--json',
-      '--command',
-      sql,
+      'raw',
+      ...(remote
+        ? [PRODUCTION_DATABASE_ID]
+        : [LOCAL_DATABASE_ID, '--local', '--persist-to', '.wrangler/state']),
+      `--sql=${sql}`,
     ],
     { cwd: webDir, encoding: 'utf8' },
   )
   if (result.status !== 0) {
-    throw new Error(result.stderr || result.stdout || 'wrangler failed')
+    throw new Error(result.stderr || result.stdout || 'cf d1 raw failed')
   }
-  const parsed = JSON.parse(result.stdout)
-  return parsed[0]?.results ?? []
+  const [first] = JSON.parse(result.stdout)
+  const { columns = [], rows = [] } = first?.results ?? {}
+  return rows.map((row) =>
+    Object.fromEntries(columns.map((column, index) => [column, row[index]])),
+  )
 }
 
 function main() {

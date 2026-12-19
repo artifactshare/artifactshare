@@ -160,18 +160,18 @@ describe('scheduledJobForCron', () => {
     expect(scheduledJobForCron('constructor')).toBeNull()
   })
 
-  test('wrangler.production.jsonc の crons が両 job を 1 つずつ覆う', async () => {
-    // 設定と振り分けの契約: 本番デプロイが読む wrangler.production.jsonc の
+  test('本番設定の cron が両 job を 1 つずつ覆う', async () => {
+    // 設定と振り分けの契約: 本番デプロイが読む cloudflare.config.ts の本番の
     // cron 式が変わったときに、Slack 通知が止まったり日次リコンサイルが
-    // 5 分間隔で走ったりする事故をテストで検知する。既定の wrangler.jsonc は
+    // 5 分間隔で走ったりする事故をテストで検知する。公開用の設定は
     // ローカルとプレビューの設定で、日次リコンサイルを持たない。
-    const { readFile } = await import('node:fs/promises')
-    const raw = await readFile(
-      new URL('../wrangler.production.jsonc', import.meta.url),
-      'utf8',
+    const { default: define } = await import('../cloudflare.config')
+    const { worker } = define({ mode: 'production' } as Parameters<
+      typeof define
+    >[0])
+    const crons = worker.triggers.flatMap((trigger) =>
+      trigger.type === 'scheduled' ? [trigger.schedule] : [],
     )
-    const cronsBlock = raw.match(/"crons":\s*\[([^\]]*)\]/)?.[1] ?? ''
-    const crons = [...cronsBlock.matchAll(/"([^"]+)"/g)].map((m) => m[1])
     expect(crons.length).toBeGreaterThan(0)
     const jobs = crons.map((cron) => scheduledJobForCron(cron!))
     expect(jobs.filter((j) => j === 'slack-notifications')).toHaveLength(1)

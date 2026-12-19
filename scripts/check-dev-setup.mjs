@@ -2,20 +2,18 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { configArgs } from './dev-setup.mjs'
+import { localDatabaseArgs } from './dev-setup.mjs'
 
 const persistTo = mkdtempSync(join(tmpdir(), 'artifactshare-dev-setup-check-'))
 const seed = `INSERT INTO workspaces (id, name, created_at) VALUES ('check-workspace', 'check', '2026-01-01T00:00:00.000Z');
 INSERT INTO users (id, email, created_at, updated_at, workspace_id) VALUES ('check-user', 'check@example.com', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'check-workspace');`
 const app = join(resolve(import.meta.dirname, '..'), 'apps/web')
 
-function run(command, args, cwd = process.cwd(), wrangler = false) {
+function run(command, args, cwd = process.cwd()) {
   try {
     return execFileSync(command, args, {
       cwd,
-      env: wrangler
-        ? { ...process.env, WRANGLER_LOG_PATH: '../../.wrangler/logs' }
-        : process.env,
+      env: process.env,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     })
@@ -30,29 +28,14 @@ function run(command, args, cwd = process.cwd(), wrangler = false) {
 }
 
 function seedDatabase() {
-  const common = [
-    'exec',
-    'wrangler',
-    'd1',
-    'execute',
-    'DB',
-    '--local',
-    ...configArgs('app', persistTo),
-  ]
-  run('pnpm', [...common, '--command', seed], app, true)
-  const output = run(
-    'pnpm',
-    [...common, '--command', 'select count(*) as count from users', '--json'],
-    app,
-    true,
+  const common = ['exec', 'cf', 'd1', 'raw', ...localDatabaseArgs(persistTo)]
+  run('pnpm', [...common, `--sql=${seed}`], app)
+  const [result] = JSON.parse(
+    run('pnpm', [...common, '--sql=select count(*) as count from users'], app),
   )
-  const rows = JSON.parse(output).flatMap(
-    (item) => item.results ?? item.result ?? [],
-  )
-  if (Number(rows[0]?.count ?? 0) !== 1)
-    throw new Error(
-      `Seed failed: users contains ${rows[0]?.count ?? 0} rows, expected 1`,
-    )
+  const count = Number(result?.results?.rows?.[0]?.[0] ?? 0)
+  if (count !== 1)
+    throw new Error(`Seed failed: users contains ${count} rows, expected 1`)
 }
 
 function setup(args) {

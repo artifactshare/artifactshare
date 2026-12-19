@@ -14,6 +14,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { unstable_splitSqlQuery as splitSqlQuery } from 'wrangler'
 import { staticSiteFixtureNames } from '../tools/static-site-fixtures/build.mjs'
 
 function setupError(recovery, message, options) {
@@ -360,31 +361,61 @@ function sqlStatementEnd(sql, start, type) {
   return -1
 }
 
-function runWrangler(args, { env } = {}) {
+export const LOCAL_DATABASE_ID = '00000000-0000-4000-8000-000000000000'
+const SQL_BYTES_UNDER_LINUX_ARGUMENT_LIMIT = 64 * 1024
+
+function runLocalSql(sql, persistTo, { env } = {}) {
   try {
-    return execFileSync('pnpm', ['exec', 'wrangler', ...args], {
-      cwd: APP,
-      env: env ?? { ...process.env, WRANGLER_LOG_PATH: '../../.wrangler/logs' },
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
+    const output = execFileSync(
+      'pnpm',
+      [
+        'exec',
+        'cf',
+        'd1',
+        'raw',
+        ...localDatabaseArgs(persistTo),
+        `--sql=${sql}`,
+      ],
+      {
+        cwd: APP,
+        env: env ?? process.env,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    )
+    return JSON.parse(output)
   } catch (error) {
     const detail = [error?.stderr, error?.stdout, error?.message]
       .filter(Boolean)
       .join('\n')
       .trim()
-    throw new Error(detail || 'wrangler failed', { cause: error })
+    throw new Error(detail || 'cf d1 raw failed', { cause: error })
   }
 }
 
-export function configArgs(target, persistTo) {
+export function localDatabaseArgs(persistTo) {
   const persistArg =
     persistTo === undefined
       ? '.wrangler/state'
       : resolve(process.cwd(), persistTo)
-  return target === 'app'
-    ? ['-c', 'wrangler.jsonc', '--persist-to', persistArg]
-    : ['-c', '../sandbox/wrangler.jsonc', '--persist-to', persistArg]
+  return [LOCAL_DATABASE_ID, '--local', '--persist-to', persistArg]
+}
+
+export function sqlChunks(
+  statements,
+  limit = SQL_BYTES_UNDER_LINUX_ARGUMENT_LIMIT,
+) {
+  const chunks = []
+  let current = ''
+  for (const statement of statements) {
+    const next = current ? `${current};\n${statement}` : statement
+    if (current && Buffer.byteLength(next) > limit) {
+      chunks.push(current)
+      current = statement
+    } else current = next
+  }
+  if (current) chunks.push(current)
+  return chunks
 }
 
 export function tableNames(rows) {
@@ -405,45 +436,28 @@ export function databaseObjectNames(rows) {
           row.name &&
           !row.name.startsWith('sqlite_') &&
           !row.name.startsWith('_cf_') &&
-          // d1_migrations is managed by Wrangler and is not declared in schema.sql.
+          // d1_migrations is managed by D1 migrations and is not declared in schema.sql.
           row.name !== 'd1_migrations',
       )
       .map((row) => row.name),
   )
 }
 
-function databaseObjects(target, persistTo, exec) {
-  const output = runWrangler(
-    [
-      'd1',
-      'execute',
-      'DB',
-      '--local',
-      ...configArgs(target, persistTo),
-      '--command',
-      "select type, name, sql from sqlite_master where type in ('table', 'index', 'trigger')",
-      '--json',
-    ],
+function databaseObjects(persistTo, exec) {
+  const [result] = runLocalSql(
+    "select type, name, sql from sqlite_master where type in ('table', 'index', 'trigger')",
+    persistTo,
     exec,
   )
-  const parsed = JSON.parse(output)
-  const rows = parsed.flatMap((item) => item.results ?? item.result ?? [])
-  return rows
+  const { columns, rows } = result.results
+  return rows.map((row) =>
+    Object.fromEntries(columns.map((column, index) => [column, row[index]])),
+  )
 }
 
-function executeFile(target, file, persistTo, exec) {
-  runWrangler(
-    [
-      'd1',
-      'execute',
-      'DB',
-      '--local',
-      ...configArgs(target, persistTo),
-      '--file',
-      file,
-    ],
-    exec,
-  )
+function executeFile(file, persistTo, exec) {
+  for (const sql of sqlChunks(splitSqlQuery(readFileSync(file, 'utf8'))))
+    runLocalSql(sql, persistTo, exec)
 }
 
 const DEV_CERT_HOSTS = ['localhost', '*.localhost', '*.usercontent.localhost']
@@ -555,7 +569,7 @@ function prepareVars(
 function prepareDatabase(target, reset, persistTo, exec) {
   const schema = asInput(() => readFileSync(SCHEMA, 'utf8'))
   assertSupportedSchema(schema)
-  const existingRows = databaseObjects(target, persistTo, exec)
+  const existingRows = databaseObjects(persistTo, exec)
   const existingTables = tableNames(existingRows)
   const existingObjects = databaseObjectNames(existingRows)
   if (!reset && existingTables.length) {
@@ -591,14 +605,13 @@ function prepareDatabase(target, reset, persistTo, exec) {
       const statements = resetStatements(existingRows)
       if (statements.length) {
         writeFileSync(file, statements.join('\n'))
-        executeFile(target, file, persistTo, exec)
+        executeFile(file, persistTo, exec)
       }
     } finally {
       rmSync(directory, { recursive: true, force: true })
     }
   }
-  if (reset || !existingTables.length)
-    executeFile(target, SCHEMA, persistTo, exec)
+  if (reset || !existingTables.length) executeFile(SCHEMA, persistTo, exec)
   return reset
     ? [`Reset and applied local ${target} D1 schema.`]
     : !existingTables.length

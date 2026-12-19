@@ -9,6 +9,7 @@ import { dirname, join, resolve as resolvePath } from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import * as readline from 'node:readline/promises'
 import { parseVarsFile } from './lib/vars.mjs'
+import { LOCAL_DATABASE_ID } from './dev-setup.mjs'
 import { cookieHeader, cookiesFromHeaders } from './lib/dev-sign-in.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -551,36 +552,27 @@ async function d1(sql) {
     'pnpm',
     [
       'exec',
-      'wrangler',
+      'cf',
       'd1',
-      'execute',
-      'DB',
+      'raw',
+      LOCAL_DATABASE_ID,
       '--local',
       '--persist-to',
       harnessContext.persistPath,
-      '-c',
-      'wrangler.jsonc',
-      '--json',
-      '--command',
-      sql,
+      `--sql=${sql}`,
     ],
-    {
-      cwd: WEB_DIR,
-      logOutput: false,
-      env: {
-        ...process.env,
-        WRANGLER_LOG_PATH: join(REPO_ROOT, '.wrangler/logs'),
-      },
-    },
+    { cwd: WEB_DIR, logOutput: false },
   )
 
   if (result.exitCode !== 0) {
     throw new Error(`d1 query failed with exit code ${result.exitCode}`)
   }
 
-  const parsed = JSON.parse(result.stdout)
-  const first = Array.isArray(parsed) ? parsed[0] : parsed
-  return first?.results ?? []
+  const [first] = JSON.parse(result.stdout)
+  const { columns = [], rows = [] } = first?.results ?? {}
+  return rows.map((row) =>
+    Object.fromEntries(columns.map((column, index) => [column, row[index]])),
+  )
 }
 
 async function triggerScheduled() {

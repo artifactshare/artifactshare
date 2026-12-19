@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 
-const BUILD_ROOT = path.resolve(import.meta.dirname, '../../build')
+const BUILD_ROOT = path.resolve(import.meta.dirname, '../../.cloudflare/output')
 const TEXT_EXTENSIONS = new Set(['.js', '.json', '.map'])
 const FORBIDDEN_MARKERS = [
   'routes/api.poc.slack.events',

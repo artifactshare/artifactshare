@@ -5,7 +5,10 @@ import type {
   IndexPage,
   IndexSearchResult,
 } from '../app/services/search-index/query'
-import { integrationWorkerConfig } from '../app/test/integration-worker-config'
+import {
+  createPublicTopology,
+  publicWorkerProject,
+} from '../app/test/worker-projects'
 import { http, HttpResponse } from 'msw/http'
 import { passthrough } from 'msw/utils/passthrough'
 import { integrationUnhandledFrame } from '../app/test/worker-network-policy'
@@ -13,7 +16,7 @@ import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { readFile, readdir, writeFile } from 'node:fs/promises'
+import { cp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { createHmac } from 'node:crypto'
 import {
   partitionMigrationNames,
@@ -26,48 +29,35 @@ mkdirSync(new URL('../../.wrangler/integration-logs', import.meta.url), {
 process.env.WRANGLER_LOG_PATH = fileURLToPath(
   new URL('../../.wrangler/integration-logs', import.meta.url),
 )
-const { createTestHarness, unstable_readConfig, unstable_splitSqlQuery } =
-  await import('wrangler')
+const { unstable_splitSqlQuery } = await import('wrangler')
 
 const workerFiles = `integration-${process.env.VITEST_POOL_ID ?? '0'}`
 const BETTER_AUTH_SECRET = 'integration-test-only-'.repeat(3)
 export const STRIPE_SECRET_KEY = ['sk', 'test', 'integration'].join('_')
 export const STRIPE_WEBHOOK_SECRET = ['whsec', 'integration'].join('_')
-const productionConfigUrl = new URL(
-  '../build/server/wrangler.json',
-  import.meta.url,
-)
-const integrationConfigUrl = new URL(
-  `../build/server/wrangler.${workerFiles}.json`,
-  import.meta.url,
-)
-const productionConfig = JSON.parse(
-  await readFile(productionConfigUrl, 'utf8'),
-) as Record<string, unknown> & {
-  send_email?: Array<Record<string, unknown>>
+const built = publicWorkerProject('web')
+const builtOutput = `${built.projectDir}/.cloudflare/output/v1/workers/default`
+const builtConfig = JSON.parse(
+  await readFile(`${builtOutput}/worker.config.json`, 'utf8'),
+) as {
+  env?: Record<string, { type: string }>
+  manifest: { mainModule: string }
 }
-if (!productionConfig.send_email?.length) {
-  throw new Error('Production Worker config is missing the EMAIL binding')
+if (builtConfig.env?.EMAIL?.type !== 'send-email') {
+  throw new Error('Public Worker build is missing the EMAIL binding')
 }
-const publicIntegration = process.env.PUBLIC_INTEGRATION === '1'
-const runtimeConfig = unstable_readConfig(
-  {
-    config: fileURLToPath(
-      new URL(
-        publicIntegration
-          ? '../wrangler.jsonc'
-          : '../wrangler.production.jsonc',
-        import.meta.url,
-      ),
-    ),
-  },
-  { hideWarnings: true },
-)
-const integrationConfig = integrationWorkerConfig(productionConfig, {
-  ...runtimeConfig,
-})
 // Only the test bundle substitutes a subclass with deterministic storage gates.
-// It extends the compiled production class, so every assertion exercises the deployed code.
+// It extends the compiled class, so every assertion exercises the built code.
+const projectDir = fileURLToPath(
+  new URL(`../.cloudflare/integration/${workerFiles}`, import.meta.url),
+)
+const output = `${projectDir}/.cloudflare/output/v1/workers/default`
+await rm(projectDir, { recursive: true, force: true })
+await cp(
+  `${built.projectDir}/.cloudflare/output`,
+  `${projectDir}/.cloudflare/output`,
+  { recursive: true },
+)
 const require = createRequire(import.meta.url)
 const { build } = require(
   require.resolve('esbuild', { paths: [require.resolve('wrangler')] }),
@@ -76,12 +66,7 @@ await build({
   entryPoints: [
     fileURLToPath(new URL('./search-index-probe.ts', import.meta.url)),
   ],
-  outfile: fileURLToPath(
-    new URL(
-      `../build/server/search-index-probe.${workerFiles}.js`,
-      import.meta.url,
-    ),
-  ),
+  outfile: `${output}/bundle/search-index-probe.js`,
   bundle: true,
   format: 'esm',
   target: 'es2022',
@@ -90,76 +75,50 @@ await build({
   external: ['cloudflare:workers'],
   plugins: [
     {
-      name: 'production-search-class',
+      name: 'built-search-class',
       setup(builder) {
         builder.onResolve(
           { filter: /workers\/(workspace-search-index|app)$/ },
-          () => ({ path: './index.js', external: true }),
+          () => ({
+            path: `./${builtConfig.manifest.mainModule}`,
+            external: true,
+          }),
         )
       },
     },
   ],
 })
 await writeFile(
-  new URL(
-    `../build/server/search-index-entry.${workerFiles}.js`,
-    import.meta.url,
-  ),
-  `export * from './index.js'; export { default, WorkspaceSearchIndex } from './search-index-probe.${workerFiles}.js';`,
+  `${output}/bundle/search-index-entry.js`,
+  `export * from './${builtConfig.manifest.mainModule}'; export { default, WorkspaceSearchIndex } from './search-index-probe.js';`,
 )
-integrationConfig.main = `search-index-entry.${workerFiles}.js`
-await writeFile(integrationConfigUrl, JSON.stringify(integrationConfig))
-const sandboxName = unstable_readConfig(
-  {
-    config: fileURLToPath(
-      new URL('../../sandbox/wrangler.jsonc', import.meta.url),
-    ),
-    ...(publicIntegration ? {} : { env: 'production' }),
+await writeFile(
+  `${output}/worker.config.json`,
+  JSON.stringify({
+    ...builtConfig,
+    manifest: { ...builtConfig.manifest, mainModule: 'search-index-entry.js' },
+  }),
+)
+const topology = createPublicTopology({
+  appProjectDir: projectDir,
+  app: {
+    APP_ENV: 'development',
+    INTEGRATION_TEST: 'true',
+    BETTER_AUTH_URL: 'http://localhost',
+    DEFAULT_LOCALE: 'en',
+    D1_BACKUP_ACCOUNT_ID: 'test-account',
+    D1_BACKUP_DATABASE_ID: 'test-database',
+    BETTER_AUTH_SECRET,
+    D1_REST_API_TOKEN: 'test-token',
+    STRIPE_SECRET_KEY,
+    STRIPE_WEBHOOK_SECRET,
   },
-  { hideWarnings: true },
-).name
-if (!sandboxName) throw new Error('Sandbox Worker config is missing its name')
-const harness = createTestHarness({
-  root: fileURLToPath(new URL('..', import.meta.url)),
-  workers: [
-    {
-      configPath: `build/server/wrangler.${workerFiles}.json`,
-      vars: {
-        APP_ENV: 'development',
-        INTEGRATION_TEST: 'true',
-        BETTER_AUTH_URL: 'http://localhost',
-        DEFAULT_LOCALE: 'en',
-        D1_BACKUP_ACCOUNT_ID: 'test-account',
-        D1_BACKUP_DATABASE_ID: 'test-database',
-      },
-      secrets: {
-        BETTER_AUTH_SECRET,
-        D1_REST_API_TOKEN: 'test-token',
-        STRIPE_SECRET_KEY,
-        STRIPE_WEBHOOK_SECRET,
-      },
-    },
-    {
-      configPath: '../og-image/wrangler.jsonc',
-      ...(publicIntegration ? {} : { env: 'production' }),
-    },
-    {
-      configPath: '../alerts/wrangler.jsonc',
-      ...(publicIntegration ? {} : { env: 'production' }),
-    },
-    {
-      configPath: '../sandbox/wrangler.jsonc',
-      ...(publicIntegration ? {} : { env: 'production' }),
-      vars: { APP_ENV: 'development' },
-      secrets: { BETTER_AUTH_SECRET },
-    },
-  ],
+  sandbox: { APP_ENV: 'development', BETTER_AUTH_SECRET },
 })
+const harness = topology.server
 export const network = setupServer()
-if (typeof integrationConfig.name !== 'string')
-  throw new Error('Main Worker config is missing its name')
-export const worker = harness.getWorker(integrationConfig.name)
-export const sandboxWorker = harness.getWorker(sandboxName)
+export const worker = harness.getWorker(topology.appName)
+export const sandboxWorker = harness.getWorker(topology.sandboxName)
 
 export function searchProbe(workspace: string) {
   const call = async (
@@ -346,7 +305,9 @@ async function applyProductionD1Schema() {
       env.DB.prepare('INSERT INTO d1_migrations (name) VALUES (?)').bind(name),
     ),
   )
-  await worker.applyD1Migrations('DB')
+  await worker.applyD1Migrations('DB', {
+    dir: fileURLToPath(new URL('../db/migrations', import.meta.url)),
+  })
 }
 
 export function sandboxUrlFromHtml(html: string, shareableId: string): URL {

@@ -1,5 +1,15 @@
 {
   "name": "@artifactshare/og-image",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "dev": "cf dev -- --env-file ../../.dev.vars --persist-to ../web/.wrangler/state --port 5175 --local-protocol https --https-key-path ../../.dev-certs/key.pem --https-cert-path ../../.dev-certs/cert.pem --inspector-port 0",
+    "build": "cf build --mode public",
+    "build:production": "cf build --mode production",
+    "deploy:production": "cf deploy --prebuilt --mode production"
+  },
+  "devDependencies": {
+    "cf": "1.2.0",
+    "wrangler": "4.176.0"
+  }
 }

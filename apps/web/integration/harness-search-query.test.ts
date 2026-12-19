@@ -620,10 +620,9 @@ test('previous-format construction leaves segmented FTS untouched with constant 
   for (const count of [1, 1000]) {
     const workspace = `upgrade-${crypto.randomUUID()}`
     const probe = searchProbe(workspace)
-    const index = await worker.getDurableObjectStorage(
-      'WORKSPACE_SEARCH_INDEX',
-      { name: `${workspace}:0@apac-ne` },
-    )
+    const index = await worker.getDurableObjectStorage('WorkspaceSearchIndex', {
+      name: `${workspace}:0@apac-ne`,
+    })
     await probe.seedDocuments(
       Array.from({ length: count }, (_, i) => ({
         id: `old-${i}`,
@@ -636,7 +635,7 @@ test('previous-format construction leaves segmented FTS untouched with constant 
     const schema = await index.exec(
       "SELECT sql FROM sqlite_master WHERE name='search'",
     )
-    await worker.evictDurableObject('WORKSPACE_SEARCH_INDEX', {
+    await worker.evictDurableObject('WorkspaceSearchIndex', {
       name: `${workspace}:0@apac-ne`,
     })
     writes.push((await probe.queryState()).constructorChanges)
@@ -860,10 +859,9 @@ test('caller policy preserves the allowed-ID ranking and group oracle, with cons
         groupOracle.incompleteGroupKeys,
       )
     }
-  const storage = await worker.getDurableObjectStorage(
-    'WORKSPACE_SEARCH_INDEX',
-    { name: `${workspace}:0@apac-ne` },
-  )
+  const storage = await worker.getDurableObjectStorage('WorkspaceSearchIndex', {
+    name: `${workspace}:0@apac-ne`,
+  })
   await storage.exec("DELETE FROM file_policy WHERE id='hidden'")
   expect(
     (await probe.search({ query: 'alpha', visibility })).items.map((r) => r.id),
@@ -899,10 +897,9 @@ test('stale restrictive workspace policy reports lower bounds until dispatch, wi
   await invoke('seedVisibilitySearch', { size: 2 })
   const probe = searchProbe(workspace)
   await probe.ensureSchema()
-  const storage = await worker.getDurableObjectStorage(
-    'WORKSPACE_SEARCH_INDEX',
-    { name: `${workspace}:0@apac-ne` },
-  )
+  const storage = await worker.getDurableObjectStorage('WorkspaceSearchIndex', {
+    name: `${workspace}:0@apac-ne`,
+  })
   await env.DB.batch([
     env.DB.prepare('DELETE FROM shareable_grants WHERE shareable_id=?').bind(
       `${workspace}-0`,
