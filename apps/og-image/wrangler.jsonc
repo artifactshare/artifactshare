@@ -3,7 +3,7 @@
   "name": "artifactshare-og-image-public-preview",
   "compatibility_date": "2026-12-10",
   "compatibility_flags": ["nodejs_compat"],
-  "main": "./workers/og-image.ts",
+  "main": "../web/workers/og-image.ts",
   "rules": [{ "type": "Data", "globs": ["**/*.woff2"], "fallthrough": true }],
   "workers_dev": false,
   "preview_urls": false,

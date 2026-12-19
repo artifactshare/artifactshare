@@ -98,7 +98,7 @@ test('configArgs uses the shared default persist directory', () => {
   ])
   assert.deepEqual(configArgs('sandbox'), [
     '-c',
-    'wrangler.sandbox.jsonc',
+    '../sandbox/wrangler.jsonc',
     '--persist-to',
     '.wrangler/state',
   ])

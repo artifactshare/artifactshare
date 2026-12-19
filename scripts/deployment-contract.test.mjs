@@ -25,12 +25,12 @@ function config(file, env) {
 }
 
 const app = config('wrangler.production.jsonc')
-const alerts = config('wrangler.alerts.jsonc', 'production')
-const ogImage = config('wrangler.og-image.jsonc', 'production')
-const skillRunner = config('wrangler.skill-runner.jsonc', 'production')
-const sandbox = config('wrangler.sandbox.jsonc', 'production')
+const alerts = config('../alerts/wrangler.jsonc', 'production')
+const ogImage = config('../og-image/wrangler.jsonc', 'production')
+const skillRunner = config('../skill-runner/wrangler.jsonc', 'production')
+const sandbox = config('../sandbox/wrangler.jsonc', 'production')
 const previewApp = config('wrangler.jsonc')
-const previewSandbox = config('wrangler.sandbox.jsonc')
+const previewSandbox = config('../sandbox/wrangler.jsonc')
 const webPackage = JSON.parse(fs.readFileSync('apps/web/package.json', 'utf8'))
 const workflow = YAML.parse(
   fs.readFileSync('.github/workflows/deploy-production.yml', 'utf8'),
@@ -69,7 +69,7 @@ test('default deployment runner invokes only the ordered Wrangler commands and p
       ...(stage === 'usercontent'
         ? []
         : [['--var', 'ARTIFACT_DELIVERY_STAGE:refuse']]),
-      ['-c', 'wrangler.sandbox.jsonc', '--env', 'production'],
+      ['-c', '../sandbox/wrangler.jsonc', '--env', 'production'],
       ['--var', 'ARTIFACT_DELIVERY_STAGE:usercontent'],
     ].map((args) => ['exec', 'wrangler', 'deploy', ...args])
     for (const failure of [null, 'status', 'signal', 'error']) {
@@ -173,8 +173,8 @@ test('production deployment keeps migration and Workers in one order', () => {
     'build:og-image:production',
     'build:sandbox:production',
     'db:apply:remote:production',
-    'wrangler.alerts.jsonc --env production',
-    'wrangler.og-image.jsonc --env production',
+    '../alerts/wrangler.jsonc --env production',
+    '../og-image/wrangler.jsonc --env production',
     'node ../../scripts/deploy-content-cutover.mjs',
   ]
   let cursor = -1
@@ -200,7 +200,7 @@ test('the skill runner deploys in its own job after the app, so its failure cann
     assert.doesNotMatch(webPackage.scripts[script], /skill-runner/u)
   assert.equal(
     webPackage.scripts['deploy:production:skill-runner'],
-    'WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler deploy -c wrangler.skill-runner.jsonc --env production',
+    'WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler deploy -c ../skill-runner/wrangler.jsonc --env production',
   )
   assert.equal(
     app.services.find((service) => service.binding === 'SKILL_RUNNER')?.service,
@@ -391,7 +391,7 @@ for (const initialStage of ['refuse', 'usercontent', 'unknown']) {
             ['deploy', '--var', 'ARTIFACT_DELIVERY_STAGE:refuse'],
             ['verify', 'app-refusal'],
           ]),
-      ['deploy', '-c', 'wrangler.sandbox.jsonc', '--env', 'production'],
+      ['deploy', '-c', '../sandbox/wrangler.jsonc', '--env', 'production'],
       ['verify', 'sandbox-ready'],
       ['deploy', '--var', 'ARTIFACT_DELIVERY_STAGE:usercontent'],
       ['verify', 'final'],

@@ -3,7 +3,7 @@
   "name": "artifactshare-skill-runner-public-preview",
   "compatibility_date": "2026-12-10",
   "compatibility_flags": ["nodejs_compat"],
-  "main": "./workers/skill-runner.ts",
+  "main": "../web/workers/skill-runner.ts",
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true },
@@ -45,7 +45,7 @@
       "class_name": "SkillScriptContainer",
       "scheduling_policy": "durable_object",
       "images": {
-        "runner": { "dockerfile": "./containers/skill-runner/Dockerfile" },
+        "runner": { "dockerfile": "../web/containers/skill-runner/Dockerfile" },
       },
     },
   ],
@@ -71,7 +71,9 @@
           "class_name": "SkillScriptContainer",
           "scheduling_policy": "durable_object",
           "images": {
-            "runner": { "dockerfile": "./containers/skill-runner/Dockerfile" },
+            "runner": {
+              "dockerfile": "../web/containers/skill-runner/Dockerfile",
+            },
           },
         },
       ],

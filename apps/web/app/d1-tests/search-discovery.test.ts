@@ -18,7 +18,7 @@ import { recording, unboundedShareableReads } from '../test/shareable-read-plan'
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 const server = createTestHarness({
   root: fileURLToPath(new URL('../..', import.meta.url)),
-  workers: [{ configPath: './wrangler.sandbox.jsonc' }],
+  workers: [{ configPath: '../sandbox/wrangler.jsonc' }],
 })
 const worker = server.getWorker<{ DB: D1Database }>()
 let binding: D1Database

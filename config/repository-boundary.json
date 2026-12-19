@@ -199,10 +199,14 @@
       "apps/web/react-router.config.ts",
       "pnpm-lock.yaml",
       "apps/web/wrangler.jsonc",
-      "apps/web/wrangler.alerts.jsonc",
-      "apps/web/wrangler.og-image.jsonc",
-      "apps/web/wrangler.skill-runner.jsonc",
-      "apps/web/wrangler.sandbox.jsonc"
+      "apps/alerts/wrangler.jsonc",
+      "apps/og-image/wrangler.jsonc",
+      "apps/skill-runner/wrangler.jsonc",
+      "apps/sandbox/wrangler.jsonc",
+      "apps/alerts/package.json",
+      "apps/og-image/package.json",
+      "apps/skill-runner/package.json",
+      "apps/sandbox/package.json"
     ],
     "public-only": [
       ".github/PULL_REQUEST_TEMPLATE.md",

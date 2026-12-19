@@ -28,7 +28,7 @@ export async function deployContentCutover({
     await run(['--var', 'ARTIFACT_DELIVERY_STAGE:refuse'])
     await verify('app-refusal')
   }
-  await run(['-c', 'wrangler.sandbox.jsonc', '--env', 'production'])
+  await run(['-c', '../sandbox/wrangler.jsonc', '--env', 'production'])
   await verify('sandbox-ready')
   await run(['--var', 'ARTIFACT_DELIVERY_STAGE:usercontent'])
   await verify('final')

@@ -60,11 +60,11 @@ test('production document errors render localized root and Settings content', as
           secrets: { BETTER_AUTH_SECRET: secret },
         },
         {
-          configPath: 'wrangler.sandbox.jsonc',
+          configPath: '../sandbox/wrangler.jsonc',
           secrets: { BETTER_AUTH_SECRET: secret },
         },
-        { configPath: 'wrangler.og-image.jsonc' },
-        { configPath: 'wrangler.alerts.jsonc' },
+        { configPath: '../og-image/wrangler.jsonc' },
+        { configPath: '../alerts/wrangler.jsonc' },
       ],
     })
     try {
