@@ -1199,8 +1199,32 @@ export async function autoUpdateUserManagedSkills(): Promise<
   try {
     const bundled = await loadBundledSkills()
     const planned: PlannedAction[] = []
-    for (const target of await groupTargets(await automaticTargets(bundled))) {
+    const automatic = await automaticTargets(bundled)
+    const automaticAliases = new Set(
+      automatic.map((target) => `${target.tool}:${target.scope}`),
+    )
+    const projectOnly = allTargets()
+      .filter(availableTarget)
+      .filter(
+        (target) =>
+          target.scope === 'project' &&
+          !automaticAliases.has(`${target.tool}:${target.scope}`),
+      )
+    for (const target of await groupTargets([...automatic, ...projectOnly])) {
       const state = await readTarget(target)
+      if (
+        aliases(target).every(
+          (alias) => !automaticAliases.has(`${alias.tool}:${alias.scope}`),
+        )
+      ) {
+        if (state.kind === 'managed' && state.version < bundled.version)
+          planned.push({
+            target,
+            action: 'update_recommended',
+            installedVersion: state.version,
+          })
+        continue
+      }
       if (await skipAutomaticTarget(target, state)) continue
       if (state.kind === 'managed' && state.version > bundled.version) continue
       try {

@@ -4,7 +4,7 @@ description: Share, publish, upload, host, update, open, or read back existing f
 ---
 
 <!-- artifactshare-skill
-version: 82
+version: 83
 managed: true
 -->
 
@@ -134,6 +134,11 @@ npx --yes @artifactshare/cli share ./site-dir --project-id <id> --json
   way. When its `status` is `different_skill`,
   `older_version`, or `not_read`, tell the user its `message`, and only if
   they agree, read that skill and `update` the same artifact as it says.
+  JSON output also prints each such notice as one line on stderr,
+  `{"schema_version":2,"warning":{"code":...,"message":...}}`, so read stderr
+  and do not filter it away. `skill_update_recommended` means the copy of
+  this skill you read is older than the CLI's: run the command in its
+  `message`, then read this skill again.
   In JSON output, give the user `data.artifact.url`; the artifact ID is
   `data.artifact.id`.
   Do not rerun `share` just to inspect the JSON shape: without `--key`, each

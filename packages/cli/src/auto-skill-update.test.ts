@@ -166,7 +166,7 @@ async function downgrade(path: string): Promise<string> {
   return installed
 }
 
-test('share auto-updates outdated managed user skills only', async () => {
+test('share auto-updates outdated user skills and reports outdated project skills', async () => {
   await installSkill(['--tool', 'codex', '--scope', 'user'])
   await installSkill(['--tool', 'claude', '--scope', 'user'])
   await installSkill(['--tool', 'cursor', '--scope', 'user'])
@@ -190,18 +190,39 @@ test('share auto-updates outdated managed user skills only', async () => {
     assert.deepEqual(
       targets.map((item: any) => [item.tool, item.scope, item.action]),
       [
+        ['codex', 'project', 'update_recommended'],
         ['codex', 'user', 'updated'],
         ['claude', 'user', 'updated'],
+        ['cursor', 'project', 'update_recommended'],
         ['cursor', 'user', 'updated'],
       ],
     )
     for (const item of targets) {
       assert.equal(item.installed_version, 0)
       assert.equal(typeof item.bundled_version, 'number')
-      assert.equal(typeof item.path, 'string')
-      assert.equal(item.path.includes(homeDir), true)
-      assert.ok(!('update_command' in item))
+      if (item.scope === 'user') {
+        assert.equal(item.path.includes(homeDir), true)
+        assert.ok(!('update_command' in item))
+      } else {
+        assert.equal(
+          item.update_command,
+          `npx --yes @artifactshare/cli ai-tools update --tool ${item.tool} --scope project --json`,
+        )
+      }
     }
+    const warnings = result.stderr
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line).warning)
+    assert.deepEqual(
+      warnings.map((warning: any) => warning.code),
+      ['skill_update_recommended', 'skill_update_recommended'],
+    )
+    assert.match(
+      warnings[0].message,
+      /\.agents\/skills\/artifactshare\/SKILL\.md is v0/,
+    )
+    assert.match(warnings[0].message, /--tool codex --scope project/)
   })
 
   assert.equal(await readFile(codexUserSkillPath(), 'utf8'), codexUserInstalled)

@@ -112,8 +112,14 @@ in the two hours before with the skill the file's previous version followed,
 else the destination's default skill. A skill the agent read by ID or `--name`
 reports `chosen` and is not questioned. The share is saved either way. For
 `different_skill`, `older_version`, or `not_read`, its
-`message` says how to re-read the default skill and update the same URL; human
-output prints it on stderr.
+`message` says how to re-read the default skill and update the same URL. Human
+output prints it on stderr; JSON output also prints it on stderr as one line,
+`{ "schema_version": 2, "warning": { "code": "skill_check_not_read", "message": ... } }`.
+When the working folder holds a CLI-managed agent skill older than the one this
+CLI bundles (for example `.claude/skills/artifactshare` in a repository), the
+CLI leaves it in place, lists it in `data.skills.auto_update.targets` with
+`action: "update_recommended"` and an `update_command`, and prints a
+`skill_update_recommended` warning line on stderr.
 
 ## Commands
 

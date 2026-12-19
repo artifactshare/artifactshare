@@ -497,6 +497,7 @@ type SkillAutoUpdateTarget = SkillTargetIdentity & {
   installed_version: number | null
   bundled_version: number
   update_command?: string
+  hint?: string
 }
 
 export type SkillAutoUpdateData = {
