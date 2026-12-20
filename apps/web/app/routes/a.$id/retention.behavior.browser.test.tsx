@@ -15,6 +15,7 @@ import {
   expectReadAndStackedInOrder,
   waitForBrowserLayout,
 } from '~/test/browser-layout'
+import { withReproHeldPortMessages } from '~/test/repro-hold'
 import '~/app.css'
 
 const state = vi.hoisted(() => ({
@@ -1060,11 +1061,20 @@ test.each([
       ).toBe(true)
     })
     fetchMock.mockResolvedValueOnce(preview(count))
-    await userEvent.keyboard('{Enter}')
-    await vi.waitFor(() =>
-      expect(document.querySelector('[role="alertdialog"]')).not.toBeNull(),
-    )
+    await withReproHeldPortMessages('react-scheduler', async () => {
+      await userEvent.keyboard('{Enter}')
+      await vi.waitFor(() =>
+        expect(document.querySelector('[role="alertdialog"]')).not.toBeNull(),
+      )
+    })
     const dialog = document.querySelector('[role="alertdialog"]')!
+    // Escape reaches the dialog only once it renders as the top layer, which
+    // lets it take pointer events over the sheet, and the effects of that
+    // render have run; until then the sheet's own Escape handler swallows it.
+    await vi.waitFor(() =>
+      expect((dialog as HTMLElement).style.pointerEvents).toBe('auto'),
+    )
+    await waitForBrowserLayout()
     expect(dialog.textContent).toContain(
       locale === 'en'
         ? 'Remove older scheduled versions?'
