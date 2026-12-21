@@ -359,7 +359,7 @@ export function registerSkillTools(
       ? { user: mcpUserAsSessionUser(user), surface: 'mcp', agent: null }
       : null
   }
-  if (ctx.skillsExtensionEnabled) attachSkillsExtension(server, ctx, reader)
+  attachSkillsExtension(server, ctx, reader)
 
   server.registerTool(
     'get_skill',

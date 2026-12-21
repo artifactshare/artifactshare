@@ -80,6 +80,12 @@ metadata:
       'must be at most 64 lowercase letters',
     ],
     [
+      'the reserved name anthropic-skills',
+      skillMd('name: anthropic-skills\ndescription: Notes.'),
+      'name',
+      'name "anthropic-skills" is reserved',
+    ],
+    [
       'no description',
       skillMd('name: notes'),
       'description',

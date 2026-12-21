@@ -176,7 +176,6 @@ async function mcpList(db: Db, user: SessionUser) {
   registerArtifactResource(server as never, {
     identity: { userId: user.id, clientId: null, scopes: [], mode: 'dev' },
     skillsEnabled: false,
-    skillsExtensionEnabled: false,
     db,
     executionContext: {} as ExecutionContext,
     baseUrl: 'https://app.example.test',

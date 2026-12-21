@@ -3,6 +3,7 @@ import { parse } from 'yaml'
 export const SKILL_ENTRYPOINT = '/SKILL.md'
 const NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u
 const NAME_MAX_CHARS = 64
+const NAMES_THAT_HIDE_ALL_MCP_SKILLS_IN_CLAUDE = new Set(['anthropic-skills'])
 const DESCRIPTION_MAX_CHARS = 1024
 const FRONTMATTER = /^﻿?---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/u
 
@@ -69,6 +70,8 @@ export function parseSkillManifest(
       'name',
       `name "${name}" must be at most ${NAME_MAX_CHARS} lowercase letters, digits, and single hyphens`,
     )
+  if (NAMES_THAT_HIDE_ALL_MCP_SKILLS_IN_CLAUDE.has(name))
+    return invalid('name', `name "${name}" is reserved; choose another name`)
   if (typeof description !== 'string' || description.trim() === '')
     return invalid('description', 'description is missing')
   if (description.length > DESCRIPTION_MAX_CHARS)

@@ -543,7 +543,7 @@ test('list_skills lists the skills the user can open with the default their AI f
   expect(tools.map((t) => t.name)).not.toContain('list_skills')
 })
 
-test('serves the skills a user can open over the MCP skills extension, only while its flag is on', async () => {
+test('serves the skills a user can open over the MCP skills extension, only while skills are on for the workspace', async () => {
   const skill = await workspaceSkill()
   const root = `skill://${skill.id}/weekly-report`
   const initialize = {
@@ -551,8 +551,6 @@ test('serves the skills a user can open over the MCP skills extension, only whil
     capabilities: {},
     clientInfo: { name: 'test', version: '1' },
   }
-  state.devFlags = 'skills,mcp-skills-extension'
-
   const init = await callMcp('u2', 'initialize', initialize)
   const listed = await callMcp('u2', 'skills/list')
   const got = await callMcp('u2', 'skills/get', { uri: `${root}/SKILL.md` })
@@ -562,7 +560,7 @@ test('serves the skills a user can open over the MCP skills extension, only whil
   const reference = await callMcp('u2', 'resources/read', {
     uri: `${root}/references/format.md`,
   })
-  state.devFlags = 'skills'
+  state.devFlags = ''
   const offInit = await callMcp('u2', 'initialize', initialize)
   const offList = await callMcp('u2', 'skills/list')
 
@@ -609,7 +607,6 @@ test('serves the skills a user can open over the MCP skills extension, only whil
 test('the skills extension withholds scripts from another workspace and skills the user cannot open', async () => {
   const skill = await sharedSkill()
   const root = `skill://${skill.id}/weekly-report`
-  state.devFlags = 'skills,mcp-skills-extension'
 
   const reference = await callMcp('x1', 'resources/read', {
     uri: `${root}/references/format.md`,
@@ -654,7 +651,6 @@ metadata:
 # Weekly report
 `
   const skill = await publishSkillFolder(owner, { 'SKILL.md': skillMd })
-  state.devFlags = 'skills,mcp-skills-extension'
 
   const got = await callMcp('u1', 'skills/get', {
     uri: `skill://${skill.id}/weekly-report/SKILL.md`,
@@ -677,7 +673,6 @@ test('the skills extension serves each file byte for byte, so a SKILL.md or file
     'references/format.md': `${bom}${SKILL_FOLDER['references/format.md']}`,
   })
   const root = `skill://${skill.id}/weekly-report`
-  state.devFlags = 'skills,mcp-skills-extension'
 
   const got = await callMcp('u1', 'skills/get', { uri: `${root}/SKILL.md` })
   const manifest = (

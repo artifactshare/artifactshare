@@ -22,7 +22,7 @@ A workspace bot is a member that is not a person. It starts with no access, and 
 
 Preconditions:
 
-- `stack.mjs doctor` is all `ok`. The run's `dev.vars` carries `DEV_FLAGS=bot-members`, copied from the checkout's `.dev.vars` (which `stack.mjs up` creates from `.dev.vars.example` when it is missing, with `DEV_FLAGS=bot-members,skills,mcp-skills-extension`); without it `Create a bot` is offered neither on `/settings/bots` nor in the project members dialog.
+- `stack.mjs doctor` is all `ok`. The run's `dev.vars` carries `DEV_FLAGS=bot-members`, copied from the checkout's `.dev.vars` (which `stack.mjs up` creates from `.dev.vars.example` when it is missing, with `DEV_FLAGS=bot-members,skills`); without it `Create a bot` is offered neither on `/settings/bots` nor in the project members dialog.
 - The journey signs in as `Team owner`, which is both a workspace admin and the creator (so a manager) of the projects it makes.
 
 - **Whole journey.** Run `node .claude/skills/verify-artifactshare/scripts/journeys/bot-project-roles.mjs`. It prints one `ok` line per step and ends with `PASS bot-project-roles`. The evidence is in `evidence/bot-project-roles/`.
