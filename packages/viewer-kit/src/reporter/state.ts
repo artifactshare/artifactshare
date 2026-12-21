@@ -123,6 +123,7 @@ export function createReporterState(
       CspViolationBody
     >,
     pendingCspViolationCount: 0,
+    pendingMediaPermissionRequest: false,
     externalLinkPolicyMode: 'parent',
     pendingLinkClicks: new win.WeakMap<Event, PendingLinkClick>(),
     highlightNames: [] as string[],

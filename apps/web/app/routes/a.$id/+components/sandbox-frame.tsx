@@ -22,10 +22,12 @@ import {
   type SandboxFrameProps,
 } from '../+hooks/use-sandbox-frame-controller'
 import { CspBanner } from './csp-banner'
+import { MediaPermissionNotice } from './media-permission-notice'
 import { reloadViewerPage } from './reload-viewer-page'
 
 export const SANDBOX_FRAME_ALLOW =
   'fullscreen; clipboard-write; language-model; summarizer; translator; language-detector'
+const SANDBOX_FRAME_MEDIA_ALLOW = `${SANDBOX_FRAME_ALLOW}; microphone; display-capture`
 
 const SANDBOX_FRAME_BASE_CLASS_NAME = 'block h-full w-full border-0'
 
@@ -113,7 +115,11 @@ function ActiveSandboxFrame(props: SandboxFrameProps) {
           data-src={controller.frameUrl.split('#')[0]}
           src={frameSrc}
           suppressHydrationWarning
-          allow={SANDBOX_FRAME_ALLOW}
+          allow={
+            controller.mediaPermissions === 'enabled'
+              ? SANDBOX_FRAME_MEDIA_ALLOW
+              : SANDBOX_FRAME_ALLOW
+          }
           sandbox={sandboxPermissions}
           referrerPolicy="no-referrer"
           className={`${sandboxFrameSurfaceClassName(props.followsAppTheme)} ${controller.loadState !== 'ready' && controller.loadState !== 'loading' ? 'hidden' : ''}`}
@@ -137,9 +143,18 @@ function ActiveSandboxFrame(props: SandboxFrameProps) {
         {controller.loadState === 'loading' ? <FrameLoading /> : null}
       </div>
       {children}
-      {visibleViolations.length > 0 && (
-        <CspBanner violations={visibleViolations} />
-      )}
+      <div className="max-w-sandbox-toast-max bottom-sandbox-banner-bottom pointer-events-none fixed right-4 left-4 z-50 flex flex-col items-stretch gap-2 *:pointer-events-auto sm:left-auto">
+        {controller.mediaPermissions === 'requested' &&
+        controller.loadState === 'ready' ? (
+          <MediaPermissionNotice
+            onEnable={controller.enableMediaPermissions}
+            onDismiss={controller.dismissMediaPermissions}
+          />
+        ) : null}
+        {visibleViolations.length > 0 && (
+          <CspBanner violations={visibleViolations} />
+        )}
+      </div>
       <ExternalLinkInterstitial
         action={controller.pendingExternalNavigation}
         onCancel={controller.cancelExternalNavigation}

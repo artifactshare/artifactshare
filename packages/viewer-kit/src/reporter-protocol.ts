@@ -165,6 +165,8 @@ export type PdfPageChangedMessage =
     >
   | Message<'pdf-page-changed', { token: string; state: 'unavailable' }>
 
+export type MediaPermissionRequestMessage = Message<'media-permission-request'>
+
 export type ReporterMessage =
   | ReadyMessage
   | HashChangedMessage
@@ -185,6 +187,7 @@ export type ReporterMessage =
   | ScreenMessage
   | ScreenShownMessage
   | PdfPageChangedMessage
+  | MediaPermissionRequestMessage
 
 export type ReporterMessageBody = ReporterMessage extends infer M
   ? M extends ReporterMessage
@@ -218,6 +221,7 @@ export const SANDBOX_MESSAGE_KINDS = [
   'comment-outside-pointer-down',
   'link-clicked',
   'mermaid-render-request',
+  'media-permission-request',
 ] as const
 
 export const PREVIEW_MESSAGE_KINDS = [
@@ -442,6 +446,7 @@ function validFields(kind: unknown, v: Fields, context: Context): boolean {
     }
     case 'text-selection-cleared':
     case 'comment-outside-pointer-down':
+    case 'media-permission-request':
       return hasKeys(v, [])
     case 'anchor-resolutions':
       return (
