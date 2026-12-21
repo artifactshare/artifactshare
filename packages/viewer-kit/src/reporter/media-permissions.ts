@@ -13,7 +13,7 @@ export function installMediaPermissionRequests(ctx: ReporterState) {
     policy.allowsFeature('display-capture')
   )
     return
-  const devices = ctx.win.navigator.mediaDevices as
+  const devices = ctx.win.navigator?.mediaDevices as
     | (MediaDevices & Record<string, unknown>)
     | undefined
   if (devices) {

@@ -81,7 +81,7 @@ node .claude/skills/verify-artifactshare/scripts/journeys/skills-create.mjs [--r
 node .claude/skills/verify-artifactshare/scripts/journeys/media-permissions.mjs [--run <id>] [--phase before|after]
 ```
 
-Each journey uses unique names, so they can run one after another on the same stack. `skills-settings` reads what `skills-discovery` seeded, so run that one first, and `skills-official` and `skills-create` need network access to github.com. The `Nightly journeys` workflow (`.github/workflows/nightly-journeys.yml`) drives all fourteen that way every night and on demand, and keeps the evidence of a failed run as a build artifact for 7 days.
+Each journey uses unique names, so they can run one after another on the same stack. `skills-settings` reads what `skills-discovery` seeded, so run that one first, and `skills-official` and `skills-create` need network access to github.com. The `Nightly journeys` workflow (`.github/workflows/nightly-journeys.yml`) drives all fifteen that way every night and on demand, and keeps the evidence of a failed run as a build artifact for 7 days.
 
 Write new journeys as `scripts/journeys/<feature>.mjs` that import `harness.mjs`, following that file. The feature map in `features/` lists the handles for each feature.
 
