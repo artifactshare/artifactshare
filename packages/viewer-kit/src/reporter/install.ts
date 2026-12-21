@@ -1,5 +1,6 @@
 import { installHashTracking } from './hash.js'
 import { installCspViolations } from './csp-violations.js'
+import { installMediaPermissionRequests } from './media-permissions.js'
 import { installCodeCopy, updateMarkdownToc } from './toc.js'
 import { installMarkdownOutline } from './outline.js'
 import { announce, installMessageListener } from './messaging.js'
@@ -156,6 +157,7 @@ export function installReporter(win: ReporterWindow) {
       sendOutsidePointerDown(ctx, event),
   )
   installCspViolations(ctx)
+  installMediaPermissionRequests(ctx)
   ctx.win.addEventListener('resize', () => schedulePositionBadges(ctx))
   ctx.win.addEventListener('scroll', () => schedulePositionBadges(ctx), true)
   ctx.win.addEventListener('load', function () {

@@ -3,6 +3,10 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.36.1 - 2026-12-21
+
+- `preview` accepts the viewer's new `media-permission-request` message shape in its shared message validator. Preview behavior does not change: the local preview ignores the message.
+
 ## 0.36.0 - 2026-12-19
 
 - A `skill_check` that needs the user (`not_read`, `different_skill`, or `older_version`) now also prints on stderr in JSON output, as one line `{"schema_version":2,"warning":{"code":"skill_check_not_read","message":...}}`, so an agent that filters stdout still sees it. Its `message` already says to read the skill with `skill get` and `update` the same URL, which links the file to the skill.

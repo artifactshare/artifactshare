@@ -67,6 +67,10 @@ export function onReadyCheck(ctx: ReporterState, event: MessageEvent) {
   }
   ctx.pendingCspViolations = ctx.primordials.objectCreate(null)
   ctx.pendingCspViolationCount = 0
+  if (ctx.pendingMediaPermissionRequest) {
+    ctx.pendingMediaPermissionRequest = false
+    send(ctx, { kind: 'media-permission-request' })
+  }
   requestMermaidRendering(ctx)
   ready(ctx)
 }
