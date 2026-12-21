@@ -40,9 +40,9 @@ GITHUB_APP_WEBHOOK_SECRET=
 
 # Comma-separated non-production feature flag overrides.
 # bot-members enables the workspace bot creation UI in local dev.
-# skills enables skill publishing (`skill publish`) in local dev.
-# mcp-skills-extension serves skills over the MCP skills extension.
-DEV_FLAGS=bot-members,skills,mcp-skills-extension
+# skills enables skill publishing (`skill publish`) and serves skills over
+# MCP, as tools and through the MCP skills extension, in local dev.
+DEV_FLAGS=bot-members,skills
 
 # Signs the operator link in link-abuse judgment alerts (pause / resume a link
 # share from Slack). Optional; when empty the notification carries no link.
