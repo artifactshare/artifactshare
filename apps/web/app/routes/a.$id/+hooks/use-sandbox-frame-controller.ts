@@ -119,7 +119,12 @@ export type SandboxFrameProps = {
   children?: ReactNode
 }
 
+type MediaPermissions = 'off' | 'requested' | 'dismissed' | 'enabled'
+
 export type SandboxFrameController = {
+  mediaPermissions: MediaPermissions
+  enableMediaPermissions: () => void
+  dismissMediaPermissions: () => void
   violations: ReadonlyArray<CspViolationEntry>
   loadState: SandboxLoadState
   retryFailed: boolean
@@ -260,6 +265,12 @@ export function useSandboxFrameController({
     (current: number) => current + 1,
     0,
   )
+  const mediaKey = `${shareableId}:${versionId}`
+  const [media, setMedia] = useState<{
+    key: string
+    permissions: Exclude<MediaPermissions, 'off'>
+  } | null>(null)
+  const mediaPermissions = media?.key === mediaKey ? media.permissions : 'off'
   const isTransitioning = useViewTransitionState(`/a/${shareableId}`)
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   const reportedGenerationRef = useRef<number | null>(null)
@@ -828,6 +839,9 @@ export function useSandboxFrameController({
     if (!message) return
     if (message.kind === 'pdf-page-changed') {
       acceptPdfPageChanged(message)
+    } else if (message.kind === 'media-permission-request') {
+      if (mediaPermissions === 'off')
+        setMedia({ key: mediaKey, permissions: 'requested' })
     } else if (message.kind === 'csp-violation') {
       const entry = { ...message, id: crypto.randomUUID() }
       dispatchFrame({
@@ -938,6 +952,35 @@ export function useSandboxFrameController({
     return () => window.removeEventListener('message', onMessage)
   }, [])
 
+  const reloadFrame = () => {
+    requestFocusAfterRetry()
+    const generation = session.navigationId.current + 1
+    session.navigationId.current = generation
+    session.destination.current += 1
+    session.automaticRecoveryAttempts.current = 0
+    dispatchFrame({ type: 'load-state', loadState: 'resuming' })
+    void refreshSandboxFrameUrl(shareableId, versionId, frameUrl, {
+      getHash: hashSync.latest,
+      getTargetUrl: () => recoveryDestinationRef.current,
+    }).then(
+      (nextFrameUrl) => {
+        if (generation !== session.navigationId.current) return
+        if (!nextFrameUrl) {
+          dispatchFrame({ type: 'paused', retryFailed: true })
+          return
+        }
+        session.token.current = null
+        session.challenge.current = createSandboxChallenge()
+        dispatchFrame({ type: 'reload', url: nextFrameUrl })
+        restartFrameInstance()
+      },
+      () => {
+        if (generation !== session.navigationId.current) return
+        dispatchFrame({ type: 'paused', retryFailed: true })
+      },
+    )
+  }
+
   return {
     violations,
     loadState,
@@ -949,34 +992,14 @@ export function useSandboxFrameController({
     frameRef,
     primaryActionRef,
     handleFrameLoad,
-    retry: () => {
-      requestFocusAfterRetry()
-      const generation = session.navigationId.current + 1
-      session.navigationId.current = generation
-      session.destination.current += 1
-      session.automaticRecoveryAttempts.current = 0
-      dispatchFrame({ type: 'load-state', loadState: 'resuming' })
-      void refreshSandboxFrameUrl(shareableId, versionId, frameUrl, {
-        getHash: hashSync.latest,
-        getTargetUrl: () => recoveryDestinationRef.current,
-      }).then(
-        (nextFrameUrl) => {
-          if (generation !== session.navigationId.current) return
-          if (!nextFrameUrl) {
-            dispatchFrame({ type: 'paused', retryFailed: true })
-            return
-          }
-          session.token.current = null
-          session.challenge.current = createSandboxChallenge()
-          dispatchFrame({ type: 'reload', url: nextFrameUrl })
-          restartFrameInstance()
-        },
-        () => {
-          if (generation !== session.navigationId.current) return
-          dispatchFrame({ type: 'paused', retryFailed: true })
-        },
-      )
+    retry: reloadFrame,
+    mediaPermissions,
+    enableMediaPermissions: () => {
+      setMedia({ key: mediaKey, permissions: 'enabled' })
+      reloadFrame()
     },
+    dismissMediaPermissions: () =>
+      setMedia({ key: mediaKey, permissions: 'dismissed' }),
     pendingExternalNavigation,
     cancelExternalNavigation: () => setPendingExternalNavigation(null),
     continueExternalNavigation: () => {

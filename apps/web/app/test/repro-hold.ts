@@ -11,3 +11,27 @@ export async function reproHoldAt(point: ReproDelayPoint) {
     ? () => commands.reproHold(point)
     : undefined
 }
+
+/**
+ * Runs `scenario` with the test page's MessageChannel messages delivered late
+ * when this run holds at `point`. React's scheduler posts one per task, so a
+ * held run sees a commit in the DOM before the effects that follow it run.
+ */
+export async function withReproHeldPortMessages<T>(
+  point: ReproDelayPoint,
+  scenario: () => Promise<T>,
+) {
+  if (!(await commands.reproHoldDelay(point))) return scenario()
+  const post = MessagePort.prototype.postMessage
+  MessagePort.prototype.postMessage = function (
+    this: MessagePort,
+    ...message: Parameters<MessagePort['postMessage']>
+  ) {
+    void commands.reproHold(point).then(() => post.apply(this, message))
+  } as MessagePort['postMessage']
+  try {
+    return await scenario()
+  } finally {
+    MessagePort.prototype.postMessage = post
+  }
+}

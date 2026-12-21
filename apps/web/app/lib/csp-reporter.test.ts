@@ -34,6 +34,7 @@ import { installMermaidResults } from '../../../../packages/viewer-kit/src/repor
 import { VIOLATION_REPORTER_SCRIPT_BODY } from '../../../../packages/viewer-kit/src/reporter.generated.js'
 
 import { installCspViolations } from '../../../../packages/viewer-kit/src/reporter/csp-violations.js'
+import { installMediaPermissionRequests } from '../../../../packages/viewer-kit/src/reporter/media-permissions.js'
 
 const isSandboxMessage = (value: unknown) => parseSandboxMessage(value) !== null
 
@@ -173,6 +174,68 @@ describe('isSandboxMessage', () => {
         token: 1,
       }),
     ).toBe(false)
+    expect(
+      isSandboxMessage({
+        source: 'artifactshare',
+        kind: 'media-permission-request',
+        feature: 'camera',
+      }),
+    ).toBe(false)
+  })
+
+  test('accepts a bare media permission request', () => {
+    expect(
+      isSandboxMessage({
+        source: 'artifactshare',
+        kind: 'media-permission-request',
+      }),
+    ).toBe(true)
+  })
+})
+
+describe('media permission requests', () => {
+  const mediaRequest = [
+    window,
+    { source: 'artifactshare', kind: 'media-permission-request' },
+    '*',
+  ]
+  const acknowledge = (ctx: ReturnType<typeof state>) =>
+    onReadyCheck(
+      ctx,
+      new MessageEvent('message', {
+        source: window,
+        data: { ...SANDBOX_READY_CHECK_MESSAGE, challenge: 'c' },
+      }),
+    )
+
+  test('asks the parent once it is ready when an inline script uses getUserMedia', () => {
+    const ctx = state()
+    const post = vi.fn()
+    ctx.primordials.savedPostMessage = post
+    installMediaPermissionRequests(ctx)
+    document.body.innerHTML =
+      '<script>navigator.mediaDevices.getUserMedia({ audio: true })</script>'
+    document.dispatchEvent(new Event('DOMContentLoaded'))
+    expect(post).not.toHaveBeenCalledWith(...mediaRequest)
+    acknowledge(ctx)
+    expect(post).toHaveBeenCalledWith(...mediaRequest)
+  })
+
+  test('asks the parent when the browser refuses getDisplayMedia', async () => {
+    const refusal = Object.assign(new Error('blocked'), {
+      name: 'NotAllowedError',
+    })
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getDisplayMedia: () => Promise.reject(refusal) },
+    })
+    const ctx = state()
+    const post = vi.fn()
+    ctx.primordials.savedPostMessage = post
+    installMediaPermissionRequests(ctx)
+    acknowledge(ctx)
+    await expect(navigator.mediaDevices.getDisplayMedia()).rejects.toBe(refusal)
+    expect(post).toHaveBeenCalledWith(...mediaRequest)
   })
 })
 
