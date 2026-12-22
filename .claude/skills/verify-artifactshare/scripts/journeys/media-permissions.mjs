@@ -2,6 +2,7 @@
 // Journey: an HTML artifact that records from the microphone asks for it, the
 // viewer offers to enable it, and only after the reader agrees does the frame
 // get the microphone and display-capture permissions and the recording start.
+// An HTML artifact that uses neither shows no notice.
 //
 //   node .claude/skills/verify-artifactshare/scripts/journeys/media-permissions.mjs [--run <id>] [--phase before|after]
 //
