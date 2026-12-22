@@ -291,7 +291,7 @@ const EN: ConnectContent = {
         },
         'Issue a client ID and secret here, then copy each value into the form. The rows follow the order of the form.',
         'Select Verify, then Create. If Verify fails, check that PKCE is on and HTTP Basic is off, and paste the client ID and secret again.',
-        'Open Manage access for the connector and check that the tools are listed. Set delete_artifact and delete_comment to ask every time, so nothing is deleted without confirmation.',
+        'Choose Manage access on the connector and sign in to Artifact Share when prompted. The tools appear after that. Set Delete Artifact and Delete Comment to Ask, so nothing is deleted without confirmation, then save.',
       ],
       memberStep: {
         heading: 'Each member',
@@ -528,7 +528,7 @@ const JA: ConnectContent = {
         },
         'ここでクライアント ID とシークレットを発行し、それぞれの値をフォームにコピーします。フォームと同じ順に並んでいます。',
         '「所有権を証明」を押してから「作成」を押します。「所有権を証明」で失敗したら、PKCE がオン、HTTP Basic 認証がオフになっているか確かめ、クライアント ID とシークレットを貼り直してください。',
-        '追加したコネクタのアクセス管理を開き、ツールが並んでいることを確かめます。delete_artifact と delete_comment は毎回確認する設定にすると、確認なしに削除されません。',
+        '追加したコネクタの「アクセスを管理する」を開き、「ログイン」から Artifact Share に接続すると、ツールが並びます。「Delete Artifact」と「Delete Comment」は「質問を作成」（毎回確認するという意味です）にしておくと、確認なしに削除されません。最後に「保存」を押します。',
       ],
       memberStep: {
         heading: 'メンバーそれぞれの作業',

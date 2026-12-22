@@ -51,7 +51,7 @@ const H2 =
 const LEAD =
   'mt-3 max-w-[var(--max-width-landing-lead)] text-[length:var(--lp-text-body)] text-muted-foreground text-pretty'
 const BTN_BRAND =
-  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-semibold whitespace-nowrap text-foreground transition-colors duration-150 hover:bg-muted active:scale-96'
+  'inline-flex h-8 max-sm:h-11 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-semibold whitespace-nowrap text-foreground transition-colors duration-150 hover:bg-muted active:scale-96'
 const CODEBOX =
   'flex items-center gap-3 rounded-md border border-border bg-muted py-2.5 pr-3 pl-4 font-mono text-[length:var(--lp-text-caption)] text-muted-foreground'
 
@@ -60,6 +60,12 @@ const HERO_SOURCES = [
   { id: 'codex', label: 'Codex', brand: 'chatgpt' as const, rev: 'v2' },
   { id: 'cursor', label: 'Cursor', brand: 'cursor' as const, rev: 'v3' },
   { id: 'chatgpt', label: 'ChatGPT', brand: 'chatgpt' as const, rev: 'v4' },
+  {
+    id: 'gemini',
+    label: 'Gemini for business',
+    brand: 'gemini' as const,
+    rev: 'v5',
+  },
 ] as const
 
 function CopyButton({ value }: { value: string }) {
@@ -168,6 +174,23 @@ function ConnectorButtons() {
         />
         {t('lp.works.addCursor')}
       </a>
+      <Link className={BTN_BRAND} to={withLang('/connect', locale, 'gemini')}>
+        <AiBrandMark
+          brand="gemini"
+          className="fill-foreground size-3.5 flex-none"
+          aria-hidden="true"
+        />
+        {t('lp.works.addGemini')}
+      </Link>
+      <p className="text-muted-foreground m-0 w-full text-xs text-pretty">
+        {t('lp.works.geminiNote')}
+      </p>
+      <Link
+        className="text-primary hover:text-primary-hover mt-1 inline-flex w-full items-center text-xs font-semibold max-sm:min-h-11"
+        to={withLang('/connect', locale)}
+      >
+        {t('lp.works.allSetup')}
+      </Link>
     </div>
   )
 }
@@ -647,7 +670,7 @@ function WorksAndTrustSection() {
             <h3 className="text-foreground mb-2 text-[length:var(--lp-text-card-title)] font-bold">
               {t('lp.works.cli.title')}
             </h3>
-            <p className="text-muted-foreground flex-1 text-sm text-pretty">
+            <p className="text-muted-foreground text-sm text-pretty">
               {t('lp.works.cli.body')}
             </p>
             <div className="mt-4">
