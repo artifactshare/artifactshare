@@ -415,6 +415,50 @@ test('ai-tools ensure --tool auto falls back to Codex, Claude, and Cursor user s
   )
 })
 
+test('ai-tools ensure --tool auto also installs the shared folder when Antigravity is set up', async () => {
+  await mkdir(join(workDir, '.claude'))
+  await mkdir(join(homeDir, '.gemini', 'config'), { recursive: true })
+
+  const payload = expectSuccess(
+    runSkills(['ensure', '--tool', 'auto']),
+    'ai-tools ensure',
+  )
+  assert.deepEqual(
+    payload.data.targets.map((t: any) => [t.tool, t.scope, t.action]),
+    [
+      ['codex', 'user', 'installed'],
+      ['claude', 'user', 'installed'],
+    ],
+  )
+  assert.ok(await pathExists(userCodexSkillPath()))
+})
+
+test('ai-tools ensure --tool auto ignores a ~/.gemini folder without Antigravity', async () => {
+  await mkdir(join(workDir, '.claude'))
+  await mkdir(join(homeDir, '.gemini'))
+
+  const payload = expectSuccess(
+    runSkills(['ensure', '--tool', 'auto']),
+    'ai-tools ensure',
+  )
+  assert.deepEqual(
+    payload.data.targets.map((t: any) => t.tool),
+    ['claude'],
+  )
+})
+
+test('ai-tools install --tool antigravity writes the folder shared with Codex once', async () => {
+  const payload = expectSuccess(
+    runSkills(['install', '--tool', 'antigravity,codex']),
+    'ai-tools install',
+  )
+  assert.deepEqual(
+    payload.data.targets.map((t: any) => [t.tool, t.scope, t.action]),
+    [['codex', 'project', 'installed']],
+  )
+  assert.ok(await pathExists(codexSkillPath()))
+})
+
 test('ai-tools ensure rejects unmanaged or broken files without overwriting', async () => {
   await mkdir(join(workDir, '.claude', 'skills', 'artifactshare'), {
     recursive: true,
