@@ -1,5 +1,8 @@
 import type { Locale } from '~/i18n/messages'
-import { CONNECT_AI_AGENTS_ANCHOR } from './connect-link'
+import {
+  CONNECT_AI_AGENTS_ANCHOR,
+  CONNECT_ANTIGRAVITY_ANCHOR,
+} from './connect-link'
 import {
   claudeCustomConnectorUrl,
   cursorMcpInstallUrl,
@@ -24,6 +27,8 @@ const cursorMcpJson = `{
     "Artifact Share": { "url": "${MCP_CONNECTOR_URL}" }
   }
 }`
+
+const antigravityMcpCommand = `agy mcp add artifactshare ${MCP_CONNECTOR_URL}`
 
 const geminiFormValues = {
   authorizationUrl: `https://${APEX_HOST}${oauthAuthorizePath}`,
@@ -111,7 +116,11 @@ interface Host {
   note?: string
   stepsHeading?: string
   steps: ConnectStep[]
-  memberStep?: { heading: string; step: ConnectStep }
+  followUp?: {
+    heading: string
+    steps: ConnectStep[]
+    command?: { step: number; code: string; name: string }
+  }
   codeBlock?: string
   codeBlockName?: string
   codeBlockStep?: number
@@ -155,7 +164,7 @@ const EN: ConnectContent = {
   intro:
     'Artifact Share turns HTML made by AI into browser links. It also supports Markdown, PDF, MP4 video, folders, and static sites, with content replacement without changing the URL, history, comments, and project organization.',
   capabilities:
-    'Use the CLI with Codex, Claude Code, and Grok Build. Connect Claude, ChatGPT, Gemini for business, Grok Build chat, and Claude Cowork through remote MCP.',
+    'Use the CLI with Codex, Claude Code, Antigravity, and Grok Build. Connect Claude, ChatGPT, Gemini for business, Antigravity, Grok Build chat, and Claude Cowork through remote MCP.',
   guideFreshness: {
     targetUi: 'ChatGPT Web',
     note: 'ChatGPT MCP apps work only on ChatGPT Web and are not supported on mobile.',
@@ -165,7 +174,7 @@ const EN: ConnectContent = {
     {
       label: 'AI agents',
       badge: 'CLI',
-      body: 'Use the CLI with Codex, Claude Code, or Grok Build to share local files, folders, and multi-file sites.',
+      body: 'Use the CLI with Codex, Claude Code, Antigravity, or Grok Build to share local files, folders, and multi-file sites.',
       links: [
         { href: `#${CONNECT_AI_AGENTS_ANCHOR}`, label: 'Start with the CLI' },
       ],
@@ -173,11 +182,12 @@ const EN: ConnectContent = {
     {
       label: 'AI chat',
       badge: 'MCP',
-      body: 'Connect the Artifact Share MCP server in Claude, ChatGPT, Gemini for business, or Grok Build chat. Handy when you want to quickly share something you made in the conversation.',
+      body: 'Connect the Artifact Share MCP server in Claude, ChatGPT, Gemini for business, Antigravity, or Grok Build chat. Handy when you want to quickly share something you made in the conversation.',
       links: [
         { href: '#claude', label: 'Claude' },
         { href: '#chatgpt', label: 'ChatGPT' },
         { href: '#gemini', label: 'Gemini for business' },
+        { href: `#${CONNECT_ANTIGRAVITY_ANCHOR}`, label: 'Antigravity' },
         { href: '#cursor', label: 'Grok Build' },
       ],
     },
@@ -215,8 +225,9 @@ const EN: ConnectContent = {
   hosts: [
     {
       id: CONNECT_AI_AGENTS_ANCHOR,
-      heading: 'Set up the CLI for Codex, Claude Code, or Grok Build',
-      lead: 'Paste this prompt into Codex, Claude Code, or Grok Build from your project.',
+      heading:
+        'Set up the CLI for Codex, Claude Code, Antigravity, or Grok Build',
+      lead: 'Paste this prompt into Codex, Claude Code, Antigravity, or Grok Build from your project.',
       steps: [
         'Paste this prompt into your agent from the project.',
         'When the browser opens, confirm the code, sign in with Google, and approve the CLI.',
@@ -293,17 +304,19 @@ const EN: ConnectContent = {
         'Select Verify, then Create. If Verify fails, check that PKCE is on and HTTP Basic is off, and paste the client ID and secret again.',
         'Choose Manage access on the connector and sign in to Artifact Share when prompted. The tools appear after that. Set Delete Artifact and Delete Comment to Ask, so nothing is deleted without confirmation, then save.',
       ],
-      memberStep: {
+      followUp: {
         heading: 'Each member',
-        step: {
-          text: 'Open ',
-          link: {
-            href: 'https://enterprise.gemini.google.com',
-            label: 'Gemini for business',
+        steps: [
+          {
+            text: 'Open ',
+            link: {
+              href: 'https://enterprise.gemini.google.com',
+              label: 'Gemini for business',
+            },
+            after:
+              ', connect Artifact Share, and sign in with your own Google account. To check it, ask “List my Artifact Share projects”.',
           },
-          after:
-            ', connect Artifact Share, and sign in with your own Google account. To check it, ask “List my Artifact Share projects”.',
-        },
+        ],
       },
       geminiSetup: {
         step: 2,
@@ -354,6 +367,31 @@ const EN: ConnectContent = {
       },
     },
     {
+      id: CONNECT_ANTIGRAVITY_ANCHOR,
+      heading: 'Antigravity',
+      lead: 'For development, start with the Artifact Share CLI at the top of this page. Antigravity can then share local files, folders, and whole sites. To use Artifact Share without installing its CLI, add the MCP server.',
+      note: 'If "MCP Servers" is missing, open "Settings" > "General" > "Interface Layout" and switch to "Software Engineering".',
+      stepsHeading: 'Antigravity app',
+      steps: [
+        'Open "Plugins", then "Installed". Next to "MCP Servers", select "Add MCP Server" (+), then "+\u00a0Custom".',
+        'Paste this URL into "Server URL", then select "Continue".',
+        'Enter "artifactshare" as the name, leave "OAuth client" on "Automatic", then select "Add".',
+        'Select "Authenticate" next to artifactshare. In the browser, sign in with Google and select "Allow".',
+        'The browser shows an authorization code. Copy it, go back to Antigravity, paste it into "Enter authorization code", and select "Submit". A green dot next to artifactshare means you are connected.',
+      ],
+      urlStep: 2,
+      followUp: {
+        heading: 'Antigravity CLI',
+        steps: [
+          'Run this command in a terminal. Skip it if you already added the server in the Antigravity app or IDE, because they share one server list.',
+          'Start "agy" and enter "/mcp".',
+          'Select artifactshare, press Enter, and choose "Authenticate". In the browser, sign in with Google and select "Allow".',
+          'Copy the authorization code from the browser and paste it into the terminal. [Authed] next to artifactshare means you are connected.',
+        ],
+        command: { step: 1, code: antigravityMcpCommand, name: 'Terminal' },
+      },
+    },
+    {
       id: 'cursor',
       heading: 'Grok Build',
       oneClick: {
@@ -377,10 +415,10 @@ const EN: ConnectContent = {
   og: {
     title: 'Connect Artifact Share to your AI',
     description:
-      'Bring Artifact Share into Claude, ChatGPT, Gemini for business, or Grok Build with MCP, or use the CLI from AI agents — open, share, update, comment on, and organize your work.',
+      'Bring Artifact Share into Claude, ChatGPT, Gemini for business, Antigravity, or Grok Build with MCP, or use the CLI from AI agents — open, share, update, comment on, and organize your work.',
     cardHeadline: 'Connect Artifact Share to your AI',
     cardSubhead:
-      'MCP in Claude, ChatGPT, Gemini for business, and Grok Build — or the CLI from AI agents.',
+      'MCP in Claude, ChatGPT, Gemini for business, Antigravity, and Grok Build — or the CLI from AI agents.',
   },
 }
 
@@ -389,7 +427,7 @@ const JA: ConnectContent = {
   intro:
     'Artifact Share は、AI が作った HTML をブラウザで開けるリンクにするサービスです。Markdown、PDF、MP4 動画、フォルダ、静的サイトにも対応しており、同じ URL のまま更新したり、履歴やコメント、プロジェクトで整理したりできます。',
   capabilities:
-    'Codex、Claude Code、Grok Build では CLI を使います。Claude、ChatGPT、Gemini for business、Grok Build のチャット、Claude Cowork ではリモート MCP で接続します。',
+    'Codex、Claude Code、Antigravity、Grok Build では CLI を使います。Claude、ChatGPT、Gemini for business、Antigravity、Grok Build のチャット、Claude Cowork ではリモート MCP で接続します。',
   guideFreshness: {
     targetUi: 'ChatGPT Web',
     note: 'ChatGPT の MCP アプリは ChatGPT Web のみ対応しており、モバイル版では使えません。',
@@ -399,7 +437,7 @@ const JA: ConnectContent = {
     {
       label: 'AI エージェント',
       badge: 'CLI',
-      body: 'Codex、Claude Code、Grok Build では、CLI からローカルのファイル、フォルダ、複数ファイルのサイトを共有できます。',
+      body: 'Codex、Claude Code、Antigravity、Grok Build では、CLI からローカルのファイル、フォルダ、複数ファイルのサイトを共有できます。',
       links: [
         { href: `#${CONNECT_AI_AGENTS_ANCHOR}`, label: 'CLI から始める' },
       ],
@@ -407,11 +445,12 @@ const JA: ConnectContent = {
     {
       label: 'チャットの AI',
       badge: 'MCP',
-      body: 'Claude、ChatGPT、Gemini for business、Grok Build のチャットに Artifact Share の MCP サーバーを接続します。会話の中で作ったものを手軽に共有したいときに便利です。',
+      body: 'Claude、ChatGPT、Gemini for business、Antigravity、Grok Build のチャットに Artifact Share の MCP サーバーを接続します。会話の中で作ったものを手軽に共有したいときに便利です。',
       links: [
         { href: '#claude', label: 'Claude' },
         { href: '#chatgpt', label: 'ChatGPT' },
         { href: '#gemini', label: 'Gemini for business' },
+        { href: `#${CONNECT_ANTIGRAVITY_ANCHOR}`, label: 'Antigravity' },
         { href: '#cursor', label: 'Grok Build' },
       ],
     },
@@ -449,8 +488,9 @@ const JA: ConnectContent = {
   hosts: [
     {
       id: CONNECT_AI_AGENTS_ANCHOR,
-      heading: 'Codex、Claude Code、Grok Build に CLI をセットアップ',
-      lead: 'プロジェクトを開いた Codex、Claude Code、Grok Build に、このプロンプトを貼り付けます。',
+      heading:
+        'Codex、Claude Code、Antigravity、Grok Build に CLI をセットアップ',
+      lead: 'プロジェクトを開いた Codex、Claude Code、Antigravity、Grok Build に、このプロンプトを貼り付けます。',
       steps: [
         'プロジェクトを開いた状態で、このプロンプトをエージェントの入力欄に貼り付けます。',
         'ブラウザが開いたら、コードを確認して Google ログインし、CLI を承認します。',
@@ -528,17 +568,19 @@ const JA: ConnectContent = {
         '「所有権を証明」を押してから「作成」を押します。「所有権を証明」で失敗したら、PKCE がオン、HTTP Basic 認証がオフになっているか確かめ、クライアント ID とシークレットを貼り直してください。',
         '追加したコネクタの「アクセスを管理する」を開き、「ログイン」から Artifact Share に接続すると、ツールが並びます。「Delete Artifact」と「Delete Comment」は「質問を作成」（毎回確認するという意味です）にしておくと、確認なしに削除されません。最後に「保存」を押します。',
       ],
-      memberStep: {
+      followUp: {
         heading: 'メンバーそれぞれの作業',
-        step: {
-          text: '',
-          link: {
-            href: 'https://enterprise.gemini.google.com',
-            label: 'Gemini for business',
+        steps: [
+          {
+            text: '',
+            link: {
+              href: 'https://enterprise.gemini.google.com',
+              label: 'Gemini for business',
+            },
+            after:
+              'を開いて Artifact Share を接続し、自分の Google アカウントでログインします。「Artifact Share のプロジェクトを一覧にして」と頼むと、つながったか確かめられます。',
           },
-          after:
-            'を開いて Artifact Share を接続し、自分の Google アカウントでログインします。「Artifact Share のプロジェクトを一覧にして」と頼むと、つながったか確かめられます。',
-        },
+        ],
       },
       geminiSetup: {
         step: 2,
@@ -593,6 +635,31 @@ const JA: ConnectContent = {
       },
     },
     {
+      id: CONNECT_ANTIGRAVITY_ANCHOR,
+      heading: 'Antigravity',
+      lead: '開発で使うなら、このページの最初にある Artifact Share の CLI から始めるのがおすすめです。ローカルのファイルやフォルダ、サイト全体を Antigravity から共有できます。Artifact Share の CLI を入れずに使いたいときは、MCP サーバーを追加します。',
+      note: '「MCP Servers」が見当たらないときは、「Settings」>「General」>「Interface Layout」を「Software Engineering」に切り替えてください。',
+      stepsHeading: 'Antigravity アプリ',
+      steps: [
+        '「Plugins」>「Installed」を開き、「MCP Servers」の「Add MCP Server」（＋）から「+\u00a0Custom」を選びます。',
+        '「Server URL」にこの URL を貼り付け、「Continue」を選びます。',
+        '名前を「artifactshare」にし、「OAuth client」は「Automatic」のまま「Add」を選びます。',
+        'artifactshare の「Authenticate」を選びます。開いたブラウザで Google にログインし、「許可する」を選びます。',
+        'ブラウザに表示された認証コードをコピーして Antigravity に戻り、「Enter authorization code」に貼り付けて「Submit」を選びます。artifactshare に緑の点が付けば接続完了です。',
+      ],
+      urlStep: 2,
+      followUp: {
+        heading: 'Antigravity CLI',
+        steps: [
+          'ターミナルで次のコマンドを実行します。Antigravity のアプリや IDE とサーバー一覧は共通なので、そちらで追加済みならこの手順は不要です。',
+          '「agy」を起動し、「/mcp」と入力します。',
+          'artifactshare を選んで Enter を押し、「Authenticate」を選びます。開いたブラウザで Google にログインし、「許可する」を選びます。',
+          'ブラウザに表示された認証コードをコピーし、ターミナルに貼り付けます。artifactshare に[Authed] と付けば接続完了です。',
+        ],
+        command: { step: 1, code: antigravityMcpCommand, name: 'ターミナル' },
+      },
+    },
+    {
       id: 'cursor',
       heading: 'Grok Build',
       oneClick: {
@@ -617,10 +684,10 @@ const JA: ConnectContent = {
   og: {
     title: 'AI に Artifact Share を接続する',
     description:
-      'Claude・ChatGPT・Gemini for business・Grok Build に MCP で追加するか、AI エージェントから CLI で使えます。共有・更新・コメント・整理まで、チャットやシェルから離れずにできます。',
+      'Claude・ChatGPT・Gemini for business・Antigravity・Grok Build に MCP で追加するか、AI エージェントから CLI で使えます。共有・更新・コメント・整理まで、チャットやシェルから離れずにできます。',
     cardHeadline: 'AI に Artifact Share を接続する',
     cardSubhead:
-      'MCP は Claude・ChatGPT・Gemini for business・Grok Build — CLI は AI エージェントから。',
+      'MCP は Claude・ChatGPT・Gemini for business・Antigravity・Grok Build — CLI は AI エージェントから。',
   },
 }
 

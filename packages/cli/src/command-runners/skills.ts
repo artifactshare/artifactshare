@@ -45,6 +45,14 @@ import {
 const SKILL_TOOLS = ['codex', 'claude', 'cursor'] as const
 type SkillTool = (typeof SKILL_TOOLS)[number]
 type SkillToolFilter = SkillTool | 'auto'
+const TOOLS_SHARING_TARGET_FOLDER: Readonly<Record<string, SkillTool>> = {
+  antigravity: 'codex',
+}
+const ANTIGRAVITY_USER_DIRS = [
+  join('.gemini', 'config'),
+  join('.gemini', 'antigravity'),
+  join('.gemini', 'antigravity-cli'),
+]
 type SkillScope = 'project' | 'user'
 
 type ScopeTargetConfig = {
@@ -408,14 +416,16 @@ function parseTools(
   const tools: SkillToolFilter[] = []
   for (const raw of raws) {
     for (const item of raw.split(',')) {
-      const trimmed = item.trim() as SkillToolFilter
+      const name = item.trim()
+      const trimmed = (TOOLS_SHARING_TARGET_FOLDER[name] ??
+        name) as SkillToolFilter
       if (!trimmed) continue
       if (trimmed === 'auto') {
         if (!options.allowAuto) {
           return {
             error: validationError(
               `Unknown --tool value: ${trimmed}`,
-              'Pass --tool codex, --tool claude, or --tool cursor.',
+              'Pass --tool codex, --tool claude, --tool cursor, or --tool antigravity.',
             ),
           }
         }
@@ -426,7 +436,7 @@ function parseTools(
         return {
           error: validationError(
             `Unknown --tool value: ${trimmed}`,
-            'Pass --tool codex, --tool claude, or --tool cursor.',
+            'Pass --tool codex, --tool claude, --tool cursor, or --tool antigravity.',
           ),
         }
       }
@@ -437,7 +447,7 @@ function parseTools(
     return {
       error: validationError(
         '--tool has no value.',
-        'Pass --tool codex, --tool claude, or --tool cursor.',
+        'Pass --tool codex, --tool claude, --tool cursor, or --tool antigravity.',
       ),
     }
   }
@@ -447,7 +457,7 @@ function parseTools(
     return {
       error: validationError(
         '--tool auto cannot be combined with explicit tools.',
-        'Pass --tool auto by itself, or pass --tool codex, --tool claude, or --tool cursor.',
+        'Pass --tool auto by itself, or pass --tool codex, --tool claude, --tool cursor, or --tool antigravity.',
       ),
     }
   }
@@ -548,6 +558,14 @@ async function isToolDetected(
   return false
 }
 
+async function isAntigravityInstalled(): Promise<boolean> {
+  for (const dir of ANTIGRAVITY_USER_DIRS) {
+    const info = await stat(join(homedir(), dir)).catch(() => null)
+    if (info?.isDirectory()) return true
+  }
+  return false
+}
+
 async function autoDetectedTools(): Promise<{
   tools: SkillTool[]
   fallback: boolean
@@ -566,6 +584,9 @@ async function autoDetectedTools(): Promise<{
     (await isToolDetected('claude', 'user'))
   ) {
     detected.unshift('claude')
+  }
+  if (!detected.includes('codex') && (await isAntigravityInstalled())) {
+    detected.push('codex')
   }
   return { tools: detected, fallback: false }
 }
@@ -909,7 +930,7 @@ export async function runSkillsInstall(
       command,
       validationError(
         '--tool is required.',
-        'Pass --tool codex, --tool claude, or --tool cursor; repeat for multiple tools.',
+        'Pass --tool codex, --tool claude, --tool cursor, or --tool antigravity; repeat for multiple tools.',
       ),
       mode,
     )
@@ -986,7 +1007,7 @@ export async function ensureSkills(
       command,
       validationError(
         '--tool is required.',
-        'Pass --tool auto, --tool codex, --tool claude, or --tool cursor; repeat explicit tools for multiple targets.',
+        'Pass --tool auto, --tool codex, --tool claude, --tool cursor, or --tool antigravity; repeat explicit tools for multiple targets.',
       ),
       mode,
     )

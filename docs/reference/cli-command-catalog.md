@@ -138,6 +138,7 @@ CLI のコマンドやオプションを変更したら、CLI をビルドして
 - `delete <target>`: MCP の `delete_artifact` と同じく、自分が投稿した成果物だけを版履歴ごと削除する。管理者による代理削除は CLI には持たせない。成功 `data` は削除対象の `id` と `deleted: true` を返す。
 - `artifacts list`: `update`、`move`、`delete`、`artifacts get`、`comments list` の対象 ID が手元にない場面で、自分が投稿した成果物を新しい順に返す。最初から全文検索や複雑なフィルタを入れず、`--project-id` / `--home` / `--query` で絞る。成功 `data` は次ページ取得用に `has_more` と `next_cursor` を持ち、`--cursor` で続きを取得する。
 - `comments edit` / `comments resolve` / `comments reopen` / `comments delete`: MCP の `update_comment` / `resolve_comment` / `reopen_comment` / `delete_comment` と同じコメントサービス層を使い、`comments list` が返す `thread_id` と `message_id` を後続操作へ渡せるようにする。編集は投稿者本人だけ、解決と再オープンはスレッド作成者・成果物所有者・ワークスペース管理者だけ、削除は投稿者本人・成果物所有者・ワークスペース管理者だけができる。`comments delete` は取り消せない操作で、`--message-id` を省略するとスレッド全体を削除する。
+- Antigravity は Codex と同じ `.agents/skills` を読む。`--tool antigravity` は Codex の配置先を選び、結果の `tool` は `codex` になる。別のエージェントを検出し、ホームに Antigravity の設定（`~/.gemini/config`、`~/.gemini/antigravity`、`~/.gemini/antigravity-cli`）があるときは、自動設定が `~/.agents/skills` にも導入する。
 - `init`（フラグなし）のオンボーディング: 初見の利用者がコピペで打つ初手を `init` にそろえる。フラグなし `init` は作業ディレクトリの Claude Code / Codex / Cursor を検出し、user scope の同梱 Skill を導入または更新してから、サインインと共有の次手順を案内する。検出がなければ user scope の Codex、Claude Code、Cursor を対象にする。Cursor project scope は自動導入せず、`ai-tools install --tool cursor --scope project` が明示 opt-in である。既存の project scope Skill は、管理対象の旧 Cursor rule の移行を除き、自動更新・削除しない。user scope の古い管理対象 Skill は自己更新する。`--profile` / `--project-id` 指定時の既定保存は据え置く。
 
 ### 今はつくらない

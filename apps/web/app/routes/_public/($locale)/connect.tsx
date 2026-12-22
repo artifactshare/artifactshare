@@ -112,6 +112,7 @@ const HOST_DOT: Record<string, string> = {
   claude: '#d97757',
   chatgpt: '#10a37f',
   gemini: '#4285f4',
+  antigravity: '#00b95c',
   cursor: '#2e2e2e',
 }
 
@@ -374,14 +375,34 @@ function ConnectHostSection({
           </li>
         ))}
       </ol>
-      {host.memberStep && (
+      {host.followUp && (
         <div className="mt-[var(--spacing-6)]">
-          <h3 className={connectStepGroupClassName}>
-            {host.memberStep.heading}
-          </h3>
-          <p className="m-0">
-            <StepText step={host.memberStep.step} />
-          </p>
+          <h3 className={connectStepGroupClassName}>{host.followUp.heading}</h3>
+          {host.followUp.steps.length === 1 && host.followUp.steps[0] ? (
+            <p className="m-0">
+              <StepText step={host.followUp.steps[0]} />
+            </p>
+          ) : (
+            <ol className={guideStepsClassName}>
+              {host.followUp.steps.map((step, index) => (
+                <li key={`${host.id}-follow-up-${index}`}>
+                  <div className="min-w-0 pt-0.5">
+                    <StepText step={step} />
+                    {host.followUp?.command?.step === index + 1 && (
+                      <div className={guideStepExtraClassName}>
+                        <ConnectCodeBlock
+                          code={host.followUp.command.code}
+                          filename={host.followUp.command.name}
+                          labels={content.commandCopyLabels}
+                          plain
+                        />
+                      </div>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
         </div>
       )}
       {host.codeBlock && !host.codeBlockStep && (

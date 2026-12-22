@@ -63,6 +63,9 @@ npx --yes @artifactshare/cli ai-tools list --json
   (`$CLAUDE_CONFIG_DIR/skills/` or `~/.claude/skills/` when unset, `~/.agents/skills/`, or
   `~/.cursor/skills/artifactshare/`). With no agent detected,
   user-scope Codex, Claude Code, and Cursor skills are prepared.
+  Antigravity reads the same `.agents/skills` folders as Codex: when it is set up in
+  `~/.gemini`, `~/.agents/skills/` is installed too, and `--tool antigravity` writes the
+  Codex target and reports `tool: "codex"`.
   Claude Code user-scope skills go to `$CLAUDE_CONFIG_DIR/skills` when set, otherwise `~/.claude/skills`. A blank value skips automatic writes; `doctor` explains why. Mutations explicitly selecting `--tool claude --scope user` fail with `validation_failed`. With `--tool claude` and no `--scope`, `ai-tools update` and `ai-tools remove` process the project target and report the user target as skipped.
 
 - Cursor project scope is not auto-installed. Install the Cursor skill folder at `.cursor/skills/artifactshare/` explicitly

@@ -17,6 +17,7 @@ export const EARLY_ACCESS_AI_TOOLS = [
   'chatgpt',
   'claude-code',
   'codex',
+  'antigravity',
   'cursor',
   'other',
 ] as const

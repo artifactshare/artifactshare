@@ -2,6 +2,7 @@ import type { Locale } from '~/i18n/messages'
 import {
   CONNECT_CHATGPT_ANCHOR,
   CONNECT_CLAUDE_ANCHOR,
+  CONNECT_ANTIGRAVITY_ANCHOR,
   CONNECT_CURSOR_ANCHOR,
   CONNECT_AI_AGENTS_ANCHOR,
 } from './connect-link'
@@ -148,10 +149,12 @@ const EN: ShareWithAiContent = {
     { path: '/guides/search', anchor: '', label: 'Search guide' },
     {
       anchor: CONNECT_AI_AGENTS_ANCHOR,
-      label: 'Set up the CLI for Codex, Claude Code, or Grok Build',
+      label:
+        'Set up the CLI for Codex, Claude Code, Antigravity, or Grok Build',
     },
     { anchor: CONNECT_CLAUDE_ANCHOR, label: 'Connect in Claude' },
     { anchor: CONNECT_CHATGPT_ANCHOR, label: 'Connect in ChatGPT' },
+    { anchor: CONNECT_ANTIGRAVITY_ANCHOR, label: 'Connect in Antigravity' },
     {
       anchor: CONNECT_CURSOR_ANCHOR,
       label: 'Connect in Grok Build',
@@ -160,7 +163,7 @@ const EN: ShareWithAiContent = {
   notesHeading: 'Good to know',
   noteItems: [
     {
-      label: 'CLI for Codex, Claude Code, and Grok Build',
+      label: 'CLI for Codex, Claude Code, Antigravity, and Grok Build',
       body: 'Use the CLI to share local files, folders, and multi-file sites.',
     },
     {
@@ -181,7 +184,7 @@ const EN: ShareWithAiContent = {
   og: {
     title: 'Use Artifact Share with AI',
     description:
-      'Turn AI-made HTML into browser links. Use the CLI with Codex, Claude Code, or Grok Build, or remote MCP with Claude, ChatGPT, Grok Build chat, or Claude Cowork.',
+      'Turn AI-made HTML into browser links. Use the CLI with Codex, Claude Code, Antigravity, or Grok Build, or remote MCP with Claude, ChatGPT, Grok Build chat, or Claude Cowork.',
   },
 }
 
@@ -282,16 +285,18 @@ const JA: ShareWithAiContent = {
     { path: '/guides/search', anchor: '', label: '検索ガイド' },
     {
       anchor: CONNECT_AI_AGENTS_ANCHOR,
-      label: 'Codex、Claude Code、Grok Build に CLI をセットアップ',
+      label:
+        'Codex、Claude Code、Antigravity、Grok Build に CLI をセットアップ',
     },
     { anchor: CONNECT_CLAUDE_ANCHOR, label: 'Claude で接続' },
     { anchor: CONNECT_CHATGPT_ANCHOR, label: 'ChatGPT で接続' },
+    { anchor: CONNECT_ANTIGRAVITY_ANCHOR, label: 'Antigravity で接続' },
     { anchor: CONNECT_CURSOR_ANCHOR, label: 'Grok Build で接続' },
   ],
   notesHeading: '補足',
   noteItems: [
     {
-      label: 'Codex、Claude Code、Grok Build の CLI',
+      label: 'Codex、Claude Code、Antigravity、Grok Build の CLI',
       body: 'CLI からローカルのファイル、フォルダ、複数ファイルのサイトを共有できます。',
     },
     {
@@ -312,7 +317,7 @@ const JA: ShareWithAiContent = {
   og: {
     title: 'Artifact Share の AI 連携',
     description:
-      'AI が作った HTML をブラウザで開けるリンクに。Codex、Claude Code、Grok Build では CLI、Claude、ChatGPT、Grok Build のチャット、Claude Cowork ではリモート MCP を使えます。',
+      'AI が作った HTML をブラウザで開けるリンクに。Codex、Claude Code、Antigravity、Grok Build では CLI、Claude、ChatGPT、Grok Build のチャット、Claude Cowork ではリモート MCP を使えます。',
   },
 }
 

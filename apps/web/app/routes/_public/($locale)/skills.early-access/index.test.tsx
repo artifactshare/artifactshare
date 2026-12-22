@@ -184,7 +184,7 @@ describe('skills early access page', () => {
       [...html.matchAll(/<button[^>]*role="checkbox"[^>]*>/g)]
         .map(([tag]) => tag)
         .filter((tag) => tag.includes(`id="early-access-${group}-`))
-    expect(checkboxes('aiTools')).toHaveLength(6)
+    expect(checkboxes('aiTools')).toHaveLength(7)
     for (const tag of checkboxes('aiTools')) {
       expect(tag).toContain('aria-invalid="true"')
       expect(tag).toContain('aria-describedby="early-access-aiTools-error"')

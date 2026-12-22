@@ -1856,7 +1856,8 @@ const skillsToolArgs = {
     type: 'string',
     multiple: true,
     toKebab: true,
-    description: 'Agent tool: codex, claude, or cursor; repeat for multiple',
+    description:
+      'Agent tool: codex, claude, cursor, or antigravity; repeat for multiple',
   },
   scope: {
     type: 'string',
@@ -1900,7 +1901,7 @@ skip automatic writes. Set a non-empty path or unset CLAUDE_CONFIG_DIR.
 Explicit Claude user installs reject blank values with validation_failed.
 
 Common failures:
-  validation_failed       Pass --tool codex|claude|cursor; all tools support --scope project or user
+  validation_failed       Pass --tool codex|claude|cursor|antigravity; all tools support --scope project or user
   skill_update_conflict   An unmanaged file exists at the target path; inspect it or pass --force`,
 })
 
@@ -1972,6 +1973,9 @@ or updates the matching user-scope skills. If none are present, it prepares user
 skills. Cursor project scope needs ai-tools install --tool cursor --scope project,
 except existing managed legacy Cursor rules migrate automatically.
 
+Antigravity reads the .agents/skills folders that codex uses, so --tool antigravity
+writes there and reports tool "codex". Auto detection finds Antigravity in ~/.gemini.
+
 Claude user skills use CLAUDE_CONFIG_DIR when set, otherwise ~/.claude.
 Relative paths resolve against cwd; tilde is literal. Blank values skip automatic
 writes. Set CLAUDE_CONFIG_DIR to a non-empty path or unset it. Selecting both --tool claude
@@ -1980,7 +1984,7 @@ ai-tools update/remove --tool claude to process project scope and get a skipped
 user entry. List and doctor show the unavailable user target.
 
 Common failures:
-  validation_failed       Pass --tool auto|codex|claude|cursor; --tool auto supports --scope user only (omit --scope or pass --scope user). Project scope needs ai-tools install --tool <tool> --scope project
+  validation_failed       Pass --tool auto|codex|claude|cursor|antigravity; --tool auto supports --scope user only (omit --scope or pass --scope user). Project scope needs ai-tools install --tool <tool> --scope project
   skill_update_conflict   An unmanaged or broken skill file exists; inspect it before overwriting`,
 })
 
@@ -2003,7 +2007,7 @@ Project Cursor removal also cleans managed legacy rules.`,
 const aiToolsDefinition = define({
   name: 'ai-tools',
   description:
-    "Install the Artifact Share skill into AI tools (Codex, Claude Code, Cursor). For your workspace's skills, use skill.",
+    "Install the Artifact Share skill into AI tools (Codex, Claude Code, Cursor, Antigravity). For your workspace's skills, use skill.",
   toKebab: true,
   args: commonArgs,
   subCommands: {
@@ -2566,6 +2570,8 @@ installs or updates the bundled skill in user scope, and shows the next steps (s
 in, then share). With no agent detected, it prepares user-scope Codex, Claude Code,
 and Cursor skills. Cursor project scope is not auto-installed; use ai-tools install
 --tool cursor --scope project. Existing project-scope skills are not modified, except managed legacy Cursor rules migrate to .cursor/skills/artifactshare/.
+When Antigravity is set up in ~/.gemini, init also installs ~/.agents/skills, which
+Antigravity and Codex both read.
 data.mode is "onboarding".
 
 Claude Code user skills go to $CLAUDE_CONFIG_DIR/skills when set, otherwise
