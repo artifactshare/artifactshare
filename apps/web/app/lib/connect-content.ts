@@ -155,7 +155,7 @@ const EN: ConnectContent = {
   intro:
     'Artifact Share turns HTML made by AI into browser links. It also supports Markdown, PDF, MP4 video, folders, and static sites, with content replacement without changing the URL, history, comments, and project organization.',
   capabilities:
-    'Use the CLI with Codex, Claude Code, and Cursor Agent. Connect Claude, ChatGPT, Gemini for business, Cursor chat, and Claude Cowork through remote MCP.',
+    'Use the CLI with Codex, Claude Code, and Grok Build. Connect Claude, ChatGPT, Gemini for business, Grok Build chat, and Claude Cowork through remote MCP.',
   guideFreshness: {
     targetUi: 'ChatGPT Web',
     note: 'ChatGPT MCP apps work only on ChatGPT Web and are not supported on mobile.',
@@ -165,7 +165,7 @@ const EN: ConnectContent = {
     {
       label: 'AI agents',
       badge: 'CLI',
-      body: 'Use the CLI with Codex, Claude Code, or Cursor Agent to share local files, folders, and multi-file sites.',
+      body: 'Use the CLI with Codex, Claude Code, or Grok Build to share local files, folders, and multi-file sites.',
       links: [
         { href: `#${CONNECT_AI_AGENTS_ANCHOR}`, label: 'Start with the CLI' },
       ],
@@ -173,12 +173,12 @@ const EN: ConnectContent = {
     {
       label: 'AI chat',
       badge: 'MCP',
-      body: 'Connect the Artifact Share MCP server in Claude, ChatGPT, Gemini for business, or Cursor chat. Handy when you want to quickly share something you made in the conversation.',
+      body: 'Connect the Artifact Share MCP server in Claude, ChatGPT, Gemini for business, or Grok Build chat. Handy when you want to quickly share something you made in the conversation.',
       links: [
         { href: '#claude', label: 'Claude' },
         { href: '#chatgpt', label: 'ChatGPT' },
         { href: '#gemini', label: 'Gemini for business' },
-        { href: '#cursor', label: 'Cursor' },
+        { href: '#cursor', label: 'Grok Build' },
       ],
     },
   ],
@@ -215,8 +215,8 @@ const EN: ConnectContent = {
   hosts: [
     {
       id: CONNECT_AI_AGENTS_ANCHOR,
-      heading: 'Set up the CLI for Codex, Claude Code, or Cursor Agent',
-      lead: 'Paste this prompt into Codex, Claude Code, or Cursor Agent from your project.',
+      heading: 'Set up the CLI for Codex, Claude Code, or Grok Build',
+      lead: 'Paste this prompt into Codex, Claude Code, or Grok Build from your project.',
       steps: [
         'Paste this prompt into your agent from the project.',
         'When the browser opens, confirm the code, sign in with Google, and approve the CLI.',
@@ -355,22 +355,20 @@ const EN: ConnectContent = {
     },
     {
       id: 'cursor',
-      heading: 'Cursor',
+      heading: 'Grok Build',
       oneClick: {
         lead: 'The quickest way is the one-click install link:',
-        label: 'Add Artifact Share to Cursor',
+        label: 'Add Artifact Share to Grok Build',
         href: CURSOR_INSTALL_URL,
         dialog:
-          'Cursor opens an "Install MCP Server" dialog with the name and URL filled in; choose "Install". Sign in with Google if prompted.',
-        fallbackLead: 'If the link doesn’t open Cursor, add it by hand:',
+          'Grok Build opens and asks whether to install the server, with the name and URL filled in. Approve the request. Sign in with Google if prompted.',
+        fallbackLead: 'If the link doesn’t open Grok Build, add it by hand:',
       },
       steps: [
-        'Open Cursor settings and go to "Tools & MCP".',
-        'Choose "New MCP Server", or edit ~/.cursor/mcp.json directly.',
-        'Register this MCP server URL as a remote server named "Artifact Share".',
-        'Save. Cursor connects and shows a green indicator when it succeeds. Sign in with Google if prompted.',
+        'Open ~/.cursor/mcp.json, or create it if it isn’t there. The .cursor folder is a hidden folder in your home directory. Grok Build keeps its settings there, and the grok command reads the same file.',
+        'If the file is empty, paste this. If it already lists other servers, add only the "Artifact Share" line inside "mcpServers".',
+        'Save the file and restart Grok Build. Open "Customize" in the sidebar, then "MCPs", and check that Artifact Share is listed. Sign in with Google if prompted.',
       ],
-      urlStep: 3,
       codeBlock: cursorMcpJson,
       codeBlockName: 'mcp.json',
       codeBlockStep: 2,
@@ -379,10 +377,10 @@ const EN: ConnectContent = {
   og: {
     title: 'Connect Artifact Share to your AI',
     description:
-      'Bring Artifact Share into Claude, ChatGPT, Gemini for business, or Cursor with MCP, or use the CLI from AI agents — open, share, update, comment on, and organize your work.',
+      'Bring Artifact Share into Claude, ChatGPT, Gemini for business, or Grok Build with MCP, or use the CLI from AI agents — open, share, update, comment on, and organize your work.',
     cardHeadline: 'Connect Artifact Share to your AI',
     cardSubhead:
-      'MCP in Claude, ChatGPT, Gemini for business, and Cursor — or the CLI from AI agents.',
+      'MCP in Claude, ChatGPT, Gemini for business, and Grok Build — or the CLI from AI agents.',
   },
 }
 
@@ -391,7 +389,7 @@ const JA: ConnectContent = {
   intro:
     'Artifact Share は、AI が作った HTML をブラウザで開けるリンクにするサービスです。Markdown、PDF、MP4 動画、フォルダ、静的サイトにも対応しており、同じ URL のまま更新したり、履歴やコメント、プロジェクトで整理したりできます。',
   capabilities:
-    'Codex、Claude Code、Cursor Agent では CLI を使います。Claude、ChatGPT、Gemini for business、Cursor のチャット、Claude Cowork ではリモート MCP で接続します。',
+    'Codex、Claude Code、Grok Build では CLI を使います。Claude、ChatGPT、Gemini for business、Grok Build のチャット、Claude Cowork ではリモート MCP で接続します。',
   guideFreshness: {
     targetUi: 'ChatGPT Web',
     note: 'ChatGPT の MCP アプリは ChatGPT Web のみ対応しており、モバイル版では使えません。',
@@ -401,7 +399,7 @@ const JA: ConnectContent = {
     {
       label: 'AI エージェント',
       badge: 'CLI',
-      body: 'Codex、Claude Code、Cursor Agent では、CLI からローカルのファイル、フォルダ、複数ファイルのサイトを共有できます。',
+      body: 'Codex、Claude Code、Grok Build では、CLI からローカルのファイル、フォルダ、複数ファイルのサイトを共有できます。',
       links: [
         { href: `#${CONNECT_AI_AGENTS_ANCHOR}`, label: 'CLI から始める' },
       ],
@@ -409,12 +407,12 @@ const JA: ConnectContent = {
     {
       label: 'チャットの AI',
       badge: 'MCP',
-      body: 'Claude、ChatGPT、Gemini for business、Cursor のチャットに Artifact Share の MCP サーバーを接続します。会話の中で作ったものを手軽に共有したいときに便利です。',
+      body: 'Claude、ChatGPT、Gemini for business、Grok Build のチャットに Artifact Share の MCP サーバーを接続します。会話の中で作ったものを手軽に共有したいときに便利です。',
       links: [
         { href: '#claude', label: 'Claude' },
         { href: '#chatgpt', label: 'ChatGPT' },
         { href: '#gemini', label: 'Gemini for business' },
-        { href: '#cursor', label: 'Cursor' },
+        { href: '#cursor', label: 'Grok Build' },
       ],
     },
   ],
@@ -451,8 +449,8 @@ const JA: ConnectContent = {
   hosts: [
     {
       id: CONNECT_AI_AGENTS_ANCHOR,
-      heading: 'Codex、Claude Code、Cursor Agent に CLI をセットアップ',
-      lead: 'プロジェクトを開いた Codex、Claude Code、Cursor Agent に、このプロンプトを貼り付けます。',
+      heading: 'Codex、Claude Code、Grok Build に CLI をセットアップ',
+      lead: 'プロジェクトを開いた Codex、Claude Code、Grok Build に、このプロンプトを貼り付けます。',
       steps: [
         'プロジェクトを開いた状態で、このプロンプトをエージェントの入力欄に貼り付けます。',
         'ブラウザが開いたら、コードを確認して Google ログインし、CLI を承認します。',
@@ -596,22 +594,21 @@ const JA: ConnectContent = {
     },
     {
       id: 'cursor',
-      heading: 'Cursor',
+      heading: 'Grok Build',
       oneClick: {
         lead: 'いちばん簡単なのはワンクリックの追加リンクです。',
-        label: 'Artifact Share を Cursor に追加',
+        label: 'Artifact Share を Grok Build に追加',
         href: CURSOR_INSTALL_URL,
         dialog:
-          'Cursor で名前と URL が入った「Install MCP Server」のダイアログが開くので、「Install」を選びます。求められたら Google でログインします。',
-        fallbackLead: 'リンクで Cursor が開かない場合は、手動で追加します。',
+          'Grok Build が開き、名前と URL が入った状態でサーバーを追加するか確認されるので、承認します。求められたら Google でログインします。',
+        fallbackLead:
+          'リンクで Grok Build が開かない場合は、手動で追加します。',
       },
       steps: [
-        'Cursor の設定で「Tools & MCP」を開きます。',
-        '「New MCP Server」を選ぶか、~/.cursor/mcp.json を直接編集します。',
-        'この MCP サーバー URL を「Artifact Share」という名前のリモートサーバーとして登録します。',
-        '保存すると Cursor が接続を試み、成功すると緑の印が付きます。求められたら Google でログインします。',
+        '~/.cursor/mcp.json を開きます。なければ作ります。.cursor はホームフォルダにある隠しフォルダで、Grok Build の設定が入っています。grok コマンドも同じファイルを読みます。',
+        'ファイルが空なら、次の設定を貼り付けます。ほかのサーバーがすでにある場合は、"mcpServers" の中に "Artifact Share" の行だけを追加します。',
+        'ファイルを保存して Grok Build を再起動します。サイドバーの「Customize」から「MCPs」を開き、Artifact Share が表示されることを確認します。求められたら Google でログインします。',
       ],
-      urlStep: 3,
       codeBlock: cursorMcpJson,
       codeBlockName: 'mcp.json',
       codeBlockStep: 2,
@@ -620,10 +617,10 @@ const JA: ConnectContent = {
   og: {
     title: 'AI に Artifact Share を接続する',
     description:
-      'Claude・ChatGPT・Gemini for business・Cursor に MCP で追加するか、AI エージェントから CLI で使えます。共有・更新・コメント・整理まで、チャットやシェルから離れずにできます。',
+      'Claude・ChatGPT・Gemini for business・Grok Build に MCP で追加するか、AI エージェントから CLI で使えます。共有・更新・コメント・整理まで、チャットやシェルから離れずにできます。',
     cardHeadline: 'AI に Artifact Share を接続する',
     cardSubhead:
-      'MCP は Claude・ChatGPT・Gemini for business・Cursor — CLI は AI エージェントから。',
+      'MCP は Claude・ChatGPT・Gemini for business・Grok Build — CLI は AI エージェントから。',
   },
 }
 

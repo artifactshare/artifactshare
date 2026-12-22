@@ -32,7 +32,7 @@ const CONTENT: Record<Locale, GuidesHubContent> = {
           {
             path: '/connect',
             title: 'Connect your AI tool',
-            body: 'Bring Artifact Share into Claude, ChatGPT, or Cursor with MCP, or use the CLI.',
+            body: 'Bring Artifact Share into Claude, ChatGPT, or Grok Build with MCP, or use the CLI.',
           },
           {
             path: '/guides/cli',
@@ -114,7 +114,7 @@ const CONTENT: Record<Locale, GuidesHubContent> = {
           {
             path: '/connect',
             title: 'AI ツールにつなぐ',
-            body: 'Claude、ChatGPT、Cursor に MCP で追加する方法と、CLI の使い方。',
+            body: 'Claude、ChatGPT、Grok Build に MCP で追加する方法と、CLI の使い方。',
           },
           {
             path: '/guides/cli',

@@ -148,16 +148,19 @@ const EN: ShareWithAiContent = {
     { path: '/guides/search', anchor: '', label: 'Search guide' },
     {
       anchor: CONNECT_AI_AGENTS_ANCHOR,
-      label: 'Set up the CLI for Codex, Claude Code, or Cursor Agent',
+      label: 'Set up the CLI for Codex, Claude Code, or Grok Build',
     },
     { anchor: CONNECT_CLAUDE_ANCHOR, label: 'Connect in Claude' },
     { anchor: CONNECT_CHATGPT_ANCHOR, label: 'Connect in ChatGPT' },
-    { anchor: CONNECT_CURSOR_ANCHOR, label: 'Connect in Cursor' },
+    {
+      anchor: CONNECT_CURSOR_ANCHOR,
+      label: 'Connect in Grok Build',
+    },
   ],
   notesHeading: 'Good to know',
   noteItems: [
     {
-      label: 'CLI for Codex, Claude Code, and Cursor Agent',
+      label: 'CLI for Codex, Claude Code, and Grok Build',
       body: 'Use the CLI to share local files, folders, and multi-file sites.',
     },
     {
@@ -178,7 +181,7 @@ const EN: ShareWithAiContent = {
   og: {
     title: 'Use Artifact Share with AI',
     description:
-      'Turn AI-made HTML into browser links. Use the CLI with Codex, Claude Code, or Cursor Agent, or remote MCP with Claude, ChatGPT, Cursor chat, or Claude Cowork.',
+      'Turn AI-made HTML into browser links. Use the CLI with Codex, Claude Code, or Grok Build, or remote MCP with Claude, ChatGPT, Grok Build chat, or Claude Cowork.',
   },
 }
 
@@ -279,16 +282,16 @@ const JA: ShareWithAiContent = {
     { path: '/guides/search', anchor: '', label: '検索ガイド' },
     {
       anchor: CONNECT_AI_AGENTS_ANCHOR,
-      label: 'Codex、Claude Code、Cursor Agent に CLI をセットアップ',
+      label: 'Codex、Claude Code、Grok Build に CLI をセットアップ',
     },
     { anchor: CONNECT_CLAUDE_ANCHOR, label: 'Claude で接続' },
     { anchor: CONNECT_CHATGPT_ANCHOR, label: 'ChatGPT で接続' },
-    { anchor: CONNECT_CURSOR_ANCHOR, label: 'Cursor で接続' },
+    { anchor: CONNECT_CURSOR_ANCHOR, label: 'Grok Build で接続' },
   ],
   notesHeading: '補足',
   noteItems: [
     {
-      label: 'Codex、Claude Code、Cursor Agent の CLI',
+      label: 'Codex、Claude Code、Grok Build の CLI',
       body: 'CLI からローカルのファイル、フォルダ、複数ファイルのサイトを共有できます。',
     },
     {
@@ -309,7 +312,7 @@ const JA: ShareWithAiContent = {
   og: {
     title: 'Artifact Share の AI 連携',
     description:
-      'AI が作った HTML をブラウザで開けるリンクに。Codex、Claude Code、Cursor Agent では CLI、Claude、ChatGPT、Cursor のチャット、Claude Cowork ではリモート MCP を使えます。',
+      'AI が作った HTML をブラウザで開けるリンクに。Codex、Claude Code、Grok Build では CLI、Claude、ChatGPT、Grok Build のチャット、Claude Cowork ではリモート MCP を使えます。',
   },
 }
 

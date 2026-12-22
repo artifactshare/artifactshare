@@ -12,12 +12,12 @@ const GETTING_STARTED_COPY = {
     },
     cli: {
       title: 'Share with the CLI',
-      body: 'Use the CLI with Codex, Claude Code, or Cursor Agent to share local files, folders, and multi-file sites.',
+      body: 'Use the CLI with Codex, Claude Code, or Grok Build to share local files, folders, and multi-file sites.',
       cta: 'Set up the CLI',
     },
     mcp: {
       title: 'Share from chat',
-      body: 'Share a single HTML or Markdown file from a chat in Claude, ChatGPT, or Cursor.',
+      body: 'Share a single HTML or Markdown file from a chat in Claude, ChatGPT, or Grok Build.',
       cta: 'Connect MCP',
     },
     note: 'You don’t need a project to share your first file. You can use one later to organize your files.',
@@ -33,12 +33,12 @@ const GETTING_STARTED_COPY = {
     },
     cli: {
       title: 'CLI で投稿',
-      body: 'Codex、Claude Code、Cursor Agent から、ローカルのファイルやフォルダ、複数ファイルのサイトを共有できます。',
+      body: 'Codex、Claude Code、Grok Build から、ローカルのファイルやフォルダ、複数ファイルのサイトを共有できます。',
       cta: 'CLI をセットアップ',
     },
     mcp: {
       title: 'チャットから投稿',
-      body: 'Claude、ChatGPT、Cursor のチャットから、単一の HTML や Markdown をそのまま投稿できます。',
+      body: 'Claude、ChatGPT、Grok Build のチャットから、単一の HTML や Markdown をそのまま投稿できます。',
       cta: 'MCP を接続',
     },
     note: '最初のファイルを共有するときにプロジェクトは不要です。ファイルが増えてから整理に使えます。',

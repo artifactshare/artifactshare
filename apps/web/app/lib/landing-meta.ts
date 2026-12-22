@@ -7,7 +7,7 @@ const JA_HOME_URL = `https://${APEX_HOST}/ja`
 const HOME_OG_IMAGE_URL = `https://${APEX_HOST}/og-image`
 const JA_HOME_OG_IMAGE_URL = `https://${APEX_HOST}/ja/og-image`
 const HOME_OG_DESCRIPTION =
-  'Share AI-made HTML and Markdown as browser links. Use the CLI with Codex, Claude Code, or Cursor Agent, or remote MCP with Claude, ChatGPT, Gemini for business, Cursor chat, or Claude Cowork.'
+  'Share AI-made HTML and Markdown as browser links. Use the CLI with Codex, Claude Code, or Grok Build, or remote MCP with Claude, ChatGPT, Gemini for business, Grok Build chat, or Claude Cowork.'
 
 export function landingMeta(locale: 'en' | 'ja') {
   const canonical = locale === 'ja' ? JA_HOME_URL : HOME_URL
