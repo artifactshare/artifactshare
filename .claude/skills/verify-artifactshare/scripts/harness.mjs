@@ -15,12 +15,15 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 
 const ROOT = resolve(import.meta.dirname, '../../../..')
 const RUNS = join(ROOT, '.verify-artifactshare/runs')
 const CLI = join(ROOT, 'packages/cli/dist/index.js')
 const require = createRequire(join(ROOT, 'apps/web/package.json'))
+
+// The run this journey opened, so a failed step can save its evidence there.
+let openedRun
 
 /** Load run.json for `id`, or the newest run (by startedAt) not yet stopped. */
 export function openRun(id = process.env.VERIFY_RUN) {
@@ -35,6 +38,7 @@ export function openRun(id = process.env.VERIFY_RUN) {
         .at(-1)
   if (!run) throw new Error(`No running verification stack${id ? ` named ${id}` : ''}. Run stack.mjs up.`)
   if (run.stoppedAt) throw new Error(`Run ${run.id} was stopped at ${run.stoppedAt}`)
+  openedRun = run
   return run
 }
 
@@ -169,7 +173,9 @@ export async function capture(run, feature, name, page, locator) {
  * hydrates late can discard the server HTML and re-render right after load, and
  * a click in that window is lost with no trace, so a longer wait alone never
  * finds the dialog. Waiting for the network to go idle closes most of the
- * window; the second attempt covers the rest.
+ * window; the second attempt covers the rest, also when `act` has several clicks
+ * and a later one failed because the first was lost. When it gives up, it saves what
+ * the page showed to `evidence/<journey>/failed-step.*`.
  */
 export async function actUntil(
   page,
@@ -177,15 +183,30 @@ export async function actUntil(
   settled,
   { attempts = 2, timeout = 10_000 } = {},
 ) {
-  await page.waitForLoadState('networkidle')
-  for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    await act()
-    try {
-      await settled.waitFor({ timeout })
-      return
-    } catch (error) {
-      if (attempt === attempts) throw error
+  try {
+    await page.waitForLoadState('networkidle')
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        await act()
+        await settled.waitFor({ timeout })
+        return
+      } catch (error) {
+        if (attempt === attempts) throw error
+      }
     }
+  } catch (error) {
+    await captureFailure(page)
+    throw error
+  }
+}
+
+async function captureFailure(page) {
+  if (!openedRun) return
+  const journey = basename(process.argv[1] ?? 'unknown', '.mjs')
+  try {
+    await capture(openedRun, journey, 'failed-step', page)
+  } catch (error) {
+    console.error(`could not capture the failed step: ${error.message}`)
   }
 }
 
