@@ -1384,7 +1384,7 @@
   "lp.works.title1": "作った AI から、そのままシェア。",
   "lp.works.title2": "ダウンロードして上げ直す手間をなくす。",
   "lp.works.cli.title": "コーディングエージェントには CLI",
-  "lp.works.cli.body": "この指示を貼れば、エージェントを自動検出してスキルが入ります。あとは「as でシェアして」で通じます。",
+  "lp.works.cli.body": "この指示を貼れば、Claude Code・Codex・Cursor Agent を自動検出してスキルが入ります。あとは「as でシェアして」で通じます。",
   "lp.works.mcp.title": "チャット AI には MCP",
   "lp.works.mcp.body": "Claude・ChatGPT・Cursor・Gemini for business のチャットに MCP サーバーを接続。会話の中で作ったものをそのまま共有できます。",
   "lp.works.addClaude": "Claude に追加",
