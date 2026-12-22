@@ -1,0 +1,26 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "artifactshare",
+  "displayName": "Artifact Share",
+  "version": "1.0.0",
+  "description": "Share the HTML, Markdown, and sites Antigravity builds as one link for your team, then read the comments and update the same link.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Summarize this repository as an HTML report and share it with my team",
+    "Read the comments on my latest shared report and update it",
+    "List the documents I shared on Artifact Share this week"
+  ],
+  "author": { "name": "Artifact Share", "url": "https://artifactshare.com" },
+  "homepage": "https://artifactshare.com/connect#antigravity",
+  "repository": "https://github.com/artifactshare/artifactshare",
+  "license": "LicenseRef-Artifact-Share-Source-Available",
+  "keywords": [
+    "artifact-share",
+    "sharing",
+    "html",
+    "markdown",
+    "reports",
+    "comments",
+    "collaboration"
+  ]
+}

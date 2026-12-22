@@ -41,6 +41,7 @@
     "pnpm-workspace.yaml",
     "scripts/agent-pattern-ratchet.mjs",
     "scripts/agent-pattern-ratchet.test.mjs",
+    "scripts/antigravity-plugin.test.mjs",
     "scripts/analytics-lint-plugin.mjs",
     "scripts/analytics-lint-plugin.test.mjs",
     "scripts/module-boundary-lint-plugin.mjs",
@@ -185,6 +186,7 @@
     "packages/contract/",
     "packages/npm-reserved/",
     "packages/viewer-kit/",
+    "plugins/antigravity/",
     "scripts/fixtures/agent-pattern-ratchet/",
     "proposals/",
     "tools/static-site-fixtures/"
