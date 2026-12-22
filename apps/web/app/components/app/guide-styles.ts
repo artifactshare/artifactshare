@@ -94,7 +94,7 @@ export const guideStepSubstepsClassName =
   'mt-[var(--spacing-2)] mb-0 list-disc pl-6 text-muted-foreground [&>li]:my-1'
 
 export const guideStepLinkClassName = cn(
-  'text-link ml-[var(--spacing-1)] underline underline-offset-3',
+  'text-link underline underline-offset-3',
   'hover:text-link-hover',
   guideFocusRingRoundedClassName,
 )
