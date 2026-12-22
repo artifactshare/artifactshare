@@ -1,6 +1,6 @@
 # Bot owner
 
-Every bot has exactly one responsible person, its owner, and that person can be changed. The owner starts out as whoever created the bot. The owner and the workspace admins give the bot a new token, stop it and hand it over, from the Settings bots list or from the bot's row in the project members dialog; a manager of a project the bot is in can only take it out of that project, with the same remove control people get. Creating a bot from a project page is a shortcut, not a second kind of bot: it makes an ordinary workspace bot, owned by whoever used the shortcut, and gives it a role in that project. When the owner leaves the workspace the remaining admins are told once, and the bot is stopped if nobody has taken it over 30 days later.
+Every bot has exactly one responsible person, its owner, and that person can be changed. The owner starts out as whoever created the bot. The owner and the workspace admins give the bot a new token, stop it and hand it over, from the Settings bots list or from the bot's row in the project members dialog; a manager of a project the bot is in can only change its role there or take it out of that project, with the same controls people get. Creating a bot from a project page is a shortcut, not a second kind of bot: it makes an ordinary workspace bot, owned by whoever used the shortcut, and gives it a role in that project. When the owner leaves the workspace the remaining admins are told once, and the bot is stopped if nobody has taken it over 30 days later.
 
 ## Sub-features
 
@@ -37,5 +37,5 @@ Preconditions: as for `bot-project-roles` (`DEV_FLAGS=bot-members`). The journey
 - A bot's row menu can hold zero `menuitem`s. A journey that waits for one hangs; read the note instead.
 - The create dialog and the confirmations open over the members dialog, so while one is up the members dialog is `aria-hidden` and its roles are unreachable. Finish with the inner dialog before asserting on the list.
 - The bot's internal `@bots.artifactshare.invalid` address is not on either surface any more. Find a bot by its name.
-- `Change owner` lists active people only, and never the current owner, so hand a bot back by searching for the person rather than expecting them in the unfiltered list.
+- The `Change owner` search lists active people only, and never the current owner. The `Yourself` radio is always there and starts selected, even when the viewer already owns the bot; confirming it then changes nothing and still says `Changed the owner of <bot>.` So hand a bot back by searching for the person rather than expecting them in the unfiltered list.
 - The owner-left stop is a daily job counting 30 days, which no browser run can reach. Prove it in D1 and say so, rather than skipping it silently.

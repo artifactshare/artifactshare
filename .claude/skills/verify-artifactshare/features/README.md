@@ -37,11 +37,11 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 Each feature has a shipped journey in `scripts/journeys/` that proves it end to end. The `Nightly journeys` workflow drives every one of them on one stack each night, so a feature below that stops working shows up overnight and not only on demand.
 
 - [Share with the CLI and view](./cli-share.md) covers token creation, `share`, `update`, the sandboxed viewer, and Home listing.
-- [Upload from Home](./home-upload.md) covers the `Add a file` dialog for a single file and a site folder.
+- [Upload from Home](./home-upload.md) covers the `Add a file` dialog for a single file and a site folder, and the entry on Home for sharing straight from an AI.
 - [Comments](./comments.md) covers the viewer Comments panel, inline comments on selected text, replies, resolving, and the `comments` CLI.
 - [Who can view](./sharing.md) covers the visibility dialog, adding specific people, refusal pages, link sharing, and `edit --visibility`.
 - [Projects](./projects.md) covers creating a project from the UI and the CLI, sharing into it, and its file list.
-- [Viewer notices](./viewer-notices.md) covers the sandbox security banner and where toasts sit when the comment sheet is open on a phone.
+- [Viewer notices](./viewer-notices.md) covers the sandbox security banner, the notice that turns on the microphone and screen sharing, and where toasts sit when the comment sheet is open on a phone.
 - [Settings and billing](./settings-billing.md) covers the owner and member views of Settings, renaming the workspace, revoking an API token, storage usage, and every Plan and billing state, the Stripe ones through dev fixtures.
 - [Bot project roles](./bot-project-roles.md) covers creating a workspace bot, importing its token, and posting, reading and being refused by its role in each project.
 - [Move into a project](./move-project-audience.md) covers moving a private file into a project from the viewer's Move dialog and the CLI `move`, sharing it with a members-only project's members or keeping it private, and a member opening it.
