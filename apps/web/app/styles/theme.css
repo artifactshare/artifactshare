@@ -48,7 +48,7 @@
   --breakpoint-sheet: 820px; /* コメントパネルのボトムシート化 */
   --breakpoint-viewer: 900px; /* ビューア chrome の圧縮 */
   --breakpoint-wide: 980px; /* 一覧の表形式が成立する幅 (6 列の最小幅合計 + シェル padding から算出) */
-  --breakpoint-tablet: 1024px; /* タブレット幅 (iPad 横置き未満)。ビューアの版・スキルのチップを「その他」メニューへ移す */
+  --breakpoint-tablet: 1024px; /* タブレット幅 (iPad 横置き未満)。ビューアの版・スキルのチップを「その他」メニューへ、公開ページのヘッダーのナビをメニューへ移す */
   --breakpoint-topbar: 1280px; /* トップバーのナビにアイコンとラベルを並べられる幅 (日本語ラベルのナビ + ブランド + 検索の最小幅合計から算出) */
 
   --container-recent-rail-collapse: 15rem;

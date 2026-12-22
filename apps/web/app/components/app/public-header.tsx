@@ -56,7 +56,7 @@ export function PublicHeader({
       >
         {t('lp.nav.skip')}
       </a>
-      <div className="max-w-guide-shell-max mx-auto flex h-14 items-center gap-2 px-4 sm:gap-4 sm:px-5 md:gap-7 md:px-8">
+      <div className="max-w-guide-shell-max sm:max-tablet:gap-4 tablet:gap-7 mx-auto flex h-14 items-center gap-2 px-4 sm:px-5 md:px-8">
         <Link
           to={withLang('/', locale)}
           className="focus-visible:outline-ring flex items-center gap-2.5 rounded-[var(--r-sm)] text-base font-bold whitespace-nowrap no-underline focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -66,7 +66,7 @@ export function PublicHeader({
         </Link>
         <nav
           aria-label={t('footer.colProduct')}
-          className="text-muted-foreground hidden gap-6 text-sm whitespace-nowrap md:flex"
+          className="text-muted-foreground tablet:flex hidden gap-6 text-sm whitespace-nowrap"
         >
           {items.map((item) => (
             <Link
@@ -81,7 +81,7 @@ export function PublicHeader({
         </nav>
         <div className="flex-1" />
         <Link
-          className="text-muted-foreground hover:text-foreground focus-visible:outline-ring rounded-[var(--r-sm)] text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 max-md:hidden"
+          className="text-muted-foreground hover:text-foreground focus-visible:outline-ring max-tablet:hidden rounded-[var(--r-sm)] text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2"
           to={otherLocaleHref}
           lang={locale === 'ja' ? 'en' : 'ja'}
         >
@@ -91,7 +91,7 @@ export function PublicHeader({
           <Button
             asChild
             variant="outline"
-            className="border-border-strong hover:bg-muted bg-transparent px-2.5 font-semibold max-md:min-h-11 sm:px-3.5"
+            className="border-border-strong hover:bg-muted max-tablet:min-h-11 bg-transparent px-2.5 font-semibold sm:px-3.5"
           >
             <Link to="/">{t('lp.nav.home')}</Link>
           </Button>
@@ -100,13 +100,13 @@ export function PublicHeader({
             <Button
               asChild
               variant="outline"
-              className="border-border-strong hover:bg-muted bg-transparent px-2.5 font-semibold max-md:min-h-11 sm:px-3.5"
+              className="border-border-strong hover:bg-muted max-tablet:min-h-11 bg-transparent px-2.5 font-semibold sm:px-3.5"
             >
               <Link to="/sign-in">{t('lp.nav.login')}</Link>
             </Button>
             <Button
               asChild
-              className="px-2.5 font-semibold max-md:min-h-11 sm:px-3.5"
+              className="max-tablet:min-h-11 px-2.5 font-semibold sm:px-3.5"
             >
               <Link to={withLang('/start', locale)}>{t('lp.nav.start')}</Link>
             </Button>
@@ -118,7 +118,7 @@ export function PublicHeader({
               type="button"
               variant="ghost"
               size="icon"
-              className="size-11 md:hidden"
+              className="tablet:hidden size-11"
               aria-label={t('lp.nav.menu')}
             >
               <ListIcon size={20} aria-hidden="true" />
