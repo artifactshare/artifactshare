@@ -2,6 +2,7 @@
 // Journey: an HTML artifact that records from the microphone asks for it, the
 // viewer offers to enable it, and only after the reader agrees does the frame
 // get the microphone and display-capture permissions and the recording start.
+// An HTML artifact that uses neither shows no notice.
 //
 //   node .claude/skills/verify-artifactshare/scripts/journeys/media-permissions.mjs [--run <id>] [--phase before|after]
 //
@@ -37,7 +38,8 @@ const owner = await signIn(run, {
   persona: "Free owner",
   next: "/settings/tokens",
 });
-let url;
+let url
+let plainUrl
 let storageState;
 try {
   const token = await createApiToken(owner.page, run, `media-${Date.now()}`);
@@ -76,6 +78,25 @@ document.getElementById('record').addEventListener('click', async () => {
     !url.startsWith(run.appOrigin)
   )
     throw new Error(`share failed: ${share.stdout}${share.stderr}`);
+  const plainFile = join(workDir, 'plain.html')
+  writeFileSync(
+    plainFile,
+    `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${marker} plain</title></head><body><main><h1>${marker} plain</h1></main></body></html>`,
+  )
+  const plainShare = runCli(
+    run,
+    FEATURE,
+    `${phase}-02-share-plain`,
+    ['share', plainFile, '--visibility', 'private', '--json'],
+    { token, cwd: workDir },
+  )
+  plainUrl = plainShare.json?.data?.artifact?.url
+  if (
+    plainShare.exitCode !== 0 ||
+    typeof plainUrl !== 'string' ||
+    !plainUrl.startsWith(run.appOrigin)
+  )
+    throw new Error(`share failed: ${plainShare.stdout}${plainShare.stderr}`)
   storageState = await owner.context.storageState();
   step("CLI shares an HTML file that calls getUserMedia", { url });
 } finally {
@@ -140,6 +161,18 @@ try {
     await frame.getByText("recording tracks=1").waitFor();
     await capture(run, FEATURE, `after-enabled-${device}`, page);
     step(`${device}: getUserMedia now returns an audio track`);
+    await page.goto(plainUrl)
+    await page
+      .frameLocator('iframe')
+      .first()
+      .getByRole('heading', { name: `${marker} plain` })
+      .waitFor({ timeout: 30_000 })
+    await page.locator('[data-sandbox-state="ready"]').waitFor()
+    await page.waitForTimeout(1000)
+    if ((await enable.count()) !== 0)
+      throw new Error('the media notice appeared for a page that uses no media')
+    await capture(run, FEATURE, `after-plain-${device}`, page)
+    step(`${device}: a page that uses no media shows no notice`)
     await context.close();
   }
 } finally {
