@@ -30,10 +30,12 @@ export function installMediaPermissionRequests(ctx: ReporterState) {
       }
     }
   }
+  const reporterScript = ctx.doc.currentScript
   ctx.doc.addEventListener('DOMContentLoaded', () => {
     const scripts = ctx.doc.scripts
     for (let index = 0; index < scripts.length; index++) {
       if (
+        scripts[index] !== reporterScript &&
         /\b(?:getUserMedia|getDisplayMedia)\b/.test(
           scripts[index]?.textContent ?? '',
         )

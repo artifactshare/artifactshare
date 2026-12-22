@@ -221,6 +221,24 @@ describe('media permission requests', () => {
     expect(post).toHaveBeenCalledWith(...mediaRequest)
   })
 
+  test('stays quiet when the only script naming the media APIs is the reporter', () => {
+    const ctx = state()
+    const post = vi.fn()
+    ctx.primordials.savedPostMessage = post
+    const reporter = document.createElement('script')
+    reporter.type = 'text/plain'
+    reporter.textContent = VIOLATION_REPORTER_SCRIPT_BODY
+    document.body.replaceChildren(reporter)
+    const currentScript = vi
+      .spyOn(document, 'currentScript', 'get')
+      .mockReturnValue(reporter)
+    installMediaPermissionRequests(ctx)
+    currentScript.mockRestore()
+    document.dispatchEvent(new Event('DOMContentLoaded'))
+    acknowledge(ctx)
+    expect(post).not.toHaveBeenCalledWith(...mediaRequest)
+  })
+
   test('asks the parent when the browser refuses getDisplayMedia', async () => {
     const refusal = Object.assign(new Error('blocked'), {
       name: 'NotAllowedError',
