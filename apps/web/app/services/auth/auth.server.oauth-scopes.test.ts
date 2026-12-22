@@ -22,7 +22,11 @@ vi.mock('cloudflare:workers', () => ({
   },
 }))
 
-import { createAuth, oauthAuthServerMetadataHandler } from './auth.server'
+import {
+  authHandlerWithHangDetection,
+  createAuth,
+  oauthAuthServerMetadataHandler,
+} from './auth.server'
 import { MCP_OAUTH_SCOPES } from '~/lib/mcp-metadata'
 
 const LEGACY_SCOPES = ['openid', 'profile', 'email', 'offline_access'] as const
@@ -237,6 +241,62 @@ describe('OAuth scope configuration and compatibility', () => {
     })
   })
 
+  test('a client that never sends resource still gets a token for the MCP endpoint', async () => {
+    insertLegacyClient()
+
+    await consentAndExchangeCode(
+      await authorizationRequest('legacy-client', { resource: null }),
+      'legacy-client',
+      LEGACY_SCOPES,
+      REDIRECT_URI,
+      null,
+    )
+  })
+
+  test('a signed-out client that never sends resource keeps the MCP endpoint through sign-in', async () => {
+    insertLegacyClient()
+    const signIn = await authorizationRequest(
+      'legacy-client',
+      { resource: null },
+      REDIRECT_URI,
+      null,
+    )
+    const signInUrl = new URL(
+      signIn.headers.get('location')!,
+      'https://example.com',
+    )
+    expect(signInUrl.pathname).toBe('/sign-in')
+
+    const resumed = await authHandlerWithHangDetection(
+      new Request(
+        `https://example.com/api/auth/oauth2/authorize${signInUrl.search}`,
+        {
+          headers: { cookie: sessionCookie },
+        },
+      ),
+    )
+
+    await consentAndExchangeCode(
+      resumed,
+      'legacy-client',
+      LEGACY_SCOPES,
+      REDIRECT_URI,
+      null,
+    )
+  })
+
+  test('an explicit foreign resource is refused, not replaced', async () => {
+    insertLegacyClient()
+
+    const response = await authorizationRequest('legacy-client', {
+      resource: 'https://other.example/mcp',
+    })
+
+    const redirect = new URL(response.headers.get('location')!)
+    expect(redirect.searchParams.get('error')).toBe('invalid_target')
+    expect(redirect.searchParams.has('code')).toBe(false)
+  })
+
   test('sign-out revokes session-bound access tokens while preserving offline refresh and disabling the session JWT endpoint', async () => {
     insertRefreshToken(
       'session-refresh',
@@ -296,12 +356,15 @@ describe('OAuth scope configuration and compatibility', () => {
 
   function authorizationRequest(
     clientId: string,
-    fields: { scope?: string } = {},
+    {
+      resource = 'https://example.com/mcp',
+      ...fields
+    }: { scope?: string; resource?: string | null } = {},
     redirectUri = REDIRECT_URI,
+    cookie: string | null = sessionCookie,
   ) {
     const query = new URLSearchParams({
       response_type: 'code',
-      resource: 'https://example.com/mcp',
       client_id: clientId,
       redirect_uri: redirectUri,
       state: 'scope-test-state',
@@ -310,10 +373,11 @@ describe('OAuth scope configuration and compatibility', () => {
         .digest('base64url'),
       code_challenge_method: 'S256',
       ...fields,
+      ...(resource === null ? {} : { resource }),
     })
-    return createAuth().handler(
+    return authHandlerWithHangDetection(
       new Request(`https://example.com/api/auth/oauth2/authorize?${query}`, {
-        headers: { cookie: sessionCookie },
+        headers: cookie === null ? {} : { cookie },
       }),
     )
   }
@@ -323,6 +387,7 @@ describe('OAuth scope configuration and compatibility', () => {
     clientId: string,
     expectedScopes: readonly string[],
     redirectUri = REDIRECT_URI,
+    tokenResource: string | null = 'https://example.com/mcp',
   ) {
     expect(response.status).toBe(302)
     const consentUrl = new URL(
@@ -363,7 +428,7 @@ describe('OAuth scope configuration and compatibility', () => {
         body: new URLSearchParams({
           grant_type: 'authorization_code',
           client_id: clientId,
-          resource: 'https://example.com/mcp',
+          ...(tokenResource === null ? {} : { resource: tokenResource }),
           redirect_uri: redirectUri,
           code: callback.searchParams.get('code')!,
           code_verifier: CODE_VERIFIER,

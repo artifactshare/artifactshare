@@ -12,6 +12,7 @@ import {
 } from '~/components/app/copyable-code-block'
 import { Link } from 'react-router'
 import { ConnectorUrlCopy } from '~/components/app/connector-url-copy'
+import { GeminiConnectorSetup } from '~/components/app/gemini-connector-setup'
 import { GuideMain, GuideShell } from '~/components/app/guide-shell'
 import { PublicFooter } from '~/components/app/public-footer'
 import {
@@ -110,11 +111,12 @@ export function meta({ loaderData }: Route.MetaArgs) {
 const HOST_DOT: Record<string, string> = {
   claude: '#d97757',
   chatgpt: '#10a37f',
+  gemini: '#4285f4',
   cursor: '#2e2e2e',
 }
 
 const connectChoiceLinkClassName = cn(
-  'text-link mt-auto inline-flex items-center gap-[var(--spacing-1)] text-sm font-semibold no-underline',
+  'text-link inline-flex items-center gap-[var(--spacing-1)] text-sm font-semibold no-underline',
   'hover:text-link-hover hover:underline hover:underline-offset-3',
   guideFocusRingRoundedClassName,
   '[&_svg]:shrink-0',
@@ -125,6 +127,9 @@ const connectSectionAnchorClassName = cn(
   'group-hover/sectionhead:opacity-100 focus-visible:opacity-100',
   guideFocusRingRoundedClassName,
 )
+
+const connectStepGroupClassName =
+  'mt-0 mb-[var(--spacing-3)] text-base font-semibold'
 
 const connectOneClickCtaClassName = cn(
   'bg-primary text-primary-foreground inline-flex items-center gap-[var(--spacing-2)] rounded-[var(--r-md)] px-4 py-2.5 text-sm leading-none font-semibold no-underline shadow-[var(--shadow-sm)]',
@@ -194,6 +199,37 @@ function ConnectCodeBlock({
     <CopyableCodeBlock code={code} name={filename} labels={labels}>
       {plain ? code : highlightJson(code)}
     </CopyableCodeBlock>
+  )
+}
+
+type Step = ConnectContent['hosts'][number]['steps'][number]
+
+function StepText({ step }: { step: Step }) {
+  if (typeof step === 'string') return <span>{step}</span>
+  return (
+    <span>
+      {step.text}
+      {step.link?.href.startsWith('/') ? (
+        <Link to={step.link.href} className={guideStepLinkClassName}>
+          {step.link.label}
+        </Link>
+      ) : step.link ? (
+        <a
+          href={step.link.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={guideStepLinkClassName}
+        >
+          {step.link.label}
+          <ArrowUpRightIcon
+            aria-hidden="true"
+            size={14}
+            className="ml-0.5 inline align-middle"
+          />
+        </a>
+      ) : null}
+      {step.after ?? ''}
+    </span>
   )
 }
 
@@ -277,30 +313,14 @@ function ConnectHostSection({
           </Stack>
         </div>
       )}
+      {host.stepsHeading && (
+        <h3 className={connectStepGroupClassName}>{host.stepsHeading}</h3>
+      )}
       <ol className={guideStepsClassName}>
         {host.steps.map((step, index) => (
           <li key={`${host.id}-${index}`}>
             <div className="min-w-0 pt-0.5">
-              {typeof step === 'string' ? (
-                <span>{step}</span>
-              ) : (
-                <span>
-                  {step.text}
-                  {step.link?.href.startsWith('/') ? (
-                    <Link
-                      to={step.link.href}
-                      className={guideStepLinkClassName}
-                    >
-                      {step.link.label}
-                    </Link>
-                  ) : step.link ? (
-                    <a href={step.link.href} className={guideStepLinkClassName}>
-                      {step.link.label}
-                    </a>
-                  ) : null}
-                  {step.after ?? ''}
-                </span>
-              )}
+              <StepText step={step} />
               {typeof step !== 'string' && step.substeps && (
                 <ul className={guideStepSubstepsClassName}>
                   {step.substeps.map((substep) => (
@@ -323,6 +343,11 @@ function ConnectHostSection({
                     url={MCP_CONNECTOR_URL}
                     labels={content.copyLabels}
                   />
+                </div>
+              )}
+              {host.geminiSetup?.step === index + 1 && (
+                <div className="mt-[var(--spacing-3)]">
+                  <GeminiConnectorSetup content={host.geminiSetup} />
                 </div>
               )}
               {host.snippets?.reduce<React.ReactElement[]>(
@@ -349,6 +374,16 @@ function ConnectHostSection({
           </li>
         ))}
       </ol>
+      {host.memberStep && (
+        <div className="mt-[var(--spacing-6)]">
+          <h3 className={connectStepGroupClassName}>
+            {host.memberStep.heading}
+          </h3>
+          <p className="m-0">
+            <StepText step={host.memberStep.step} />
+          </p>
+        </div>
+      )}
       {host.codeBlock && !host.codeBlockStep && (
         <div className={guideStepExtraClassName}>
           <ConnectCodeBlock
@@ -429,13 +464,18 @@ export function ConnectPage({ locale }: { locale: Locale }) {
                       </Badge>
                     </Inline>
                     <p className={guideChoiceBodyClassName}>{choice.body}</p>
-                    <a
-                      className={connectChoiceLinkClassName}
-                      href={choice.href}
-                    >
-                      {choice.linkLabel}
-                      <ArrowDownIcon aria-hidden="true" size={15} />
-                    </a>
+                    <div className="mt-auto flex flex-wrap gap-x-[var(--spacing-4)] gap-y-[var(--spacing-2)]">
+                      {choice.links.map((link) => (
+                        <a
+                          key={link.href}
+                          className={connectChoiceLinkClassName}
+                          href={link.href}
+                        >
+                          {link.label}
+                          <ArrowDownIcon aria-hidden="true" size={15} />
+                        </a>
+                      ))}
+                    </div>
                   </article>
                 </Stack>
               ))}

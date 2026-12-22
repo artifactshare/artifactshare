@@ -35,7 +35,11 @@ import { Kysely, sql } from 'kysely'
 import { nanoid } from 'nanoid'
 import { PUBLIC_CACHEABLE_CORS_HEADERS } from '~/lib/agent-surface'
 import { APEX_HOST } from '~/lib/hosts'
-import { MCP_OAUTH_SCOPES, mcpResourceUrl } from '~/lib/mcp-metadata'
+import {
+  MCP_OAUTH_SCOPES,
+  mcpResourceUrl,
+  oauthAuthorizePath,
+} from '~/lib/mcp-metadata'
 import { nowIso } from '~/lib/datetime'
 import { normalizeLocaleTag } from '~/lib/i18n.server'
 import { associateD1Database } from '~/lib/d1-database-registry.server'
@@ -430,7 +434,9 @@ function buildAuth() {
                 user.id,
                 workspaceId,
                 now,
-                { personalWorkspaceOwner: true },
+                {
+                  personalWorkspaceOwner: true,
+                },
               )
               return
             }
@@ -699,11 +705,26 @@ async function withDirectAuthReadHangDetection<T>(
   return HANG
 }
 
+function withDefaultMcpResource(request: Request): Request {
+  const url = new URL(request.url)
+  if (
+    request.method !== 'GET' ||
+    url.pathname !== oauthAuthorizePath ||
+    url.searchParams.has('resource')
+  )
+    return request
+  url.searchParams.set('resource', mcpResourceUrl(env.BETTER_AUTH_URL))
+  return new Request(url, request)
+}
+
 export async function authHandlerWithHangDetection(
   request: Request,
 ): Promise<Response> {
   const auth = createAuth()
-  const response = await raceHang(auth.handler(request), AUTH_HANDLER_HANG_MS)
+  const response = await raceHang(
+    auth.handler(withDefaultMcpResource(request)),
+    AUTH_HANDLER_HANG_MS,
+  )
   if (response !== HANG) return response
 
   discardCachedAuthInstance(auth)

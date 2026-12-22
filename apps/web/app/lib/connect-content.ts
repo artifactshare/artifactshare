@@ -4,7 +4,11 @@ import {
   claudeCustomConnectorUrl,
   cursorMcpInstallUrl,
   MCP_CONNECTOR_URL,
+  MCP_OAUTH_SCOPES,
+  oauthAuthorizePath,
+  oauthTokenPath,
 } from './mcp-metadata'
+import { APEX_HOST } from './hosts'
 
 export const CLAUDE_INSTALL_URL = claudeCustomConnectorUrl(
   'Artifact Share',
@@ -20,6 +24,12 @@ const cursorMcpJson = `{
     "Artifact Share": { "url": "${MCP_CONNECTOR_URL}" }
   }
 }`
+
+const geminiFormValues = {
+  authorizationUrl: `https://${APEX_HOST}${oauthAuthorizePath}`,
+  tokenUrl: `https://${APEX_HOST}${oauthTokenPath}`,
+  scopes: MCP_OAUTH_SCOPES.join(' '),
+}
 
 const aiAgentSnippetCommands = {
   init: 'npx --yes @artifactshare/cli init',
@@ -45,8 +55,7 @@ interface Choice {
   label: string
   badge: string
   body: string
-  href: string
-  linkLabel: string
+  links: { href: string; label: string }[]
 }
 
 interface CopyLabels {
@@ -64,6 +73,30 @@ type ConnectStep =
       substeps?: string[]
     }
 
+export interface GeminiSetupContent {
+  issue: string
+  issuing: string
+  issued: string
+  issuedNote: string
+  failed: string
+  notIssued: string
+  copy: string
+  copied: string
+  copyFailed: string
+  copyField: (label: string) => string
+  copiedField: (label: string) => string
+  clientIdLabel: string
+  clientSecretLabel: string
+  fieldsBeforeClient: GeminiField[]
+  fieldsAfterClient: GeminiField[]
+}
+
+interface GeminiField {
+  label: string
+  value: string
+  copyable: boolean
+}
+
 interface Host {
   id: string
   heading: string
@@ -76,12 +109,15 @@ interface Host {
   }
   lead?: string
   note?: string
+  stepsHeading?: string
   steps: ConnectStep[]
+  memberStep?: { heading: string; step: ConnectStep }
   codeBlock?: string
   codeBlockName?: string
   codeBlockStep?: number
   urlStep?: number
   snippets?: { step: number; code: string; name: string }[]
+  geminiSetup?: GeminiSetupContent & { step: number }
 }
 
 interface OgContent {
@@ -119,7 +155,7 @@ const EN: ConnectContent = {
   intro:
     'Artifact Share turns HTML made by AI into browser links. It also supports Markdown, PDF, MP4 video, folders, and static sites, with content replacement without changing the URL, history, comments, and project organization.',
   capabilities:
-    'Use the CLI with Codex, Claude Code, and Cursor Agent. Connect Claude, ChatGPT, Cursor chat, and Claude Cowork through remote MCP.',
+    'Use the CLI with Codex, Claude Code, and Cursor Agent. Connect Claude, ChatGPT, Gemini for business, Cursor chat, and Claude Cowork through remote MCP.',
   guideFreshness: {
     targetUi: 'ChatGPT Web',
     note: 'ChatGPT MCP apps work only on ChatGPT Web and are not supported on mobile.',
@@ -130,15 +166,20 @@ const EN: ConnectContent = {
       label: 'AI agents',
       badge: 'CLI',
       body: 'Use the CLI with Codex, Claude Code, or Cursor Agent to share local files, folders, and multi-file sites.',
-      href: `#${CONNECT_AI_AGENTS_ANCHOR}`,
-      linkLabel: 'Start with the CLI',
+      links: [
+        { href: `#${CONNECT_AI_AGENTS_ANCHOR}`, label: 'Start with the CLI' },
+      ],
     },
     {
       label: 'AI chat',
       badge: 'MCP',
-      body: 'Connect the Artifact Share MCP server in Claude, ChatGPT, or Cursor chat. Handy when you want to quickly share something you made in the conversation.',
-      href: '#claude',
-      linkLabel: 'Start with MCP',
+      body: 'Connect the Artifact Share MCP server in Claude, ChatGPT, Gemini for business, or Cursor chat. Handy when you want to quickly share something you made in the conversation.',
+      links: [
+        { href: '#claude', label: 'Claude' },
+        { href: '#chatgpt', label: 'ChatGPT' },
+        { href: '#gemini', label: 'Gemini for business' },
+        { href: '#cursor', label: 'Cursor' },
+      ],
     },
   ],
   guideLead: 'Wondering what you can do once connected?',
@@ -234,6 +275,85 @@ const EN: ConnectContent = {
       urlStep: 3,
     },
     {
+      id: 'gemini',
+      heading: 'Gemini for business',
+      lead: 'A Google Workspace administrator adds Artifact Share once. After that, each member connects with their own Google account.',
+      note: 'This needs Gemini for business (Team or Enterprise). It is separate from the Gemini app at gemini.google.com, which does not support this setup. Google is still rolling it out, so your organization may not have it yet.',
+      stepsHeading: 'Administrator (once)',
+      steps: [
+        {
+          text: 'Open the ',
+          link: {
+            href: 'https://gemini.admin.google.com',
+            label: 'Gemini admin console',
+          },
+          after: ', then choose Library > Connectors > Add MCP Server.',
+        },
+        'Issue a client ID and secret here, then copy each value into the form. The rows follow the order of the form.',
+        'Select Verify, then Create. If Verify fails, check that PKCE is on and HTTP Basic is off, and paste the client ID and secret again.',
+        'Open Manage access for the connector and check that the tools are listed. Set delete_artifact and delete_comment to ask every time, so nothing is deleted without confirmation.',
+      ],
+      memberStep: {
+        heading: 'Each member',
+        step: {
+          text: 'Open ',
+          link: {
+            href: 'https://enterprise.gemini.google.com',
+            label: 'Gemini for business',
+          },
+          after:
+            ', connect Artifact Share, and sign in with your own Google account. To check it, ask “List my Artifact Share projects”.',
+        },
+      },
+      geminiSetup: {
+        step: 2,
+        issue: 'Issue client ID and secret',
+        issuing: 'Issuing…',
+        issued: 'Issued',
+        issuedNote:
+          'The secret is shown only now. Copy it into the form before you leave this page, and do not share it. If you lose it, reload this page and issue a new pair.',
+        failed:
+          'Could not issue a client ID and secret. Check your connection, wait a minute, then try again.',
+        notIssued: 'Issue it with the button above',
+        copy: 'Copy',
+        copied: 'Copied',
+        copyFailed: 'Failed',
+        copyField: (label) => `Copy: ${label}`,
+        copiedField: (label) => `Copied: ${label}`,
+        clientIdLabel: 'Client ID',
+        clientSecretLabel: 'Client secret',
+        fieldsBeforeClient: [
+          { label: 'Name', value: 'Artifact Share', copyable: true },
+          { label: 'Server URL', value: MCP_CONNECTOR_URL, copyable: true },
+          { label: 'Authentication', value: 'OAuth 2.0', copyable: false },
+        ],
+        fieldsAfterClient: [
+          {
+            label: 'Authorization URL',
+            value: geminiFormValues.authorizationUrl,
+            copyable: true,
+          },
+          {
+            label: 'Authorization URL Parameters',
+            value: 'Leave blank',
+            copyable: false,
+          },
+          {
+            label: 'Token URL',
+            value: geminiFormValues.tokenUrl,
+            copyable: true,
+          },
+          { label: 'Scopes', value: geminiFormValues.scopes, copyable: true },
+          { label: 'Enable PKCE Support', value: 'On', copyable: false },
+          {
+            label: 'Use HTTP Basic Authentication',
+            value: 'Off',
+            copyable: false,
+          },
+        ],
+      },
+    },
+    {
       id: 'cursor',
       heading: 'Cursor',
       oneClick: {
@@ -259,10 +379,10 @@ const EN: ConnectContent = {
   og: {
     title: 'Connect Artifact Share to your AI',
     description:
-      'Bring Artifact Share into Claude, ChatGPT, or Cursor with MCP, or use the CLI from AI agents — open, share, update, comment on, and organize your work.',
+      'Bring Artifact Share into Claude, ChatGPT, Gemini for business, or Cursor with MCP, or use the CLI from AI agents — open, share, update, comment on, and organize your work.',
     cardHeadline: 'Connect Artifact Share to your AI',
     cardSubhead:
-      'MCP in Claude, ChatGPT, and Cursor — or the CLI from AI agents.',
+      'MCP in Claude, ChatGPT, Gemini for business, and Cursor — or the CLI from AI agents.',
   },
 }
 
@@ -271,7 +391,7 @@ const JA: ConnectContent = {
   intro:
     'Artifact Share は、AI が作った HTML をブラウザで開けるリンクにするサービスです。Markdown、PDF、MP4 動画、フォルダ、静的サイトにも対応しており、同じ URL のまま更新したり、履歴やコメント、プロジェクトで整理したりできます。',
   capabilities:
-    'Codex、Claude Code、Cursor Agent では CLI を使います。Claude、ChatGPT、Cursor のチャット、Claude Cowork ではリモート MCP で接続します。',
+    'Codex、Claude Code、Cursor Agent では CLI を使います。Claude、ChatGPT、Gemini for business、Cursor のチャット、Claude Cowork ではリモート MCP で接続します。',
   guideFreshness: {
     targetUi: 'ChatGPT Web',
     note: 'ChatGPT の MCP アプリは ChatGPT Web のみ対応しており、モバイル版では使えません。',
@@ -282,15 +402,20 @@ const JA: ConnectContent = {
       label: 'AI エージェント',
       badge: 'CLI',
       body: 'Codex、Claude Code、Cursor Agent では、CLI からローカルのファイル、フォルダ、複数ファイルのサイトを共有できます。',
-      href: `#${CONNECT_AI_AGENTS_ANCHOR}`,
-      linkLabel: 'CLI から始める',
+      links: [
+        { href: `#${CONNECT_AI_AGENTS_ANCHOR}`, label: 'CLI から始める' },
+      ],
     },
     {
       label: 'チャットの AI',
       badge: 'MCP',
-      body: 'Claude、ChatGPT、Cursor のチャットに Artifact Share の MCP サーバーを接続します。会話の中で作ったものを手軽に共有したいときに便利です。',
-      href: '#claude',
-      linkLabel: 'MCP から始める',
+      body: 'Claude、ChatGPT、Gemini for business、Cursor のチャットに Artifact Share の MCP サーバーを接続します。会話の中で作ったものを手軽に共有したいときに便利です。',
+      links: [
+        { href: '#claude', label: 'Claude' },
+        { href: '#chatgpt', label: 'ChatGPT' },
+        { href: '#gemini', label: 'Gemini for business' },
+        { href: '#cursor', label: 'Cursor' },
+      ],
     },
   ],
   guideLead: '接続して何ができるか知りたいですか？',
@@ -386,6 +511,90 @@ const JA: ConnectContent = {
       urlStep: 3,
     },
     {
+      id: 'gemini',
+      heading: 'Gemini for business',
+      lead: 'Google Workspace の管理者が一度だけ Artifact Share を追加します。そのあと、メンバーがそれぞれ自分の Google アカウントで接続します。',
+      note: 'Gemini for business（Team または Enterprise）が必要です。gemini.google.com の Gemini アプリとは別のサービスで、Gemini アプリではこの設定はできません。Google が順次提供しているため、会社によってはまだ使えないことがあります。',
+      stepsHeading: '管理者の作業（一度だけ）',
+      steps: [
+        {
+          text: '',
+          link: {
+            href: 'https://gemini.admin.google.com',
+            label: 'Gemini の管理画面',
+          },
+          after:
+            'を開き、「ライブラリ」>「コネクタ」>「MCP サーバーを追加」を選びます。',
+        },
+        'ここでクライアント ID とシークレットを発行し、それぞれの値をフォームにコピーします。フォームと同じ順に並んでいます。',
+        '「所有権を証明」を押してから「作成」を押します。「所有権を証明」で失敗したら、PKCE がオン、HTTP Basic 認証がオフになっているか確かめ、クライアント ID とシークレットを貼り直してください。',
+        '追加したコネクタのアクセス管理を開き、ツールが並んでいることを確かめます。delete_artifact と delete_comment は毎回確認する設定にすると、確認なしに削除されません。',
+      ],
+      memberStep: {
+        heading: 'メンバーそれぞれの作業',
+        step: {
+          text: '',
+          link: {
+            href: 'https://enterprise.gemini.google.com',
+            label: 'Gemini for business',
+          },
+          after:
+            'を開いて Artifact Share を接続し、自分の Google アカウントでログインします。「Artifact Share のプロジェクトを一覧にして」と頼むと、つながったか確かめられます。',
+        },
+      },
+      geminiSetup: {
+        step: 2,
+        issue: 'クライアント ID とシークレットを発行',
+        issuing: '発行しています…',
+        issued: '発行しました',
+        issuedNote:
+          'シークレットが表示されるのは今だけです。このページを離れる前にフォームへコピーし、ほかの人には共有しないでください。なくしたときは、このページを再読み込みして発行し直します。',
+        failed:
+          'クライアント ID とシークレットを発行できませんでした。通信状況を確かめ、1 分ほど待ってからもう一度お試しください。',
+        notIssued: '上のボタンで発行してください',
+        copy: 'コピー',
+        copied: 'コピー済み',
+        copyFailed: '失敗',
+        copyField: (label) => `コピー: ${label}`,
+        copiedField: (label) => `コピーしました: ${label}`,
+        clientIdLabel: 'クライアント ID',
+        clientSecretLabel: 'クライアント シークレット',
+        fieldsBeforeClient: [
+          { label: '名前', value: 'Artifact Share', copyable: true },
+          { label: 'サーバーの URL', value: MCP_CONNECTOR_URL, copyable: true },
+          { label: '認証方法', value: 'OAuth 2.0', copyable: false },
+        ],
+        fieldsAfterClient: [
+          {
+            label: '認証 URL',
+            value: geminiFormValues.authorizationUrl,
+            copyable: true,
+          },
+          {
+            label: '承認 URL パラメータ',
+            value: '空欄のまま',
+            copyable: false,
+          },
+          {
+            label: 'トークンの URL',
+            value: geminiFormValues.tokenUrl,
+            copyable: true,
+          },
+          { label: 'スコープ', value: geminiFormValues.scopes, copyable: true },
+          {
+            label: 'PKCE サポートを有効にする',
+            value: 'オン',
+            copyable: false,
+          },
+          {
+            label: 'HTTP Basic 認証を使用する',
+            value: 'オフ',
+            copyable: false,
+          },
+        ],
+      },
+    },
+    {
       id: 'cursor',
       heading: 'Cursor',
       oneClick: {
@@ -411,10 +620,10 @@ const JA: ConnectContent = {
   og: {
     title: 'AI に Artifact Share を接続する',
     description:
-      'Claude・ChatGPT・Cursor に MCP で追加するか、AI エージェントから CLI で使えます。共有・更新・コメント・整理まで、チャットやシェルから離れずにできます。',
+      'Claude・ChatGPT・Gemini for business・Cursor に MCP で追加するか、AI エージェントから CLI で使えます。共有・更新・コメント・整理まで、チャットやシェルから離れずにできます。',
     cardHeadline: 'AI に Artifact Share を接続する',
     cardSubhead:
-      'MCP は Claude・ChatGPT・Cursor — CLI は AI エージェントから。',
+      'MCP は Claude・ChatGPT・Gemini for business・Cursor — CLI は AI エージェントから。',
   },
 }
 

@@ -47,6 +47,8 @@ export function oauthIssuer(baseUrl: string): string {
 }
 
 export const oauthAuthorizePath = `${AUTH_BASE_PATH}/oauth2/authorize`
+export const oauthTokenPath = `${AUTH_BASE_PATH}/oauth2/token`
+export const oauthRegisterPath = `${AUTH_BASE_PATH}/oauth2/register`
 
 export const MCP_OAUTH_SCOPES = [
   'openid',
