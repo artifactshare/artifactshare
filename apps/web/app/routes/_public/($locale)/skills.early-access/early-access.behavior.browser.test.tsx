@@ -166,7 +166,7 @@ test('the chosen workspace names the button and goes out once with the answers',
     .toBeVisible()
   await page.getByRole('checkbox', { name: '提案書・営業資料' }).click()
   await page.getByRole('checkbox', { name: '技術文書・振り返り' }).click()
-  await page.getByRole('checkbox', { name: 'Grok Build（旧 Cursor）' }).click()
+  await page.getByRole('checkbox', { name: 'Grok Build' }).click()
   await page.getByRole('textbox', { name: /作りたいスキル/ }).fill('😀 ok')
   await expect.element(page.getByText('4 / 500')).toBeVisible()
   await submitButton().click()
@@ -312,7 +312,7 @@ test('choices the server turns down are marked on their field, with no page mess
     ),
   )
   await page.getByRole('checkbox', { name: '議事録' }).click()
-  await page.getByRole('checkbox', { name: 'Grok Build（旧 Cursor）' }).click()
+  await page.getByRole('checkbox', { name: 'Grok Build' }).click()
   await submitButton().click()
   const first = aiTools().getByRole('checkbox').first()
   await expect.element(first).toHaveFocus()
@@ -325,7 +325,7 @@ test('choices the server turns down are marked on their field, with no page mess
   expect(document.querySelectorAll('[role="alert"]')).toHaveLength(0)
   expect(posted).toHaveLength(1)
 
-  await page.getByRole('checkbox', { name: 'Grok Build（旧 Cursor）' }).click()
+  await page.getByRole('checkbox', { name: 'Grok Build' }).click()
   await page.getByRole('checkbox', { name: 'Claude', exact: true }).click()
   await expect.element(first).not.toHaveAttribute('aria-invalid')
 })

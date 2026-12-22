@@ -148,20 +148,19 @@ const EN: ShareWithAiContent = {
     { path: '/guides/search', anchor: '', label: 'Search guide' },
     {
       anchor: CONNECT_AI_AGENTS_ANCHOR,
-      label:
-        'Set up the CLI for Codex, Claude Code, or Grok Build (formerly Cursor)',
+      label: 'Set up the CLI for Codex, Claude Code, or Grok Build',
     },
     { anchor: CONNECT_CLAUDE_ANCHOR, label: 'Connect in Claude' },
     { anchor: CONNECT_CHATGPT_ANCHOR, label: 'Connect in ChatGPT' },
     {
       anchor: CONNECT_CURSOR_ANCHOR,
-      label: 'Connect in Grok Build (formerly Cursor)',
+      label: 'Connect in Grok Build',
     },
   ],
   notesHeading: 'Good to know',
   noteItems: [
     {
-      label: 'CLI for Codex, Claude Code, and Grok Build (formerly Cursor)',
+      label: 'CLI for Codex, Claude Code, and Grok Build',
       body: 'Use the CLI to share local files, folders, and multi-file sites.',
     },
     {
@@ -283,16 +282,16 @@ const JA: ShareWithAiContent = {
     { path: '/guides/search', anchor: '', label: '検索ガイド' },
     {
       anchor: CONNECT_AI_AGENTS_ANCHOR,
-      label: 'Codex、Claude Code、Grok Build（旧 Cursor）に CLI をセットアップ',
+      label: 'Codex、Claude Code、Grok Build に CLI をセットアップ',
     },
     { anchor: CONNECT_CLAUDE_ANCHOR, label: 'Claude で接続' },
     { anchor: CONNECT_CHATGPT_ANCHOR, label: 'ChatGPT で接続' },
-    { anchor: CONNECT_CURSOR_ANCHOR, label: 'Grok Build（旧 Cursor）で接続' },
+    { anchor: CONNECT_CURSOR_ANCHOR, label: 'Grok Build で接続' },
   ],
   notesHeading: '補足',
   noteItems: [
     {
-      label: 'Codex、Claude Code、Grok Build（旧 Cursor）の CLI',
+      label: 'Codex、Claude Code、Grok Build の CLI',
       body: 'CLI からローカルのファイル、フォルダ、複数ファイルのサイトを共有できます。',
     },
     {

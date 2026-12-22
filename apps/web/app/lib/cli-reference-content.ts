@@ -132,7 +132,7 @@ const roleByPath: Record<string, string> = {
   'skill transfer':
     "Hand a skill to another member or bot of its workspace (the owner or a workspace admin). The previous owner stays a maintainer unless --no-keep; the skill's defaults, versions, and GitHub following stay.",
   'ai-tools':
-    "Install the Artifact Share skill into AI tools: Codex, Claude Code, and Grok Build (formerly Cursor). For your workspace's skills, use skill. The old name skills still works.",
+    "Install the Artifact Share skill into AI tools: Codex, Claude Code, and Grok Build. For your workspace's skills, use skill. The old name skills still works.",
   'ai-tools ensure': 'Ensure the skill is installed for a detected tool.',
   'ai-tools install': 'Install the skill for a selected tool.',
   'ai-tools list': 'List installed skill targets.',
@@ -275,7 +275,7 @@ const jaRoleByPath: Record<string, string> = {
   'skill transfer':
     'スキルの持ち主を、同じワークスペースのメンバーか bot に渡します（持ち主かワークスペース管理者が操作）。前の持ち主は --no-keep を付けない限り管理する人に残り、既定、版、GitHub からの更新はそのまま続きます。',
   'ai-tools':
-    'Codex、Claude Code、Grok Build（旧 Cursor）に Artifact Share のスキルを入れます。ワークスペースのスキルは skill で扱います。旧名の skills も使えます。',
+    'Codex、Claude Code、Grok Build に Artifact Share のスキルを入れます。ワークスペースのスキルは skill で扱います。旧名の skills も使えます。',
   'ai-tools ensure':
     '検出したツールにスキルが入っていることを確認し、必要なら導入・更新します。',
   'ai-tools install': '指定したツールにスキルをインストールします。',

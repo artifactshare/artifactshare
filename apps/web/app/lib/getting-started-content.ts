@@ -12,7 +12,7 @@ const GETTING_STARTED_COPY = {
     },
     cli: {
       title: 'Share with the CLI',
-      body: 'Use the CLI with Codex, Claude Code, or Grok Build (formerly Cursor) to share local files, folders, and multi-file sites.',
+      body: 'Use the CLI with Codex, Claude Code, or Grok Build to share local files, folders, and multi-file sites.',
       cta: 'Set up the CLI',
     },
     mcp: {
@@ -33,7 +33,7 @@ const GETTING_STARTED_COPY = {
     },
     cli: {
       title: 'CLI で投稿',
-      body: 'Codex、Claude Code、Grok Build（旧 Cursor）から、ローカルのファイルやフォルダ、複数ファイルのサイトを共有できます。',
+      body: 'Codex、Claude Code、Grok Build から、ローカルのファイルやフォルダ、複数ファイルのサイトを共有できます。',
       cta: 'CLI をセットアップ',
     },
     mcp: {
