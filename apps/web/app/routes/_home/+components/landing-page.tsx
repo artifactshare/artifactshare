@@ -58,7 +58,7 @@ const CODEBOX =
 const HERO_SOURCES = [
   { id: 'claude', label: 'Claude Code', brand: 'claude' as const, rev: 'v1' },
   { id: 'codex', label: 'Codex', brand: 'chatgpt' as const, rev: 'v2' },
-  { id: 'cursor', label: 'Cursor', brand: 'cursor' as const, rev: 'v3' },
+  { id: 'cursor', label: 'Grok Build', brand: 'cursor' as const, rev: 'v3' },
   { id: 'chatgpt', label: 'ChatGPT', brand: 'chatgpt' as const, rev: 'v4' },
   {
     id: 'gemini',
