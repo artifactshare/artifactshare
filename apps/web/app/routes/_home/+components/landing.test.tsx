@@ -70,6 +70,7 @@ describe('Landing', () => {
     expect(html).toContain('href="/start"')
     expect(html).toContain('href="/share-with-ai"')
     expect(html).toContain('href="/pricing"')
+    expect(html).toContain('href="/connect#gemini"')
     expect(html).toContain('href="/sign-in"')
     // First-view language switch to the other locale's page.
     expect(html).toMatch(/<a[^>]*href="\/ja"[^>]*>日本語<\/a>/)
@@ -107,6 +108,7 @@ describe('Landing', () => {
     expect(html).toContain('https://artifactshare.com/a/3kfkaseiki')
     expect(html).not.toContain('https://artifactshare.com/a/eio7kdav1k')
     expect(html).toContain('href="/ja/pricing"')
+    expect(html).toContain('href="/ja/connect#gemini"')
     expect(html).toContain('href="/ja/start"')
     // First-view switch back to the English page.
     expect(html).toMatch(/<a[^>]*href="\/"[^>]*>English<\/a>/)
