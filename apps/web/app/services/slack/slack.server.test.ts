@@ -817,10 +817,10 @@ describe('operator webhook transport options', () => {
     expect(fetchMock.mock.calls[0]?.[1]).not.toHaveProperty('redirect')
     await postSlackWebhook('https://synthetic.invalid', 'text', {
       timeoutMs: 5000,
-      redirect: 'error',
+      redirect: 'manual',
     })
     expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
-      redirect: 'error',
+      redirect: 'manual',
       signal: expect.any(AbortSignal),
     })
     expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -840,7 +840,7 @@ describe('operator webhook transport options', () => {
     await expect(
       postSlackWebhook('https://synthetic.invalid', 'text', {
         timeoutMs: 1,
-        redirect: 'error',
+        redirect: 'manual',
       }),
     ).resolves.toEqual({ ok: false, status: 0 })
     expect(fetchMock).toHaveBeenCalledTimes(1)

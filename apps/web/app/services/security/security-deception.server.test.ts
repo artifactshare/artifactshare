@@ -539,10 +539,20 @@ describe('durable admission and delivery', () => {
     expect(transport).toHaveBeenCalledTimes(1)
     expect(transport.mock.calls[0]![2]).toEqual({
       timeoutMs: 5000,
-      redirect: 'error',
+      redirect: 'manual',
     })
     expect(await rows()).toMatchObject([
       { status: 'delivered', attempt_count: 1, lease_token: null },
+    ])
+  })
+  test('a redirecting webhook is retried, not acknowledged', async () => {
+    await admitDeceptionSignal(db, principal, new Date(at))
+    transport.mockResolvedValueOnce({ ok: false, status: 302 })
+    await expect(
+      drainDeceptionSignals(db, 'https://synthetic.invalid', () => at),
+    ).rejects.toThrow('unhealthy')
+    expect(await rows()).toMatchObject([
+      { status: 'retry', failure_code: 'http_retry', http_status: 302 },
     ])
   })
   test('missing configuration is durable, consumes no HTTP attempts, rechecks and expires at 24h', async () => {

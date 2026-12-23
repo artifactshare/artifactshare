@@ -231,7 +231,7 @@ export async function drainDeceptionSignals(
               const result = await postSlackWebhook(
                 webhook,
                 deceptionDigest(dispatchRows),
-                { timeoutMs: 5000, redirect: 'error' },
+                { timeoutMs: 5000, redirect: 'manual' },
               )
               if (!result.ok) currentFailure = true
               const at = clock()

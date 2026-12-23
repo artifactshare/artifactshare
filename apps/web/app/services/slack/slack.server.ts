@@ -931,7 +931,8 @@ export async function postSlackDirectMessage(
 export async function postSlackWebhook(
   webhookUrl: string,
   text: string,
-  options?: { timeoutMs?: number; redirect?: RequestRedirect },
+  // quirk(workerd): fetch throws on redirect 'error'
+  options?: { timeoutMs?: number; redirect?: 'follow' | 'manual' },
 ): Promise<{ ok: true } | { ok: false; status: number }> {
   try {
     const response = await fetch(webhookUrl, {
