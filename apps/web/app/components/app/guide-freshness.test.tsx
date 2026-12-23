@@ -2,47 +2,26 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, test } from 'vitest'
 import { trustedHtmlFixture } from '~/test/trusted-html'
 import { GuideFreshness, GuideHtmlWithFreshness } from './guide-freshness'
-import {
-  getPublicGuideVerifiedDate,
-  PUBLIC_GUIDE_KEYS,
-  PUBLIC_GUIDE_VERIFIED_DATES,
-} from '~/lib/public-guide-freshness'
 
 describe('GuideFreshness', () => {
-  test('keeps a verified date of its own for each public guide', () => {
-    expect(Object.keys(PUBLIC_GUIDE_VERIFIED_DATES).sort()).toEqual(
-      Object.values(PUBLIC_GUIDE_KEYS).sort(),
-    )
-    for (const key of Object.values(PUBLIC_GUIDE_KEYS))
-      expect(getPublicGuideVerifiedDate(key), key).toMatch(
-        /^\d{4}-\d{2}-\d{2}$/,
-      )
-  })
-
   test('renders verified guide metadata in English and Japanese', () => {
     expect(
       renderToStaticMarkup(
         <GuideFreshness
           kind="verified"
           locale="en"
-          verifiedDate={getPublicGuideVerifiedDate(PUBLIC_GUIDE_KEYS.connect)}
+          verifiedDate="2026-07-18"
           targetUi="ChatGPT Web"
           note="Web only."
         />,
       ),
-    ).toContain(
-      `Last verified: ${getPublicGuideVerifiedDate(
-        PUBLIC_GUIDE_KEYS.connect,
-      )} · Target UI: ChatGPT Web`,
-    )
+    ).toContain('Last verified: 2026-07-18 · Target UI: ChatGPT Web')
     expect(
       renderToStaticMarkup(
         <GuideFreshness
           kind="verified"
           locale="en"
-          verifiedDate={getPublicGuideVerifiedDate(
-            PUBLIC_GUIDE_KEYS.workspaceOwner,
-          )}
+          verifiedDate="2026-07-18"
           note="Web only."
         />,
       ),
@@ -52,16 +31,10 @@ describe('GuideFreshness', () => {
         <GuideFreshness
           kind="verified"
           locale="ja"
-          verifiedDate={getPublicGuideVerifiedDate(
-            PUBLIC_GUIDE_KEYS.workspaceAdmin,
-          )}
+          verifiedDate="2026-07-18"
         />,
       ),
-    ).toContain(
-      `最終確認日: ${getPublicGuideVerifiedDate(
-        PUBLIC_GUIDE_KEYS.workspaceAdmin,
-      )}`,
-    )
+    ).toContain('最終確認日: 2026-07-18')
   })
 
   test('renders CLI metadata from supplied generated values', () => {
@@ -85,9 +58,7 @@ describe('GuideFreshness', () => {
         freshness={{
           kind: 'verified',
           locale: 'en',
-          verifiedDate: getPublicGuideVerifiedDate(
-            PUBLIC_GUIDE_KEYS.privateMobileDesignHandoff,
-          ),
+          verifiedDate: '2026-07-18',
         }}
       />,
     )

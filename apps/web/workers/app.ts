@@ -27,6 +27,7 @@ import {
   isPublicPagePath,
   normalizeGuidePathname,
 } from '../app/lib/guide-locale'
+import { isGuideMarkdownPath } from '../app/lib/guides'
 import { getPublicPagePairs } from '../app/lib/public-pages'
 import { ctxContext, linkDomainContext } from '../app/middleware/context'
 import {
@@ -583,7 +584,8 @@ function isMaintenanceDiscoveryPath(pathname: string): boolean {
     normalized === '/.well-known/agent.json' ||
     normalized === '/capabilities.md' ||
     normalized === '/pricing.md' ||
-    normalized === '/openapi.json'
+    normalized === '/openapi.json' ||
+    isGuideMarkdownPath(normalized)
   )
 }
 
@@ -594,8 +596,6 @@ function isMaintenanceOgImagePath(pathname: string): boolean {
     normalized === '/ja/og-image' ||
     normalized === '/connect/og-image' ||
     normalized === '/ja/connect/og-image' ||
-    normalized === '/guides/private-mobile-design-handoff/og-image' ||
-    normalized === '/ja/guides/private-mobile-design-handoff/og-image' ||
     (normalized.endsWith('/og-image') &&
       getUpdatesDetailSlug(normalized.slice(0, -'/og-image'.length)) !== null)
   )

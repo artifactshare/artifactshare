@@ -8,6 +8,7 @@ import {
 } from '~/lib/analytics/track.client'
 import { clearFirstTouch } from '~/lib/analytics/first-touch.client'
 import { clearAllAuthAttempts } from '~/lib/analytics/auth-attempt.client'
+import { isGuidePath } from '~/lib/guides'
 
 const useClientLayoutEffect =
   typeof window === 'undefined' ? useEffect : useLayoutEffect
@@ -161,14 +162,9 @@ function sanitizedPageTitle(pathname: string): string {
     '/tokushoho': 'Legal',
     '/updates': 'Updates',
     '/guides/cli': 'Guide',
-    '/guides/link-sharing': 'Guide',
-    '/guides/search': 'Guide',
-    '/guides/bots': 'Guide',
-    '/guides/workspace-admin': 'Guide',
-    '/guides/workspace-owner': 'Guide',
-    '/guides/private-mobile-design-handoff': 'Guide',
   }
   label ??= publicLabels[publicPath]
+  if (isGuidePath(publicPath)) label = 'Guide'
   if (/^\/updates\/[^/]+$/.test(publicPath)) label = 'Updates'
   return label ? `${label} · Artifact Share` : 'Artifact Share'
 }

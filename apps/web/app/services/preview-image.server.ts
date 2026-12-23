@@ -4,7 +4,6 @@ import lineSeedLatin400 from '@fontsource/line-seed-jp/files/line-seed-jp-latin-
 import lineSeedLatin700 from '@fontsource/line-seed-jp/files/line-seed-jp-latin-700-normal.woff2'
 import { render } from 'takumi-js'
 import { connectContent } from '~/lib/connect-content'
-import { privateMobileDesignHandoffContent } from '~/lib/private-mobile-design-handoff-content'
 import { MESSAGES, type Locale } from '~/i18n/messages'
 import { BRAND_OG_MARK } from './brand-og-mark.generated'
 import { createHomeCard } from './home/home-og-card'
@@ -90,21 +89,6 @@ export function renderUpdatesEntryOgImage(input: {
     title: input.title,
     footer: localizedFooter(input.locale),
     url: input.urlLabel,
-  })
-}
-
-export function renderPrivateMobileDesignHandoffOgImage(
-  locale: Locale,
-  _fontKv: KVNamespace | undefined,
-): Promise<Uint8Array> {
-  const content = privateMobileDesignHandoffContent(locale)
-  return renderCard({
-    lang: locale,
-    kind: 'GUIDE',
-    title: content.og.title,
-    subhead: content.og.subhead,
-    footer: localizedFooter(locale),
-    url: `artifactshare.com${content.canonicalPath}`,
   })
 }
 

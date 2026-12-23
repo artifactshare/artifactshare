@@ -3,7 +3,7 @@ title: Artifact Share CLI の公開リファレンスを追加しました
 date: 2026-07-13
 products: [cli, web]
 kind: new
-details: private-mobile-design-handoff
+details: guides-cli
 ---
 
 新しい CLI リファレンスを公開しました。ターミナルからファイルを共有、更新、読み取り、コメント、整理する方法に加え、JSON 出力、設定、投稿先、エラー時の復旧手順もまとめています。利用者とエージェントの双方が、必要なコマンドをすぐ見つけられます。

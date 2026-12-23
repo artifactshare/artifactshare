@@ -56,10 +56,6 @@ import { APEX_HOST } from '~/lib/hosts'
 import { type Locale } from '~/i18n/messages'
 import { MCP_CONNECTOR_URL } from '~/lib/mcp-metadata'
 import { resolvePublicRouteLocale } from '~/lib/public-route-locale'
-import {
-  getPublicGuideVerifiedDate,
-  PUBLIC_GUIDE_KEYS,
-} from '~/lib/public-guide-freshness'
 import type { Route } from './+types/connect'
 export function loader({ params }: Route.LoaderArgs) {
   return { locale: resolvePublicRouteLocale(params.locale) }
@@ -439,9 +435,6 @@ export function ConnectPage({ locale }: { locale: Locale }) {
             <GuideFreshness
               kind="verified"
               locale={locale}
-              verifiedDate={getPublicGuideVerifiedDate(
-                PUBLIC_GUIDE_KEYS.connect,
-              )}
               {...content.guideFreshness}
             />
             <p className={guideLeadClassName}>{content.intro}</p>

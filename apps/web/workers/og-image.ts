@@ -3,7 +3,6 @@ import {
   renderConnectOgImage,
   renderHomeOgImage,
   renderShareOgImage,
-  renderPrivateMobileDesignHandoffOgImage,
   renderUpdatesEntryOgImage,
 } from '../app/services/preview-image.server'
 
@@ -69,18 +68,6 @@ export default {
         urlLabel,
         fontKv: env.SLACK_PREVIEW_FONT_KV,
       })
-      return pngResponse(png)
-    }
-
-    if (url.pathname === '/private-mobile-design-handoff') {
-      const requestedLocale = url.searchParams.get('lang')
-      const locale = isSupportedLocale(requestedLocale)
-        ? requestedLocale
-        : DEFAULT_LOCALE
-      const png = await renderPrivateMobileDesignHandoffOgImage(
-        locale,
-        env.SLACK_PREVIEW_FONT_KV,
-      )
       return pngResponse(png)
     }
 

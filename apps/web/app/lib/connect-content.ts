@@ -137,6 +137,7 @@ interface OgContent {
 }
 
 interface GuideFreshnessContent {
+  verifiedDate: string
   targetUi: string
   note: string
 }
@@ -159,6 +160,8 @@ export interface ConnectContent {
   og: OgContent
 }
 
+const VERIFIED_DATE = '2026-07-18'
+
 const EN: ConnectContent = {
   title: 'Connect Artifact Share to your AI',
   intro:
@@ -166,6 +169,7 @@ const EN: ConnectContent = {
   capabilities:
     'Use the CLI with Codex, Claude Code, Antigravity, and Grok Build. Connect Claude, ChatGPT, Gemini for business, Antigravity, Grok Build chat, and Claude Cowork through remote MCP.',
   guideFreshness: {
+    verifiedDate: VERIFIED_DATE,
     targetUi: 'ChatGPT Web',
     note: 'ChatGPT MCP apps work only on ChatGPT Web and are not supported on mobile.',
   },
@@ -429,6 +433,7 @@ const JA: ConnectContent = {
   capabilities:
     'Codex、Claude Code、Antigravity、Grok Build では CLI を使います。Claude、ChatGPT、Gemini for business、Antigravity、Grok Build のチャット、Claude Cowork ではリモート MCP で接続します。',
   guideFreshness: {
+    verifiedDate: VERIFIED_DATE,
     targetUi: 'ChatGPT Web',
     note: 'ChatGPT の MCP アプリは ChatGPT Web のみ対応しており、モバイル版では使えません。',
   },

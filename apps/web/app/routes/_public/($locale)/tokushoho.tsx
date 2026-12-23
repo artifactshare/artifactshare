@@ -72,7 +72,7 @@ export function TokushohoPage({
   html: TrustedHtml
   locale: Locale
 }) {
-  return <GuideStaticPage html={html} locale={locale} path="/tokushoho" />
+  return <GuideStaticPage html={html} locale={locale} />
 }
 
 export default function TokushohoRoute({ loaderData }: Route.ComponentProps) {

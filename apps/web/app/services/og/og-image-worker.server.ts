@@ -42,11 +42,3 @@ export function fetchUpdatesEntryOgImage(
   url.searchParams.set('url', `artifactshare.com${path}`)
   return env.OG_IMAGE_WORKER.fetch(url)
 }
-
-export function fetchPrivateMobileDesignHandoffOgImage(
-  locale: Locale,
-): Promise<Response> {
-  const url = new URL('/private-mobile-design-handoff', OG_WORKER_ORIGIN)
-  url.searchParams.set('lang', locale)
-  return env.OG_IMAGE_WORKER.fetch(url)
-}

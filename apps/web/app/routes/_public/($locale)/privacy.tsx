@@ -72,7 +72,7 @@ export function PrivacyPage({
   html: TrustedHtml
   locale: Locale
 }) {
-  return <GuideStaticPage html={html} locale={locale} path="/privacy" />
+  return <GuideStaticPage html={html} locale={locale} />
 }
 
 export default function PrivacyRoute({ loaderData }: Route.ComponentProps) {

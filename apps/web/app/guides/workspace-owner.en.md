@@ -1,33 +1,44 @@
-# Guide for workspace owners
+# What an owner does
 
-> You are the one person with final responsibility for the workspace. You control billing and role assignments, while admins can share the day-to-day work.
+Each workspace has one owner, who is responsible for it. Only the owner manages payment, appoints admins, and transfers ownership. The owner can share the day-to-day work with admins.
 
-Each workspace has one active owner. The owner has every admin capability, but some decisions stay with the owner alone: managing billing, appointing admins, and deciding who becomes the next owner.
+## Owners and admins
 
-For member removal, file transfers, workspace naming, Slack, projects, and comments, follow the [workspace admin guide](/guides/workspace-admin). Those procedures work the same way for owners.
+| Can do                               | Owner | Admin |
+| ------------------------------------ | :---: | :---: |
+| Remove and restore members           |   ✓   |   ✓   |
+| Transfer files                       |   ✓   |   ✓   |
+| Manage link sharing, Slack, and bots |   ✓   |   ✓   |
+| Manage every project                 |   ✓   |   ✓   |
+| Change the plan and manage payment   |   ✓   |       |
+| Appoint and remove admins            |   ✓   |       |
+| Transfer ownership                   |   ✓   |       |
 
-## Billing stays with the owner
+[What an admin does](/guides/workspace-admin) gives the steps for the work that both can do.
 
-Open **Settings**, then **Billing** to manage checkout, change the plan, or open the customer portal. Admins and members cannot perform these operations. If someone else in the company needs a billing change, they should ask you.
+## Manage payment
 
-See the [link sharing guide](/guides/link-sharing) for availability, expiry policy, and plan-change behavior.
+Open **Plan and billing** in **Settings** to subscribe, change or cancel a plan, or change how you pay. It also shows this month's estimated bill.
 
-## Admins can share the operational work
+## Appoint an admin
 
-Open **Settings** and find the person in the member list. Use the actions menu beside an active member to make them an admin. To return an admin to the ordinary member role, use the same menu and remove their admin role.
+1. Open **Members** in **Settings**.
+2. Open the person's menu and select **Make admin**.
 
-Admins can handle routine workspace operations, but they cannot appoint or remove other admins. Keep enough admins to cover the work without giving the role to people who do not need it.
+To undo this, select **Remove admin** in the same menu. We suggest at least one admin, so that work continues when the owner is away.
 
-An admin cannot be removed from the workspace while they still hold that role. Remove their admin role first; once they are an ordinary member, they can be removed.
+## Transfer ownership
 
-## Ownership transfer changes who has final control
+1. Open **Members** in **Settings**.
+2. Open the next owner's menu and select **Transfer ownership**.
+3. Check the person on the confirmation screen, then confirm.
 
-You can transfer ownership to any active member or admin in the same workspace. In **Settings**, open that person's actions menu, choose **Transfer ownership**, and review the confirmation before proceeding.
+They become the owner and you become an admin. **Only the new owner can transfer ownership back to you.**
 
-The recipient becomes the owner immediately. You become an admin, while all other admins keep their current roles. You will no longer be able to manage billing, appoint admins, or transfer ownership unless the new owner later transfers ownership back to you.
+## When the owner leaves the workspace
 
-The current owner cannot be removed. If you need to leave the workspace, first transfer ownership. The new owner can then remove your admin role, making you an ordinary member who can be removed.
+An owner cannot be removed while they are the owner. Follow these steps.
 
-## Know which guide to use next
-
-Use this guide for billing, admin appointments, and ownership transfer. Use the [workspace admin guide](/guides/workspace-admin) as the practical reference for day-to-day workspace operations.
+1. Transfer ownership to someone else.
+2. The new owner selects **Remove admin** for the previous owner, who becomes a member.
+3. The owner or an admin removes that person from the workspace and chooses who receives their files.

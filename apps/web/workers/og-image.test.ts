@@ -72,15 +72,6 @@ describe('og-image worker', () => {
     expect(sameCard(english, home)).toBe(false)
   })
 
-  test('renders the handoff card in the requested locale', async () => {
-    const [english, japanese] = await Promise.all([
-      ogCard('/private-mobile-design-handoff'),
-      ogCard('/private-mobile-design-handoff?lang=ja'),
-    ])
-
-    expect(sameCard(english, japanese)).toBe(false)
-  })
-
   test('draws the share card from the title, owner, and avatar', async () => {
     const [demo, other, withoutOwner, withAvatar] = await Promise.all([
       ogCard('/share?title=Demo&owner=Owner&url=artifactshare.com%2Fa%2Fdemo'),

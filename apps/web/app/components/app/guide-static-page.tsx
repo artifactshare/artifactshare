@@ -1,57 +1,71 @@
+import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 import { PublicHeader } from '~/components/app/public-header'
-import { GuideProse, GuideShell } from '~/components/app/guide-shell'
+import { GuideMain, GuideProse, GuideShell } from '~/components/app/guide-shell'
 import type { TrustedHtml } from '@artifactshare/viewer-kit/trusted-html'
-import { useT } from '~/hooks/use-t'
 import type { Locale } from '~/i18n/messages'
-import {
-  getPublicGuideVerifiedDate,
-  PUBLIC_GUIDE_KEYS,
-  type PublicGuideKey,
-} from '~/lib/public-guide-freshness'
 import { PublicFooter } from '~/components/app/public-footer'
+import { useT } from '~/hooks/use-t'
+import { withLang } from '~/lib/connect-link'
 import { GuideHtmlWithFreshness } from './guide-freshness'
-
-const FRESHNESS_KEYS = {
-  '/privacy': null,
-  '/terms': null,
-  '/tokushoho': null,
-  '/guides/workspace-owner': PUBLIC_GUIDE_KEYS.workspaceOwner,
-  '/guides/workspace-admin': PUBLIC_GUIDE_KEYS.workspaceAdmin,
-  '/guides/link-sharing': PUBLIC_GUIDE_KEYS.linkSharing,
-  '/guides/search': PUBLIC_GUIDE_KEYS.search,
-  '/guides/bots': PUBLIC_GUIDE_KEYS.bots,
-} as const satisfies Record<string, PublicGuideKey | null>
+import { guideStepLinkClassName } from './guide-styles'
+import { GuideRail, GuideTocMobile, type GuideTocItem } from './guide-toc'
 
 export function GuideStaticPage({
   html,
   locale,
-  path,
+  verifiedDate,
+  toc,
+  children,
 }: {
   html: TrustedHtml
   locale: Locale
-  path: keyof typeof FRESHNESS_KEYS
+  verifiedDate?: string
+  toc?: GuideTocItem[]
+  children?: ReactNode
 }) {
   const { t } = useT()
-  const freshnessKey = FRESHNESS_KEYS[path]
+  const prose = (
+    <GuideProse data-toc-headings>
+      {verifiedDate ? (
+        <GuideHtmlWithFreshness
+          html={html}
+          freshness={{ kind: 'verified', locale, verifiedDate }}
+        >
+          {toc ? (
+            <GuideTocMobile items={toc} title={t('guide.onThisPage')} />
+          ) : null}
+        </GuideHtmlWithFreshness>
+      ) : (
+        <div dangerouslySetInnerHTML={{ __html: html }} />
+      )}
+    </GuideProse>
+  )
   return (
     <>
       <PublicHeader />
-      <GuideShell prose>
-        <GuideProse>
-          {freshnessKey ? (
-            <GuideHtmlWithFreshness
-              html={html}
-              freshness={{
-                kind: 'verified',
-                locale,
-                verifiedDate: getPublicGuideVerifiedDate(freshnessKey),
-              }}
-            />
-          ) : (
-            <div dangerouslySetInnerHTML={{ __html: html }} />
-          )}
-        </GuideProse>
-      </GuideShell>
+      {toc ? (
+        <GuideShell>
+          <GuideMain>
+            <p className="m-0 mb-4 text-sm">
+              <Link
+                to={withLang('/guides', locale)}
+                className={guideStepLinkClassName}
+              >
+                {t('lp.nav.guides')}
+              </Link>
+            </p>
+            {prose}
+            {children}
+          </GuideMain>
+          <GuideRail items={toc} title={t('guide.onThisPage')} />
+        </GuideShell>
+      ) : (
+        <GuideShell prose>
+          {prose}
+          {children}
+        </GuideShell>
+      )}
       <PublicFooter />
     </>
   )

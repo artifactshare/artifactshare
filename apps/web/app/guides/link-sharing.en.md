@@ -1,58 +1,70 @@
-# Share a link that opens without sign-in
+# Link sharing details
 
-Link sharing lets anyone with the URL view a file without signing in to Artifact Share. A link can have an end date or, when the workspace policy allows it, no expiration.
+When you share a file with **Anyone with the link**, people who have the link can open it without signing in. This page covers expiration, differences between plans, publishing limits, and what happens when a link is paused. For the steps, see [Choose who can view](/guides/who-can-view).
 
-## Start with Who can view on the web
+## What the link looks like
 
-1. Open **Who can view** for the file.
-2. Select **Anyone with the link**.
-3. Under **Link expiry date**, choose an end date. If **No expiration** is shown, you can select it instead.
-4. If you changed the settings, select **Save**. Once link sharing is configured, copy the `https://<id>.artifactshare.link/` URL shown in the dialog or use **Copy link** in the file page header. You can also use **Open as a recipient** to check the anonymous view before sending it.
+Each file shared by link has its own address.
 
-The recipient URL uses a dedicated subdomain for that file. Owners still open `https://artifactshare.com/a/<id>` to manage the file while signed in.
+- The link you send: `https://<id>.artifactshare.link/`
+- The page where the owner manages it: `https://artifactshare.com/a/<id>`
 
-Every recipient page has a small ⓘ next to the author that explains the page was published by an Artifact Share user and offers a **Report** action. For newer accounts, clicking a link that leaves Artifact Share also shows the destination and asks the recipient to continue or cancel (opening a link in a new tab with a modifier key skips this step).
+Select **Open as a recipient** to check what people who are not signed in will see before you send the link.
 
-The latest end date you can select is set by the workspace policy. New links start with the workspace default. New workspaces start with a 30-day default and no maximum. Existing workspaces use their currently saved expiration settings, and changing plans does not rewrite them. Owners and admins can change these settings in the web settings.
+On that page, the ⓘ next to the author's name lets people report the file. If a new account shared the page, a screen may ask people to confirm before they follow a link to another site.
 
-## After expiration, the URL alone no longer grants access
+## Expiration
 
-After the end date, a person who only has the URL can no longer view the file. The publisher, admins, explicitly granted viewers, and anyone else with separate access can still open it.
+Each file has an end date or **No expiration**. Workspace settings decide the choices.
 
-Publishers and admins can see that the link has expired and view its current expiration. To share it by link again, republish it with a new end date or no expiration, within the current workspace policy.
+| Setting            | Meaning                          | Value in a new workspace | Allowed values                  |
+| ------------------ | -------------------------------- | ------------------------ | ------------------------------- |
+| Default expiration | Filled in when you create a link | 30 days                  | 1 to 365 days, or no expiration |
+| Maximum expiration | The longest you can choose       | No limit                 | 1 to 365 days, or no limit      |
 
-Existing links also stop working for URL-only access when an owner or admin turns off link sharing across a Team workspace. Enabling link sharing again does not automatically republish links that have already expired.
+- The owner and admins change these in **Settings** under **External sharing**.
+- The default can be no expiration only when the maximum is no limit.
+- If you shorten the maximum, existing links that last longer are shortened too, including links with no expiration.
+- Changing your plan does not change saved settings.
 
-## Availability and controls differ by plan
+After a link expires, people who only have the link cannot open the file. People who can view it another way still can, such as the owner, specific people, and project members. Set a new end date to share it by link again.
 
-- Free lets people select link sharing for each file, with the same expiration controls as Plus. New workspaces start with no maximum, so no expiration is available without changing a setting. Existing workspaces use their currently saved maximum, which an owner or admin can change in the web settings.
-- Plus lets people select link sharing for each file. Owners and admins can set the default expiration for new links and the maximum expiration people may choose. Plus does not include a workspace-wide switch for link sharing.
-- Team lets owners and admins manage the expiration policy and enable or disable link sharing across the workspace. In a new Team workspace, link sharing is disabled.
+## Differences between plans
 
-The default and maximum expiration can be any whole number from 1 to 365 days. The default can be set to **No expiration**, and the maximum can be set to **No limit**. A no-expiration default is available only when the maximum has no limit. Lowering the maximum also shortens existing links that expire later, including links with no expiration. Management policies can be changed only in the web settings.
+|                                         | Free | Plus | Team |
+| --------------------------------------- | ---- | ---- | ---- |
+| Link sharing for each file              | Yes  | Yes  | Yes  |
+| Default and maximum expiration          | Yes  | Yes  | Yes  |
+| Turn off and on for the whole workspace | -    | -    | Yes  |
+| Publishing limit in new workspaces      | Yes  | -    | -    |
 
-## Limits for new Free workspaces
+Link sharing starts turned off in a new Team workspace. The owner or an admin turns it on under **External sharing**.
 
-A Free workspace may be subject to a publication limit while it is new. With the default thresholds, the service checks workspaces less than 14 days old before each publication and refuses the request when it observes 20 counted files in the rolling 24-hour window. A file counts once based on its most recent change to link visibility, or on its creation with link visibility. Making a file private, hiding it, or deleting it does not remove its publication history during that window, so those actions do not restore a slot. Editing a file that is already shared by link does not add a publication.
+Turning it off for the workspace also stops existing links. Turning it on again does not bring back links that have expired.
 
-When the observed count reaches the limit, another link publication is refused. A concurrent publication may also be refused even if an earlier preflight saw room, because the final decision is made together with the publication. Existing links remain available. Publishing is possible again when the observed count drops below the limit. Web API, MCP, and CLI responses indicate a retry duration based on the oldest counted publication; honor that duration before retrying. You can use specific-people sharing at any time. Plus and Team workspaces have no equivalent limit.
+## The limit in new Free workspaces
 
-Reaching the limit can also start an automated review. The publication refusal applies independently of whether that review starts or succeeds, and the review result does not lift the limit. Other automated signals can also start a review. A report alerts the operators separately; neither path changes the file or any existing link automatically.
+A Free workspace that is less than 14 days old can share up to 20 files by link in 24 hours.
 
-## Review and manual pauses
+- Each file counts once. Updating a file that is already shared by link does not add to the count.
+- If you stop sharing or delete a file, the slot stays used until 24 hours have passed.
+- Links you already shared, and sharing with specific people, keep working at the limit.
 
-An operator can pause link sharing for a file after reviewing an alert or report. The pause blocks anonymous URL-only access, while the owner and people who were given direct access can still open the file. The owner receives an email with the reason, sees the pause state on the signed-in file page, and can submit an appeal there. An operator can resume the link, and the owner receives another email. The automated review never pauses a link by itself.
+## Pauses and reviews
 
-## Choose a finite expiration, no expiration, or omission in MCP and the CLI
+We may pause link sharing for a file after a report or an automated review. A person decides. An automated review alone never pauses a link.
 
-In the MCP tools `share_artifact` and `edit_artifact`, set `link_expires_at` to an RFC 3339 UTC timestamp for a finite expiration or explicitly set it to `null` for no expiration. If you omit the field when creating a file, the workspace default applies. If you omit it when editing a file, the current expiration is preserved.
+When we pause a file, we email the owner with the reason. People who only have the link cannot open it, but the owner and specific people can. If you think the file is fine, open its audience settings, select **Ask for a review**, and explain why. We also send an email when sharing resumes.
 
-In the CLI, use `--link-expires-at <RFC3339 UTC>` for a finite expiration or `--no-link-expiry` for no expiration. The two options are mutually exclusive.
+## Expiration in the CLI and MCP
 
-MCP and CLI create, edit, and get results include `link_expires_at` as either a UTC timestamp or `null` for no expiration. Separate error codes distinguish link sharing disabled by a workspace policy, an invalid timestamp or expiration beyond the allowed maximum, and a new Free workspace that reached its rolling publication limit. For the publication limit, MCP and the web API use `link-publish-rate-limited`; the CLI maps it to `link_publish_rate_limited`. For MCP, honor the returned retry duration and follow the direction in its hint. For the CLI, `error.recovery` indicates `retry_later`; use `error.message` and `error.hint` for when to retry, and honor the returned duration. Do not retry the same link publication immediately; retry it after the indicated waiting period or window.
+| What you want              | CLI                               | `link_expires_at` in MCP      |
+| -------------------------- | --------------------------------- | ----------------------------- |
+| Set an end date            | `--link-expires-at <RFC3339 UTC>` | A UTC time in RFC 3339 format |
+| No expiration              | `--no-link-expiry`                | `null`                        |
+| Leave it out when creating | Default expiration                | Default expiration            |
+| Leave it out when editing  | Keeps the current value           | Keeps the current value       |
 
-## Set who can view a file
+You cannot use both CLI options together. In the result, `link_expires_at` is the end date, or `null` for no expiration.
 
-Open a file you own, then use Who can view to choose the audience and link expiration.
-
-[Open Artifact Share](/)
+At the publishing limit, the CLI returns `link_publish_rate_limited`. MCP and the Web API return `link-publish-rate-limited`. Wait for the time given in the response, then try again.

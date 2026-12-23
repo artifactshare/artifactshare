@@ -10,7 +10,9 @@ function createGuideTocStore() {
     listeners.add(onStoreChange)
     activeId = null
     const sections = Array.from(
-      document.querySelectorAll<HTMLElement>('[data-toc-section]'),
+      document.querySelectorAll<HTMLElement>(
+        '[data-toc-section], [data-toc-headings] h2[id]',
+      ),
     )
     let observer: IntersectionObserver | null = null
     if (sections.length > 0) {

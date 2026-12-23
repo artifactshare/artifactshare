@@ -205,6 +205,7 @@ export const PUBLIC_COPY_MODULES = [
   'connect-content.ts',
   'getting-started-content.ts',
   'guides-hub-content.ts',
+  'guides.ts',
   'pricing-content.ts',
   'share-with-ai-content.ts',
 ]

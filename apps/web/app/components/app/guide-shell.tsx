@@ -50,7 +50,7 @@ export function GuideMain({
 const guideProseClassName = cn(
   guideMainClassName,
   '[&_h1]:m-0 [&_h1]:mb-6 [&_h1]:text-3xl [&_h1]:leading-tight [&_h1]:font-bold [&_h1]:tracking-tight',
-  '[&_h2]:mt-10 [&_h2]:mb-3 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-tight',
+  '[&_h2]:scroll-mt-scroll-anchor [&_h2]:mt-10 [&_h2]:mb-3 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-tight',
   '[&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:text-base [&_h3]:font-semibold',
   '[&_p]:text-muted-foreground [&_p]:m-0 [&_p]:mb-4',
   '[&_strong]:text-foreground',
@@ -62,6 +62,7 @@ const guideProseClassName = cn(
   '[&_a:not([data-slot=button]):focus-visible]:outline-ring [&_a:not([data-slot=button]):focus-visible]:rounded-[var(--r-sm)] [&_a:not([data-slot=button]):focus-visible]:outline-2 [&_a:not([data-slot=button]):focus-visible]:outline-offset-2',
   '[&_code]:text-foreground [&_code]:px-code-inline [&_code]:bg-accent [&_code]:rounded-[var(--r-sm)] [&_code]:py-px [&_code]:font-mono [&_code]:[font-size:var(--text-size-code)]',
   '[&_pre]:border-border [&_pre]:bg-muted [&_pre]:m-0 [&_pre]:mb-4 [&_pre]:overflow-x-auto [&_pre]:rounded-[var(--r-md)] [&_pre]:border [&_pre]:px-4 [&_pre]:py-3 [&_pre]:[font-size:var(--text-size-code)] [&_pre]:leading-[var(--lh-loose)]',
+  '[&_[data-lang=text]_code]:whitespace-pre-wrap [&_[data-lang=text]_pre]:whitespace-pre-wrap',
   '[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:[font-size:inherit]',
   '[&_.md-code-toolbar]:mb-2 [&_.md-code-toolbar]:flex [&_.md-code-toolbar]:items-center [&_.md-code-toolbar]:justify-between [&_.md-code-toolbar]:gap-3',
   '[&_.md-code-label]:text-muted-foreground [&_.md-code-label]:font-mono [&_.md-code-label]:text-xs [&_.md-code-label]:break-all',
@@ -73,6 +74,7 @@ const guideProseClassName = cn(
   '[&_table]:border-border [&_table]:m-0 [&_table]:mb-4 [&_table]:w-full [&_table]:border-collapse [&_table]:text-sm',
   '[&_th]:border-border [&_th]:text-foreground [&_th]:border-b [&_th]:px-2 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold',
   '[&_td]:border-border [&_td]:text-muted-foreground [&_td]:border-b [&_td]:px-2 [&_td]:py-2 [&_td]:align-top',
+  'max-sm:[&_td_code]:[overflow-wrap:anywhere] max-sm:[&_td:first-child]:min-w-20 max-sm:[&:lang(ja)_td]:[overflow-wrap:anywhere] max-sm:[&:lang(ja)_th]:[overflow-wrap:anywhere]',
 )
 
 export function GuideProse({

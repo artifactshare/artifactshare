@@ -14,6 +14,7 @@ import { sectionClassName } from '../../../_home/+components/file-list-styles'
 import type { HomeLayoutContext } from '../../../_home/+components/home-main'
 import { Button } from '~/components/ui/button'
 import { useT } from '~/hooks/use-t'
+import { guidePath } from '~/lib/guides'
 import { landingMeta } from '~/lib/landing-meta'
 import { pageTitle } from '~/lib/page-title'
 import { shouldFocusGalleryFallback } from '~/lib/viewer-return'
@@ -298,6 +299,7 @@ function homeAiView(loaderData: LoaderData, layoutData: HomeLayoutContext) {
     !loaderData.recent.error
   return {
     entry,
+    empty,
     firstRun: (entry.kind === 'connect' || entry.kind === 'waiting') && empty,
   }
 }
@@ -305,6 +307,29 @@ function homeAiView(loaderData: LoaderData, layoutData: HomeLayoutContext) {
 function purposeKey(firstRun: boolean, showsUnopened: boolean) {
   if (firstRun) return 'home.firstRunPurpose'
   return showsUnopened ? 'home.unopenedPurpose' : 'home.recentPurpose'
+}
+
+function HomePurpose({
+  messageKey,
+  linksGuide,
+}: {
+  messageKey: ReturnType<typeof purposeKey>
+  linksGuide: boolean
+}) {
+  const { t, locale } = useT()
+  return (
+    <p className="text-muted-foreground mb-6 text-sm">
+      {t(messageKey)}
+      {linksGuide ? (
+        <>
+          {' '}
+          <AppMoreLink to={guidePath('post-files', locale)}>
+            {t('home.postFilesGuide')}
+          </AppMoreLink>
+        </>
+      ) : null}
+    </p>
+  )
 }
 
 function Home({ loaderData }: { loaderData: LoaderData }) {
@@ -357,9 +382,10 @@ function Home({ loaderData }: { loaderData: LoaderData }) {
             </AppPageHeaderActions>
           ) : null}
         </AppPageHeader>
-        <p className="text-muted-foreground mb-6 text-sm">
-          {t(purposeKey(ai.firstRun, showsUnopened))}
-        </p>
+        <HomePurpose
+          messageKey={purposeKey(ai.firstRun, showsUnopened)}
+          linksGuide={ai.empty && selfUploadEnabled}
+        />
         <div className="max-stack:grid-cols-1 mx-auto grid grid-cols-[minmax(0,1fr)_300px] gap-8">
           <div>
             <HomeAiArrived entry={ai.entry} />

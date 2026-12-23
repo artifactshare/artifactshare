@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { GUIDES } from './guides'
 import { MCP_OAUTH_SCOPES } from './mcp-metadata'
 import {
   AGENT_CAPABILITIES,
@@ -49,20 +50,20 @@ describe('agentSurface', () => {
     expect(agentSurface.docs).toBe('https://artifactshare.com/connect')
   })
 
-  test('advertises share-with-ai entrance URLs in guide', () => {
-    expect(agentSurface.guide).toEqual({
+  test('advertises the entrance pages and every guide in guide', () => {
+    expect(agentSurface.guide).toMatchObject({
       share_with_ai: 'https://artifactshare.com/share-with-ai',
       share_with_ai_ja: 'https://artifactshare.com/ja/share-with-ai',
       cli: 'https://artifactshare.com/guides/cli',
       cli_ja: 'https://artifactshare.com/ja/guides/cli',
+      what_is_artifact_share:
+        'https://artifactshare.com/guides/what-is-artifact-share',
+      what_is_artifact_share_ja:
+        'https://artifactshare.com/ja/guides/what-is-artifact-share',
       workspace_owner: 'https://artifactshare.com/guides/workspace-owner',
       workspace_owner_ja: 'https://artifactshare.com/ja/guides/workspace-owner',
-      workspace_admin: 'https://artifactshare.com/guides/workspace-admin',
-      workspace_admin_ja: 'https://artifactshare.com/ja/guides/workspace-admin',
       link_sharing: 'https://artifactshare.com/guides/link-sharing',
       search: 'https://artifactshare.com/guides/search',
-      link_sharing_ja: 'https://artifactshare.com/ja/guides/link-sharing',
-      search_ja: 'https://artifactshare.com/ja/guides/search',
       connect: 'https://artifactshare.com/connect',
       connect_ja: 'https://artifactshare.com/ja/connect',
       terms: 'https://artifactshare.com/terms',
@@ -71,6 +72,42 @@ describe('agentSurface', () => {
       updates_ja: 'https://artifactshare.com/ja/updates',
       capabilities: 'https://artifactshare.com/capabilities.md',
     })
+    const urls = Object.values(agentSurface.guide)
+    for (const { slug } of GUIDES) {
+      expect(urls).toContain(`https://artifactshare.com/guides/${slug}`)
+      expect(urls).toContain(`https://artifactshare.com/ja/guides/${slug}`)
+    }
+  })
+
+  test.each([
+    ['llms.txt', llmsTxt],
+    ['capabilities.md', capabilitiesMd],
+  ])(
+    '%s leads evaluators from the introduction to the features and pricing',
+    (_, text) => {
+      const section = text
+        .split('For people evaluating Artifact Share\n')[1]!
+        .split('\n#')[0]!
+      const linked = [...section.matchAll(/\]\((https:[^)]+)\)/g)].map(
+        ([, url]) => url!.replace('https://artifactshare.com', ''),
+      )
+      const inGroup = (group: string) =>
+        GUIDES.filter((guide) => guide.group === group).flatMap(({ slug }) => [
+          `/guides/${slug}.md`,
+          `/ja/guides/${slug}.md`,
+        ])
+      expect(linked).toEqual([
+        ...inGroup('intro'),
+        ...inGroup('feature'),
+        '/pricing.md',
+      ])
+    },
+  )
+
+  test('llms.txt answers evaluators before it lists commands', () => {
+    expect(llmsTxt.match(/^## .+/m)?.[0]).toBe(
+      '## For people evaluating Artifact Share',
+    )
   })
 
   test('advertises apex Artifact Share URL routing and intent boundaries', () => {
@@ -97,16 +134,20 @@ describe('agentSurface', () => {
       'npx --yes @artifactshare/cli open <artifact-id-or-url> --json',
     )
     expect(llmsTxt).toContain('https://artifactshare.com/guides/cli')
-    expect(llmsTxt).toContain('https://artifactshare.com/guides/link-sharing')
-    expect(llmsTxt).toContain('https://artifactshare.com/guides/search')
-    expect(capabilitiesMd).toContain('https://artifactshare.com/guides/search')
     expect(llmsTxt).toContain('link_expires_at')
     expect(capabilitiesMd).toContain('https://artifactshare.com/guides/cli')
-    expect(capabilitiesMd).toContain(
-      'https://artifactshare.com/guides/link-sharing',
-    )
     expect(llmsTxt).toContain('as で共有して')
     expect(llmsTxt).toContain('Claude Artifact')
+  })
+
+  test.each(
+    GUIDES.flatMap(({ slug }) => [
+      `https://artifactshare.com/guides/${slug}.md`,
+      `https://artifactshare.com/ja/guides/${slug}.md`,
+    ]),
+  )('both agent texts link %s', (url) => {
+    expect(llmsTxt).toContain(url)
+    expect(capabilitiesMd).toContain(url)
   })
 
   test('tells an agent how to finish a device login', () => {

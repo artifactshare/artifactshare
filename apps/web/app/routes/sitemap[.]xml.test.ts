@@ -85,19 +85,19 @@ describe('/sitemap.xml route', () => {
       '<loc>https://artifactshare.com/ja/guides/search</loc>',
     )
     expect(body).toContain(
-      '<loc>https://artifactshare.com/guides/private-mobile-design-handoff</loc>',
+      '<loc>https://artifactshare.com/guides/post-files</loc>',
     )
     expect(body).toContain(
-      '<loc>https://artifactshare.com/ja/guides/private-mobile-design-handoff</loc>',
+      '<loc>https://artifactshare.com/ja/guides/post-files</loc>',
     )
     expect(body).toContain(
-      'hreflang="en" href="https://artifactshare.com/guides/private-mobile-design-handoff"',
+      'hreflang="en" href="https://artifactshare.com/guides/post-files"',
     )
     expect(body).toContain(
-      'hreflang="ja" href="https://artifactshare.com/ja/guides/private-mobile-design-handoff"',
+      'hreflang="ja" href="https://artifactshare.com/ja/guides/post-files"',
     )
     expect(body).toContain(
-      'hreflang="x-default" href="https://artifactshare.com/guides/private-mobile-design-handoff"',
+      'hreflang="x-default" href="https://artifactshare.com/guides/post-files"',
     )
     expect(body).toContain(
       '<loc>https://artifactshare.com/updates/2026-07-02-link-share-ogp</loc>',

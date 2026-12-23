@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react'
 import {
   sliceTrustedHtml,
   type TrustedHtml,
 } from '@artifactshare/viewer-kit/trusted-html'
 import type { Locale } from '~/i18n/messages'
+import { t } from '~/lib/i18n'
 import { guideFreshnessClassName } from './guide-styles'
 
 export type GuideFreshnessProps =
@@ -37,8 +39,7 @@ export function GuideFreshness(props: GuideFreshnessProps) {
   return (
     <div className={guideFreshnessClassName} data-guide-freshness="verified">
       <p>
-        {props.locale === 'ja' ? '最終確認日' : 'Last verified'}:{' '}
-        {props.verifiedDate}
+        {t(props.locale, 'guide.lastVerified')}: {props.verifiedDate}
         {props.targetUi && (
           <>
             {' · '}
@@ -54,9 +55,11 @@ export function GuideFreshness(props: GuideFreshnessProps) {
 export function GuideHtmlWithFreshness({
   html,
   freshness,
+  children,
 }: {
   html: TrustedHtml
   freshness: GuideFreshnessProps
+  children?: ReactNode
 }) {
   const closingHeading = html.search(/<\/h1>/i)
   if (closingHeading < 0) {
@@ -78,6 +81,7 @@ export function GuideHtmlWithFreshness({
         }}
       />
       <GuideFreshness {...freshness} />
+      {children}
       <div
         // react-doctor-disable-next-line react-doctor/dangerous-html-sink
         dangerouslySetInnerHTML={{ __html: sliceTrustedHtml(html, headingEnd) }}

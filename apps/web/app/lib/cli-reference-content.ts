@@ -40,7 +40,6 @@ export interface CliReferenceContent {
     shareWithAi: { href: string; label: string }
     connect: { href: string; label: string }
     updates: { href: string; label: string }
-    privateHandoff: { href: string; label: string }
     npm: { href: string; label: string }
   }
   og: { title: string; description: string }
@@ -356,10 +355,6 @@ const EN: CliReferenceContent = {
     shareWithAi: { href: '/share-with-ai', label: 'Share with AI' },
     connect: { href: '/connect', label: 'Connect' },
     updates: { href: '/updates', label: 'Updates' },
-    privateHandoff: {
-      href: '/guides/private-mobile-design-handoff',
-      label: 'Private mobile design handoff',
-    },
     npm: {
       href: 'https://www.npmjs.com/package/@artifactshare/cli',
       label: 'npm package',
@@ -471,10 +466,6 @@ const JA: CliReferenceContent = {
     },
     connect: { href: '/connect', label: '接続ガイド' },
     updates: { href: '/updates', label: '更新情報' },
-    privateHandoff: {
-      href: '/guides/private-mobile-design-handoff',
-      label: 'モバイル文書の安全な引き継ぎ',
-    },
     npm: {
       href: 'https://www.npmjs.com/package/@artifactshare/cli',
       label: 'npm package',

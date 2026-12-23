@@ -1,39 +1,57 @@
-# Guide for workspace admins
+# What an admin does
 
-> Admins keep the workspace running day to day. The owner retains control of billing, admin appointments, and ownership.
+Admins look after a workspace day to day: members, file transfers, external sharing, Slack, and bots. Payment and appointing admins are [the owner's work](/guides/workspace-owner).
 
-As an admin, you can manage ordinary members, workspace settings, Slack integration, projects, and comments on every plan. You can also view private projects when operational work requires it. You do not need the owner for these routine tasks.
+## Add members
 
-Admins can also change the workspace link sharing policy. The plan decides which settings exist; see the [link sharing guide](/guides/link-sharing).
+You do not need to send invitations. People join the workspace when they sign in with your company's Google or Microsoft account.
 
-## Manage an ordinary member's departure from Settings
+## Remove a member
 
-Open **Settings**, find the person in the member list, and choose **Remove** from their actions menu. During removal, choose who should receive that person's files, or leave the files with the removed member for now. The person loses access to the workspace; their existing files and comments remain in the workspace.
+1. Open **Members** in **Settings**.
+2. Open the person's menu and select **Remove**.
+3. Choose who receives their files, then confirm. You can also select **Do not transfer**.
 
-Owners and admins cannot be removed while they hold those roles. If an admin needs to leave, ask the owner to remove their admin role first. The owner must transfer ownership before they can be changed to an ordinary member and removed.
+The person can no longer use the workspace. Files and comments they posted stay.
 
-## File transfers and restoration remain available after removal
+To remove an admin, the owner first has to select **Remove admin**. An owner cannot be removed until they transfer ownership.
 
-The **Removed members** section in **Settings** shows people who no longer have workspace access. If they still own files, choose **Transfer files**, select an active recipient, and confirm. This lets you choose the recipient after removal or redirect files that still belong to the removed member.
+## Transfer files or restore someone later
 
-Choose **Restore** when the person should rejoin the workspace. Restoration returns their membership to this workspace. Content in a separate workspace they used while away is not brought into this workspace.
+The **Removed members** list is at the bottom of the **Members** page.
 
-## Workspace operations extend beyond the member list
+- **Transfer files** moves every file the person owns to a member you choose.
+- **Restore** brings the person back to the workspace. Files they made in another workspace in the meantime do not come with them.
 
-You can change the workspace name at the top of **Settings**. Enter the new name and save it.
+## Manage sharing outside your company
 
-Under **Settings** and **Integrations**, you can connect Artifact Share to Slack, add another Slack workspace, or disconnect an existing connection.
+Open **External sharing** in **Settings** to set the default and maximum expiration for links. On the Team plan, you can turn link sharing off for the whole workspace.
 
-Admins can manage every project in the workspace and view private projects even when they are not project members. On a file, admins can organize comments by resolving or reopening threads and removing comments or threads when necessary.
+If you shorten the maximum, links that are already shared are shortened too. See [Link sharing details](/guides/link-sharing).
 
-## Bots are an admin's job too
+## Review the workspace
 
-**Settings > Bots** is open to workspace admins. It lists every bot in the workspace with its owner, the projects it is in, and when it was last used. An admin can reissue any bot's token, stop it, or hand it to a new owner.
+- **Activity** lists changes to members, permissions, and the plan, along with file deletions and access requests, newest first.
+- **Inventory** (Team plan) lists every project and file with its owner, audience, and size. You can show only files shared by link.
 
-Admins are told when a bot's owner leaves the workspace and when a bot has gone unused for a long time. A bot nobody takes over stops on its own, so when a notice arrives, decide whether to give the bot a new owner or let it stop. The [bots and project roles guide](/guides/bots) explains how project roles are decided and how bots fit into them.
+You cannot open files from the inventory that are not shared with you. If you need to check one, transfer it to yourself first.
 
-## Ask the owner for owner-only changes
+## Connect Slack
 
-Admins cannot manage checkout, billing, plan changes, or the customer portal. They also cannot appoint or remove admins, or transfer ownership. Ask the current owner whenever one of these changes is needed.
+Open **Integrations** in **Settings** to connect Slack. Share links pasted in Slack then show a title and other details, and access requests arrive in Slack. You can connect more than one Slack workspace.
 
-The [workspace owner guide](/guides/workspace-owner) explains those owner-only procedures and what changes after an ownership transfer.
+To announce new files in a project, use **Slack notifications** in the project's **…** menu.
+
+## Manage bots
+
+**Bots** in **Settings** lists every bot with its owner, its projects, and the date it was last used. Admins can reissue the token, stop the bot, or change its owner.
+
+Admins are told when a bot has lost its owner or has not been used for a long time. To keep using a bot that has lost its owner, choose a new owner. Otherwise it stops on its own. See [Bots and project roles](/guides/bots).
+
+## Manage projects and comments
+
+Admins can change the settings of every project, including projects they are not a member of. They can also resolve, reopen, and delete comments.
+
+## Rename the workspace
+
+Open **General** in **Settings**.

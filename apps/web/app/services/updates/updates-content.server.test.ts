@@ -516,7 +516,7 @@ describe('buildUpdateRecords', () => {
         (update) => update.slug === '2026-07-13-cli-reference',
       ),
     ).toMatchObject({
-      detailsHref: '/guides/private-mobile-design-handoff',
+      detailsHref: '/guides/cli',
     })
     expect(
       getAllUpdates('en').find(
@@ -528,7 +528,7 @@ describe('buildUpdateRecords', () => {
         (update) => update.slug === '2026-07-13-cli-reference',
       ),
     ).toMatchObject({
-      detailsHref: '/ja/guides/private-mobile-design-handoff',
+      detailsHref: '/ja/guides/cli',
     })
   })
 
