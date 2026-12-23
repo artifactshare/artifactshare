@@ -20,7 +20,8 @@ function deploy([target, stage]) {
     return
   }
   pnpm(['build:production'], { ARTIFACTSHARE_DELIVERY_STAGE: stage })
-  pnpm(['deploy:production:app'])
+  const override = process.env.ARTIFACTSHARE_OVERRIDE_DASHBOARD === 'true'
+  pnpm(['deploy:production:app', ...(override ? ['--force'] : [])])
 }
 
 export async function deployContentCutover({
