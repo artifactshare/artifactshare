@@ -1,5 +1,12 @@
 import { CLI_INVOCATION } from '@artifactshare/contract'
 import { SHAREABLE_FORMATS } from './shareable-formats'
+import {
+  guideCopy,
+  guideMarkdownPath,
+  guidePath,
+  GUIDES,
+  type GuideGroup,
+} from './guides'
 import { APEX_HOST } from './hosts'
 import {
   AUTH_BASE_PATH,
@@ -51,7 +58,7 @@ const NO_REMOTE_SCRIPTS_ALLOWLIST = [
   'https://cdn.tailwindcss.com',
 ] as const
 
-const AGENT_SURFACE_LAST_UPDATED = '2026-09-18'
+const AGENT_SURFACE_LAST_UPDATED = '2026-12-24'
 const AGENT_URL_PATTERNS = [
   'https://artifactshare.com/a/...',
   'https://<id>.artifactshare.link/',
@@ -78,6 +85,25 @@ const AGENT_ROUTING_INTENTS = {
     'URL で渡せるようにして',
   ],
 } as const
+
+const guidesIn = (group: GuideGroup) =>
+  GUIDES.filter((guide) => guide.group === group).map(({ slug }) => ({
+    ...guideCopy(slug, 'en'),
+    en: apexUrl(guideMarkdownPath(slug, 'en')),
+    ja: apexUrl(guideMarkdownPath(slug, 'ja')),
+  }))
+
+const EVALUATION_LINKS = [
+  ...[...guidesIn('intro'), ...guidesIn('feature')].map(
+    ({ title, card, en, ja }) =>
+      `- [${title}](${en}) ([日本語](${ja})): ${card}`,
+  ),
+  `- [Pricing](${apexUrl('/pricing.md')}): Compare the Free, Plus, and Team plans.`,
+]
+
+const REFERENCE_GUIDE_LINKS = guidesIn('reference').flatMap(
+  ({ title, en, ja }) => [`${title}: ${en}`, `${title} (Japanese): ${ja}`],
+)
 
 export const agentSurface = {
   name: 'Artifact Share',
@@ -180,14 +206,15 @@ export const agentSurface = {
     share_with_ai_ja: apexUrl('/ja/share-with-ai'),
     cli: apexUrl('/guides/cli'),
     cli_ja: apexUrl('/ja/guides/cli'),
-    workspace_owner: apexUrl('/guides/workspace-owner'),
-    workspace_owner_ja: apexUrl('/ja/guides/workspace-owner'),
-    workspace_admin: apexUrl('/guides/workspace-admin'),
-    workspace_admin_ja: apexUrl('/ja/guides/workspace-admin'),
-    link_sharing: apexUrl('/guides/link-sharing'),
-    search: apexUrl('/guides/search'),
-    link_sharing_ja: apexUrl('/ja/guides/link-sharing'),
-    search_ja: apexUrl('/ja/guides/search'),
+    ...Object.fromEntries(
+      GUIDES.flatMap(({ slug }) => {
+        const key = slug.replaceAll('-', '_')
+        return [
+          [key, apexUrl(guidePath(slug, 'en'))],
+          [`${key}_ja`, apexUrl(guidePath(slug, 'ja'))],
+        ]
+      }),
+    ),
     connect: apexUrl('/connect'),
     connect_ja: apexUrl('/ja/connect'),
     terms: apexUrl('/terms'),
@@ -205,6 +232,10 @@ export const llmsTxt = [
   '',
   `Artifact Share turns AI-built ${SHAREABLE_FORMATS.en} into stable share URLs.`,
   'Updates, comments, and project organization are all available from AI.',
+  '',
+  '## For people evaluating Artifact Share',
+  '',
+  ...EVALUATION_LINKS,
   '',
   '## When you receive an Artifact Share URL',
   '',
@@ -255,14 +286,7 @@ export const llmsTxt = [
   'Share with AI guide (Japanese): https://artifactshare.com/ja/share-with-ai',
   'CLI reference: https://artifactshare.com/guides/cli',
   'CLI reference (Japanese): https://artifactshare.com/ja/guides/cli',
-  'Workspace owner guide: https://artifactshare.com/guides/workspace-owner',
-  'Workspace owner guide (Japanese): https://artifactshare.com/ja/guides/workspace-owner',
-  'Workspace admin guide: https://artifactshare.com/guides/workspace-admin',
-  'Workspace admin guide (Japanese): https://artifactshare.com/ja/guides/workspace-admin',
-  'Link sharing guide: https://artifactshare.com/guides/link-sharing',
-  'Search guide: https://artifactshare.com/guides/search',
-  'Link sharing guide (Japanese): https://artifactshare.com/ja/guides/link-sharing',
-  'Search guide (Japanese): https://artifactshare.com/ja/guides/search',
+  ...REFERENCE_GUIDE_LINKS,
   'Connect guide: https://artifactshare.com/connect',
   'Connect guide (Japanese): https://artifactshare.com/ja/connect',
   'Capabilities reference: https://artifactshare.com/capabilities.md',
@@ -409,18 +433,17 @@ export const capabilitiesMd = [
   '',
   '## Links',
   '',
+  '### For people evaluating Artifact Share',
+  '',
+  ...EVALUATION_LINKS,
+  '',
+  '### Setup, reference, and policies',
+  '',
   `- Share with AI guide: ${apexUrl('/share-with-ai')}`,
   `- Share with AI guide (Japanese): ${apexUrl('/ja/share-with-ai')}`,
   `- CLI reference: ${apexUrl('/guides/cli')}`,
   `- CLI reference (Japanese): ${apexUrl('/ja/guides/cli')}`,
-  `- Workspace owner guide: ${apexUrl('/guides/workspace-owner')}`,
-  `- Workspace owner guide (Japanese): ${apexUrl('/ja/guides/workspace-owner')}`,
-  `- Workspace admin guide: ${apexUrl('/guides/workspace-admin')}`,
-  `- Workspace admin guide (Japanese): ${apexUrl('/ja/guides/workspace-admin')}`,
-  `- Link sharing guide: ${apexUrl('/guides/link-sharing')}`,
-  `- Search guide: ${apexUrl('/guides/search')}`,
-  `- Link sharing guide (Japanese): ${apexUrl('/ja/guides/link-sharing')}`,
-  `- Search guide (Japanese): ${apexUrl('/ja/guides/search')}`,
+  ...REFERENCE_GUIDE_LINKS.map((line) => `- ${line}`),
   `- Connect guide: ${apexUrl('/connect')}`,
   `- Connect guide (Japanese): ${apexUrl('/ja/connect')}`,
   `- Agent contract: ${apexUrl('/.well-known/agent.json')}`,
