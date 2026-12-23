@@ -406,6 +406,43 @@ describe('createMonthlyOverageCharges', () => {
     })
   })
 
+  test('charges the workspace over quota when more than 100 workspaces have usage', async () => {
+    const stripe = makeStripeMock()
+    for (let index = 0; index < 101; index++) {
+      const id = `ws${index}`
+      await seedWorkspace(db, {
+        id,
+        plan: 'team',
+        stripeCustomerId: `cus_${index}`,
+        stripeSubscriptionId: `sub_${index}`,
+        stripeSubscriptionStatus: 'active',
+      })
+      await seedDailyUsage(db, {
+        workspaceId: id,
+        date: '2026-06-30',
+        billableOverageGb: index === 100 ? 300 : 0,
+      })
+    }
+
+    const result = await createMonthlyOverageCharges(
+      db,
+      stripe as never,
+      OVERAGE_PRODUCT_ID,
+      NOW,
+    )
+
+    expect(result).toMatchObject({
+      workspaces_eligible: 101,
+      invoice_items_created: 1,
+      workspaces_failed: 0,
+    })
+    expect(stripe.invoiceItems.create).toHaveBeenCalledTimes(1)
+    expect(stripe.invoiceItems.create.mock.calls[0]?.[0]).toMatchObject({
+      customer: 'cus_100',
+      quantity: 10,
+    })
+  })
+
   test('creates standalone invoice when subscription is inactive', async () => {
     await seedWorkspace(db, {
       id: 'ws-canceled',

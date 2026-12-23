@@ -447,26 +447,17 @@ export async function createMonthlyOverageCharges(
     completedForPreviousMonth.map((row) => row.workspace_id),
   )
 
-  const usageWorkspaceRows = await db
-    .selectFrom('workspace_storage_daily_usage')
-    .select('workspace_id')
-    .where('date', 'like', `${month}%`)
-    .groupBy('workspace_id')
+  const usageWorkspaces = await db
+    .selectFrom('workspaces')
+    .select(['id', 'stripe_customer_id', 'stripe_subscription_id'])
+    .where('id', 'in', (eb) =>
+      eb
+        .selectFrom('workspace_storage_daily_usage')
+        .select('workspace_id')
+        .where('date', 'like', `${month}%`),
+    )
+    .where('stripe_customer_id', 'is not', null)
     .execute()
-
-  const usageWorkspaceIds = [
-    ...new Set(usageWorkspaceRows.map((row) => row.workspace_id)),
-  ]
-
-  const usageWorkspaces =
-    usageWorkspaceIds.length === 0
-      ? []
-      : await db
-          .selectFrom('workspaces')
-          .select(['id', 'stripe_customer_id', 'stripe_subscription_id'])
-          .where('id', 'in', usageWorkspaceIds)
-          .where('stripe_customer_id', 'is not', null)
-          .execute()
 
   const stalePendingRows = await db
     .selectFrom('billing_overage_charges')
