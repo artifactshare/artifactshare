@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { PublicHeader } from '~/components/app/public-header'
 import { GuideProse, GuideShell } from '~/components/app/guide-shell'
 import type { TrustedHtml } from '@artifactshare/viewer-kit/trusted-html'
@@ -9,10 +10,12 @@ export function GuideStaticPage({
   html,
   locale,
   verifiedDate,
+  children,
 }: {
   html: TrustedHtml
   locale: Locale
   verifiedDate?: string
+  children?: ReactNode
 }) {
   return (
     <>
@@ -28,6 +31,7 @@ export function GuideStaticPage({
             <div dangerouslySetInnerHTML={{ __html: html }} />
           )}
         </GuideProse>
+        {children}
       </GuideShell>
       <PublicFooter />
     </>

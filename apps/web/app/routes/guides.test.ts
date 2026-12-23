@@ -1,9 +1,12 @@
+import { createElement } from 'react'
 import { describe, expect, test } from 'vitest'
 import { GUIDES, guideCopy, type GuideSlug } from '~/lib/guides'
 import type { Locale } from '~/i18n/messages'
 import { discoveredRoutes, resolveRoute } from '~/test/discovered-routes'
 import { expectLocalePair } from '~/test/locale-documents'
-import { loader, meta } from './_public/($locale)/guides.$slug'
+import { renderLocaleMarkup } from '~/test/locale-render'
+import { trustedHtmlFixture } from '~/test/trusted-html'
+import GuideRoute, { loader, meta } from './_public/($locale)/guides.$slug'
 
 const slugs = GUIDES.map(({ slug }) => slug)
 const pages = slugs.flatMap((slug) => [
@@ -69,6 +72,52 @@ describe('guide pages', () => {
       href: `${origin}${pagePath(slug, locale)}.md`,
     })
   })
+
+  test.each([
+    [
+      'en',
+      'Read next',
+      '/guides/post-files',
+      'Post files',
+      '/start',
+      'Start for free',
+    ],
+    [
+      'ja',
+      '次に読む',
+      '/ja/guides/post-files',
+      'ファイルを投稿する',
+      '/ja/start',
+      '無料で始める',
+    ],
+  ] as const)(
+    'ends the %s page with the next guide and one way to start',
+    (locale, label, nextPath, nextTitle, startPath, start) => {
+      const guide = GUIDES.find(({ slug }) => slug === 'what-is-artifact-share')
+      const loaderData = {
+        locale,
+        guide,
+        html: trustedHtmlFixture('<h1>Guide</h1><p>Body</p>'),
+      }
+      const page = renderLocaleMarkup(
+        createElement(GuideRoute, { loaderData } as never),
+        { locale },
+      )
+      const ending = page.slice(
+        page.indexOf('<p>Body</p>'),
+        page.indexOf('</main>'),
+      )
+
+      expect(ending).toContain(label)
+      expect(ending).toMatch(
+        new RegExp(`<a[^>]*href="${nextPath}"[^>]*>${nextTitle}</a>`),
+      )
+      expect(ending).toMatch(
+        new RegExp(`<a[^>]*href="${startPath}"[^>]*>${start}</a>`),
+      )
+      expect(ending.match(/<a /g)).toHaveLength(2)
+    },
+  )
 
   test.each(['unknown', 'toString', 'POST-FILES'])(
     'answers 404 for the unknown guide %s',

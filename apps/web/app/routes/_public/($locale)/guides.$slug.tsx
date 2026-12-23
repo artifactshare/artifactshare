@@ -1,3 +1,4 @@
+import { GuideNextSteps } from '~/components/app/guide-next-steps'
 import { GuideStaticPage } from '~/components/app/guide-static-page'
 import { renderGuide } from '~/lib/guide-content.server'
 import { guideMeta } from '~/lib/guide-meta'
@@ -22,6 +23,8 @@ export default function GuideRoute({ loaderData }: Route.ComponentProps) {
       html={html}
       locale={locale}
       verifiedDate={guide.verifiedDate}
-    />
+    >
+      <GuideNextSteps next={guide.next} />
+    </GuideStaticPage>
   )
 }
