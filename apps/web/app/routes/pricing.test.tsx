@@ -112,6 +112,30 @@ test('pricing keeps all plan cards, Team recommendation, and checkout links', ()
   )
 })
 
+test.each([
+  ['en', '/guides', ['What it can and cannot do', 'Security and data']],
+  ['ja', '/ja/guides', ['できること、できないこと', '安全性とデータの扱い']],
+] as const)(
+  '%s pricing links the introduction and security guides',
+  (locale, guides, [intro, security]) => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <PricingPage locale={locale} initialCurrency="usd" signedIn={false} />
+      </MemoryRouter>,
+    )
+
+    const doc = new Window().document
+    doc.body.innerHTML = html
+    expect(
+      doc.querySelector(`a[href="${guides}/what-is-artifact-share"]`)
+        ?.textContent,
+    ).toBe(intro)
+    expect(doc.querySelector(`a[href="${guides}/security"]`)?.textContent).toBe(
+      security,
+    )
+  },
+)
+
 test('pricing uses the shared public header with Pricing as the current page', () => {
   const html = renderToStaticMarkup(
     <MemoryRouter>

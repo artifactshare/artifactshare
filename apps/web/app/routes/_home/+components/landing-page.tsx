@@ -19,6 +19,7 @@ import {
 import { useCopyState } from '~/hooks/use-copy-state'
 import { useT } from '~/hooks/use-t'
 import { withLang } from '~/lib/connect-link'
+import { guidePath } from '~/lib/guides'
 import { MCP_CONNECTOR_URL } from '~/lib/mcp-metadata'
 import { cn } from '~/lib/utils'
 import { AiBrandMark } from './landing-icons'
@@ -585,6 +586,12 @@ function LoopSection() {
             body={t('lp.loop.s4.body')}
           />
         </div>
+        <Link
+          to={guidePath('what-is-artifact-share', locale)}
+          className="text-primary hover:text-primary-hover mt-6 inline-flex items-center text-sm font-semibold max-sm:min-h-11"
+        >
+          {t('guide.introLink')}
+        </Link>
       </div>
     </section>
   )

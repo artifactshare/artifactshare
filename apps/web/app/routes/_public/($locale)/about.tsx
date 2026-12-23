@@ -14,6 +14,7 @@ import { Button } from '~/components/ui/button'
 import { useT } from '~/hooks/use-t'
 import { MESSAGES, type Locale } from '~/i18n/messages'
 import { withLang } from '~/lib/connect-link'
+import { guidePath } from '~/lib/guides'
 import { APEX_HOST } from '~/lib/hosts'
 import { resolvePublicRouteLocale } from '~/lib/public-route-locale'
 import { socialMeta } from '~/lib/social-meta'
@@ -127,6 +128,9 @@ export function AboutPage({
                     </li>
                   ))}
                 </ol>
+                <Link to={guidePath('what-is-artifact-share', locale)}>
+                  {t('guide.introLink')}
+                </Link>
               </section>
               <section>
                 <h2>{t('about.audience.title')}</h2>

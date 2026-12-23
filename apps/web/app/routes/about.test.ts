@@ -83,11 +83,11 @@ describe('/about metadata', () => {
 
 describe('AboutPage', () => {
   test.each([
-    ['en', '/connect', '/start', 'About Artifact Share'],
-    ['ja', '/ja/connect', '/ja/start', 'Artifact Share について'],
+    ['en', '/connect', '/start', '/guides', 'About Artifact Share'],
+    ['ja', '/ja/connect', '/ja/start', '/ja/guides', 'Artifact Share について'],
   ] as const)(
     'links to the %s locale pages and renders its sections',
-    (locale, connect, start, heroTitle) => {
+    (locale, connect, start, guides, heroTitle) => {
       const html = renderToStaticMarkup(
         createElement(LocaleProvider, {
           locale,
@@ -101,6 +101,7 @@ describe('AboutPage', () => {
 
       expect(html).toContain(`href="${connect}"`)
       expect(html).toContain(`href="${start}"`)
+      expect(html).toContain(`href="${guides}/what-is-artifact-share"`)
       expect(html.match(new RegExp(`href="${start}"`, 'g'))).toHaveLength(3)
       expect(html).toContain(`<h1>${heroTitle}</h1>`)
       expect(html).toContain('<h3')

@@ -476,6 +476,22 @@ describe('/ home page', () => {
       expect(html).toContain(en('home.recentPurpose'))
     })
 
+    test.each([
+      ['an empty holdout user', { kind: 'holdout' }, {}, true],
+      ['an empty user offered the AI entry', { kind: 'connect' }, {}, true],
+      ['a user who owns files', { kind: 'holdout' }, { owned: true }, false],
+      [
+        'a user with viewing history',
+        { kind: 'connect' },
+        { history: 1 },
+        false,
+      ],
+    ])('links the post-files guide for %s: %s', (_, aiEntry, state, shown) => {
+      expect(
+        renderAiHome(aiEntry, state).includes('href="/guides/post-files"'),
+      ).toBe(shown)
+    })
+
     test('offers the first-run panel, without the duplicate button, to an empty user', () => {
       const html = renderAiHome({ kind: 'connect' })
       expect(html).not.toContain(en('home.ai.connect'))

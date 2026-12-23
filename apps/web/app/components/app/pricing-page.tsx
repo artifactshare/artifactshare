@@ -21,6 +21,7 @@ import {
   type BillingPlan,
   type PriceInterval,
 } from '~/lib/billing-prices'
+import { guidePath } from '~/lib/guides'
 import { pricingCheckoutHref } from '~/lib/pricing-checkout'
 import {
   comparisonValuesForCurrency,
@@ -200,6 +201,17 @@ export function PricingPage({
                     {faq.answer}
                   </p>
                 </div>
+              ))}
+            </div>
+            <div className="mt-6 flex flex-wrap gap-x-6">
+              {c.guideLinks.map(({ slug, label }) => (
+                <Link
+                  key={slug}
+                  to={guidePath(slug, locale)}
+                  className="text-primary hover:text-primary-hover inline-flex items-center text-sm font-semibold max-sm:min-h-11"
+                >
+                  {label}
+                </Link>
               ))}
             </div>
           </div>

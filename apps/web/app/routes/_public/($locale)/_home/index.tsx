@@ -14,6 +14,7 @@ import { sectionClassName } from '../../../_home/+components/file-list-styles'
 import type { HomeLayoutContext } from '../../../_home/+components/home-main'
 import { Button } from '~/components/ui/button'
 import { useT } from '~/hooks/use-t'
+import { guidePath } from '~/lib/guides'
 import { landingMeta } from '~/lib/landing-meta'
 import { pageTitle } from '~/lib/page-title'
 import { shouldFocusGalleryFallback } from '~/lib/viewer-return'
@@ -298,6 +299,7 @@ function homeAiView(loaderData: LoaderData, layoutData: HomeLayoutContext) {
     !loaderData.recent.error
   return {
     entry,
+    empty,
     firstRun: (entry.kind === 'connect' || entry.kind === 'waiting') && empty,
   }
 }
@@ -312,7 +314,7 @@ function Home({ loaderData }: { loaderData: LoaderData }) {
   const location = useLocation()
   const locationState = location.state
   const layoutData = useOutletContext<HomeLayoutContext>()
-  const { t } = useT()
+  const { t, locale } = useT()
   const ai = homeAiView(loaderData, layoutData)
   const markConnectStarted = useHomeAiReturnRefresh(ai.entry)
 
@@ -359,6 +361,14 @@ function Home({ loaderData }: { loaderData: LoaderData }) {
         </AppPageHeader>
         <p className="text-muted-foreground mb-6 text-sm">
           {t(purposeKey(ai.firstRun, showsUnopened))}
+          {ai.empty && selfUploadEnabled ? (
+            <>
+              {' '}
+              <AppMoreLink to={guidePath('post-files', locale)}>
+                {t('home.postFilesGuide')}
+              </AppMoreLink>
+            </>
+          ) : null}
         </p>
         <div className="max-stack:grid-cols-1 mx-auto grid grid-cols-[minmax(0,1fr)_300px] gap-8">
           <div>

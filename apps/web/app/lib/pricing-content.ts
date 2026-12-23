@@ -1,3 +1,4 @@
+import type { GuideSlug } from './guides'
 import { SHAREABLE_FORMATS } from './shareable-formats'
 import {
   BILLING_PRICES,
@@ -21,6 +22,7 @@ export type ComparisonValues =
   | Record<BillingCurrency, readonly string[]>
 type ComparisonRow = { label: string; values: ComparisonValues }
 type Faq = { question: string; answer: string }
+type GuideLink = { slug: GuideSlug; label: string }
 const LINK_SHARING_FEATURE = {
   en: 'Link sharing with expiration settings',
   ja: '認証なしのリンク共有（期限設定付き）',
@@ -56,6 +58,7 @@ export type PricingCopy = {
   plans: Record<BillingPlan, PlanCopy>
   comparison: readonly ComparisonRow[]
   faqs: readonly Faq[]
+  guideLinks: readonly GuideLink[]
 }
 
 const commonFeatures = {
@@ -264,6 +267,10 @@ const makeCopy = (locale: 'en' | 'ja'): PricingCopy => {
               'ワークスペースのオーナーが請求設定またはカスタマーポータルから手続きできます。',
           },
         ],
+        guideLinks: [
+          { slug: 'what-is-artifact-share', label: 'できること、できないこと' },
+          { slug: 'security', label: '安全性とデータの扱い' },
+        ],
       }
     : {
         title: 'Pricing | Artifact Share',
@@ -400,6 +407,13 @@ const makeCopy = (locale: 'en' | 'ja'): PricingCopy => {
             answer:
               'The workspace owner can manage the subscription from billing settings or the customer portal.',
           },
+        ],
+        guideLinks: [
+          {
+            slug: 'what-is-artifact-share',
+            label: 'What it can and cannot do',
+          },
+          { slug: 'security', label: 'Security and data' },
         ],
       }
 }
