@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { createElement } from 'react'
 import { describe, expect, test } from 'vitest'
 import { GUIDES, guideCopy, type GuideSlug } from '~/lib/guides'
@@ -156,18 +157,18 @@ test.each([
   expect(response.headers.get('Location')).toBe(to)
 })
 
-test('the bots guide shows the screenshots and diagram taken in its locale', () => {
-  for (const locale of ['en', 'ja'] as const) {
-    const { html } = load('bots', locale)
-    for (const asset of [
-      'relationships',
-      'settings-bots',
-      'members-bot-menu',
-      'project-members-bot',
-      'change-owner',
-    ])
-      expect(html, `${locale} ${asset}`).toContain(
-        `/guides/bots/${asset}.${locale}.`,
-      )
-  }
-})
+test.each(GUIDES.map(({ slug }) => slug))(
+  '%s shows only images that exist and match its locale',
+  (slug) => {
+    for (const locale of ['en', 'ja'] as const) {
+      const { html } = load(slug, locale)
+      for (const [, src] of html.matchAll(/<img[^>]* src="([^"]+)"/g)) {
+        expect(src).toContain(`.${locale}.`)
+        expect(
+          existsSync(`${import.meta.dirname}/../../public${src}`),
+          src,
+        ).toBe(true)
+      }
+    }
+  },
+)

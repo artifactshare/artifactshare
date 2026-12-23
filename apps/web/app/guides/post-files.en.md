@@ -1,0 +1,83 @@
+# Post files
+
+You can post HTML, Markdown, PDF, MP4 video, and static sites to Artifact Share. You get a share link as soon as you post, and people open it in a browser.
+
+## What you can do
+
+There are three ways to post. All of them give you the same kind of share link.
+
+- **Browser**: choose a file on your computer and upload it.
+- **AI**: tell Claude, ChatGPT, or another AI to "share this on Artifact Share".
+- **CLI**: post with a command from a terminal or an automated job.
+
+### What you can post
+
+| Type        | How it appears                                                                                            |
+| ----------- | --------------------------------------------------------------------------------------------------------- |
+| HTML        | Exactly as you made it. Charts, tabs, and filters work                                                    |
+| Markdown    | As a readable article, with a table of contents, tables, code, collapsible sections, and Mermaid diagrams |
+| PDF         | With a page list for moving around and text search                                                        |
+| MP4 video   | Plays on the shared page                                                                                  |
+| Static site | A folder of HTML and images appears as one site                                                           |
+
+You can embed YouTube videos in HTML, Markdown, and static sites.
+
+### Size limits and folder rules
+
+- One post can hold up to 25 MB in total
+- A folder can hold up to 50 files, each up to 10 MB
+- A folder needs an `index.html` or `index.md` at its top level
+
+## When to use it
+
+- Hand your team the research an AI put together
+- Write a company manual in Markdown and keep it at one link
+- Show a screen recording or a PDF without asking people to download it
+- Let people try an exported design or a prototype screen
+
+## How to do it
+
+### Post from the browser
+
+![The upload dialog. It has fields for the destination and the audience, a drop area for a file, and an Upload site folder button.](/guides/images/upload.en.webp)
+
+1. Sign in with a Google or Microsoft account.
+2. On Home, select **Add a file**.
+3. Choose who can view the file.
+4. Drop the file into the box. For a folder, select **Upload site folder**.
+
+The shared page opens when the upload finishes. Select **Copy link** and send the link.
+
+### Post from an AI
+
+[Connect your AI](/connect) to Artifact Share, then give it an instruction like this one.
+
+```text
+Share this report on Artifact Share. Keep it visible only to me for now.
+```
+
+The AI returns a share link that you can open on another device. This also works when you start a draft on your phone and continue on a computer.
+
+### Post from the CLI
+
+```bash
+npx --yes @artifactshare/cli share ./report.html --visibility private
+```
+
+With `--visibility private`, only you can see the file. Pass a folder path to post a static site.
+
+### Check a file before you post it
+
+The CLI `preview` command shows the file in your own browser as it will look after you share it. Previewing alone does not send the file anywhere.
+
+```bash
+npx --yes @artifactshare/cli preview ./report.html
+```
+
+## What you cannot do
+
+- Write text in the browser
+- Post a Word, Excel, PowerPoint, CSV, or ZIP file on its own
+- Show a PDF that has a password
+- Load outside data, such as your own API, from HTML. Include the data in the file instead
+- Post after signing in with an email code. That sign-in method is for viewing and commenting

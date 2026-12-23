@@ -114,7 +114,7 @@ const COPY: Record<Locale, Record<GuideSlug, GuideCopy>> = {
       title: 'What is Artifact Share',
       description:
         'Artifact Share is a service for sharing HTML files safely within your company. This guide covers what it can do, what it cannot do, and how to start.',
-      card: 'Start here. See what the service can do, what it cannot do, and whether it fits your work.',
+      card: 'See what the service can and cannot do, with a table for people who use Notion today.',
     },
     'post-files': {
       title: 'Post files',
@@ -200,7 +200,7 @@ const COPY: Record<Locale, Record<GuideSlug, GuideCopy>> = {
       title: 'Artifact Share とは',
       description:
         'Artifact Share は、HTML ファイルを社内で安全に共有できるサービスです。できること、できないこと、使い始めるまでの流れをまとめています。',
-      card: '最初に読むガイドです。できることとできないことがわかり、自分の仕事に合うか判断できます。',
+      card: 'できることとできないことがわかります。Notion でしている作業との対応表もあります。',
     },
     'post-files': {
       title: 'ファイルを投稿する',
@@ -218,7 +218,7 @@ const COPY: Record<Locale, Record<GuideSlug, GuideCopy>> = {
       title: '見せる相手を決める',
       description:
         '自分だけ、個別共有、プロジェクトのメンバー、社内全員、リンクを知っている全員から、ファイルの共有範囲を選ぶ方法を説明します。',
-      card: '自分だけに見せる、社内全員に見せる、社外の人にも見せる、をファイルごとに選べます。',
+      card: '自分だけ、社内全員、社外の人など、見せる相手をファイルごとに選べます。',
     },
     comments: {
       title: 'コメントでやりとりする',
