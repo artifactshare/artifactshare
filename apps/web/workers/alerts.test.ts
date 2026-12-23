@@ -530,6 +530,15 @@ describe('alerts tail worker', () => {
     expect(body).not.toContain('secret-token')
   })
 
+  test.each(['canceled', 'responseStreamDisconnected'])(
+    'does not alert when the client disconnects (%s)',
+    async (outcome) => {
+      await alerts.tail?.([failedFetchTrace(outcome)], testEnv())
+
+      expect(fetch).not.toHaveBeenCalled()
+    },
+  )
+
   test('sends Slack alert when getSession hang recovery fires', async () => {
     const trace = fetchTrace(
       200,

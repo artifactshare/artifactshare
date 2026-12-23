@@ -42,6 +42,7 @@ const fiveXxThreshold = 5
 const fiveXxCooldownSeconds = 900
 const immediateCooldownSeconds = 300
 const slackFailureBackoffSeconds = 60
+const clientDisconnectOutcomes = ['canceled', 'responseStreamDisconnected']
 
 export default {
   async tail(events, env) {
@@ -238,7 +239,12 @@ async function alertFromTrace(
   }
 
   if (!status || status < 500) {
-    if (!fetchInfo || item.outcome === 'ok') return null
+    if (
+      !fetchInfo ||
+      item.outcome === 'ok' ||
+      clientDisconnectOutcomes.includes(item.outcome)
+    )
+      return null
     return {
       key: `fetch-outcome:${safeScriptName(item)}:${item.outcome}`,
       title: 'Artifact Share request failed',
