@@ -309,12 +309,35 @@ function purposeKey(firstRun: boolean, showsUnopened: boolean) {
   return showsUnopened ? 'home.unopenedPurpose' : 'home.recentPurpose'
 }
 
+function HomePurpose({
+  messageKey,
+  linksGuide,
+}: {
+  messageKey: ReturnType<typeof purposeKey>
+  linksGuide: boolean
+}) {
+  const { t, locale } = useT()
+  return (
+    <p className="text-muted-foreground mb-6 text-sm">
+      {t(messageKey)}
+      {linksGuide ? (
+        <>
+          {' '}
+          <AppMoreLink to={guidePath('post-files', locale)}>
+            {t('home.postFilesGuide')}
+          </AppMoreLink>
+        </>
+      ) : null}
+    </p>
+  )
+}
+
 function Home({ loaderData }: { loaderData: LoaderData }) {
   const mainRef = useRef<HTMLDivElement | null>(null)
   const location = useLocation()
   const locationState = location.state
   const layoutData = useOutletContext<HomeLayoutContext>()
-  const { t, locale } = useT()
+  const { t } = useT()
   const ai = homeAiView(loaderData, layoutData)
   const markConnectStarted = useHomeAiReturnRefresh(ai.entry)
 
@@ -359,17 +382,10 @@ function Home({ loaderData }: { loaderData: LoaderData }) {
             </AppPageHeaderActions>
           ) : null}
         </AppPageHeader>
-        <p className="text-muted-foreground mb-6 text-sm">
-          {t(purposeKey(ai.firstRun, showsUnopened))}
-          {ai.empty && selfUploadEnabled ? (
-            <>
-              {' '}
-              <AppMoreLink to={guidePath('post-files', locale)}>
-                {t('home.postFilesGuide')}
-              </AppMoreLink>
-            </>
-          ) : null}
-        </p>
+        <HomePurpose
+          messageKey={purposeKey(ai.firstRun, showsUnopened)}
+          linksGuide={ai.empty && selfUploadEnabled}
+        />
         <div className="max-stack:grid-cols-1 mx-auto grid grid-cols-[minmax(0,1fr)_300px] gap-8">
           <div>
             <HomeAiArrived entry={ai.entry} />
