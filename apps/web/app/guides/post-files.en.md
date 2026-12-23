@@ -39,12 +39,12 @@ You can embed YouTube videos in HTML, Markdown, and static sites.
 
 ### Post from the browser
 
-![The upload dialog. It has fields for the destination and the audience, a drop area for a file, and an Upload site folder button.](/guides/images/upload.en.webp)
-
 1. Sign in with a Google or Microsoft account.
 2. On Home, select **Add a file**.
 3. Choose who can view the file.
 4. Drop the file into the box. For a folder, select **Upload site folder**.
+
+![The upload dialog. It has fields for the destination and the audience, a drop area for a file, and an Upload site folder button.](/guides/images/upload.en.webp)
 
 The shared page opens when the upload finishes. Select **Copy link** and send the link.
 

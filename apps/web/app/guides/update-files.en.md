@@ -23,10 +23,10 @@ If a file has changed since you last opened it, the shared page tells you.
 
 ### Update from the browser
 
-![The version history. Versions v3, v2, and v1 are listed newest first, with a box for adding a new version below.](/guides/images/history.en.webp)
-
 1. Open the file and select the version number at the bottom right.
 2. Drop the fixed file into the **Add new version** box.
+
+![The version history. Versions v3, v2, and v1 are listed newest first, with a box for adding a new version below.](/guides/images/history.en.webp)
 
 ### Open an earlier version
 

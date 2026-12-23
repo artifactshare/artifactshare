@@ -121,7 +121,7 @@ export const guideLanguageSwitcherLinksClassName = cn(
 
 export const guideTocMobileSurfaceClassName = cn(
   'mt-8 mb-8 hidden max-lg:flex',
-  '[&_a]:text-muted-foreground [&_a]:px-guide-toc-inline [&_a]:border-border [&_a]:bg-card [&_a]:inline-flex [&_a]:min-h-8 [&_a]:items-center [&_a]:rounded-[var(--r-md)] [&_a]:border [&_a]:py-1 [&_a]:text-sm [&_a]:font-medium [&_a]:no-underline',
+  '[&_a]:text-muted-foreground! [&_a]:px-guide-toc-inline [&_a]:border-border [&_a]:bg-card [&_a]:inline-flex [&_a]:min-h-8 [&_a]:items-center [&_a]:rounded-[var(--r-md)] [&_a]:border [&_a]:py-1 [&_a]:text-sm [&_a]:font-medium [&_a]:no-underline!',
   guideLinkFocusRingClassName,
 )
 

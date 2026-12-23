@@ -71,13 +71,13 @@ export const GUIDES = defineGuides([
     slug: 'security',
     group: 'feature',
     verifiedDate: '2026-12-24',
-    next: 'post-files',
+    next: 'link-sharing',
   },
   {
     slug: 'link-sharing',
     group: 'reference',
     verifiedDate: '2026-12-24',
-    next: 'who-can-view',
+    next: 'bots',
   },
   {
     slug: 'search',
@@ -89,7 +89,7 @@ export const GUIDES = defineGuides([
     slug: 'bots',
     group: 'reference',
     verifiedDate: '2026-12-24',
-    next: 'team',
+    next: 'workspace-owner',
   },
   {
     slug: 'workspace-owner',
@@ -101,7 +101,7 @@ export const GUIDES = defineGuides([
     slug: 'workspace-admin',
     group: 'reference',
     verifiedDate: '2026-12-24',
-    next: 'workspace-owner',
+    next: 'search',
   },
 ])
 

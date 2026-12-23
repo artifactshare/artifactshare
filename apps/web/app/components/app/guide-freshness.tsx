@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import {
   sliceTrustedHtml,
   type TrustedHtml,
@@ -54,9 +55,11 @@ export function GuideFreshness(props: GuideFreshnessProps) {
 export function GuideHtmlWithFreshness({
   html,
   freshness,
+  children,
 }: {
   html: TrustedHtml
   freshness: GuideFreshnessProps
+  children?: ReactNode
 }) {
   const closingHeading = html.search(/<\/h1>/i)
   if (closingHeading < 0) {
@@ -78,6 +81,7 @@ export function GuideHtmlWithFreshness({
         }}
       />
       <GuideFreshness {...freshness} />
+      {children}
       <div
         // react-doctor-disable-next-line react-doctor/dangerous-html-sink
         dangerouslySetInnerHTML={{ __html: sliceTrustedHtml(html, headingEnd) }}

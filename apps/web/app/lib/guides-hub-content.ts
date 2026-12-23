@@ -35,11 +35,6 @@ const COPY = {
           title: 'Connect AI tools',
           body: 'Use the CLI from Claude Code, Codex, or Antigravity, or connect Claude, ChatGPT, and other AI chats with MCP.',
         },
-        {
-          path: '/share-with-ai',
-          title: 'AI integrations',
-          body: 'Turn AI-made HTML into links, from the CLI or remote MCP.',
-        },
       ],
     },
     reference: 'Reference',
@@ -67,11 +62,6 @@ const COPY = {
           path: '/connect',
           title: 'AI の接続手順',
           body: 'Claude Code、Codex、Antigravity では CLI を、Claude や ChatGPT などのチャットでは MCP を使って接続します。',
-        },
-        {
-          path: '/share-with-ai',
-          title: 'AI 連携',
-          body: 'AI が作った HTML を、CLI やリモート MCP からリンクにできます。',
         },
       ],
     },

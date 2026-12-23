@@ -1,3 +1,4 @@
+import type { TrustedHtml } from '@artifactshare/viewer-kit/trusted-html'
 import type { Locale } from '~/i18n/messages'
 import {
   guideCopy,
@@ -26,6 +27,12 @@ function guideSource(slug: GuideSlug, locale: Locale): string {
 
 export function renderGuide(slug: GuideSlug, locale: Locale) {
   return renderPageMarkdown(guideSource(slug, locale), locale)
+}
+
+export function guideToc(html: TrustedHtml) {
+  return [...html.matchAll(/<h2 id="([^"]+)">([^<]+)<\/h2>/g)].map(
+    ([, id = '', label = '']) => ({ id, label }),
+  )
 }
 
 export function guideMarkdown(

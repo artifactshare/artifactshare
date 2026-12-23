@@ -26,7 +26,6 @@ describe('guides hub content', () => {
       '/guides/security',
       '/start',
       '/connect',
-      '/share-with-ai',
       '/guides/cli',
       '/guides/link-sharing',
       '/guides/search',

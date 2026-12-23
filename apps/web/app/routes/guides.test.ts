@@ -172,3 +172,10 @@ test.each(GUIDES.map(({ slug }) => slug))(
     }
   },
 )
+
+test.each(pages)('%s lists every section of its %s page', (slug, locale) => {
+  const { html, toc } = load(slug, locale)
+  expect(toc).toHaveLength(html.match(/<h2[ >]/g)?.length ?? 0)
+  for (const { id } of toc) expect(html).toContain(`id="${id}"`)
+  expect(new Set(toc.map(({ id }) => id)).size).toBe(toc.length)
+})
