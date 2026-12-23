@@ -162,7 +162,6 @@ function sanitizedPageTitle(pathname: string): string {
     '/tokushoho': 'Legal',
     '/updates': 'Updates',
     '/guides/cli': 'Guide',
-    '/guides/private-mobile-design-handoff': 'Guide',
   }
   label ??= publicLabels[publicPath]
   if (isGuidePath(publicPath)) label = 'Guide'

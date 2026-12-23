@@ -596,8 +596,6 @@ function isMaintenanceOgImagePath(pathname: string): boolean {
     normalized === '/ja/og-image' ||
     normalized === '/connect/og-image' ||
     normalized === '/ja/connect/og-image' ||
-    normalized === '/guides/private-mobile-design-handoff/og-image' ||
-    normalized === '/ja/guides/private-mobile-design-handoff/og-image' ||
     (normalized.endsWith('/og-image') &&
       getUpdatesDetailSlug(normalized.slice(0, -'/og-image'.length)) !== null)
   )

@@ -296,13 +296,6 @@ export function CliReferencePage({ locale }: { locale: Locale }) {
                       </Link>
                     </li>
                     <li>
-                      <Link
-                        to={withLang(content.links.privateHandoff.href, locale)}
-                      >
-                        {content.links.privateHandoff.label}
-                      </Link>
-                    </li>
-                    <li>
                       <a href={content.links.npm.href}>
                         {content.links.npm.label}
                       </a>

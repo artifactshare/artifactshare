@@ -57,10 +57,6 @@
     "ja": "/ja/guides/link-sharing"
   },
   "guides-bots": { "en": "/guides/bots", "ja": "/ja/guides/bots" },
-  "private-mobile-design-handoff": {
-    "en": "/guides/private-mobile-design-handoff",
-    "ja": "/ja/guides/private-mobile-design-handoff"
-  },
   "terms": { "en": "/terms", "ja": "/ja/terms" },
   "privacy": { "en": "/privacy", "ja": "/ja/privacy" },
   "tokushoho": { "en": "/tokushoho", "ja": "/ja/tokushoho" },

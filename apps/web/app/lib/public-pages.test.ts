@@ -15,12 +15,6 @@ describe('public page master', () => {
     expect(getPublicPagePath('getting-started', 'ja')).toBe('/ja/start')
     expect(getPublicPagePath('guides-cli', 'en')).toBe('/guides/cli')
     expect(getPublicPagePath('guides-cli', 'ja')).toBe('/ja/guides/cli')
-    expect(getPublicPagePath('private-mobile-design-handoff', 'en')).toBe(
-      '/guides/private-mobile-design-handoff',
-    )
-    expect(getPublicPagePath('private-mobile-design-handoff', 'ja')).toBe(
-      '/ja/guides/private-mobile-design-handoff',
-    )
   })
 
   test('every configured path resolves to a public route', () => {

@@ -3,7 +3,7 @@ title: A public reference for the Artifact Share CLI
 date: 2026-07-13
 products: [cli, web]
 kind: new
-details: private-mobile-design-handoff
+details: guides-cli
 ---
 
 When people use a mobile development environment and an agent while travelling, they can carry a design document forward and continue the work on a PC later. Setting user-level `home_audience` to `private` keeps that in-progress document from being unintentionally shared with everyone in the workspace in this CLI environment, without requiring the who can view to be specified every time.

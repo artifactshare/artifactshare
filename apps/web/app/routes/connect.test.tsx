@@ -102,6 +102,15 @@ describe('/connect', () => {
     )
   })
 
+  test('states when the connection steps were last verified', () => {
+    expect(renderToStaticMarkup(<ConnectPage locale="en" />)).toContain(
+      'Last verified: 2026-07-18',
+    )
+    expect(renderToStaticMarkup(<ConnectPage locale="ja" />)).toContain(
+      '最終確認日: 2026-07-18',
+    )
+  })
+
   test('renders the MCP endpoint and plan paths in each locale', () => {
     const en = renderToStaticMarkup(<ConnectPage locale="en" />)
     const ja = renderToStaticMarkup(<ConnectPage locale="ja" />)

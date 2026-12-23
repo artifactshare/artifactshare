@@ -23,7 +23,6 @@ describe('guide registry', () => {
     expect(listed.toSorted()).toEqual(
       [
         '/guides/cli',
-        '/guides/private-mobile-design-handoff',
         ...GUIDES.map(({ slug }) => guidePath(slug, 'en')),
       ].toSorted(),
     )

@@ -558,7 +558,6 @@ describe('AnalyticsGtag', () => {
       [`/guides/${slug}`, 'Guide'] as [string, string],
       [`/ja/guides/${slug}`, 'Guide'] as [string, string],
     ]),
-    ['/guides/private-mobile-design-handoff', 'Guide'],
     ['/en/updates/name', 'Updates'],
     ['/updates', 'Updates'],
     ['/privacy', 'Privacy'],

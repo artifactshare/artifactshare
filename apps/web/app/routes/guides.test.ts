@@ -7,6 +7,7 @@ import { expectLocalePair } from '~/test/locale-documents'
 import { renderLocaleMarkup } from '~/test/locale-render'
 import { trustedHtmlFixture } from '~/test/trusted-html'
 import GuideRoute, { loader, meta } from './_public/($locale)/guides.$slug'
+import { loader as movedLoader } from './_public/($locale)/guides.private-mobile-design-handoff'
 
 const slugs = GUIDES.map(({ slug }) => slug)
 const pages = slugs.flatMap((slug) => [
@@ -141,6 +142,18 @@ describe('guide pages', () => {
     expect(cli.resolved).toBe('/ja/guides/cli')
     expect(cli.params.slug).toBeUndefined()
   })
+})
+
+test.each([
+  ['/guides/private-mobile-design-handoff', '/guides/post-files'],
+  ['/ja/guides/private-mobile-design-handoff', '/ja/guides/post-files'],
+])('%s permanently redirects to %s', (from, to) => {
+  const { params, leafPath } = resolveRoute(discoveredRoutes(), from)
+  const response = movedLoader({ params } as never)
+
+  expect(leafPath).toBe('guides/private-mobile-design-handoff')
+  expect(response.status).toBe(301)
+  expect(response.headers.get('Location')).toBe(to)
 })
 
 test('the bots guide shows the screenshots and diagram taken in its locale', () => {
