@@ -15,22 +15,6 @@ describe('public page master', () => {
     expect(getPublicPagePath('getting-started', 'ja')).toBe('/ja/start')
     expect(getPublicPagePath('guides-cli', 'en')).toBe('/guides/cli')
     expect(getPublicPagePath('guides-cli', 'ja')).toBe('/ja/guides/cli')
-    expect(getPublicPagePath('guides-workspace-owner', 'en')).toBe(
-      '/guides/workspace-owner',
-    )
-    expect(getPublicPagePath('guides-workspace-admin', 'ja')).toBe(
-      '/ja/guides/workspace-admin',
-    )
-    expect(getPublicPagePath('guides-link-sharing', 'en')).toBe(
-      '/guides/link-sharing',
-    )
-    expect(getPublicPagePath('guides-link-sharing', 'ja')).toBe(
-      '/ja/guides/link-sharing',
-    )
-    expect(getPublicPagePath('guides-search', 'en')).toBe('/guides/search')
-    expect(getPublicPagePath('guides-search', 'ja')).toBe('/ja/guides/search')
-    expect(getPublicPagePath('guides-bots', 'en')).toBe('/guides/bots')
-    expect(getPublicPagePath('guides-bots', 'ja')).toBe('/ja/guides/bots')
     expect(getPublicPagePath('private-mobile-design-handoff', 'en')).toBe(
       '/guides/private-mobile-design-handoff',
     )

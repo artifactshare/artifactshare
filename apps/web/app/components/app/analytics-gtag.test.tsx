@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, useNavigate } from 'react-router'
 import { trackEvent } from '~/lib/analytics/track.client'
+import { GUIDES } from '~/lib/guides'
 
 import { AnalyticsGtag } from './analytics-gtag'
 
@@ -526,7 +527,7 @@ describe('AnalyticsGtag', () => {
     await React.act(async () => root.render(render(true)))
     expect(pageViews()).toHaveLength(2)
   })
-  it.each([
+  it.each<[path: string, label: string | null]>([
     ['/', 'Home'],
     ['/a/private123', 'Artifact'],
     ['/a/%53ynthetic?comment=secret#name', 'Artifact'],
@@ -553,11 +554,10 @@ describe('AnalyticsGtag', () => {
     ['/ja/about', 'About'],
     ['/en', 'Home'],
     ['/ja/guides/cli', 'Guide'],
-    ['/guides/workspace-admin', 'Guide'],
-    ['/guides/workspace-owner', 'Guide'],
-    ['/guides/link-sharing', 'Guide'],
-    ['/guides/search', 'Guide'],
-    ['/guides/bots', 'Guide'],
+    ...GUIDES.flatMap(({ slug }) => [
+      [`/guides/${slug}`, 'Guide'] as [string, string],
+      [`/ja/guides/${slug}`, 'Guide'] as [string, string],
+    ]),
     ['/guides/private-mobile-design-handoff', 'Guide'],
     ['/en/updates/name', 'Updates'],
     ['/updates', 'Updates'],

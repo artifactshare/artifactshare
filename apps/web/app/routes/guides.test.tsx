@@ -1,0 +1,105 @@
+import { describe, expect, test } from 'vitest'
+import { GUIDES, guideCopy, type GuideSlug } from '~/lib/guides'
+import type { Locale } from '~/i18n/messages'
+import { discoveredRoutes, resolveRoute } from '~/test/discovered-routes'
+import { expectLocalePair } from '~/test/locale-documents'
+import { loader, meta } from './_public/($locale)/guides.$slug'
+
+const slugs = GUIDES.map(({ slug }) => slug)
+const pages = slugs.flatMap((slug) => [
+  [slug, 'en'] as const,
+  [slug, 'ja'] as const,
+])
+const origin = 'https://artifactshare.com'
+const pagePath = (slug: string, locale: Locale) =>
+  `${locale === 'ja' ? '/ja' : ''}/guides/${slug}`
+
+function load(slug: string, locale: Locale) {
+  return loader({
+    params: locale === 'ja' ? { locale, slug } : { slug },
+  } as never)
+}
+
+describe('guide pages', () => {
+  test.each(slugs)('%s serves its own document in each locale', (slug) => {
+    const en = load(slug, 'en')
+    const ja = load(slug, 'ja')
+
+    expect([en.locale, ja.locale]).toEqual(['en', 'ja'])
+    expectLocalePair(en.html, ja.html)
+    expect(en.html).toMatch(/<h1[ >]/)
+    expect(ja.html).toMatch(/<h1[ >]/)
+  })
+
+  test.each(pages)('%s publishes its %s metadata', (slug, locale) => {
+    const { title, description } = guideCopy(slug, locale)
+    const loaderData = { locale, guide: { slug: slug as GuideSlug } }
+    const tags = meta({ loaderData } as never)
+    const link = (rel: string, hrefLang?: string) =>
+      tags.find(
+        (tag) =>
+          'rel' in tag &&
+          tag.rel === rel &&
+          ('hrefLang' in tag ? tag.hrefLang : undefined) === hrefLang,
+      )
+
+    const documentTitle = tags.find((tag) => 'title' in tag)
+    expect(documentTitle).toEqual({
+      title: expect.stringContaining(title),
+    })
+    expect(documentTitle).toEqual({
+      title: expect.stringContaining('Artifact Share'),
+    })
+    expect(tags).toContainEqual({ name: 'description', content: description })
+    expect(link('canonical')).toMatchObject({
+      href: `${origin}${pagePath(slug, locale)}`,
+    })
+    for (const [hrefLang, target] of [
+      ['en', 'en'],
+      ['ja', 'ja'],
+      ['x-default', 'en'],
+    ] as const)
+      expect(link('alternate', hrefLang)).toMatchObject({
+        href: `${origin}${pagePath(slug, target)}`,
+      })
+  })
+
+  test.each(['unknown', 'toString', 'POST-FILES'])(
+    'answers 404 for the unknown guide %s',
+    (slug) => {
+      expect(() => load(slug, 'en')).toThrow(
+        expect.objectContaining({ status: 404 }),
+      )
+    },
+  )
+
+  test('one route answers every guide, and the CLI reference keeps its own page', () => {
+    const routes = discoveredRoutes()
+    const guideRoutes = pages.map(([slug, locale]) => {
+      const { ids, params } = resolveRoute(routes, pagePath(slug, locale))
+      expect(params.slug).toBe(slug)
+      return ids?.at(-1)
+    })
+    const cli = resolveRoute(routes, '/ja/guides/cli')
+
+    expect(new Set(guideRoutes).size).toBe(1)
+    expect(cli.resolved).toBe('/ja/guides/cli')
+    expect(cli.params.slug).toBeUndefined()
+  })
+})
+
+test('the bots guide shows the screenshots and diagram taken in its locale', () => {
+  for (const locale of ['en', 'ja'] as const) {
+    const { html } = load('bots', locale)
+    for (const asset of [
+      'relationships',
+      'settings-bots',
+      'members-bot-menu',
+      'project-members-bot',
+      'change-owner',
+    ])
+      expect(html, `${locale} ${asset}`).toContain(
+        `/guides/bots/${asset}.${locale}.`,
+      )
+  }
+})

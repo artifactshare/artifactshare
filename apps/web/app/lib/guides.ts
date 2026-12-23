@@ -1,0 +1,304 @@
+import type { Locale } from '~/i18n/messages'
+import { withLang } from './connect-link'
+
+export type GuideGroup = 'intro' | 'feature' | 'reference'
+
+type GuideEntry<Slug extends string> = {
+  slug: Slug
+  group: GuideGroup
+  verifiedDate: string
+  next: NoInfer<Slug>
+}
+
+type GuideCopy = { title: string; description: string; card: string }
+
+function defineGuides<Slug extends string>(
+  guides: readonly GuideEntry<Slug>[],
+) {
+  return guides
+}
+
+export const GUIDES = defineGuides([
+  {
+    slug: 'what-is-artifact-share',
+    group: 'intro',
+    verifiedDate: '2026-12-24',
+    next: 'post-files',
+  },
+  {
+    slug: 'post-files',
+    group: 'feature',
+    verifiedDate: '2026-12-24',
+    next: 'who-can-view',
+  },
+  {
+    slug: 'update-files',
+    group: 'feature',
+    verifiedDate: '2026-12-24',
+    next: 'comments',
+  },
+  {
+    slug: 'who-can-view',
+    group: 'feature',
+    verifiedDate: '2026-12-24',
+    next: 'update-files',
+  },
+  {
+    slug: 'comments',
+    group: 'feature',
+    verifiedDate: '2026-12-24',
+    next: 'organize-files',
+  },
+  {
+    slug: 'organize-files',
+    group: 'feature',
+    verifiedDate: '2026-12-24',
+    next: 'ai',
+  },
+  {
+    slug: 'ai',
+    group: 'feature',
+    verifiedDate: '2026-12-24',
+    next: 'team',
+  },
+  {
+    slug: 'team',
+    group: 'feature',
+    verifiedDate: '2026-12-24',
+    next: 'security',
+  },
+  {
+    slug: 'security',
+    group: 'feature',
+    verifiedDate: '2026-12-24',
+    next: 'post-files',
+  },
+  {
+    slug: 'link-sharing',
+    group: 'reference',
+    verifiedDate: '2026-12-24',
+    next: 'who-can-view',
+  },
+  {
+    slug: 'search',
+    group: 'reference',
+    verifiedDate: '2026-12-24',
+    next: 'organize-files',
+  },
+  {
+    slug: 'bots',
+    group: 'reference',
+    verifiedDate: '2026-12-24',
+    next: 'team',
+  },
+  {
+    slug: 'workspace-owner',
+    group: 'reference',
+    verifiedDate: '2026-12-24',
+    next: 'workspace-admin',
+  },
+  {
+    slug: 'workspace-admin',
+    group: 'reference',
+    verifiedDate: '2026-12-24',
+    next: 'workspace-owner',
+  },
+])
+
+type Guide = (typeof GUIDES)[number]
+export type GuideSlug = Guide['slug']
+
+const COPY: Record<Locale, Record<GuideSlug, GuideCopy>> = {
+  en: {
+    'what-is-artifact-share': {
+      title: 'What is Artifact Share',
+      description:
+        'Artifact Share is a service for sharing HTML files safely within your company. This guide covers what it can do, what it cannot do, and how to start.',
+      card: 'Start here. See what the service can do, what it cannot do, and whether it fits your work.',
+    },
+    'post-files': {
+      title: 'Post files',
+      description:
+        'How to post HTML, Markdown, PDF, MP4 video, and static sites from the browser, the CLI, or an AI tool, and get a share link back.',
+      card: 'Post from the browser, the CLI, or an AI tool, and get a share link back.',
+    },
+    'update-files': {
+      title: 'Update files and keep history',
+      description:
+        'How to update a file to its next version at the same URL, open earlier versions, and decide how many versions to keep.',
+      card: 'Update a file at the same URL and open its earlier versions.',
+    },
+    'who-can-view': {
+      title: 'Choose who can view',
+      description:
+        'How to choose who can view a file: only you, specific people, project members, everyone in your company, or anyone with the link.',
+      card: 'Keep a file to yourself, open it to your company, or share it with people outside.',
+    },
+    comments: {
+      title: 'Discuss in comments',
+      description:
+        'How to comment on a specific part of a file, reply, and resolve a comment once it is dealt with.',
+      card: 'Comment on a specific part of a file and reply right there.',
+    },
+    'organize-files': {
+      title: 'Organize and find files',
+      description:
+        'How to group files into projects, follow the projects you care about, and find a file again with search.',
+      card: 'Group files into projects and find them again with search.',
+    },
+    ai: {
+      title: 'What AI can do',
+      description:
+        'What you can instruct an AI tool to do: post and update files, and read and answer comments. Also covers when to use the CLI and when to use MCP.',
+      card: 'Post, update, and answer comments by giving instructions to an AI tool.',
+    },
+    team: {
+      title: 'Use it as a team',
+      description:
+        'What to set up when a team uses Artifact Share: owners and admins, project members, and the Slack integration.',
+      card: 'Set up admins, project members, and Slack for your team.',
+    },
+    security: {
+      title: 'Security and data',
+      description:
+        'How Artifact Share checks who can open a file, isolates the HTML people post, and stores and deletes data.',
+      card: 'Check who can open your files and how your data is handled.',
+    },
+    'link-sharing': {
+      title: 'Link sharing details',
+      description:
+        'How link sharing works, how expiration is managed, and how to use it on the web, CLI, and MCP across Free, Plus, and Team.',
+      card: 'Who can open a link, when it expires, and what each plan allows.',
+    },
+    search: {
+      title: 'Search details',
+      description:
+        'How to open search, filter by owner, project, and period, use suggestions, and understand which files appear.',
+      card: 'Filter by owner, project, and period, and see which files appear.',
+    },
+    bots: {
+      title: 'Bots and project roles',
+      description:
+        'How a project role is decided, how to add a bot to a project, and how bots are created, owned, and stopped.',
+      card: 'How project roles are decided, and how bots are added, owned, and stopped.',
+    },
+    'workspace-owner': {
+      title: 'What an owner does',
+      description:
+        'What a workspace owner is responsible for, and the procedures only an owner can take, such as billing and appointing admins.',
+      card: 'Billing, appointing admins, and the other procedures only an owner can take.',
+    },
+    'workspace-admin': {
+      title: 'What an admin does',
+      description:
+        'How a workspace admin manages members and settings day to day, and which procedures to hand to the owner.',
+      card: 'Day-to-day member management, and what to hand to the owner.',
+    },
+  },
+  ja: {
+    'what-is-artifact-share': {
+      title: 'Artifact Share とは',
+      description:
+        'Artifact Share は、HTML ファイルを社内で安全に共有できるサービスです。できること、できないこと、使い始めるまでの流れをまとめています。',
+      card: '最初に読むガイドです。できることとできないことがわかり、自分の仕事に合うか判断できます。',
+    },
+    'post-files': {
+      title: 'ファイルを投稿する',
+      description:
+        'HTML、Markdown、PDF、MP4 動画、静的サイトを、ブラウザ、CLI、AI から投稿し、共有リンクを受け取る方法を説明します。',
+      card: 'ブラウザ、CLI、AI のどれからでも投稿でき、共有リンクを受け取れます。',
+    },
+    'update-files': {
+      title: '更新して履歴を残す',
+      description:
+        'ファイルを同じ URL のまま更新する方法と、前のバージョンの開き方、残すバージョン数の決め方を説明します。',
+      card: '同じ URL のまま更新でき、前のバージョンも開けます。',
+    },
+    'who-can-view': {
+      title: '見せる相手を決める',
+      description:
+        '自分だけ、個別共有、プロジェクトのメンバー、社内全員、リンクを知っている全員から、ファイルの共有範囲を選ぶ方法を説明します。',
+      card: '自分だけに見せる、社内全員に見せる、社外の人にも見せる、をファイルごとに選べます。',
+    },
+    comments: {
+      title: 'コメントでやりとりする',
+      description:
+        'ファイルの気になる箇所にコメントを付け、返信し、対応が終わったら解決済みにするまでを説明します。',
+      card: '気になる箇所を指してコメントし、その場で返信できます。',
+    },
+    'organize-files': {
+      title: '整理して探す',
+      description:
+        'ファイルをプロジェクトにまとめる方法、プロジェクトのフォロー、検索でファイルを見つける方法を説明します。',
+      card: 'プロジェクトにまとめておけば、あとから検索で見つけられます。',
+    },
+    ai: {
+      title: 'AI でできること',
+      description:
+        'ファイルの投稿と更新、コメントの確認と返信を AI に指示する方法と、CLI と MCP の使い分けを説明します。',
+      card: '投稿、更新、コメントへの返信を、AI への指示で進められます。',
+    },
+    team: {
+      title: 'チームで使う',
+      description:
+        'オーナーと管理者、プロジェクトのメンバー、Slack 連携など、チームで使うときに決めておくことを説明します。',
+      card: '管理者、プロジェクトのメンバー、Slack 連携を決めて、チームで使えます。',
+    },
+    security: {
+      title: '安全性とデータの扱い',
+      description:
+        'ファイルを開ける人を確かめるしくみ、投稿された HTML を切り離して表示するしくみ、データの保存と削除について説明します。',
+      card: '誰がファイルを開けるのか、データがどう扱われるのかを確かめられます。',
+    },
+    'link-sharing': {
+      title: 'リンク共有の詳しい仕様',
+      description:
+        'リンク共有の設定、期限切れ、Free・Plus・Team の違い、Web・CLI・MCP での使い方を説明します。',
+      card: 'リンクを開ける人、期限、プランごとの違いを確かめられます。',
+    },
+    search: {
+      title: '検索の詳しい仕様',
+      description:
+        '検索の開き方、所有者・プロジェクト・期間での絞り込み、候補の操作、検索対象を説明します。',
+      card: '所有者、プロジェクト、期間での絞り込み方と、検索の対象がわかります。',
+    },
+    bots: {
+      title: 'bot とプロジェクトのロール',
+      description:
+        'プロジェクトのロールの決まり方と、bot をプロジェクトへ追加する方法、bot の作成・責任者・停止について説明します。',
+      card: 'ロールの決まり方と、bot の追加、責任者、停止がわかります。',
+    },
+    'workspace-owner': {
+      title: 'オーナーの仕事',
+      description:
+        'ワークスペースのオーナーが受け持つ責任と、請求や管理者の任免など、オーナーだけが行える手続きを説明します。',
+      card: '請求や管理者の任免など、オーナーだけが行える手続きがわかります。',
+    },
+    'workspace-admin': {
+      title: '管理者の仕事',
+      description:
+        'ワークスペースの管理者が日々行うメンバー管理と設定、オーナーに依頼する手続きを説明します。',
+      card: '日々のメンバー管理の手順と、オーナーに依頼する手続きがわかります。',
+    },
+  },
+}
+
+export function guideCopy(slug: GuideSlug, locale: Locale): GuideCopy {
+  return COPY[locale][slug]
+}
+
+export function findGuide(slug: string): Guide | undefined {
+  return GUIDES.find((guide) => guide.slug === slug)
+}
+
+export function guidePath(slug: GuideSlug, locale: Locale): string {
+  return withLang(`/guides/${slug}`, locale)
+}
+
+const GUIDE_PATHS = new Set(
+  GUIDES.flatMap(({ slug }) => [guidePath(slug, 'en'), guidePath(slug, 'ja')]),
+)
+
+export function isGuidePath(pathname: string): boolean {
+  return GUIDE_PATHS.has(pathname)
+}

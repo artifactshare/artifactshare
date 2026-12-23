@@ -1,5 +1,5 @@
 import { GuidesHubPage } from '~/components/app/guides-hub-page'
-import { guidesHubMeta } from '~/lib/guides-hub-meta'
+import { guidesHubMeta } from '~/lib/guide-meta'
 import { resolvePublicRouteLocale } from '~/lib/public-route-locale'
 import type { Route } from './+types/guides._index'
 

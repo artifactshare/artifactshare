@@ -15,8 +15,47 @@ import {
 } from '~/components/app/guide-styles'
 import type { Locale } from '~/i18n/messages'
 import { withLang } from '~/lib/connect-link'
-import { guidesHubContent } from '~/lib/guides-hub-content'
+import { guidesHubContent, type GuidesHubEntry } from '~/lib/guides-hub-content'
 import { cn } from '~/lib/utils'
+
+function GuideEntryLink({
+  entry,
+  locale,
+  featured = false,
+}: {
+  entry: GuidesHubEntry
+  locale: Locale
+  featured?: boolean
+}) {
+  return (
+    <Link
+      to={withLang(entry.path, locale)}
+      className={cn(
+        guideChoiceItemSurfaceClassName,
+        guideFocusRingRoundedClassName,
+        'text-foreground flex h-full flex-col no-underline',
+        featured ? 'gap-2' : 'gap-1',
+      )}
+    >
+      <span
+        className={
+          featured ? 'text-xl font-semibold' : guideChoiceTitleClassName
+        }
+      >
+        {entry.title}
+      </span>
+      <span
+        className={
+          featured
+            ? 'text-muted-foreground text-base leading-[var(--lh-prose)]'
+            : guideChoiceBodyClassName
+        }
+      >
+        {entry.body}
+      </span>
+    </Link>
+  )
+}
 
 export function GuidesHubPage({ locale }: { locale: Locale }) {
   const content = guidesHubContent(locale)
@@ -28,6 +67,7 @@ export function GuidesHubPage({ locale }: { locale: Locale }) {
           <h1>{content.title}</h1>
           <p className={guideLeadClassName}>{content.lead}</p>
         </header>
+        <GuideEntryLink entry={content.intro} locale={locale} featured />
         {content.groups.map((group) => (
           <section
             key={group.id}
@@ -43,21 +83,7 @@ export function GuidesHubPage({ locale }: { locale: Locale }) {
             <ul className={cn(guideChoiceGridClassName, 'm-0 list-none p-0')}>
               {group.entries.map((entry) => (
                 <li key={entry.path} className="min-w-0">
-                  <Link
-                    to={withLang(entry.path, locale)}
-                    className={cn(
-                      guideChoiceItemSurfaceClassName,
-                      guideFocusRingRoundedClassName,
-                      'text-foreground flex h-full flex-col gap-1 no-underline',
-                    )}
-                  >
-                    <span className={guideChoiceTitleClassName}>
-                      {entry.title}
-                    </span>
-                    <span className={guideChoiceBodyClassName}>
-                      {entry.body}
-                    </span>
-                  </Link>
+                  <GuideEntryLink entry={entry} locale={locale} />
                 </li>
               ))}
             </ul>

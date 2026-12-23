@@ -73,7 +73,7 @@ export function TermsPage({
   html: TrustedHtml
   locale: Locale
 }) {
-  return <GuideStaticPage html={html} locale={locale} path="/terms" />
+  return <GuideStaticPage html={html} locale={locale} />
 }
 
 export default function TermsRoute({ loaderData }: Route.ComponentProps) {

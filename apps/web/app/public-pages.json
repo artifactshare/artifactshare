@@ -6,6 +6,42 @@
   "connect": { "en": "/connect", "ja": "/ja/connect" },
   "share-with-ai": { "en": "/share-with-ai", "ja": "/ja/share-with-ai" },
   "guides": { "en": "/guides", "ja": "/ja/guides" },
+  "guides-what-is-artifact-share": {
+    "en": "/guides/what-is-artifact-share",
+    "ja": "/ja/guides/what-is-artifact-share"
+  },
+  "guides-post-files": {
+    "en": "/guides/post-files",
+    "ja": "/ja/guides/post-files"
+  },
+  "guides-update-files": {
+    "en": "/guides/update-files",
+    "ja": "/ja/guides/update-files"
+  },
+  "guides-who-can-view": {
+    "en": "/guides/who-can-view",
+    "ja": "/ja/guides/who-can-view"
+  },
+  "guides-comments": {
+    "en": "/guides/comments",
+    "ja": "/ja/guides/comments"
+  },
+  "guides-organize-files": {
+    "en": "/guides/organize-files",
+    "ja": "/ja/guides/organize-files"
+  },
+  "guides-ai": {
+    "en": "/guides/ai",
+    "ja": "/ja/guides/ai"
+  },
+  "guides-team": {
+    "en": "/guides/team",
+    "ja": "/ja/guides/team"
+  },
+  "guides-security": {
+    "en": "/guides/security",
+    "ja": "/ja/guides/security"
+  },
   "guides-cli": { "en": "/guides/cli", "ja": "/ja/guides/cli" },
   "guides-workspace-owner": {
     "en": "/guides/workspace-owner",

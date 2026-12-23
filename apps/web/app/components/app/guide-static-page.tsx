@@ -1,51 +1,28 @@
 import { PublicHeader } from '~/components/app/public-header'
 import { GuideProse, GuideShell } from '~/components/app/guide-shell'
 import type { TrustedHtml } from '@artifactshare/viewer-kit/trusted-html'
-import { useT } from '~/hooks/use-t'
 import type { Locale } from '~/i18n/messages'
-import {
-  getPublicGuideVerifiedDate,
-  PUBLIC_GUIDE_KEYS,
-  type PublicGuideKey,
-} from '~/lib/public-guide-freshness'
 import { PublicFooter } from '~/components/app/public-footer'
 import { GuideHtmlWithFreshness } from './guide-freshness'
-
-const FRESHNESS_KEYS = {
-  '/privacy': null,
-  '/terms': null,
-  '/tokushoho': null,
-  '/guides/workspace-owner': PUBLIC_GUIDE_KEYS.workspaceOwner,
-  '/guides/workspace-admin': PUBLIC_GUIDE_KEYS.workspaceAdmin,
-  '/guides/link-sharing': PUBLIC_GUIDE_KEYS.linkSharing,
-  '/guides/search': PUBLIC_GUIDE_KEYS.search,
-  '/guides/bots': PUBLIC_GUIDE_KEYS.bots,
-} as const satisfies Record<string, PublicGuideKey | null>
 
 export function GuideStaticPage({
   html,
   locale,
-  path,
+  verifiedDate,
 }: {
   html: TrustedHtml
   locale: Locale
-  path: keyof typeof FRESHNESS_KEYS
+  verifiedDate?: string
 }) {
-  const { t } = useT()
-  const freshnessKey = FRESHNESS_KEYS[path]
   return (
     <>
       <PublicHeader />
       <GuideShell prose>
         <GuideProse>
-          {freshnessKey ? (
+          {verifiedDate ? (
             <GuideHtmlWithFreshness
               html={html}
-              freshness={{
-                kind: 'verified',
-                locale,
-                verifiedDate: getPublicGuideVerifiedDate(freshnessKey),
-              }}
+              freshness={{ kind: 'verified', locale, verifiedDate }}
             />
           ) : (
             <div dangerouslySetInnerHTML={{ __html: html }} />

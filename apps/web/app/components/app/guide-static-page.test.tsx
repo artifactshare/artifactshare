@@ -1,78 +1,45 @@
-import type { ReactNode } from 'react'
-import { describe, expect, test, vi } from 'vitest'
-import { getPublicGuideVerifiedDate } from '~/lib/public-guide-freshness'
-import { GuideStaticPage } from './guide-static-page'
-
-vi.mock('~/components/app/guide-shell', () => ({
-  GuideShell: ({ children }: { children: ReactNode }) => (
-    <main>{children}</main>
-  ),
-  GuideProse: ({ children }: { children: ReactNode }) => (
-    <article>{children}</article>
-  ),
-}))
-vi.mock('~/components/app/guide-language-switcher', () => ({
-  GuideLanguageSwitcher: () => null,
-}))
-vi.mock('~/components/app/public-footer', () => ({
-  PublicFooter: ({ variant = 'full' }: { variant?: string }) => (
-    <footer data-slot="public-footer" data-variant={variant} />
-  ),
-}))
-
+import { describe, expect, test } from 'vitest'
 import { renderLocaleMarkup } from '~/test/locale-render'
 import { trustedHtmlFixture } from '~/test/trusted-html'
+import { GuideStaticPage } from './guide-static-page'
+
+const html = trustedHtmlFixture('<h1>Page</h1><p>Body</p>')
+
 describe('GuideStaticPage', () => {
   test('renders the full public footer', () => {
-    const html = renderLocaleMarkup(
-      <GuideStaticPage
-        html={trustedHtmlFixture('<p>Privacy</p>')}
-        locale="en"
-        path="/privacy"
-      />,
-      { locale: 'en' },
-    )
-    expect(html).toContain('data-slot="public-footer" data-variant="full"')
+    expect(
+      renderLocaleMarkup(<GuideStaticPage html={html} locale="en" />, {
+        locale: 'en',
+      }),
+    ).toContain('data-slot="public-footer" data-variant="full"')
   })
 
   test.each([
-    ['/guides/workspace-owner', 'workspace-owner'],
-    ['/guides/workspace-admin', 'workspace-admin'],
-    ['/guides/link-sharing', 'link-sharing'],
-    ['/guides/search', 'search'],
-    ['/guides/bots', 'bots'],
+    ['en', 'Last verified: 2026-07-18'],
+    ['ja', '最終確認日: 2026-07-18'],
   ] as const)(
-    'renders the %s verified date immediately after its heading',
-    (path, guide) => {
-      const html = renderLocaleMarkup(
+    'renders the %s verified date immediately after the heading',
+    (locale, label) => {
+      const page = renderLocaleMarkup(
         <GuideStaticPage
-          html={trustedHtmlFixture('<h1>Guide</h1><p>Body</p>')}
-          locale="en"
-          path={path}
+          html={html}
+          locale={locale}
+          verifiedDate="2026-07-18"
         />,
-        { locale: 'en' },
+        { locale },
       )
-      const verified = html.indexOf(
-        `Last verified: ${getPublicGuideVerifiedDate(guide)}`,
-      )
-      expect(verified).toBeGreaterThan(html.indexOf('</h1>'))
-      expect(verified).toBeLessThan(html.indexOf('<p>Body'))
+      const verified = page.indexOf(label)
+      expect(verified).toBeGreaterThan(page.indexOf('</h1>'))
+      expect(verified).toBeLessThan(page.indexOf('<p>Body'))
     },
   )
 
-  test.each(['/privacy', '/terms', '/tokushoho'] as const)(
-    'renders %s without a verified date',
-    (path) => {
-      const html = renderLocaleMarkup(
-        <GuideStaticPage
-          html={trustedHtmlFixture('<h1>Legal</h1><p>Body</p>')}
-          locale="en"
-          path={path}
-        />,
-        { locale: 'en' },
-      )
-      expect(html).toContain('<p>Body</p>')
-      expect(html).not.toContain('Last verified')
-    },
-  )
+  test('renders a page without a verified date', () => {
+    const page = renderLocaleMarkup(
+      <GuideStaticPage html={html} locale="en" />,
+      { locale: 'en' },
+    )
+    expect(page).toContain('<p>Body</p>')
+    expect(page).not.toContain('Last verified')
+  })
 })
