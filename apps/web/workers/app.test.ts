@@ -844,7 +844,12 @@ describe('app worker maintenance mode', () => {
   })
 
   test('passes discovery files through to the app handler', async () => {
-    for (const path of ['/robots.txt', '/sitemap.xml'] as const) {
+    for (const path of [
+      '/robots.txt',
+      '/sitemap.xml',
+      '/guides/search.md',
+      '/ja/guides/search.md',
+    ] as const) {
       const response = await app.fetch(
         workerRequest(`https://artifactshare.com${path}`),
         productionEnv({ maintenance: true }),
@@ -854,6 +859,16 @@ describe('app worker maintenance mode', () => {
       expect(response.status).toBe(200)
       await expect(response.text()).resolves.toBe('app')
     }
+  })
+
+  test('blocks a Markdown path that is not a guide during maintenance', async () => {
+    const response = await app.fetch(
+      workerRequest('https://artifactshare.com/guides/unknown.md'),
+      productionEnv({ maintenance: true }),
+      executionContext(),
+    )
+
+    expect(response.status).toBe(503)
   })
 
   test('passes static assets with trailing slashes through to the app handler', async () => {

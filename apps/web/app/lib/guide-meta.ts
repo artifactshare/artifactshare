@@ -1,6 +1,6 @@
 import type { Locale } from '~/i18n/messages'
 import { withLang } from './connect-link'
-import { guideCopy, type GuideSlug } from './guides'
+import { guideCopy, guideMarkdownPath, type GuideSlug } from './guides'
 import { guidesHubContent } from './guides-hub-content'
 import { APEX_HOST } from './hosts'
 
@@ -32,5 +32,13 @@ export function guidesHubMeta(locale: Locale) {
 }
 
 export function guideMeta(slug: GuideSlug, locale: Locale) {
-  return pageMeta(`/guides/${slug}`, locale, guideCopy(slug, locale))
+  return [
+    ...pageMeta(`/guides/${slug}`, locale, guideCopy(slug, locale)),
+    {
+      tagName: 'link',
+      rel: 'alternate',
+      type: 'text/markdown',
+      href: `https://${APEX_HOST}${guideMarkdownPath(slug, locale)}`,
+    },
+  ]
 }

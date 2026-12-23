@@ -62,6 +62,12 @@ describe('guide pages', () => {
       expect(link('alternate', hrefLang)).toMatchObject({
         href: `${origin}${pagePath(slug, target)}`,
       })
+    expect(link('alternate')).toEqual({
+      tagName: 'link',
+      rel: 'alternate',
+      type: 'text/markdown',
+      href: `${origin}${pagePath(slug, locale)}.md`,
+    })
   })
 
   test.each(['unknown', 'toString', 'POST-FILES'])(

@@ -140,6 +140,8 @@
   "guide.code.copy": "Copy",
   "guide.code.copied": "Copied",
   "guide.code.copyAriaLabel": "Copy code",
+  "guide.lastVerified": "Last verified",
+  "guide.readNext": "Read next",
   "footer.colProduct": "Product",
   "footer.colLegal": "Legal",
   "footer.connect": "Connect AI tools",

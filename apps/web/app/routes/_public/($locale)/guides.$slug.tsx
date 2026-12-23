@@ -1,14 +1,13 @@
 import { GuideStaticPage } from '~/components/app/guide-static-page'
 import { renderGuide } from '~/lib/guide-content.server'
 import { guideMeta } from '~/lib/guide-meta'
-import { findGuide } from '~/lib/guides'
+import { resolveGuide } from '~/lib/guides'
 import { resolvePublicRouteLocale } from '~/lib/public-route-locale'
 import type { Route } from './+types/guides.$slug'
 
 export function loader({ params }: Route.LoaderArgs) {
   const locale = resolvePublicRouteLocale(params.locale)
-  const guide = findGuide(params.slug)
-  if (!guide) throw new Response('Not Found', { status: 404 })
+  const guide = resolveGuide(params.slug)
   return { locale, guide, html: renderGuide(guide.slug, locale) }
 }
 

@@ -105,7 +105,7 @@ export const GUIDES = defineGuides([
   },
 ])
 
-type Guide = (typeof GUIDES)[number]
+export type Guide = (typeof GUIDES)[number]
 export type GuideSlug = Guide['slug']
 
 const COPY: Record<Locale, Record<GuideSlug, GuideCopy>> = {
@@ -287,12 +287,18 @@ export function guideCopy(slug: GuideSlug, locale: Locale): GuideCopy {
   return COPY[locale][slug]
 }
 
-export function findGuide(slug: string): Guide | undefined {
-  return GUIDES.find((guide) => guide.slug === slug)
+export function resolveGuide(slug: string): Guide {
+  const guide = GUIDES.find((candidate) => candidate.slug === slug)
+  if (!guide) throw new Response('Not Found', { status: 404 })
+  return guide
 }
 
 export function guidePath(slug: GuideSlug, locale: Locale): string {
   return withLang(`/guides/${slug}`, locale)
+}
+
+export function guideMarkdownPath(slug: GuideSlug, locale: Locale): string {
+  return `${guidePath(slug, locale)}.md`
 }
 
 const GUIDE_PATHS = new Set(
@@ -301,4 +307,8 @@ const GUIDE_PATHS = new Set(
 
 export function isGuidePath(pathname: string): boolean {
   return GUIDE_PATHS.has(pathname)
+}
+
+export function isGuideMarkdownPath(pathname: string): boolean {
+  return pathname.endsWith('.md') && isGuidePath(pathname.slice(0, -3))
 }

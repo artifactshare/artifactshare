@@ -3,6 +3,7 @@ import {
   type TrustedHtml,
 } from '@artifactshare/viewer-kit/trusted-html'
 import type { Locale } from '~/i18n/messages'
+import { t } from '~/lib/i18n'
 import { guideFreshnessClassName } from './guide-styles'
 
 export type GuideFreshnessProps =
@@ -37,8 +38,7 @@ export function GuideFreshness(props: GuideFreshnessProps) {
   return (
     <div className={guideFreshnessClassName} data-guide-freshness="verified">
       <p>
-        {props.locale === 'ja' ? '最終確認日' : 'Last verified'}:{' '}
-        {props.verifiedDate}
+        {t(props.locale, 'guide.lastVerified')}: {props.verifiedDate}
         {props.targetUi && (
           <>
             {' · '}

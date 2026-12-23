@@ -27,6 +27,7 @@ import {
   isPublicPagePath,
   normalizeGuidePathname,
 } from '../app/lib/guide-locale'
+import { isGuideMarkdownPath } from '../app/lib/guides'
 import { getPublicPagePairs } from '../app/lib/public-pages'
 import { ctxContext, linkDomainContext } from '../app/middleware/context'
 import {
@@ -583,7 +584,8 @@ function isMaintenanceDiscoveryPath(pathname: string): boolean {
     normalized === '/.well-known/agent.json' ||
     normalized === '/capabilities.md' ||
     normalized === '/pricing.md' ||
-    normalized === '/openapi.json'
+    normalized === '/openapi.json' ||
+    isGuideMarkdownPath(normalized)
   )
 }
 
