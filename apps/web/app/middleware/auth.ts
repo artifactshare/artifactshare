@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:workers'
 import { settingsSubmissionMiddleware } from '~/lib/settings-confirmation'
 import { redirect, type MiddlewareFunction } from 'react-router'
 import {
@@ -11,6 +12,7 @@ import {
 } from '~/services/auth/auth.server'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { resolveCliAuthorityBySessionToken } from '~/services/cli/cli-authority.server'
+import { checkCliRateLimit } from '~/services/cli/cli-rate-limit.server'
 import type { SessionUser } from '~/lib/user'
 import { isApiToken } from '~/services/api-tokens.server'
 import {
@@ -116,11 +118,15 @@ export const requireUserApiWithBearerMiddleware: MiddlewareFunction = async (
       url,
     )
   }
-  if (
-    bearer.kind === 'accepted' &&
-    !allowsCliOperation(bearer.authority, request.method, url.pathname)
-  )
-    throw cliScopeDeniedResponse()
+  if (bearer.kind === 'accepted') {
+    const limited = await checkCliRateLimit(
+      env.CLI_RATELIMIT_USER,
+      bearer.user.id,
+    )
+    if (limited) throw limited
+    if (!allowsCliOperation(bearer.authority, request.method, url.pathname))
+      throw cliScopeDeniedResponse()
+  }
   if (context.get(userContext)) return next()
   if (bearer.kind === 'unimported-bot-token')
     throw botTokenNotImportedResponse()

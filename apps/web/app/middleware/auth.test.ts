@@ -14,6 +14,7 @@ const readBearerSessionTokenMock = vi.hoisted(() =>
   }),
 )
 const createDbMock = vi.hoisted(() => vi.fn())
+const limitMock = vi.hoisted(() => vi.fn(async () => ({ success: true })))
 
 vi.mock('~/services/auth/auth.server', () => ({
   getSessionUser: getSessionUserMock,
@@ -32,7 +33,10 @@ vi.mock('~/services/db.server', () => ({
 vi.mock('cloudflare:workers', () => ({
   // Hidden constraint: keep the legacy env only to exercise the old implementation's failure;
   // this does not restore it in production/runtime.
-  env: { OPERATOR_EMAILS: 'operator@example.com' },
+  env: {
+    OPERATOR_EMAILS: 'operator@example.com',
+    CLI_RATELIMIT_USER: { limit: limitMock },
+  },
 }))
 
 const {
@@ -254,6 +258,76 @@ describe('requireUserApiWithBearerMiddleware', () => {
 
     expect(getSessionUserFromBearerMock).toHaveBeenCalledWith(request)
     expect(context.get(userContext)).toBe(user)
+    expect(next).toHaveBeenCalledTimes(1)
+  })
+
+  function bearerRequest(token = 'ast_api_token') {
+    return new Request('https://example.test/api/cli/artifacts', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  }
+
+  test('refuses a bearer user over the request limit with retry timing', async () => {
+    getSessionUserFromBearerMock.mockResolvedValue({ id: 'user1' })
+    limitMock.mockResolvedValueOnce({ success: false })
+    const next = vi.fn()
+
+    const response = await Promise.resolve(
+      requireUserApiWithBearerMiddleware(createArgs(bearerRequest()), next),
+    ).catch((error: unknown) => error)
+
+    if (!(response instanceof Response)) throw new Error('Expected a refusal')
+    expect(response.status).toBe(429)
+    expect(response.headers.get('Retry-After')).toBe('60')
+    await expect(response.json()).resolves.toMatchObject({
+      error: {
+        code: 'rate-limited',
+        details: { retry_after_seconds: 60, retry_at: expect.any(String) },
+      },
+    })
+    expect(next).not.toHaveBeenCalled()
+  })
+
+  test('counts every credential of one user together', async () => {
+    getSessionUserFromBearerMock.mockResolvedValue({ id: 'user1' })
+    limitMock.mockClear()
+
+    for (const token of ['ast_api_token', 'ass_session'])
+      await requireUserApiWithBearerMiddleware(
+        createArgs(bearerRequest(token)),
+        vi.fn(),
+      )
+
+    expect(limitMock.mock.calls).toEqual([
+      [{ key: 'user1' }],
+      [{ key: 'user1' }],
+    ])
+  })
+
+  test('lets the request through when the limiter fails', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    getSessionUserFromBearerMock.mockResolvedValue({ id: 'user1' })
+    limitMock.mockRejectedValueOnce(new Error('limiter down'))
+    const next = vi.fn()
+
+    await requireUserApiWithBearerMiddleware(createArgs(bearerRequest()), next)
+
+    expect(next).toHaveBeenCalledTimes(1)
+    expect(errorSpy).toHaveBeenCalled()
+  })
+
+  test('does not count a browser session against the limit', async () => {
+    const context = createContext()
+    context.set(userContext, { id: 'user1' })
+    limitMock.mockClear()
+    const next = vi.fn()
+
+    await requireUserApiWithBearerMiddleware(
+      createArgs(new Request('https://example.test/api/x'), context),
+      next,
+    )
+
+    expect(limitMock).not.toHaveBeenCalled()
     expect(next).toHaveBeenCalledTimes(1)
   })
 

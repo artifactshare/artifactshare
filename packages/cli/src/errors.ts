@@ -173,14 +173,14 @@ export function mapApiError(
     const details = raw && isRecord(raw.details) ? raw.details : undefined
     return cliError({
       code: apiCode === 'rate-limited' ? 'rate_limited' : 'thread_capacity',
-      message: apiMessage ?? 'Comment posting refused.',
+      message: apiMessage ?? 'The request was refused.',
       why:
         apiCode === 'rate-limited'
-          ? 'The comment posting limit for this minute was reached.'
+          ? 'The request limit for this minute was reached.'
           : 'This thread has reached its capacity of 500 stored messages.',
       hint:
         apiCode === 'rate-limited'
-          ? 'Wait until retry_at before retrying the unsent comment.'
+          ? 'Wait until retry_at, then run the same command again.'
           : 'Start a new thread, or delete messages from this thread before replying.',
       agentRecoverable: true,
       requiresHuman: false,
