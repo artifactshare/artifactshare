@@ -54,6 +54,10 @@ const rateLimits = {
     namespace: '1004',
     simple: { limit: 60, period: 60 },
   }),
+  CLI_RATELIMIT_USER: bindings.rateLimit({
+    namespace: '1006',
+    simple: { limit: 600, period: 60 },
+  }),
 }
 
 const linkAbuseSettings = {
