@@ -65,6 +65,7 @@ export interface SchemaColumns {
     name: 'notnull'
     revoked_at: 'nullable'
     token_hash: 'notnull'
+    unused_notice_at: 'nullable'
     user_id: 'notnull'
   }
   artifact_containers: {

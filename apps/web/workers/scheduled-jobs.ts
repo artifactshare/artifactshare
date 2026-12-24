@@ -7,6 +7,7 @@ import {
   type BillingEnv,
 } from '../app/services/billing/billing.server'
 import { runBotInventory } from '../app/modules/membership'
+import { expireUnusedApiTokens } from '../app/services/api-token-expiry.server'
 import { cleanupExpiredCliRotationReplays } from '../app/services/cli/cli-refresh-credentials.server'
 import { cleanupExpiredCreateRequests } from '../app/services/create-requests.server'
 import { APEX_HOST } from '../app/lib/hosts'
@@ -156,22 +157,35 @@ async function runDailyReconciliation(run: ScheduledRun): Promise<void> {
   await logFailure(
     {
       failure: 'bot_inventory_failed',
-      run: ({ db, env, at }) => {
-        const email = env.EMAIL
-        return runBotInventory(db, {
+      run: ({ db, env, at }) =>
+        runBotInventory(db, {
           now: at,
           origin: env.BETTER_AUTH_URL,
-          sendEmail: email
-            ? async (message) => {
-                await email.send({ ...message, from: `noreply@${APEX_HOST}` })
-              }
-            : null,
-        })
-      },
+          sendEmail: noticeSender(env),
+        }),
+    },
+    run,
+  )
+  await logFailure(
+    {
+      failure: 'api_token_expiry_failed',
+      run: ({ db, env, at }) =>
+        expireUnusedApiTokens(db, {
+          now: at,
+          origin: env.BETTER_AUTH_URL,
+          sendEmail: noticeSender(env),
+        }),
     },
     run,
   )
   await reconcile(run)
+}
+
+function noticeSender({ EMAIL: email }: ScheduledWorkerEnv) {
+  if (!email) return null
+  return async (message: { to: string; subject: string; text: string }) => {
+    await email.send({ ...message, from: `noreply@${APEX_HOST}` })
+  }
 }
 
 export function reconcileNow(env: ScheduledWorkerEnv, at: Date): Promise<void> {

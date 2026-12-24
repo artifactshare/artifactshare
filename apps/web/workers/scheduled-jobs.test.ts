@@ -317,6 +317,27 @@ describe('daily reconciliation cron', () => {
     ).toEqual([{ bot_user_id: 'bot1' }])
   })
 
+  test('warns the owner of an unused API token only in the daily branch', async () => {
+    run(
+      `INSERT INTO api_tokens (id, user_id, name, token_hash, created_at)
+       VALUES ('t1', 'u1', 'Idle token', 'hash-t1', '2026-01-01T00:00:00.000Z')`,
+    )
+    const send = vi.fn(async (_message: unknown) => {})
+    const env = scheduledEnv({ EMAIL: { send } as unknown as SendEmail })
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    await runScheduled(FREQUENT_CRON, env, SCHEDULED_AT)
+    expect(send).not.toHaveBeenCalled()
+
+    await runScheduled(DAILY_CRON, env, SCHEDULED_AT)
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'u1@example.com',
+        subject: expect.stringContaining('Idle token'),
+      }),
+    )
+  })
+
   test('keeps the signal cleanup it ran before a failing reconciliation', async () => {
     seedExpiredAnonymousView()
     vi.spyOn(console, 'log').mockImplementation(() => {})

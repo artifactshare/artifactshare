@@ -55,6 +55,7 @@ describe('api-tokens service', () => {
         name: 'CI deploy',
         createdAt: created.createdAt,
         lastUsedAt: null,
+        expiresAt: null,
       },
     ])
     expect(stored.token_hash).not.toBe(created.token)

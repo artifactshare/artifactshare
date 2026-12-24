@@ -242,6 +242,7 @@ function screenFor(type: keyof typeof pages, intent: string) {
                 name: 'Reports',
                 createdAt: '2026-01-01',
                 lastUsedAt: null,
+                expiresAt: null,
               },
             ],
             cliFamilies: [

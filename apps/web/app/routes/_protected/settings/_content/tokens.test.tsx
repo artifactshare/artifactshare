@@ -115,6 +115,7 @@ test('loads both current-user metadata lists without stored credentials', async 
       name: 'Automation',
       createdAt: '2026-01-01',
       lastUsedAt: null,
+      expiresAt: null,
     },
   ]
   const cliFamilies = [
@@ -283,6 +284,7 @@ test('renders the tokens route with router-owned loader data', () => {
                 name: 'Route automation',
                 createdAt: '2026-01-01',
                 lastUsedAt: null,
+                expiresAt: null,
               },
             ],
             cliFamilies: [],
