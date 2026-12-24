@@ -221,6 +221,7 @@ for (const locale of ['en', 'ja'] as const)
             name: tokenName,
             createdAt: '2026-01-01',
             lastUsedAt: null,
+            expiresAt: null,
           },
         ],
         cliFamilies: [

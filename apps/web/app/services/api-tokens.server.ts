@@ -1,5 +1,6 @@
 import type { Kysely } from 'kysely'
 import { encodeBase64Url } from '~/lib/base64url'
+import { apiTokenExpiresAt } from '~/lib/api-token-expiry'
 import { isoMsAgo, nowIso } from '~/lib/datetime'
 import { computeTextSha256Hex } from '~/lib/sha256'
 import type { DB } from '~/types/db'
@@ -21,6 +22,7 @@ export type ApiTokenListItem = {
   name: string
   createdAt: string
   lastUsedAt: string | null
+  expiresAt: string | null
 }
 
 export type CreateApiTokenResult = {
@@ -133,7 +135,7 @@ export async function listApiTokens(
 ): Promise<ApiTokenListItem[]> {
   const rows = await db
     .selectFrom('api_tokens')
-    .select(['id', 'name', 'created_at', 'last_used_at'])
+    .select(['id', 'name', 'created_at', 'last_used_at', 'unused_notice_at'])
     .where('user_id', '=', userId)
     .where('revoked_at', 'is', null)
     .orderBy('created_at', 'desc')
@@ -144,6 +146,10 @@ export async function listApiTokens(
     name: row.name,
     createdAt: row.created_at,
     lastUsedAt: row.last_used_at,
+    expiresAt: apiTokenExpiresAt({
+      lastUsedAt: row.last_used_at,
+      unusedNoticeAt: row.unused_notice_at,
+    }),
   }))
 }
 

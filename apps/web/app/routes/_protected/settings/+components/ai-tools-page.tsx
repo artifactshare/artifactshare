@@ -16,6 +16,11 @@ import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useT } from '~/hooks/use-t'
 import type { Locale } from '~/i18n/messages'
 import { useRelativeTime } from '~/components/app/render-clock'
+import {
+  API_TOKEN_NOTICE_PERIOD_DAYS,
+  API_TOKEN_UNUSED_EXPIRY_DAYS,
+  API_TOKEN_UNUSED_NOTICE_DAYS,
+} from '~/lib/api-token-expiry'
 import { withLang } from '~/lib/connect-link'
 import { useForm } from '~/lib/forms'
 import { MAX_TOKEN_NAME_LENGTH, tokenFormSchema } from '~/lib/token-form'
@@ -64,7 +69,10 @@ export default function ApiTokensPage({
       <SettingsSection
         headingId="api-tokens-heading"
         title={t('team.tokens.api.title')}
-        description={t('team.tokens.body')}
+        description={t('team.tokens.body', {
+          days: API_TOKEN_UNUSED_EXPIRY_DAYS,
+          noticeDays: API_TOKEN_NOTICE_PERIOD_DAYS,
+        })}
       >
         <CreateTokenForm
           shownToken={loaderData.createdToken}
@@ -106,7 +114,7 @@ export default function ApiTokensPage({
             className="text-link underline"
             to={withLang('/guides/cli', locale)}
           >
-            {locale === 'ja' ? 'CLIの始め方を見る' : 'Read the CLI guide'}
+            {locale === 'ja' ? 'CLI の始め方を見る' : 'Read the CLI guide'}
           </Link>
         </p>
       </SettingsSection>
@@ -307,8 +315,21 @@ function TokenRow({
           <span className="font-medium">{token.name}</span>
           <TeamMuted className="nav:hidden">
             {t('team.tokens.table.lastUsed')}:{' '}
-            {token.lastUsedAt ? formatRelative(token.lastUsedAt, locale) : '—'}
+            {token.lastUsedAt
+              ? formatRelative(token.lastUsedAt, locale)
+              : t('team.bots.neverUsed')}
           </TeamMuted>
+          {token.expiresAt ? (
+            <TeamMuted className="text-foreground overflow-visible text-clip whitespace-normal">
+              {t('team.tokens.expires', {
+                days: API_TOKEN_UNUSED_NOTICE_DAYS,
+                date: new Date(token.expiresAt).toLocaleDateString(
+                  locale === 'ja' ? 'ja-JP' : 'en-US',
+                  { timeZone: 'UTC' },
+                ),
+              })}
+            </TeamMuted>
+          ) : null}
         </div>
       </TableCell>
       <TableCell className="max-phone:hidden">
@@ -316,7 +337,9 @@ function TokenRow({
       </TableCell>
       <TableCell className="max-nav:hidden">
         <TeamMuted>
-          {token.lastUsedAt ? formatRelative(token.lastUsedAt, locale) : '—'}
+          {token.lastUsedAt
+            ? formatRelative(token.lastUsedAt, locale)
+            : t('team.bots.neverUsed')}
         </TeamMuted>
       </TableCell>
       <TableCell>

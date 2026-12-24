@@ -36,6 +36,7 @@ test.each(['token', 'session', 'session-noop'] as const)(
           name: 'Report automation',
           createdAt: '2026-01-01',
           lastUsedAt: null,
+          expiresAt: null,
         },
       ],
       createdToken: null,
@@ -207,6 +208,7 @@ test('create shows the token without a generic notice, and a later revoke keeps 
                     name: 'Old credential',
                     createdAt: '2026-01-01',
                     lastUsedAt: null,
+                    expiresAt: null,
                   },
                 ],
                 cliFamilies: [],
@@ -308,6 +310,62 @@ test('shared confirmation labels pending work even without a caller label', asyn
     expect(button.textContent).toBe('Saving…')
   } finally {
     await act(async () => root.unmount())
+    container.remove()
+  }
+})
+
+test('a token whose owner was warned shows when it expires', async () => {
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  const token = { createdAt: '2026-01-01', lastUsedAt: null }
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/settings/tokens',
+        Component: () => (
+          <ApiTokensPage
+            loaderData={{
+              tokens: [
+                {
+                  ...token,
+                  id: 'idle',
+                  name: 'Idle credential',
+                  expiresAt: '2026-04-01T17:00:00.000Z',
+                },
+                {
+                  ...token,
+                  id: 'fresh',
+                  name: 'Fresh credential',
+                  expiresAt: null,
+                },
+              ],
+              cliFamilies: [],
+              createdToken: null,
+            }}
+          />
+        ),
+      },
+    ],
+    { initialEntries: ['/settings/tokens'] },
+  )
+  try {
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale="en">
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      ),
+    )
+    const row = (name: string) =>
+      [...container.querySelectorAll('tr')].find((element) =>
+        element.textContent?.includes(name),
+      )?.textContent
+    expect(row('Idle credential')).toContain('Expires on 4/1/2026')
+    expect(row('Fresh credential')).not.toContain('Expires on')
+  } finally {
+    await act(async () => root.unmount())
+    router.dispose()
     container.remove()
   }
 })

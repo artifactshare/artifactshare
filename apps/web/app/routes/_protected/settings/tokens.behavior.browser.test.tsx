@@ -328,6 +328,7 @@ function mountLostFirstAnswer(tokens: ApiTokenListItem[] = []) {
         ...token,
         createdAt: '2026-12-13T00:00:00Z',
         lastUsedAt: null,
+        expiresAt: null,
       })
       return lostConnection()
     },
@@ -444,6 +445,7 @@ test('revoking a listed token still says only that it saved, and leaves the name
       name: 'Deploy',
       createdAt: '2026-12-13T00:00:00Z',
       lastUsedAt: null,
+      expiresAt: null,
     },
   ])
   await posted

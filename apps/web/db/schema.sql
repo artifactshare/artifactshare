@@ -1441,7 +1441,9 @@ CREATE INDEX artifact_keys_shareable ON artifact_keys(shareable_id);
 -- api_tokens (CI / non-interactive CLI auth)
 -- ────────────────────────────────────────────────
 -- Long-lived bearer tokens issued from the settings UI. Plaintext is shown once
--- at creation; only SHA-256 hex hashes are stored. Revocation is explicit only.
+-- at creation; only SHA-256 hex hashes are stored. The owner revokes a token, or
+-- the daily job revokes it when it stays unused after `unused_notice_at`, the
+-- time its owner was told that it will expire.
 CREATE TABLE api_tokens (
   id           TEXT PRIMARY KEY,
   user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -1449,7 +1451,8 @@ CREATE TABLE api_tokens (
   token_hash   TEXT NOT NULL UNIQUE,
   created_at   TEXT NOT NULL,
   last_used_at TEXT,
-  revoked_at   TEXT
+  revoked_at   TEXT,
+  unused_notice_at TEXT
 );
 CREATE INDEX api_tokens_user_id ON api_tokens(user_id);
 

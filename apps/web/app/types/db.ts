@@ -1001,6 +1001,7 @@ interface ApiTokensTable {
   created_at: string
   last_used_at: string | null
   revoked_at: string | null
+  unused_notice_at: string | null
 }
 
 interface CreateRequestsTable {

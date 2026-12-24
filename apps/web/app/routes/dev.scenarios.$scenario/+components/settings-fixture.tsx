@@ -33,6 +33,7 @@ export function SettingsFixture({
                   name: 'Report automation',
                   createdAt: '2026-01-01T00:00:00Z',
                   lastUsedAt: null,
+                  expiresAt: null,
                 },
               ],
               createdToken: {
