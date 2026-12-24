@@ -16,6 +16,10 @@ import {
 } from './guide-styles'
 import { Stack } from '~/components/layout/stack'
 import { useT } from '~/hooks/use-t'
+import {
+  API_TOKEN_NOTICE_PERIOD_DAYS,
+  API_TOKEN_UNUSED_EXPIRY_DAYS,
+} from '~/lib/api-token-expiry'
 import { withLang } from '~/lib/connect-link'
 import {
   CLI_REFERENCE_SECTION_IDS,
@@ -252,8 +256,8 @@ export function CliReferencePage({ locale }: { locale: Locale }) {
                 </h2>
                 <p>
                   {locale === 'ja'
-                    ? 'CIなど、ブラウザでログインできない環境でCLIを使う場合は、APIトークンを作成してください。'
-                    : 'If you use the CLI in CI or another environment without browser sign-in, create an API token.'}
+                    ? `CIなど、ブラウザでログインできない環境でCLIを使う場合は、APIトークンを作成してください。${API_TOKEN_UNUSED_EXPIRY_DAYS}日間使われないトークンは自動で失効します。失効の${API_TOKEN_NOTICE_PERIOD_DAYS}日前にメールでお知らせします。`
+                    : `If you use the CLI in CI or another environment without browser sign-in, create an API token. Tokens unused for ${API_TOKEN_UNUSED_EXPIRY_DAYS} days expire automatically. We email you ${API_TOKEN_NOTICE_PERIOD_DAYS} days before that.`}
                 </p>
                 <Link
                   to={withLang('/settings/tokens', locale)}
