@@ -147,7 +147,7 @@ jobs:
     runs-on: ubuntu-latest
     # Mirror compose.playwright.yml; contract tests enforce the immutable pin.
     container:
-      image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       options: --init --ipc=host
       env:
         PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
@@ -241,7 +241,7 @@ jobs:
     runs-on: ubuntu-latest
     # Mirror compose.playwright.yml; contract tests enforce the immutable pin.
     container:
-      image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       options: --init --ipc=host
       env:
         PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
@@ -606,7 +606,7 @@ jobs:
     runs-on: ubuntu-latest
     # Mirror compose.playwright.yml; contract tests enforce the immutable pin.
     container:
-      image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       options: --init --ipc=host
       env:
         PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
