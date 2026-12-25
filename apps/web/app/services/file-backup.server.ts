@@ -159,6 +159,7 @@ export async function copyFiles(
     Array.from({ length: FILE_COPY_CONCURRENCY }, async () => {
       for (const key of queue) {
         try {
+          // react-doctor-disable-next-line react-doctor/async-await-in-loop -- each worker copies one file at a time; the workers run in parallel.
           if (await copy(stores, key)) copied.push(key)
           else skipped += 1
         } catch (error) {

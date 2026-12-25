@@ -107,6 +107,7 @@ async function runFileBackup(
     )
     try {
       for (let batch = 1, done = false; !done; batch += 1) {
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- each step expires the rows the step before left.
         const result = await step.do(`expire copies ${batch}`, retried, () =>
           expireFileBackups(stores, now),
         )
