@@ -57,6 +57,7 @@ export type { ScheduledWorkerEnv } from './scheduled-jobs'
 export { WorkspaceSearchIndex } from './workspace-search-index'
 export { ArtifactLiveRoom } from './artifact-live-room'
 export { D1BackupWorkflow } from './d1-backup-workflow'
+export { FileBackupWorkflow } from './file-backup-workflow'
 export { LinkAbuseJudgmentWorkflow } from './link-abuse-judgment-workflow'
 export { SkillEarlyAccessOps } from './skill-early-access-ops'
 

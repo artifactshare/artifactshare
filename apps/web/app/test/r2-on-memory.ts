@@ -1,14 +1,22 @@
+import { createHash } from 'node:crypto'
+
 // An R2Bucket-shaped binding over a Map, so worker and service tests run the
 // real storage module instead of a fake `getArtifact`. It covers what the
-// product calls: put() with httpMetadata and customMetadata, get() with and
-// without a Range header, prefix list(), and delete(). A ranged get returns the
+// product calls: put() with httpMetadata, customMetadata, storageClass, an md5 to
+// verify and an If-None-Match: * condition, head(), get() with and without a
+// Range header, prefix list(), and delete(). A ranged get returns the
 // requested slice as the body and keeps `size` at the whole object's length, as
 // R2 does, so the product derives Content-Range from the object.
 type StoredObject = {
   bytes: Uint8Array
   contentType: string | undefined
   customMetadata: Record<string, string> | undefined
+  storageClass: string
   uploaded: Date
+}
+
+function md5(bytes: Uint8Array): Buffer {
+  return createHash('md5').update(bytes).digest()
 }
 
 const UPLOADED_AT = new Date('2026-05-22T00:00:00.000Z')
@@ -61,6 +69,8 @@ function storedResponse(
       ? { contentType: stored.contentType }
       : undefined,
     customMetadata: stored.customMetadata,
+    storageClass: stored.storageClass,
+    checksums: { md5: Uint8Array.from(md5(stored.bytes)).buffer },
     range: range ?? undefined,
     get body(): ReadableStream<Uint8Array> {
       return new Response(copy() as BodyInit).body!
@@ -76,6 +86,13 @@ export function r2OnMemory(): R2Bucket {
   return {
     put: async (key: string, body: BodyInit | null, options?: R2PutOptions) => {
       const bytes = new Uint8Array(await new Response(body ?? '').arrayBuffer())
+      const expected = options?.md5 as ArrayBuffer | undefined
+      if (expected && !md5(bytes).equals(Buffer.from(expected)))
+        throw new Error('put: The MD5 checksum you specified did not match')
+      const onlyIfAbsent =
+        options?.onlyIf instanceof Headers &&
+        options.onlyIf.get('If-None-Match') === '*'
+      if (onlyIfAbsent && objects.has(key)) return null
       const stored: StoredObject = {
         bytes,
         contentType: options?.httpMetadata
@@ -84,6 +101,7 @@ export function r2OnMemory(): R2Bucket {
         customMetadata: options?.customMetadata
           ? { ...options.customMetadata }
           : undefined,
+        storageClass: options?.storageClass ?? 'Standard',
         uploaded: UPLOADED_AT,
       }
       objects.set(key, stored)
@@ -104,7 +122,10 @@ export function r2OnMemory(): R2Bucket {
       for (const key of [keys].flat()) objects.delete(key)
       return Promise.resolve()
     },
-    head: unsupported,
+    head: (key: string) => {
+      const stored = objects.get(key)
+      return Promise.resolve(stored ? storedResponse(key, stored, null) : null)
+    },
     list: (options?: R2ListOptions) =>
       Promise.resolve({
         objects: [...objects]

@@ -15,6 +15,9 @@ declare namespace Cloudflare {
     D1_BACKUP_ACCOUNT_ID: string
     D1_BACKUP_DATABASE_ID: string
     D1_BACKUP_WORKFLOW: Workflow
+    FILE_BACKUP_WORKFLOW: Workflow<
+      import('../../workers/file-backup-workflow').FileBackupParams
+    >
     LINK_ABUSE_JUDGMENT_WORKFLOW: Workflow<LinkAbuseJudgmentWorkflowPayload>
     D1_REST_API_TOKEN: string
     VIEW_DEDUP: KVNamespace
