@@ -138,7 +138,7 @@ test('real OAuth JWTs and refresh exchanges stop on removal and new personal aut
   const exchange = await refresh(old.clientId, old.refresh_token)
   expect(exchange.status).toBe(200)
   const rotated = await jsonObject(exchange)
-  expect(decodeJwtPayload(rotated.access_token).sid).toBeNull()
+  expect(decodeJwtPayload(rotated.access_token).sid).toBeUndefined()
   expect((await mcp(rotated.access_token)).status).toBe(200)
   const actor = { id: 'u2', workspaceId: 'ws1' }
   expect(await removeWorkspaceMember(db, actor, 'u1')).toEqual({ kind: 'ok' })

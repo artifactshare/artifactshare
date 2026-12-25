@@ -94,15 +94,13 @@ function isBatch(value: unknown): value is PreviewAnnotationBatch {
 function isAnnotationsFile(value: unknown): value is AnnotationsFile {
   if (typeof value !== 'object' || value === null) return false
   const record = value as Record<string, unknown>
-  if (
-    !(
-      record.schema_version === 2 &&
-      Array.isArray(record.annotations) &&
-      record.annotations.every(isPreviewAnnotation) &&
-      Array.isArray(record.batches) &&
-      record.batches.every(isBatch)
-    )
-  ) {
+  if (!(
+    record.schema_version === 2 &&
+    Array.isArray(record.annotations) &&
+    record.annotations.every(isPreviewAnnotation) &&
+    Array.isArray(record.batches) &&
+    record.batches.every(isBatch)
+  )) {
     return false
   }
   const annotations = record.annotations as PreviewAnnotation[]

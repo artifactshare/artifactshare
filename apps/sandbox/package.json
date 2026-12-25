@@ -12,7 +12,7 @@
     "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
-    "cf": "1.2.0",
-    "wrangler": "4.176.0"
+    "cf": "1.4.0",
+    "wrangler": "4.177.0"
   }
 }

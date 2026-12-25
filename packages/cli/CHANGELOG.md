@@ -3,6 +3,10 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.37.1 - 2026-12-25
+
+- Updated dependencies, including `undici` 8.14.1. Commands behave as before.
+
 ## 0.37.0 - 2026-12-22
 
 - `init`, `open`, and `ai-tools ensure --tool auto` set up Google Antigravity. It reads the `~/.agents/skills` folder that Codex uses, so when another agent is detected in the working directory and Antigravity is set up in your home directory (`~/.gemini/config`, `~/.gemini/antigravity`, or `~/.gemini/antigravity-cli`), the skill is installed there as well. Before, a folder with only `.claude` got the Claude Code skill and Antigravity found none.

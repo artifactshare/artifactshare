@@ -7,7 +7,7 @@
     "app/lib/hosts.ts"
   ],
   "compilerOptions": {
-    "composite": true,
+    "incremental": true,
     "strict": true,
     "types": ["node"],
     "lib": ["ES2022"],
