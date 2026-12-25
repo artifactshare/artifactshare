@@ -8,11 +8,13 @@ packages:
 
 overrides:
   # Keep transitive tooling dependencies on the patched minimatch major.
-  'minimatch@>=10.0.0 <11.0.0': 11.0.8
+  'minimatch@>=10.0.0 <11.0.0': 11.0.22
   'vite-plus@<1.1.0': 1.7.0
   # Keep Vite within its ~1.2.18 Rolldown range; 1.3 produces invalid imports.
   # Rolldown 1.2.15 previously failed Vite sourcemapPathTransform.
   'vite@8.3.8>rolldown': 1.2.19
+  # linkedom 0.18.15 still asks for htmlparser2 10, whose domutils 3 has no patched release.
+  'linkedom@0.18.15>htmlparser2': 12.0.0
   'lodash-es@>=4.0.0 <5.0.0': 4.18.1
   'undici@>=7.0.0 <8.0.0': 7.30.2
   'postcss@>=8.0.0 <9.0.0': 8.5.32
