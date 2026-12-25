@@ -48,6 +48,8 @@ You cannot export the whole workspace at once.
 
 Deleting a file removes its stored content and every version. **Deleted files cannot be restored.** Download the file first if you may need it. Backups may keep a copy for a while.
 
+For workspaces on a paid plan, we back up the contents of posted files once a day in case of a failure. When you delete a file or the workspace moves to the Free plan, we remove it from the backup after about 30 days. We use this backup for recovery. You cannot use it to bring back a deleted file yourself.
+
 Removing a member from the workspace does not delete their files.
 
 ## Good to know
