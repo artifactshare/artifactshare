@@ -823,6 +823,24 @@ CREATE INDEX idx_version_files_r2_key ON version_files(r2_key);
 CREATE INDEX version_files_version_id ON version_files(version_id);
 
 -- ────────────────────────────────────────────────
+-- file_backups
+-- The second copy of each file body of a paid workspace: BACKUP_BUCKET holds
+-- files/<r2_key> for the BUCKET object r2_key. A row is written before its
+-- object and deleted after it, so every object has a row. copied_at is NULL
+-- until the copy is complete. unreferenced_since is when a run first found
+-- that no published version of a paid workspace uses the key, NULL while one
+-- does. No foreign key: a row outlives the versions it came from.
+-- ────────────────────────────────────────────────
+
+CREATE TABLE file_backups (
+  r2_key             TEXT PRIMARY KEY,
+  copied_at          TEXT,
+  unreferenced_since TEXT
+);
+CREATE INDEX file_backups_uncopied ON file_backups(r2_key) WHERE copied_at IS NULL;
+CREATE INDEX file_backups_unreferenced_since ON file_backups(unreferenced_since) WHERE unreferenced_since IS NOT NULL;
+
+-- ────────────────────────────────────────────────
 -- skill_versions
 -- A skill is a shareable with artifact_kind 'skill'. Each version is a
 -- static_site bundle whose entrypoint is /SKILL.md, plus one skill_versions
