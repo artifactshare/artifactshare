@@ -1,5 +1,7 @@
 import { sql, type Kysely, type RawBuilder } from 'kysely'
 import { lowerEmail } from '~/lib/grant-emails.server'
+import type { PlanTier } from '~/lib/plan-tier'
+import { planInTierSql } from '~/lib/plan-tier-sql.server'
 import type { ProjectShareRole, Visibility } from '~/lib/shareable-types'
 import type { DB } from '~/types/db'
 import { activeWorkspaceAdminSql } from './workspace-admin'
@@ -292,6 +294,18 @@ export function userCanOpenShareableSql(input: {
     SELECT 1 FROM shareables
     WHERE shareables.id = ${input.shareableId}
       AND ${openOrListSql({ viewerUserId: input.userId, now: input.now }, false)}
+  )`
+}
+
+export function shareableWorkspaceInTierSql(
+  shareableId: ReturnType<typeof sql.ref>,
+  tiers: readonly [PlanTier, ...PlanTier[]],
+): RawBuilder<boolean> {
+  return sql<boolean>`EXISTS (
+    SELECT 1 FROM shareables
+    JOIN workspaces ON workspaces.id = shareables.workspace_id
+    WHERE shareables.id = ${shareableId}
+      AND ${planInTierSql('workspaces.plan', tiers)}
   )`
 }
 

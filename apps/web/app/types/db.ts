@@ -150,6 +150,11 @@ export interface DB {
   }
   versions: VersionsTable
   version_files: VersionFilesTable
+  file_backups: {
+    r2_key: string
+    copied_at: string | null
+    unreferenced_since: string | null
+  }
   skill_versions: SkillVersionsTable
   skill_sources: SkillSourcesTable
   skill_maintainers: SkillMaintainersTable

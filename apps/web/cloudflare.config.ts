@@ -145,6 +145,11 @@ const production = {
         worker: 'artifactshare',
         exportName: 'D1BackupWorkflow',
       }),
+      FILE_BACKUP_WORKFLOW: bindings.workflow({
+        name: 'artifactshare-file-backup',
+        worker: 'artifactshare',
+        exportName: 'FileBackupWorkflow',
+      }),
       LINK_ABUSE_JUDGMENT_WORKFLOW: bindings.workflow({
         name: 'artifactshare-link-abuse-judgment',
         worker: 'artifactshare',
@@ -163,6 +168,10 @@ const production = {
       D1BackupWorkflow: exports.workflow({
         name: 'artifactshare-d1-backup',
         schedules: ['30 18 * * *'],
+      }),
+      FileBackupWorkflow: exports.workflow({
+        name: 'artifactshare-file-backup',
+        schedules: ['0 19 * * *'],
       }),
       LinkAbuseJudgmentWorkflow: exports.workflow({
         name: 'artifactshare-link-abuse-judgment',
@@ -221,6 +230,11 @@ const publicPreview = {
         worker: 'artifactshare-public-preview',
         exportName: 'D1BackupWorkflow',
       }),
+      FILE_BACKUP_WORKFLOW: bindings.workflow({
+        name: 'artifactshare-public-file-backup',
+        worker: 'artifactshare-public-preview',
+        exportName: 'FileBackupWorkflow',
+      }),
       LINK_ABUSE_JUDGMENT_WORKFLOW: bindings.workflow({
         name: 'artifactshare-public-link-abuse-judgment',
         worker: 'artifactshare-public-preview',
@@ -234,6 +248,9 @@ const publicPreview = {
       WorkspaceSearchIndex: exports.durableObject({ storage: 'sqlite' }),
       D1BackupWorkflow: exports.workflow({
         name: 'artifactshare-public-d1-backup',
+      }),
+      FileBackupWorkflow: exports.workflow({
+        name: 'artifactshare-public-file-backup',
       }),
       LinkAbuseJudgmentWorkflow: exports.workflow({
         name: 'artifactshare-public-link-abuse-judgment',

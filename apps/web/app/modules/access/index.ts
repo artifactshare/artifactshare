@@ -46,6 +46,7 @@ export {
   projectAccessFactsFromRow,
   isWorkspaceAccessRevoked,
   shareableVisibility,
+  shareableWorkspaceInTierSql,
   userCanOpenShareableSql,
   viewerAccessAllowed,
 } from './facts'

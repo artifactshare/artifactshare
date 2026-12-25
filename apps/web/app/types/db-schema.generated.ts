@@ -277,6 +277,11 @@ export interface SchemaColumns {
     userCode: 'notnull'
     userId: 'nullable'
   }
+  file_backups: {
+    copied_at: 'nullable'
+    r2_key: 'notnull'
+    unreferenced_since: 'nullable'
+  }
   first_post_analytics: {
     channel: 'nullable'
     first_posted_at: 'notnull'

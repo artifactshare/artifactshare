@@ -132,6 +132,9 @@ export type DbColumnsMatchSchema = {
   deviceCode: Expect<
     Same<DeclaredColumns<DB['deviceCode']>, SchemaColumns['deviceCode']>
   >
+  file_backups: Expect<
+    Same<DeclaredColumns<DB['file_backups']>, SchemaColumns['file_backups']>
+  >
   first_post_analytics: Expect<
     Same<
       DeclaredColumns<DB['first_post_analytics']>,
