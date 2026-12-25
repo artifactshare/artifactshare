@@ -222,6 +222,6 @@ describe('app side panel browser behavior', () => {
     expect(rect.top).toBeGreaterThan(0)
     expect(
       getComputedStyle(panel).getPropertyValue('--tw-enter-translate-x').trim(),
-    ).toBe('calc(0*100%)')
+    ).toBe('0%')
   })
 })
