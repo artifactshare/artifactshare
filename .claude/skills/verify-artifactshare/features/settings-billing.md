@@ -7,8 +7,9 @@ A workspace owner manages the workspace from Settings: members, the admin pages,
 - `settings-member-gate` hides `Bots`, `Activity`, and `Inventory` from a member's Settings menu and answers `Access denied` (403) when a member opens `/settings/bots` by URL, with a line that sends them to their own projects' members and a `Go to projects` link. The unit test `settings-admin-gate.test.tsx` covers the other admin pages.
 - `settings-members` lists the workspace members, with the owner marked `Owner`.
 - `settings-bots` adds a bot on `Bots` (`/settings/bots`): it needs a name and a destination project, shows its token once, and lists it with `Last used` reading `Never used`.
-- `settings-rename` lets the owner change the workspace display name on `General`. A member sees the field and `Save` disabled.
+- `settings-rename` lets the owner or an admin change the workspace display name on `General`. A member sees the field and `Save` disabled.
 - `settings-token-revoke` revokes an API token from `AI tools and CLI`. The token leaves the list and the CLI gets `token_invalid`.
+- `settings-token-expiry` expires a token that nobody used for 90 days, with an email 30 days before. `AI tools and CLI` says so above the list. A new token's `Last used` reads `Never used`. A daily job sends the email and revokes the token, so only a fixture shows the warning: on `/dev/settings/free/tokens`, the row `Figma frame sync (old)` reads `Unused for 60 days or more. Expires on <date> unless it is used.` No journey drives it.
 - `billing-plan` shows the plan, the subscription state, and storage usage. Without Stripe values the page says billing is not available.
 - `billing-read-only` shows a member the plan with no billing action and a link to `General`.
 - `billing-states` covers the Stripe-only states (past due, ending at the period end, storage overage, Free near its limit, a member of a subscribed team) through the dev fixture pages.

@@ -13,7 +13,7 @@ Every bot has exactly one responsible person, its owner, and that person can be 
 ## How to get to it (user POV)
 
 - Project page › the members button (`Add project members`, `<n> members`, or `<n> members · <m> bots`, each noun singular at 1) › one list of the project's people and bots. A bot's row carries its `bot` badge, its status, and a line naming its owner, its last use and how many other projects it is in. Its workspace-wide actions sit behind the row's `Actions for <bot>` … menu: `Reissue token`, `Change owner` and `Stop bot` for the people allowed them. Taking the bot out of this project is the row's own remove button, like a person's, and it saves with the rest of the dialog.
-- Settings › `Bots` (`/settings/bots`) › each row's `Owner` cell, with the row's actions behind the same `Actions for <bot>` … menu, which there also offers `Cancel creation` while the bot has never been used. The page is admin-only; a non-admin who opens it is told to ask a workspace admin and pointed back at the projects list.
+- Settings › `Bots` (`/settings/bots`) › each row's `Owner` cell, with the row's actions behind the same `Actions for <bot>` … menu, which there also offers `Cancel creation` while the bot has never been used. The page is admin-only; a non-admin who opens it sees the heading `Access denied`, is told that only workspace admins can open the workspace-wide bot list and that the bots in their own projects are managed from that project's members.
 
 ## Driving it with Playwright and the CLI
 
@@ -30,6 +30,7 @@ Preconditions: as for `bot-project-roles` (`DEV_FLAGS=bot-members`). The journey
 
 ## Gotchas
 
+- Some nightly runs fail at `Change owner` on `/settings/bots`: the one click on `Actions for <bot>` opens the menu and also chooses its first item, so `failed-step.png` shows the dialog `Reissue the token for <bot>?`. The cause is not known. `failed-step.input.json` says what the press and the release landed on.
 - A suggestion and a recipient radio render the name and the address in separate elements, so the address is not reliably part of the accessible name. Match a suggestion by its text and a radio by a `^<name>` regex; the "yourself" radio carries no address at all.
 - The picker's search field is `<input type="search">`, so its role is `searchbox`, not `textbox`.
 - The Settings bots page is admin-only, so a non-admin owner reaches the token, stop and change-owner actions through the project members dialog, not through Settings.

@@ -27,7 +27,7 @@ Preconditions:
 - The persona (`Free owner` by default) has no token named `verify-<run id>` yet.
 
 - **Whole journey.** Run `node .claude/skills/verify-artifactshare/scripts/journeys/cli-share-view.mjs`. It prints one `ok` line per step and ends with `PASS cli-share`. The evidence is in `evidence/cli-share/`.
-- **Create token.** `signIn(run, { next: '/settings/tokens' })`, fill `getByRole('textbox', { name: 'Name' })`, click `getByRole('button', { name: 'Create token' })`. Focus moves to the heading `Token created: <name>`, and the panel under it shows the token in a `code` element (`ast_…`), and a row `<name> now — Revoke <name>` appears in the API tokens table.
+- **Create token.** `signIn(run, { next: '/settings/tokens' })`, fill `getByRole('textbox', { name: 'Name' })`, click `getByRole('button', { name: 'Create token' })`. Focus moves to the heading `Token created: <name>`, and the panel under it shows the token in a `code` element (`ast_…`), and a row `<name> now Never used Revoke <name>` appears in the API tokens table.
 - **Whoami.** `runCli(..., ['whoami', '--json'], { token })` exits `0`, and stdout reports the `dev-free-owner` persona (email domain `artifactshare.local`).
 - **Without the flag.** The same call with `{ insecureLocalhost: false }` exits non-zero and prints `{ ok: false, error: { code: 'network_failed', why: 'fetch failed' } }` on stderr: the run's development certificate is not one the CLI trusts, so the app never answers. With the flag and a bad token the app answers `token_invalid` instead, which is the difference between "not reached" and "rejected".
 - **Share.** `runCli(..., ['share', file, '--visibility', 'private', '--json'], { token })` exits `0`. `data.artifact.url` starts with the run's `appOrigin`, and `data.result.created` is `true`.
@@ -43,6 +43,7 @@ Preconditions:
 - `share --json` puts the URL at `data.artifact.url`, not `data.url`.
 - Without `--visibility`, a Free persona's Home share is `private`, and a team persona may default to workspace. Pass the visibility you mean to assert.
 - The viewer shell (title, `Copy link`) renders even when the sandbox is down. Only the heading inside the iframe proves the content rendered.
+- The API tokens section says that a token unused for 90 days expires, with an email 30 days before. A daily job sends the email and revokes the token, so a journey cannot reach either; `settings-billing.md` has the fixture that shows the expiry line.
 - The CLI defaults to production. `runCli` always sets `ARTIFACTSHARE_BASE_URL`, so never call `packages/cli/dist/index.js` directly without it.
 - The token value never reaches the evidence: `capture` masks it in `01-token-created.png` and writes `[redacted api token]` in its ARIA text, and `runCli` redacts it from the recorded command and streams. It lives only in the journey's memory and the run's local state, which `down` deletes.
 - `--json` prints a success to stdout and a failure to stderr. A success can also write one `{"schema_version":2,"warning":{…}}` line per warning to stderr (`skill_check_not_read` when a default skill was not read, for example), so judge by the exit code, not by an empty stderr. `runCli` parses whichever one is JSON, so read `result.json.error` for a failure.
