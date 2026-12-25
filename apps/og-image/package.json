@@ -9,7 +9,7 @@
     "deploy:production": "cf deploy --prebuilt --mode production"
   },
   "devDependencies": {
-    "cf": "1.2.0",
-    "wrangler": "4.176.0"
+    "cf": "1.4.0",
+    "wrangler": "4.177.0"
   }
 }

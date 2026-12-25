@@ -38,7 +38,6 @@
         "app/viewers/video/player-entry.tsx",
         "scripts/*.mjs",
         "vitest.*.config.ts",
-        "cloudflare.config.ts",
         "workers/app.ts",
         "workers/alerts.ts",
         "workers/og-image.ts",
@@ -55,17 +54,11 @@
     "packages/viewer-kit": {
       "entry": ["src/reporter/entry.ts"]
     },
-    "apps/alerts": {
-      "entry": ["cloudflare.config.ts"]
-    },
     "apps/og-image": {
-      "entry": ["cloudflare.config.ts", "wrangler.config.ts"]
+      "entry": ["wrangler.config.ts"]
     },
     "apps/sandbox": {
-      "entry": ["cloudflare.config.ts", "wrangler.config.ts"]
-    },
-    "apps/skill-runner": {
-      "entry": ["cloudflare.config.ts"]
+      "entry": ["wrangler.config.ts"]
     }
   }
 }

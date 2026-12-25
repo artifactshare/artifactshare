@@ -4,7 +4,7 @@ import { sql, type Kysely } from 'kysely'
 import type { DB } from '~/types/db'
 import type { LinkAbuseTrigger } from '~/services/link-abuse-judgment/types'
 
-export const AD_CLICK_PARAMS = [
+const AD_CLICK_PARAMS = [
   'gclid',
   'gbraid',
   'wbraid',
@@ -14,8 +14,8 @@ export const AD_CLICK_PARAMS = [
   'twclid',
 ] as const
 
-export type AdClickParam = (typeof AD_CLICK_PARAMS)[number]
-export type LinkAbuseGateKind = 'automatic' | 'manual'
+type AdClickParam = (typeof AD_CLICK_PARAMS)[number]
+type LinkAbuseGateKind = 'automatic' | 'manual'
 
 export type StartLinkAbuseJudgmentResult =
   | { kind: 'started' }

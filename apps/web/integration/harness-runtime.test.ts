@@ -564,7 +564,7 @@ describe('Worker integration harness: runtime', () => {
     expect(invalidReceiptCount?.count).toBe(0)
   })
 
-  test.each(['2026-08-26.dahlia', '2026-10-28.endive'])(
+  test.each(['2026-08-26.dahlia', '2026-12-16.endive'])(
     'reconciles signed %s snapshot references from current state with retry and duplicate delivery',
     async (apiVersion) => {
       const env = await worker.getEnv()
@@ -579,7 +579,7 @@ describe('Worker integration harness: runtime', () => {
           ({ request }) => {
             retrievals += 1
             expect(request.headers.get('Stripe-Version')).toBe(
-              '2026-10-28.endive',
+              '2026-12-16.endive',
             )
             if (failRetrieval)
               return HttpResponse.json(
@@ -735,7 +735,7 @@ describe('Worker integration harness: runtime', () => {
     const body = JSON.stringify({
       id: 'evt_runtime_invalid_subscription',
       object: 'event',
-      api_version: '2026-10-28.endive',
+      api_version: '2026-12-16.endive',
       type: 'customer.subscription.updated',
       data: { object: { id: 'sub_invalid', object: 'subscription' } },
     })

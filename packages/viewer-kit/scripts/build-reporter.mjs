@@ -147,16 +147,14 @@ function validateSecurityFunction(fn) {
       const parent = ancestors[index--]
       while (unwrap(ancestors[index]) === parent) index--
       const invocation = ancestors[index]
-      if (
-        !(
-          identifier(node, 'Array') &&
-          parent?.type === 'MemberExpression' &&
-          unwrap(parent.object) === node &&
-          memberName(parent) === 'isArray' &&
-          invocation?.type === 'CallExpression' &&
-          unwrap(invocation.callee) === parent
-        )
-      )
+      if (!(
+        identifier(node, 'Array') &&
+        parent?.type === 'MemberExpression' &&
+        unwrap(parent.object) === node &&
+        memberName(parent) === 'isArray' &&
+        invocation?.type === 'CallExpression' &&
+        unwrap(invocation.callee) === parent
+      ))
         fail(
           `${fn.id.name}: uncaptured Object/Array/Reflect/Function reference; use captured primordials`,
         )

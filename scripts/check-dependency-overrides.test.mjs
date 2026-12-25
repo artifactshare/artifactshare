@@ -55,7 +55,7 @@ function fixture() {
 function sources({ workspace, lock }) {
   return [
     stringify(workspace),
-    `lockfileVersion: '9.0'\npackages:\n  pnpm@12.21.0: {}\n---\n${stringify(lock)}`,
+    `lockfileVersion: '9.0'\npackages:\n  pnpm@12.30.1: {}\n---\n${stringify(lock)}`,
   ]
 }
 function rejects(data, expected) {

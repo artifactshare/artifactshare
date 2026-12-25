@@ -725,13 +725,13 @@ test('visual gate uses exact Linux Compose baselines', () => {
   const webPackage = JSON.parse(
     fs.readFileSync('apps/web/package.json', 'utf8'),
   )
-  assert.equal(webPackage.devDependencies.playwright, '1.64.0')
+  assert.equal(webPackage.devDependencies.playwright, '1.66.1')
   const compose = YAML.parse(visualCompose, { merge: true })
   assert.deepEqual(Object.keys(compose.services), ['visual', 'visual-update'])
   for (const service of Object.values(compose.services)) {
     assert.equal(
       service.image,
-      `mcr.microsoft.com/playwright:v${webPackage.devDependencies.playwright}-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f`,
+      `mcr.microsoft.com/playwright:v${webPackage.devDependencies.playwright}-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199`,
     )
     assert.equal(service.platform, 'linux/amd64')
     assert.equal(service.ipc, 'host')
@@ -757,7 +757,7 @@ test('visual gate uses exact Linux Compose baselines', () => {
       ].map(([source, target]) => ({ type: 'volume', source, target })),
     ])
     assert.deepEqual(service.command, [
-      'npm install --global --prefix /opt/toolchain node@24.22.3 pnpm@12.21.0 && ' +
+      'npm install --global --prefix /opt/toolchain node@24.22.3 pnpm@12.30.1 && ' +
         'export PATH=/opt/toolchain/bin:$$PATH && node --version && pnpm --version && ' +
         'pnpm config set store-dir /pnpm/store && pnpm install --frozen-lockfile --ignore-scripts && ' +
         'pnpm --filter @artifactshare/web exec vitest --config vitest.visual.browser.config.ts --run ' +
@@ -957,7 +957,7 @@ test('every container in public CI is the locked Playwright image', () => {
   assert.ok(lock.packages[`playwright-core@${version}`])
   assert.equal(
     JSON.parse(fs.readFileSync('package.json', 'utf8')).packageManager,
-    'pnpm@12.21.0',
+    'pnpm@12.30.1',
   )
   const containers = Object.entries(parsedWorkflow.jobs).filter(
     ([, job]) => job.container !== undefined,

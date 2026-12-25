@@ -13,7 +13,7 @@
     "../../packages/viewer-kit/src/**/*"
   ],
   "compilerOptions": {
-    "composite": true,
+    "incremental": true,
     "strict": true,
     "lib": ["DOM", "DOM.Iterable", "ES2023"],
     "types": ["vite/client", "node", "@cloudflare/workers-types"],
