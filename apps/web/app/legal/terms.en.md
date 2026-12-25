@@ -1,4 +1,4 @@
-**Last updated:** 2026-08-16
+**Last updated:** 2026-12-26 (effective the same day)
 
 Artifact Share is provided by TechTalk, Inc. The service lets signed-in users
 upload HTML and Markdown files, store them in Artifact Share infrastructure, and
@@ -29,6 +29,11 @@ backup copy is retained. They contain no file content or credentials.
 The service is provided during early access without a service-level guarantee.
 We may change limits, suspend abusive use, or remove content when required for
 security, legal compliance, or service integrity.
+
+## Ending the Service
+
+If we decide to end the service, we will notify you at least 90 days before the
+end date.
 
 ## Contact
 
