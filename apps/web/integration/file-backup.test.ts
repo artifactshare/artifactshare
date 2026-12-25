@@ -9,13 +9,14 @@ async function runFileBackup(mode: 'backup' | 'restore') {
   const instances = await worker.introspectWorkflow('FileBackupWorkflow')
   try {
     await env.FILE_BACKUP_WORKFLOW.create({ params: { mode } })
-    const outputs: FileBackupSummary[] = []
-    for (let next: string | null = 'first'; next;) {
-      const instance = (await instances.get()).at(-1)!
+    const first = (await instances.get()).at(0)!
+    await first.waitForStatus('complete', { timeout: 60_000 })
+    const outputs = [(await first.getOutput()) as FileBackupSummary]
+    const started = (await instances.get()).slice(1)
+    expect(started).toHaveLength(outputs[0]!.instances_started)
+    for (const instance of started) {
       await instance.waitForStatus('complete', { timeout: 60_000 })
-      const output = (await instance.getOutput()) as FileBackupSummary
-      outputs.push(output)
-      next = output.next_instance
+      outputs.push((await instance.getOutput()) as FileBackupSummary)
     }
     return outputs
   } finally {
