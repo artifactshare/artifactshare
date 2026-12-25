@@ -4,6 +4,7 @@ import {
   type WorkflowStep,
 } from 'cloudflare:workers'
 import { z } from 'zod'
+import { notifyWorkflowFailure } from './workflow-failure-alert'
 
 // quirk(d1): the export API puts its fields at the top, under result, or under result.result.
 const d1ExportFieldsSchema = z.object({
@@ -45,7 +46,13 @@ export class D1BackupWorkflow extends WorkflowEntrypoint<Cloudflare.Env> {
       return await runD1Backup(event, step, this.env)
     } catch (error) {
       await step.do('notify d1 backup failure', async () => {
-        await notifyD1BackupFailure(this.env, event, error)
+        await notifyWorkflowFailure(this.env.SLACK_ALERT_WEBHOOK_URL, {
+          title: 'Artifact Share D1 backup workflow failed',
+          summary:
+            'Cloudflare Workflow failed before saving the scheduled D1 export.',
+          event,
+          error,
+        })
       })
       throw error
     }
@@ -136,50 +143,6 @@ async function runD1Backup(
   return { backup_key: backupKey }
 }
 
-async function notifyD1BackupFailure(
-  env: Cloudflare.Env,
-  event: Readonly<WorkflowEvent<unknown>>,
-  error: unknown,
-): Promise<void> {
-  if (!env.SLACK_ALERT_WEBHOOK_URL) return
-
-  const errorName = error instanceof Error ? error.name : 'Error'
-  const scheduledTime = event.schedule?.scheduledTime
-    ? new Date(event.schedule.scheduledTime).toISOString()
-    : event.timestamp.toISOString()
-  const text = [
-    '*Artifact Share D1 backup workflow failed*',
-    'Cloudflare Workflow failed before saving the scheduled D1 export.',
-    `• workflow: ${slackEscape(event.workflowName)}`,
-    `• scheduled: ${scheduledTime}`,
-    `• error: ${slackEscape(errorName)}`,
-  ].join('\n')
-
-  try {
-    const response = await fetch(env.SLACK_ALERT_WEBHOOK_URL, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        text: 'Artifact Share D1 backup workflow failed',
-        blocks: [
-          {
-            type: 'section',
-            text: {
-              type: 'mrkdwn',
-              text,
-            },
-          },
-        ],
-      }),
-    })
-    if (!response.ok) {
-      console.error('d1_backup_slack_alert_failed', { status: response.status })
-    }
-  } catch {
-    console.error('d1_backup_slack_alert_failed')
-  }
-}
-
 function d1ExportUrl(env: Cloudflare.Env): string {
   return `https://api.cloudflare.com/client/v4/accounts/${env.D1_BACKUP_ACCOUNT_ID}/d1/database/${env.D1_BACKUP_DATABASE_ID}/export`
 }
@@ -238,11 +201,4 @@ function d1BackupKey(timestamp: number): string {
   const stamp = iso.replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
   const day = iso.slice(0, 10).replace(/-/g, '/')
   return `d1/artifactshare/${day}/artifactshare-${stamp}.sql`
-}
-
-function slackEscape(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
 }
