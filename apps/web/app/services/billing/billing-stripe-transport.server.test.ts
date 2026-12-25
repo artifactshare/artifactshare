@@ -111,7 +111,7 @@ test('Stripe-Version is Endive on the application fetch client', async () => {
   expect(
     requests[0]!.headers.get('Stripe-Version'),
     'Stripe-Version is Endive',
-  ).toBe('2026-10-28.endive')
+  ).toBe('2026-12-16.endive')
   expect(new URL(requests[0]!.url).searchParams.get('expand[0]')).toBe(
     'items.data.price.currency_options',
   )

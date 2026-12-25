@@ -202,9 +202,9 @@ export function useCommentMutations({
       }
       return true
     } catch (error) {
-      if (
-        !(error instanceof Error && error.message === 'comment mutation failed')
-      ) {
+      if (!(
+        error instanceof Error && error.message === 'comment mutation failed'
+      )) {
         logViewerNetworkEvent({
           channel: 'fetch',
           purpose: 'comment-mutation',
