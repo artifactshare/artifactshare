@@ -150,6 +150,15 @@ export interface DB {
   }
   versions: VersionsTable
   version_files: VersionFilesTable
+  sign_in_events: {
+    id: string
+    kind: 'sign_in' | 'sign_in_failed' | 'sign_out'
+    method: 'google' | 'microsoft' | 'email' | null
+    user_id: string | null
+    reason: string | null
+    ip_address: string | null
+    created_at: string
+  }
   file_backups: {
     r2_key: string
     copied_at: string | null

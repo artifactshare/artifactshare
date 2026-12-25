@@ -328,6 +328,9 @@ export type DbColumnsMatchSchema = {
   shareables: Expect<
     Same<DeclaredColumns<DB['shareables']>, SchemaColumns['shareables']>
   >
+  sign_in_events: Expect<
+    Same<DeclaredColumns<DB['sign_in_events']>, SchemaColumns['sign_in_events']>
+  >
   skill_early_access_requests: Expect<
     Same<
       DeclaredColumns<DB['skill_early_access_requests']>,

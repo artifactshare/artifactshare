@@ -351,6 +351,30 @@ CREATE TABLE sessions (
 CREATE INDEX sessions_user_id ON sessions(user_id);
 
 -- ────────────────────────────────────────────────
+-- sign_in_events
+-- One row per browser sign-in, failed sign-in, and sign-out. A failed sign-in
+-- has the user_id only when the typed email belongs to a user; the email
+-- itself is never stored. CLI sign-ins and sign-outs are activities rows
+-- (cli.refresh_credential.issue / .revoke). Kept for 400 days, or until the
+-- user row is deleted.
+-- ────────────────────────────────────────────────
+
+CREATE TABLE sign_in_events (
+  id          TEXT PRIMARY KEY,
+  kind        TEXT NOT NULL CHECK (kind IN ('sign_in', 'sign_in_failed', 'sign_out')),
+  method      TEXT CHECK (method IN ('google', 'microsoft', 'email')),
+  user_id     TEXT REFERENCES users(id) ON DELETE CASCADE,
+  reason      TEXT,
+  ip_address  TEXT,
+  created_at  TEXT NOT NULL,
+  CHECK ((kind = 'sign_out') = (method IS NULL)),
+  CHECK ((kind = 'sign_in_failed') = (reason IS NOT NULL)),
+  CHECK (kind = 'sign_in_failed' OR user_id IS NOT NULL)
+);
+CREATE INDEX sign_in_events_user_created ON sign_in_events(user_id, created_at);
+CREATE INDEX sign_in_events_created ON sign_in_events(created_at);
+
+-- ────────────────────────────────────────────────
 -- cli_refresh_credentials
 -- CLI profile credentials that can mint a new session token. The plaintext
 -- credential is returned only at issue time; the database stores a hash.

@@ -666,6 +666,15 @@ export interface SchemaColumns {
     visibility: 'notnull'
     workspace_id: 'notnull'
   }
+  sign_in_events: {
+    created_at: 'notnull'
+    id: 'notnull'
+    ip_address: 'nullable'
+    kind: 'notnull'
+    method: 'nullable'
+    reason: 'nullable'
+    user_id: 'nullable'
+  }
   skill_copies: {
     copied_at: 'notnull'
     shareable_id: 'notnull'

@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-25
 
 Artifact Share is provided by TechTalk, Inc. The service lets signed-in users
 upload HTML and Markdown files, store them in Artifact Share infrastructure, and
@@ -29,6 +29,13 @@ share them through app-managed access controls.
   eligible for periodic deletion after 90 days; processing failures or a
   backlog can delay deletion. Operators receive the first 300 Unicode code
   points in an alert, or the full appeal when it is shorter.
+- Browser sign-in records: the time of each successful sign-in, failed sign-in,
+  and sign-out, the sign-in method, the reason for a failure, the IP address, and
+  the user ID when one applies. We do not store the email address typed in a
+  failed attempt. We use these records to investigate unauthorized sign-ins, and
+  only the service operator can read them. They become eligible for daily
+  deletion after 400 days. When an account is erased, the records that carry
+  its user ID are erased with it.
 - Security audit identifiers for successful MCP publishing and updating:
   workspace, user, OAuth client, file, action, and time. These records contain
   no file content, credentials, or email addresses.

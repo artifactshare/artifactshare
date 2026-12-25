@@ -13,6 +13,7 @@ import {
   botSignInRejectedError,
 } from './bot-sign-in.server'
 import { devSignInPlugin } from './dev-sign-in.server'
+import { recordSignInAttempt, recordSignOut } from './sign-in-events.server'
 import {
   getCurrentAuthContextAsyncLocalStorage,
   getRequestStateAsyncLocalStorage,
@@ -21,7 +22,7 @@ import {
   oauthProvider,
   oauthProviderAuthServerMetadata,
 } from '@better-auth/oauth-provider'
-import { APIError } from 'better-auth/api'
+import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { betterAuth, type BetterAuthPlugin } from 'better-auth'
 import {
   deviceAuthorization,
@@ -113,7 +114,11 @@ function buildAuth() {
 
     // The jwt plugin's /token endpoint mints a JWT for the current browser
     // session. We only want JWTs minted through the OAuth flow, so disable it.
-    disabledPaths: ['/token'],
+    disabledPaths: [
+      '/token',
+      '/link-social',
+      '/email-otp/check-verification-otp',
+    ],
 
     // Typed as BetterAuthPlugin[] so the plugins' zod-v4 endpoint schemas don't
     // leak into createAuth's inferred return type (TS2883, non-portable). The
@@ -317,8 +322,19 @@ function buildAuth() {
       },
     },
 
+    hooks: {
+      after: createAuthMiddleware(async (ctx) => {
+        await recordSignInAttempt(db, ctx)
+      }),
+    },
+
     databaseHooks: {
       session: {
+        delete: {
+          after: async (session, context) => {
+            await recordSignOut(db, session.userId, context)
+          },
+        },
         create: {
           before: async (session, context) => {
             await assertBotSignInAllowedForUserId(

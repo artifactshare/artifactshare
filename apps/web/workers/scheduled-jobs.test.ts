@@ -256,6 +256,20 @@ describe('daily reconciliation cron', () => {
     expect(rows('SELECT * FROM activities')).toEqual([])
   })
 
+  test('deletes expired sign-in events only in the daily branch', async () => {
+    run(
+      `INSERT INTO sign_in_events (id, kind, method, reason, created_at)
+       VALUES ('old', 'sign_in_failed', 'email', 'INVALID_OTP', '2020-01-01T00:00:00.000Z')`,
+    )
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    await runScheduled(FREQUENT_CRON, scheduledEnv(), SCHEDULED_AT)
+    expect(rows('SELECT id FROM sign_in_events')).toEqual([{ id: 'old' }])
+
+    await runScheduled(DAILY_CRON, scheduledEnv(), SCHEDULED_AT)
+    expect(rows('SELECT id FROM sign_in_events')).toEqual([])
+  })
+
   test('purges early access notes 180 days after the decision only in the daily branch', async () => {
     for (const [id, decidedAt] of [
       ['old', '2026-03-01T00:00:00.000Z'],

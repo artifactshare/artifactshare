@@ -9,6 +9,7 @@ import {
 import { runBotInventory } from '../app/modules/membership'
 import { expireUnusedApiTokens } from '../app/services/api-token-expiry.server'
 import { cleanupExpiredCliRotationReplays } from '../app/services/cli/cli-refresh-credentials.server'
+import { cleanupExpiredSignInEvents } from '../app/services/auth/sign-in-events.server'
 import { cleanupExpiredCreateRequests } from '../app/services/create-requests.server'
 import { APEX_HOST } from '../app/lib/hosts'
 import { createDb } from '../app/services/db.server'
@@ -151,6 +152,13 @@ async function runDailyReconciliation(run: ScheduledRun): Promise<void> {
     {
       failure: 'link_abuse_signal_cleanup_failed',
       run: ({ db, at }) => cleanupExpiredAnonymousViewSignals(db, at),
+    },
+    run,
+  )
+  await logFailure(
+    {
+      failure: 'sign_in_event_cleanup_failed',
+      run: ({ db, at }) => cleanupExpiredSignInEvents(db, at),
     },
     run,
   )
