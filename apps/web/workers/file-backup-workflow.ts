@@ -10,19 +10,23 @@ import {
   copyFiles,
   expireFileBackups,
   FILE_COPY_BATCH,
+  type FileSlice,
   listFilesToCopy,
+  sliceFilesToCopy,
   trackPaidFiles,
 } from '../app/services/file-backup.server'
 import { notifyWorkflowFailure } from './workflow-failure-alert'
 
 const paramsSchema = z.strictObject({
   mode: z.enum(['backup', 'restore']).default('backup'),
-  after: z.string().min(1).optional(),
+  slice: z
+    .strictObject({ after: z.string(), through: z.string().optional() })
+    .optional(),
 })
 
 export type FileBackupParams = z.input<typeof paramsSchema>
 
-const COPY_BATCHES_PER_INSTANCE = 25
+const INSTANCES_PER_CREATE = 100
 
 const retried = {
   retries: { limit: 5, delay: '10 seconds', backoff: 'exponential' },
@@ -39,7 +43,7 @@ export interface FileBackupSummary {
   skipped: number
   failed: number
   expired: number
-  next_instance: string | null
+  instances_started: number
 }
 
 class FileBackupIncompleteError extends Error {
@@ -75,7 +79,7 @@ async function runFileBackup(
   step: WorkflowStep,
   env: Cloudflare.Env,
 ): Promise<FileBackupSummary> {
-  const { mode, after } = paramsSchema.parse(
+  const { mode, slice: assigned } = paramsSchema.parse(
     event.schedule ? {} : (event.payload ?? {}),
   )
   const now = new Date(event.schedule?.scheduledTime ?? event.timestamp)
@@ -90,7 +94,7 @@ async function runFileBackup(
     skipped: 0,
     failed: 0,
     expired: 0,
-    next_instance: null,
+    instances_started: 0,
   }
   let stepFailed = false
   const continueAfterFailure = (error: unknown) => {
@@ -101,7 +105,7 @@ async function runFileBackup(
     })
   }
 
-  if (mode === 'backup' && after === undefined) {
+  if (mode === 'backup' && assigned === undefined) {
     await step.do('track paid files', retried, () =>
       trackPaidFiles(stores.db, now),
     )
@@ -119,11 +123,41 @@ async function runFileBackup(
     }
   }
 
-  let cursor = after ?? ''
-  let more = true
-  for (let batch = 1; more && batch <= COPY_BATCHES_PER_INSTANCE; batch += 1) {
+  let slice = assigned
+  if (!slice) {
+    const [first, ...others] = await step.do('slice files', retried, () =>
+      sliceFilesToCopy(stores.db, mode),
+    )
+    slice = first ?? { after: '' }
+    try {
+      for (
+        let start = 0;
+        start < others.length;
+        start += INSTANCES_PER_CREATE
+      ) {
+        const slices = others.slice(start, start + INSTANCES_PER_CREATE)
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- workflow steps run in a fixed order.
+        summary.instances_started += await step.do(
+          `start instances from ${start + 1}`,
+          retried,
+          () =>
+            startInstances(
+              env.FILE_BACKUP_WORKFLOW,
+              event.instanceId,
+              slices.map((other) => ({ mode, slice: other })),
+            ),
+        )
+      }
+    } catch (error) {
+      continueAfterFailure(error)
+    }
+  }
+
+  let cursor = slice.after
+  const { through } = slice
+  for (let batch = 1, more = true; more; batch += 1) {
     const keys = await step.do(`list files ${batch}`, retried, () =>
-      listFilesToCopy(stores.db, mode, cursor),
+      listFilesToCopy(stores.db, mode, { after: cursor, through }),
     )
     more = keys.length === FILE_COPY_BATCH
     cursor = keys.at(-1) ?? cursor
@@ -141,14 +175,6 @@ async function runFileBackup(
     }
   }
 
-  if (more) {
-    summary.next_instance = await step.do('start next instance', retried, () =>
-      startNextInstance(env.FILE_BACKUP_WORKFLOW, event.instanceId, {
-        mode,
-        after: cursor,
-      }),
-    )
-  }
   await step.do('log summary', () => {
     console.log(
       JSON.stringify({
@@ -167,15 +193,20 @@ async function runFileBackup(
   return summary
 }
 
-async function startNextInstance(
+async function startInstances(
   workflow: Workflow<FileBackupParams>,
-  instanceId: string,
-  params: FileBackupParams,
-): Promise<string> {
-  const id = createHash('sha256')
-    .update(`${instanceId}\n${params.after}`)
-    .digest('hex')
-  const { errors } = await workflow.createBatch({ instances: [{ id, params }] })
-  if (errors.length > 0) await workflow.get(id)
-  return id
+  parentId: string,
+  params: { mode: FileBackupSummary['mode']; slice: FileSlice }[],
+): Promise<number> {
+  const instances = params.map((instanceParams) => ({
+    id: createHash('sha256')
+      .update(`${parentId}\n${instanceParams.slice.after}`)
+      .digest('hex'),
+    params: instanceParams,
+  }))
+  const { errors } = await workflow.createBatch({ instances })
+  await Promise.all(
+    errors.map(({ index }) => workflow.get(instances[index]!.id)),
+  )
+  return instances.length
 }

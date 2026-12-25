@@ -18,7 +18,13 @@ export interface FileCopyCounts {
   failed: number
 }
 
+export interface FileSlice {
+  after: string
+  through?: string
+}
+
 export const FILE_COPY_BATCH = 100
+const FILES_PER_SLICE = 2_500
 const FILE_COPY_CONCURRENCY = 5
 const EXPIRE_BATCH = 500
 const UNREFERENCED_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
@@ -107,40 +113,69 @@ export async function expireFileBackups(
   return { expired: keys.length, done: keys.length < EXPIRE_BATCH }
 }
 
+function filesToCopy(db: Kysely<DB>, mode: FileBackupMode) {
+  const files = db.selectFrom('file_backups').select('file_backups.r2_key')
+  if (mode === 'backup') {
+    return files
+      .where('file_backups.copied_at', 'is', null)
+      .where('file_backups.unreferenced_since', 'is', null)
+  }
+  const { entrypoints, bundleFiles } = publishedKeys(db)
+  return files
+    .where('file_backups.copied_at', 'is not', null)
+    .where((eb) =>
+      eb.or([
+        eb.exists(
+          entrypoints.where(
+            sql<boolean>`versions.r2_key = file_backups.r2_key`,
+          ),
+        ),
+        eb.exists(
+          bundleFiles.where(
+            sql<boolean>`version_files.r2_key = file_backups.r2_key`,
+          ),
+        ),
+      ]),
+    )
+}
+
+export async function sliceFilesToCopy(
+  db: Kysely<DB>,
+  mode: FileBackupMode,
+): Promise<FileSlice[]> {
+  const rows = await db
+    .selectFrom(
+      filesToCopy(db, mode)
+        .select([
+          sql<number>`row_number() OVER (ORDER BY file_backups.r2_key)`.as(
+            'position',
+          ),
+          sql<number>`count(*) OVER ()`.as('total'),
+        ])
+        .as('files'),
+    )
+    .select('r2_key')
+    .where(sql<boolean>`position % ${sql.lit(FILES_PER_SLICE)} = 0`)
+    .whereRef('position', '<', 'total')
+    .orderBy('position')
+    .execute()
+  const ends = rows.map((row) => row.r2_key)
+  return ['', ...ends].map((after, index) => ({ after, through: ends[index] }))
+}
+
 export async function listFilesToCopy(
   db: Kysely<DB>,
   mode: FileBackupMode,
-  after: string,
+  { after, through }: FileSlice,
 ): Promise<string[]> {
-  const page = db
-    .selectFrom('file_backups')
-    .select('file_backups.r2_key')
+  const rows = await filesToCopy(db, mode)
     .where('file_backups.r2_key', '>', after)
+    .$if(through !== undefined, (qb) =>
+      qb.where('file_backups.r2_key', '<=', through!),
+    )
     .orderBy('file_backups.r2_key')
     .limit(FILE_COPY_BATCH)
-  const { entrypoints, bundleFiles } = publishedKeys(db)
-  const rows = await (
-    mode === 'backup'
-      ? page
-          .where('file_backups.copied_at', 'is', null)
-          .where('file_backups.unreferenced_since', 'is', null)
-      : page
-          .where('file_backups.copied_at', 'is not', null)
-          .where((eb) =>
-            eb.or([
-              eb.exists(
-                entrypoints.where(
-                  sql<boolean>`versions.r2_key = file_backups.r2_key`,
-                ),
-              ),
-              eb.exists(
-                bundleFiles.where(
-                  sql<boolean>`version_files.r2_key = file_backups.r2_key`,
-                ),
-              ),
-            ]),
-          )
-  ).execute()
+    .execute()
   return rows.map((row) => row.r2_key)
 }
 
@@ -187,11 +222,11 @@ async function backUpFile(
   { bucket, backupBucket }: FileBackupStores,
   key: string,
 ): Promise<boolean> {
-  return await copyObject(
-    { bucket, key },
-    { bucket: backupBucket, key: backupKey(key) },
-    { storageClass: 'InfrequentAccess' },
-  )
+  const source = await bucket.get(key)
+  if (!source) return false
+  return await writeCopy(source, backupBucket, backupKey(key), {
+    storageClass: 'InfrequentAccess',
+  })
 }
 
 async function restoreFile(
@@ -199,23 +234,20 @@ async function restoreFile(
   key: string,
 ): Promise<boolean> {
   if (await bucket.head(key)) return false
-  return await copyObject(
-    { bucket: backupBucket, key: backupKey(key) },
-    { bucket, key },
-    { onlyIf: new Headers({ 'If-None-Match': '*' }) },
-  )
+  const source = await backupBucket.get(backupKey(key))
+  if (!source) throw new Error('backup object is missing')
+  return await writeCopy(source, bucket, key, {
+    onlyIf: new Headers({ 'If-None-Match': '*' }),
+  })
 }
 
-type ObjectLocation = { bucket: R2Bucket; key: string }
-
-async function copyObject(
-  from: ObjectLocation,
-  to: ObjectLocation,
+async function writeCopy(
+  source: R2ObjectBody,
+  bucket: R2Bucket,
+  key: string,
   options: Pick<R2PutOptions, 'storageClass' | 'onlyIf'>,
 ): Promise<boolean> {
-  const source = await from.bucket.get(from.key)
-  if (!source) throw new Error('source object is missing')
-  const written = await to.bucket.put(to.key, source.body, {
+  const written = await bucket.put(key, source.body, {
     ...options,
     httpMetadata: source.httpMetadata,
     md5: source.checksums.md5,

@@ -176,6 +176,17 @@ async function textOf(target: R2Bucket, key: string) {
   return (await target.get(key))?.text()
 }
 
+function failReadsOf(target: R2Bucket, failing: string) {
+  const get = target.get.bind(target) as (key: string) => Promise<never>
+  target.get = ((key: string) =>
+    key === failing
+      ? Promise.reject(new Error('connection lost'))
+      : get(key)) as R2Bucket['get']
+  return () => {
+    target.get = get as R2Bucket['get']
+  }
+}
+
 describe('file backup', () => {
   test('copies the published files of paid workspaces only', async () => {
     seedWorkspace('free', 'free')
@@ -282,7 +293,7 @@ describe('file backup', () => {
     await seedFile('team', 'a')
     await seedFile('team', 'b')
     await seedFile('team', 'c')
-    await bucket.delete('v-b')
+    const recover = failReadsOf(bucket, 'v-b')
 
     const [outcome] = await runInstances({ day: 0 })
 
@@ -293,9 +304,23 @@ describe('file backup', () => {
     expect(await keysOf(backupBucket)).toEqual(['files/v-a', 'files/v-c'])
     expect(slack).toHaveLength(1)
     expect(slack[0]).toContain('artifactshare-file-backup')
-    await bucket.put('v-b', 'body of v-b')
+    recover()
     await expect(run({ day: 1 })).resolves.toMatchObject({ copied: 1 })
     expect(await textOf(backupBucket, 'files/v-b')).toBe('body of v-b')
+  })
+
+  test('does not alert about a file whose object is already gone', async () => {
+    seedWorkspace('team', 'team')
+    await seedFile('team', 'a')
+    await seedFile('team', 'deleted')
+    await bucket.delete('v-deleted')
+    await expect(run()).resolves.toMatchObject({
+      copied: 1,
+      skipped: 1,
+      failed: 0,
+    })
+    expect(await keysOf(backupBucket)).toEqual(['files/v-a'])
+    expect(slack).toEqual([])
   })
 
   test('copies a file again when it comes back after an expiry that stopped halfway', async () => {
@@ -317,24 +342,34 @@ describe('file backup', () => {
     expect(await keysOf(backupBucket)).toEqual(['files/v-a'])
   })
 
-  test('continues a run that is larger than one instance, also past a failed file', async () => {
+  test('spreads a large run over instances that the first one starts, also past a failed file', async () => {
     seedWorkspace('team', 'team')
     await seedFile('team', 'a')
     const names = Array.from(
-      { length: 2_600 },
+      { length: 5_100 },
       (_, index) => `bundle/${String(index).padStart(4, '0')}.css`,
     )
     for (const name of names) {
       addBundleFile('v-a', name)
       await bucket.put(name, name)
     }
-    await bucket.delete('bundle/0007.css')
+    failReadsOf(bucket, 'bundle/0007.css')
 
     const outcomes = await runInstances({ stepAttempts: 2 })
 
     expect(outcomes.map(({ status }) => status)).toEqual([
       'rejected',
       'fulfilled',
+      'fulfilled',
+    ])
+    expect(
+      outcomes.map((outcome) =>
+        outcome.status === 'fulfilled' ? outcome.value : null,
+      ),
+    ).toMatchObject([
+      null,
+      { copied: 2_500, instances_started: 0 },
+      { copied: 101, instances_started: 0 },
     ])
     expect(await keysOf(backupBucket)).toEqual([
       ...names
