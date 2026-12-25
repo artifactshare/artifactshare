@@ -14,7 +14,7 @@ A workspace bot is a member that is not a person. It starts with no access, and 
 
 ## How to get to it (user POV)
 
-- Settings › `Bots` (`/settings/bots`) › `Create a bot`, then the bot's row lists every project it is in with its role and a `Remove from project` button per project.
+- Settings › `Bots` (`/settings/bots`) › `Create a bot`, then the bot's row lists every project it is in with its role and a `Remove from project` button per project. A stopped bot's row reads `Stopped` and `Not in any project.`
 - Project page › `Add project members` / `<n> members` / `<n> members · <m> bots`, each noun singular at 1 › type part of the bot's name, pick it from the suggestions, keep `Can post` or set `View only`, `Save`.
 - Terminal, on the automation host: `printf '%s' "$TOKEN" | artifactshare profiles import-token --profile bot`, then `artifactshare projects list --profile bot` and `artifactshare share <path> --project-id <id> --profile bot`.
 

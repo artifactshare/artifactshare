@@ -14,6 +14,8 @@ An owner moves a private file into a project from the viewer or the CLI. Moving 
 ## How to get to it (user POV)
 
 - Viewer (`/a/<id>`) › `More` › `Move to another place`. A dialog named `Choose a destination` lists the projects as radios.
+- Viewer › the location button beside the title, named `<project, or No project> · Move to another place`, opens the same dialog.
+- `My files` › tick `Select <title>` on your own rows › `Move to another place` in the bar at the bottom. This is a separate `Choose a destination` dialog for several files, and a toast reads `Moved <ok> of <total> files`. Private files moved into a project with people from outside the workspace stay private.
 - `My files` (`/files`) › a file row's `More` › `Move` opens the same dialog.
 - CLI: `artifactshare move <id> --project-id <project id> [--keep-visibility]`. `edit <id> --project-id <id> --visibility private` moves it and keeps it private.
 

@@ -12,7 +12,7 @@ The viewer tells people three things along the bottom edge: the sandbox security
 
 ## How to get to it (user POV)
 
-- Viewer (`/a/<id>`) of a file whose HTML loads scripts, stylesheets, or frames from an origin the sandbox does not allow (the allowlisted CDNs, such as `cdn.jsdelivr.net`, are not blocked): the banner appears under the file, above the version chip.
+- Viewer (`/a/<id>`) of a file whose HTML loads scripts, stylesheets, or frames from, or calls `fetch` to, an origin the sandbox does not allow (the allowlisted CDNs, such as `cdn.jsdelivr.net`, are not blocked): the banner appears under the file, above the version chip.
 - Viewer of an HTML file that calls `getUserMedia` or `getDisplayMedia`: the media notice appears above the security banner, on load when an inline script names the call, otherwise after the first refused call (`packages/viewer-kit/src/reporter/media-permissions.ts`).
 - Viewer › `Comments` › a thread › `More actions` › `Copy link`. With a browser that allows the clipboard this shows `Copied`; with one that refuses it (a locked-down browser, a sandboxed frame, an insecure origin) it shows the recovery toast instead.
 - Viewer top bar › `Copy link`, for someone who can change who can view. Its recovery toast adds `Open sharing settings`, which opens `Change who can view this file`. The thread's `Copy link` never offers that action.

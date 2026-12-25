@@ -6,6 +6,7 @@ People viewing a file open the Comments panel to read threads, select text insid
 
 - `comments-panel` opens the `Comments` dialog with `Open` / `All` / `Resolved` tabs.
 - `comments-inline` starts a thread by selecting text in the rendered file.
+- `comments-whole-file` posts a comment on the whole file from the box at the bottom of the panel, on a static site, a PDF, or a video. An HTML or Markdown file has no box.
 - `comments-cli-post` posts a comment, optionally anchored with `--quote`, from the CLI.
 - `comments-reply-resolve` replies to a thread and resolves it.
 - `comments-go-to-text` scrolls the file to the text a thread quotes, including inside places that scroll on their own.
@@ -25,8 +26,9 @@ Preconditions:
 
 - **Whole journey.** Run `node .claude/skills/verify-artifactshare/scripts/journeys/comments.mjs`. It prints one `ok` line per step and ends with `PASS comments`. The evidence is in `evidence/comments/`.
 - **CLI post.** `runCli(..., ['comments', 'post', url, '--body', body, '--quote', 'brown fox', '--json'], { token })` exits `0`. `data.thread.status` is `open`, and `data.thread.anchor.quoted_text` is the quote.
-- **Open panel.** Click `getByRole('button', { name: 'Comments', exact: true })`. A dialog named `Comments` shows the `Comment filter` tablist with `Open` selected. Each thread is an `article` showing the quote in curly quotes (`“brown fox”`), the author (`Free owner`), the body, and the `Resolve`, `More actions`, `Comment actions`, and `Reply` buttons. A new file shows `No comments here` / `Select text in the file to add a comment.`
+- **Open panel.** Click `getByRole('button', { name: 'Comments', exact: true })`. A dialog named `Comments` shows the `Comment filter` tablist with `Open` selected. Each thread is an `article` showing the quote in curly quotes (`“brown fox”`), the author (`Free owner`), the body, and the `Resolve`, `More actions`, `Comment actions`, and `Reply` buttons. A new HTML or Markdown file shows `No comments here` / `Select text in the file to add a comment.`
 - **Inline comment.** Close the panel, then triple-click a paragraph inside `page.frameLocator('iframe').first()`. A chip named `Add comment` (visible text `Comment`) appears next to the selection. Click it to open a region named `Add comment` with a blockquote of the selection, a `New comment` textbox, and a `Comment` button that stays disabled until you type. Fill the textbox and click `Comment` (exact). The region closes, and the panel lists the new thread.
+- **Whole file.** No journey drives it. Share a site folder and open the panel: it shows `No comments here` / `Add a comment on the whole file from the box below.` Fill the `New comment` textbox in the dialog and click `Post`. The thread is an `article` that reads `Whole file` in place of a quote.
 - **Reply.** In the thread, click `Reply`. A `Reply` textbox (placeholder `Write a reply`), `Cancel`, and a `Reply` button that submits take the place of the one you clicked, and `Resolve` is disabled once the draft has text (an empty draft leaves it enabled). Submit with `Reply`. The textbox closes, and the reply shows as a paragraph in the thread.
 - **Resolve.** Click `Resolve`. The thread leaves the `Open` tab and is listed under the `Resolved` tab.
 - **Go to text.** Post a comment quoting text far down the file, inside a box that scrolls (`overflow: auto`) holding a code block that scrolls sideways (`overflow-x: auto`). Open the panel, then `More actions` › `Go to text` on the thread. The file scrolls, the box scrolls down, and the code block scrolls sideways until the quoted text is inside each of them and inside the frame. A thread quoting text near the start of a line higher up scrolls the code block back and the box back up.

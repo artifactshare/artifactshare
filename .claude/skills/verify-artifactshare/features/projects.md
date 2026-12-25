@@ -15,8 +15,9 @@ Users create a project in their workspace as a shared destination for files from
 
 - Top bar › `Projects` › `/projects` › `Create`. `Projects` is a plain link until the viewer follows a project (creating one follows it); after that it is a menu button with `All projects`. On `/projects`, `Follow` is on each row under `Projects you can follow`.
 - Home › `Projects` rail › `See all`.
+- `/projects` › `Show archived (<n>)` (a checkbox shown only when there are archived projects) › an archived row opens `/projects/archived`, where a manager's row has `Restore` and `Delete`.
 - Terminal: `artifactshare projects create <name>`, `artifactshare projects list`, `artifactshare projects edit <id> --archive`, `artifactshare projects edit <id> --workspace-default-role viewer|contributor`, `artifactshare share <path> --project <name>`.
-- Project page › `Project menu` › `Edit` (`Edit project` dialog). It shows `Edit`, `Archive` and `Delete` to the creator, a workspace owner or admin, and an audience member with Can manage in the project's workspace (`modules/access/roles.ts`). [unobserved] Only the creator was driven; a non-creator manager is expected to see the same items and `Restore` on `/projects/archived`.
+- Project page › `Project menu` › `Edit` (`Edit project` dialog). It shows `Edit`, `Archive` and `Delete` to the creator, a workspace owner or admin, and an audience member with Can manage in the project's workspace (`modules/access/roles.ts`), next to `Slack notifications`, `Default skill` and `Unfollow`. A follower who cannot manage the project sees only `Slack notifications` and `Unfollow`. [unobserved] Only the creator was driven; a non-creator manager is expected to see the same items and `Restore` on `/projects/archived`.
 
 ## Driving it with Playwright and the CLI
 

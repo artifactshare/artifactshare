@@ -71,6 +71,35 @@ export function countedLabel(locale, stem, n) {
   return uiText(locale, `${stem}${n === 1 ? 'One' : 'Other'}`, { n })
 }
 
+// Runs in the page. Keeps the last pointer and key events with what each landed
+// on, so a failed step shows which control a click reached. It keeps no typed
+// text: a key is recorded only when it has a name, such as Enter.
+function recordInput() {
+  const seen = []
+  window.__verifyInput = seen
+  const record = (event) => {
+    if (event.type === 'keydown' && event.key.length === 1) return
+    const target = event.target instanceof Element ? event.target : null
+    const control = target?.closest('button, a, input, [role]')
+    const box = control?.getBoundingClientRect()
+    seen.push({
+      at: Math.round(performance.now()),
+      type: event.type,
+      key: event.key,
+      x: event.clientX,
+      y: event.clientY,
+      on: control?.getAttribute('role') ?? (control ?? target)?.localName,
+      name:
+        control?.getAttribute('aria-label') ||
+        control?.innerText?.trim().slice(0, 60),
+      box: box && [box.x, box.y, box.width, box.height].map(Math.round),
+    })
+    if (seen.length > 40) seen.shift()
+  }
+  for (const type of ['pointerdown', 'pointerup', 'click', 'keydown'])
+    window.addEventListener(type, record, true)
+}
+
 /**
  * Launch Chromium with a fresh context (no cookies), for a signed-out
  * visitor. Returns { browser, context, page }.
@@ -84,6 +113,7 @@ export async function launchBrowser() {
     reducedMotion: 'reduce',
     viewport: { width: 1280, height: 860 },
   })
+  await context.addInitScript(recordInput)
   return { browser, context, page: await context.newPage() }
 }
 
@@ -175,7 +205,7 @@ export async function capture(run, feature, name, page, locator) {
  * finds the dialog. Waiting for the network to go idle closes most of the
  * window; the second attempt covers the rest, also when `act` has several clicks
  * and a later one failed because the first was lost. When it gives up, it saves what
- * the page showed to `evidence/<journey>/failed-step.*`.
+ * the page showed, and the last clicks and keys, to `evidence/<journey>/failed-step.*`.
  */
 export async function actUntil(
   page,
@@ -205,6 +235,11 @@ async function captureFailure(page) {
   const journey = basename(process.argv[1] ?? 'unknown', '.mjs')
   try {
     await capture(openedRun, journey, 'failed-step', page)
+    const input = await page.evaluate(() => window.__verifyInput ?? [])
+    writeFileSync(
+      join(evidenceDir(openedRun, journey), 'failed-step.input.json'),
+      redactSecrets(JSON.stringify(input, null, 2)),
+    )
   } catch (error) {
     console.error(`could not capture the failed step: ${error.message}`)
   }
