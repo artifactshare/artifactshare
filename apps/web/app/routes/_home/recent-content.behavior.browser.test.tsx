@@ -93,7 +93,7 @@ describe('FileRow unread browser structure', () => {
     expect(unreadDots(host)).toHaveLength(1)
     const desktopMotion = [...host.querySelectorAll<HTMLElement>('span')].find(
       (node) =>
-        node.className.includes('max-wide:hidden') &&
+        node.className.includes('content-narrow:hidden') &&
         node.textContent === '1 new comment',
     )!
     const mobileMeta = host.querySelector<HTMLElement>(

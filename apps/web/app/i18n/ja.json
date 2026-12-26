@@ -166,6 +166,7 @@
   "analyticsConsent.status.denied": "現在、アクセス解析に同意していません。",
   "tb.recent": "最近見たもの",
   "tb.projects": "プロジェクト",
+  "tb.joinedProjects": "フォロー中のプロジェクト",
   "tb.fileCountOne": "ファイル 1 件",
   "tb.home": "ホーム",
   "tb.fileCountOther": "ファイル {n} 件",

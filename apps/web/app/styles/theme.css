@@ -14,6 +14,28 @@
   }
 }
 
+/*
+ * The signed-in page area measured against `wide`. AppShell names it as the
+ * container `content` only when the left menu takes part of the viewport.
+ */
+@custom-variant content-narrow {
+  @media (width < theme(--breakpoint-wide)) {
+    @slot;
+  }
+  @container content (width < theme(--breakpoint-wide)) {
+    @slot;
+  }
+}
+
+/* The left menu column is on screen beside the page. */
+@custom-variant left-nav {
+  @media (width >= theme(--breakpoint-tablet)) {
+    :where([data-left-nav]) & {
+      @slot;
+    }
+  }
+}
+
 @theme {
   --font-sans:
     'Geist Variable', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN',
@@ -48,7 +70,7 @@
   --breakpoint-sheet: 820px; /* コメントパネルのボトムシート化 */
   --breakpoint-viewer: 900px; /* ビューア chrome の圧縮 */
   --breakpoint-wide: 980px; /* 一覧の表形式が成立する幅 (6 列の最小幅合計 + シェル padding から算出) */
-  --breakpoint-tablet: 1024px; /* タブレット幅 (iPad 横置き未満)。ビューアの版・スキルのチップを「その他」メニューへ、公開ページのヘッダーのナビをメニューへ移す */
+  --breakpoint-tablet: 1024px; /* タブレット幅 (iPad 横置き未満)。ビューアの版・スキルのチップを「その他」メニューへ、公開ページのヘッダーのナビをメニューへ移す。左のメニューを使う画面は、この幅から左の列を出す */
   --breakpoint-topbar: 1280px; /* トップバーのナビにアイコンとラベルを並べられる幅 (日本語ラベルのナビ + ブランド + 検索の最小幅合計から算出) */
 
   --container-recent-rail-collapse: 15rem;
@@ -115,6 +137,7 @@
   --spacing-list-max: 1360px; /* 一覧ページ本文枠の最大幅 */
   --spacing-settings-max: 1320px; /* 設定画面 (管理画面) 本文枠の最大幅 */
   --spacing-bottom-tab-bar: 56px;
+  --spacing-app-nav: 240px; /* 左のメニューの幅。tablet から出すので、本文は必ず stack 以上の幅になる */
 
   /* OTP コード入力の字送り。letter-spacing に汎用スケールは無いので用途名で単一ソース化する。 */
   --tracking-otp: 0.4em;
@@ -145,6 +168,7 @@
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
+  --color-nav-current: var(--nav-current);
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -192,6 +216,7 @@
   --border-strong: rgba(55, 53, 47, 0.18);
   --divider: rgba(55, 53, 47, 0.06);
   --accent: rgba(55, 53, 47, 0.04);
+  --nav-current: rgba(55, 53, 47, 0.09);
   --chip-muted: #efefee;
   --link: #116bb1;
   --link-hover: #125892;
@@ -242,6 +267,7 @@ html[data-theme='dark'] {
   --border-strong: rgba(231, 226, 216, 0.24);
   --divider: rgba(231, 226, 216, 0.08);
   --accent: rgba(231, 226, 216, 0.07);
+  --nav-current: rgba(231, 226, 216, 0.14);
   --chip-muted: #2a2b2b;
   --link: #7db7ff;
   --link-hover: #9bc8ff;
@@ -272,6 +298,7 @@ html[data-theme='dark'] {
     --border-strong: rgba(231, 226, 216, 0.24);
     --divider: rgba(231, 226, 216, 0.08);
     --accent: rgba(231, 226, 216, 0.07);
+    --nav-current: rgba(231, 226, 216, 0.14);
     --chip-muted: #2a2b2b;
     --link: #7db7ff;
     --link-hover: #9bc8ff;

@@ -276,3 +276,52 @@ describe('home page shell spacing', () => {
     expect(document.querySelectorAll('button')).toHaveLength(1)
   })
 })
+
+test.each([1024, 1070, 1150, 1219, 1240, 1440])(
+  'beside the left menu at %ipx, Home rows use the full list and nothing collides',
+  async (width) => {
+    await page.viewport(width, 900)
+    const host = document.createElement('div')
+    document.body.replaceChildren(host)
+    root = createRoot(host)
+    root.render(
+      createElement(
+        'div',
+        { 'data-left-nav': true, className: 'tablet:flex' },
+        createElement('div', { className: 'w-app-nav shrink-0' }),
+        createElement(
+          'div',
+          { className: '@container/content min-w-0 flex-1' },
+          createElement(
+            'main',
+            { className: listMainClassName },
+            createElement(RouterProvider, {
+              router: createMemoryRouter([
+                { path: '*', element: home([recentFile]) },
+              ]),
+            }),
+          ),
+        ),
+      ),
+    )
+    await vi.waitFor(() =>
+      expect(host.querySelector('[data-slot="file-row"]')).not.toBeNull(),
+    )
+    await waitForBrowserLayout()
+    const row = host.querySelector('[data-slot="file-row"]')!
+    const lastControl = [...row.querySelectorAll('button')]
+      .filter((button) => button.checkVisibility())
+      .at(-1)!
+    expect(
+      row.getBoundingClientRect().right -
+        lastControl.getBoundingClientRect().right,
+    ).toBeLessThan(24)
+    const grid = host.querySelector('aside')!.parentElement!
+    expect(grid.scrollWidth).toBeLessThanOrEqual(grid.clientWidth)
+    const main = grid.firstElementChild!.getBoundingClientRect()
+    for (const chip of host.querySelectorAll('nav a'))
+      expect(chip.getBoundingClientRect().right).toBeLessThanOrEqual(
+        main.right + 1,
+      )
+  },
+)

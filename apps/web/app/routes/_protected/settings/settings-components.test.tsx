@@ -104,7 +104,7 @@ describe('settings shared components', () => {
       </UsageStats>,
     )
     expect(html).toContain('grid-cols-4')
-    expect(html).toContain('max-wide:grid-cols-2')
+    expect(html).toContain('content-narrow:grid-cols-2')
     expect(html).toContain('max-stack:grid-cols-1')
     expect(html).toContain('-mr-px -mb-px')
     expect(html).toContain('border-divider')

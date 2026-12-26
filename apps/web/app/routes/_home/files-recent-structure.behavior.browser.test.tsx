@@ -169,7 +169,9 @@ test('mobile rows hide visibility and keep view/meta affordances', async () => {
     '[data-regression-responsive="mobile-only"]',
   ) as HTMLElement
   expect(getComputedStyle(mobile).display).toBe('grid')
-  const visibility = mobile.querySelector<HTMLElement>('.max-wide\\:hidden')!
+  const visibility = mobile.querySelector<HTMLElement>(
+    '.content-narrow\\:hidden',
+  )!
   expect(getComputedStyle(visibility).display).toBe('none')
   expect(mobile.textContent).toContain('3')
   const commentCount = host.querySelector<HTMLElement>(

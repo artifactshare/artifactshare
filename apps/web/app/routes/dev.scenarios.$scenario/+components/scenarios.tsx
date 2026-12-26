@@ -4,7 +4,7 @@ import type { ElementType } from 'react'
 import { FocusedConsentFixture } from './focused-consent-fixture'
 import { FocusedDeviceFixture } from './focused-device-fixture'
 import { FocusedSignInFixture } from './focused-sign-in-fixture'
-import { HomeFixture } from './home-fixture'
+import { HomeFixture, LeftNavFixture } from './home-fixture'
 import { LandingFixture } from './landing-fixture'
 import { PublicGuideFixture } from './public-guide-fixture'
 import { PublicAboutFixture } from './public-about-fixture'
@@ -47,6 +47,7 @@ export const SCENARIO_IDS = [
   'public-about',
   'app-home-empty',
   'app-home-content',
+  'app-left-nav',
   'viewer-default',
   'viewer-move-entry',
   'viewer-tooltip-open',
@@ -269,6 +270,13 @@ export const scenarioRegistry: Record<ScenarioId, ScenarioDefinition> = {
     requiresHeading: true,
     requiresPrimary: false,
     requiredMarkers: ['data-slot="empty"'],
+  },
+  'app-left-nav': {
+    title: 'app-left-nav',
+    component: LeftNavFixture,
+    requiredRegions: ['main'],
+    requiresHeading: true,
+    requiresPrimary: false,
   },
   'app-home-content': {
     title: 'App home content',

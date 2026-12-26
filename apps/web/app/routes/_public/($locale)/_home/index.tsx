@@ -386,7 +386,7 @@ function Home({ loaderData }: { loaderData: LoaderData }) {
           messageKey={purposeKey(ai.firstRun, showsUnopened)}
           linksGuide={ai.empty && selfUploadEnabled}
         />
-        <div className="max-stack:grid-cols-1 mx-auto grid grid-cols-[minmax(0,1fr)_300px] gap-8">
+        <div className="max-stack:grid-cols-1 left-nav:@max-[theme(--breakpoint-sheet)]/content:grid-cols-1 mx-auto grid grid-cols-[minmax(0,1fr)_300px] gap-8">
           <div>
             <HomeAiArrived entry={ai.entry} />
             {unopened ? (

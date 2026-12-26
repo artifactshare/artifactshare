@@ -249,12 +249,12 @@ Home の「最近見たもの」日付レールは、viewport breakpoint では�
 breakpoint の正本は `styles/theme.css` の `@theme` にある semantic 名の `--breakpoint-*` 8 値。TSX では named variant (`max-stack:` 等)、生 CSS では `@media (width < theme(--breakpoint-*))` で参照する (CSS `@media` は `var()` を解釈できないが `theme()` は解決される)。値はこの文書に重複させず、`check:design-tokens` が px の再導入を deny する。
 
 - **phone**: 電話幅。ビューア操作のアイコン化、メニュー切替。
-- **nav**: 小画面境界。topbar のラベル省略や viewer chrome の畳み込み。
+- **nav**: 小画面境界。topbar のラベル省略や viewer chrome の畳み込み。ログイン後の画面は、この幅未満で下タブを出す。
 - **stack**: mobile / desktop の主境界。フォーム複合部品や一覧ツールバーが縦積みに切り替わる。
 - **sheet**: コメントパネルのサイドシート → ボトムシート切替。
 - **viewer**: ビューア chrome のアクション圧縮。
-- **wide**: 一覧の表形式が成立する幅。topbar のナビはこの幅未満でアイコンだけになり、ラベルはツールチップに出る。
-- **tablet**: iPad 横置き未満。ビューアの版・スキルのチップを「その他」メニューへ、公開ページのヘッダーのナビをメニューへ移す。
+- **wide**: 一覧の表形式が成立する幅。topbar のナビはこの幅未満でアイコンだけになり、ラベルはツールチップに出る。ログイン後の一覧は `max-wide:` ではなく `content-narrow:` を使う。左のメニューがあるときは viewport ではなく本文の領域 (container `content`) で測る。
+- **tablet**: iPad 横置き未満。ビューアの版・スキルのチップを「その他」メニューへ、公開ページのヘッダーのナビをメニューへ移す。左のメニューを使う画面は、この幅から左の列を出す (`left-nav:` variant)。
 - **topbar**: topbar のナビにアイコンとラベルを並べ、ブランドのワードマークと設定のラベルも出せる幅。
 
 semantic な `--breakpoint-*` は media query と container query のどちらから参照しても同じ意味を保つ。配置先の幅で構造を切り替える場合も新しい閾値を作らず、既存の `stack` を使う。
@@ -282,7 +282,7 @@ shadcn `Button` (`ui/button.tsx`) を唯一のボタン実装とする。独自�
 - サーバーへ書き込むボタンは `pending` と `pendingLabel` を渡す。押したボタンだけが「〜しています…」に変わり、0.3 秒たっても終わらなければ先頭にスピナーを出す。幅は通常の文言と処理中の文言の長い方で固定し、`aria-disabled` と `aria-busy` で押し直しを止める。`disabled` で薄くするだけにしない。同じ処理を待つ周りのボタンは `disabled` にしてよい。確認ダイアログでは `AlertDialogAction` に同じ props を渡し、処理が終わるまでダイアログを閉じない。
 - 件数のある一括操作は、処理中の文言に「3/10 件」のように進み具合を入れる。
 
-アイコンだけの app 操作は shadcn `Button` を土台にした `IconButton` (`components/app/icon-button.tsx`) を使う。`sm` は 28px、`md` は viewer・comment・project 用の 30px。home topbar は `NavigationLink` の `topbar` variant、settings navigation はグループ別のサイドバーとモバイルの `Sheet` を使う。
+アイコンだけの app 操作は shadcn `Button` を土台にした `IconButton` (`components/app/icon-button.tsx`) を使う。`sm` は 28px、`md` は viewer・comment・project 用の 30px。home topbar は `NavigationLink` の `topbar` variant、左のメニューは `MenuRow` の行 (アイコンと文字)、settings navigation はグループ別のサイドバーとモバイルの `Sheet` を使う。
 
 ### 11.2 Avatar
 
@@ -327,6 +327,19 @@ shadcn `Empty` (`ui/empty.tsx`) で組む: `EmptyHeader` (`EmptyMedia variant="i
 - ランディングは `LandingShell`、ログイン後のアプリは `AppTopbar`、共有 Viewer は `AppTopbar` を土台にした Viewer 固有表示を使う。
 - 4 系統を 1 コンポーネントへ統合しない。sandbox の成果物面には Artifact Share の Topbar を描画しない (full bleed)。
 
+#### 左のメニュー
+
+ワークスペース単位の feature flag `left-nav` がオンのとき、`AppShell` は `Topbar` と `BottomTabBar` の代わりに `AppHeader` と `MenuTabBar` を出す。全員に出すときに、flag と古い 2 つを消す。
+
+`AppHeader` (`routes/_home/+components/app-header.tsx`) が、どの幅でも 1 つの header 要素で出す。項目は `menu-items.ts` にだけ書き、左の列、引き出し、下タブの「メニュー」が同じ `NavMenu` を描く。
+
+- **tablet 以上**: 幅 `--spacing-app-nav` の左の列。上からブランドとワークスペース名、検索、項目、フォロー中のプロジェクト (8 件まで)、設定、アカウント。スクロールするのは項目の部分だけで、設定とアカウントは常に見える。
+- **nav 以上 tablet 未満**: 上のバーの「メニュー」ボタンから、左の `Sheet` を開く。
+- **nav 未満**: 下タブはホーム、自分のファイル、プロジェクト、メニューの 4 つ。タブにないページでは「メニュー」に現在地の見た目を付ける。
+- 項目は必ず文字を出す。アイコンだけの項目は作らない。項目を足すときは `menu-items.ts` の `primaryNav` に足す。
+- 現在地は `--nav-current` の背景、太字、塗りのアイコンで示す。プロジェクトを開いているときは、一覧にあればそのプロジェクト、なければ「プロジェクト」に付ける。
+- 本文の前に「本文へ移動」のリンクを置く。共有 Viewer にはこのメニューを出さない。
+
 ### 11.9 Visibility chip
 
 shareable の公開範囲 (`Visibility`) を表す pill 形バッジ。shadcn `Badge` (`ui/badge.tsx`) を土台にした `VisibilityChip` (`components/app/visibility-chip.tsx`) を、viewer chrome / gallery card / list row / dialog で再利用する。配色は `Badge` の variant で与える (`catalog.ts` の Badge 参照)。
@@ -350,14 +363,14 @@ shareable の公開範囲 (`Visibility`) を表す pill 形バッジ。shadcn `B
 
 所有者の名前候補には件数を付けない。入力のたびに全件を集計することを避けるため、件数は結果の絞り込み欄にだけ表示し、閲覧可能な取得済みファイルから数える。スマホの絞り込みシートは上部の角を丸め、高さを画面の85%以内に収める。ヘッダーとフッターを固定し、内容だけをスクロールする。
 
-共通ヘッダーの検索欄は「ファイル、人、プロジェクトを検索」と ⌘K を表示する。クリック、⌘K / Ctrl+K、入力欄の外での `/` で開く。デスクトップでは shadcn `Popover` を欄の直下に置き、`Command` の中に候補を表示する。初期選択は設けず、Enter はすべての結果、矢印キーは候補の選択に使う。人・プロジェクトの選択は欄内の削除可能な札にする。
+共通ヘッダーの検索欄は「ファイル、人、プロジェクトを検索」と ⌘K を表示する。左のメニューでは「検索」とだけ書き、開くと列より広い欄を本文の上に重ねる。クリック、⌘K / Ctrl+K、入力欄の外での `/` で開く。デスクトップでは shadcn `Popover` を欄の直下に置き、`Command` の中に候補を表示する。初期選択は設けず、Enter はすべての結果、矢印キーは候補の選択に使う。人・プロジェクトの選択は欄内の削除可能な札にする。
 
 - **候補**: 未入力時は「最近見たもの」「最近の検索」のみ。入力時は「人とプロジェクト」「ファイル」「すべての結果を表示」の順。Avatar、プロジェクトアイコン、FileTypeIcon で種類を示し、ファイルには所有者・プロジェクト・抜粋を添える。末尾にキー操作を案内する。API が返さない件数は表示しない。
 - **入力と状態**: IME 変換中は送信せず、確定 Enter で遷移しない。150 ms の debounce 中は前の候補を残し、検索中と件数を aria-live で知らせる。Escape で閉じ、起点へフォーカスを戻す。
 - **結果の見出し**: 本文は「『キーワード』の検索結果」から始め、件数を隣に小さな `text-muted-foreground` で表示する。キーワード入力はヘッダーに集約する。
 - **絞り込み**: `Button variant="outline" size="sm"` と `rounded-full` を使い、所有者・プロジェクト・期間の Popover を一列に並べる。選択済みの所有者・プロジェクトは同じ列の札で外せる。解除は ghost、並び順は右端に置く。所有者は Checkbox と名前検索、プロジェクト・期間・並び順は RadioGroup を使う。変更は URL と結果へ即時反映する。
 - **結果行**: 左に FileTypeIcon、タイトルリンク、所有者・プロジェクト、抜粋。デスクトップの右側には VisibilityChip と固定幅の日付欄を置き、行間は `border-divider` で区切る。タイトルと抜粋の一致箇所は `bg-search-highlight`（明暗両テーマの淡い黄色）で強調し、文字色を維持する。HTML として挿入しない。同名ファイルはリンク風の開閉ボタンからインデントした行に展開する。
-- **スマホ**: 600 px 未満は虫めがねから全画面 Dialog を開く。検索欄と ghost の「キャンセル」を上部の同じ行に置く。結果では日付と公開範囲をコンパクトなメタデータ行にまとめる。「絞り込み」から `Sheet side="bottom"` を開き、同じメニュー内容を一列に表示する。ヘッダーに「すべて解除」、下部に全幅の「n件を表示」を置く。内容だけをスクロールし、閉じる操作と件数を常に利用できるようにする。
+- **スマホ**: 600 px 未満は虫めがね (左のメニューの flag がオンなら検索欄) から全画面 Dialog を開く。検索欄と ghost の「キャンセル」を上部の同じ行に置く。結果では日付と公開範囲をコンパクトなメタデータ行にまとめる。「絞り込み」から `Sheet side="bottom"` を開き、同じメニュー内容を一列に表示する。ヘッダーに「すべて解除」、下部に全幅の「n件を表示」を置く。内容だけをスクロールし、閉じる操作と件数を常に利用できるようにする。
 
 失敗時は条件と取得済みの結果を保持し、再読み込みを案内する。戻る操作は追加読込の深さと表示位置を復元する。文言は ja/en をそろえ、共有範囲は既存の VisibilityChip の用語を使う。
 
@@ -453,7 +466,7 @@ shareable の公開範囲 (`Visibility`) を表す pill 形バッジ。shadcn `B
 **ルール**:
 
 - weight は Bold を既定にする。既定は `lib/icon-defaults.ts` の `iconDefaults` を `IconContext` で配る (`root.tsx` と各 viewer の entry)。個々のアイコンに `weight="bold"` を書かない。Regular・Thin・Light・Duotone は使わない。
-- 現在地とオンの状態だけ `weight="fill"` に切り替える。現在地は topbar の `NavigationLink`、`TabNavLink`、設定メニューの今いるページ。オンの状態は再生・一時停止と、`IconButton` の `active` (ピン留め中など)。ホバーでは切り替えない。ホバーは背景色で示す。
+- 現在地とオンの状態だけ `weight="fill"` に切り替える。現在地は topbar の `NavigationLink`、左のメニューの `MenuRow`、下タブ、`TabNavLink`、設定メニューの今いるページ。オンの状態は再生・一時停止と、`IconButton` の `active` (ピン留め中など)。ホバーでは切り替えない。ホバーは背景色で示す。
 - 寸法は `size` で指定する。ボタン内では `Button` の `iconSize` に従い、`IconButton` は寸法を自分の `size` から決める。
 - 同じ意味には同じアイコンを当てる。対応表がある部品 (§11.9 など) はそれに従う。
 - デザインシステムを表すアイコンは `DiamondsFourIcon` (Figma のコンポーネントの記号) を使う。

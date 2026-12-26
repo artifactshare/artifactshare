@@ -22,7 +22,7 @@ export function UsageStats({
       <div
         className={cn(
           `grid ${columns === 4 ? 'grid-cols-4' : columns === 2 ? 'grid-cols-2' : 'grid-cols-3'}`,
-          'max-wide:grid-cols-2 max-stack:grid-cols-1',
+          'stack:content-narrow:grid-cols-2 max-stack:grid-cols-1',
           '-mr-px -mb-px',
           '[&>div]:border-divider [&>div]:min-w-0 [&>div]:border-r [&>div]:border-b [&>div]:p-[var(--spacing-4)]',
           '[&>div:last-child]:border-r-0',
