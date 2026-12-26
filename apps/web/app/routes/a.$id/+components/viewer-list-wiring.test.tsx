@@ -396,6 +396,42 @@ describe('viewer list wiring in ViewerShell', () => {
     },
   )
 
+  it('offers no transcript on a file without a meeting', async () => {
+    await renderShell({ initialEntry: '/a/s1?panel=transcript' })
+    expect(container.textContent).not.toContain('Transcript')
+  })
+
+  it('opens the transcript from a link and toggles it from the toolbar', async () => {
+    await renderShell({
+      artifact: {
+        ...artifactFixture(),
+        meeting: {
+          transcript: [
+            { start: 0, speaker: 'Me', text: 'First line' },
+            { start: 65, speaker: 'Me', text: 'Second line' },
+          ],
+          notes: 'Next: Tuesday',
+        },
+      },
+      initialEntry: '/a/s1?panel=transcript',
+    })
+    expect(container.textContent).toContain('Second line')
+    expect(container.textContent).toContain('1:05')
+    expect(container.textContent).toContain('Next: Tuesday')
+
+    const toggle = [...container.querySelectorAll('button')].find(
+      (button) =>
+        button.textContent === 'Transcript' &&
+        button.hasAttribute('aria-expanded'),
+    )!
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    await React.act(async () => toggle.click())
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(container.textContent).not.toContain('Second line')
+    await React.act(async () => toggle.click())
+    expect(container.textContent).toContain('Second line')
+  })
+
   function entryButton(): HTMLButtonElement {
     const button = container.querySelector<HTMLButtonElement>(
       '[data-viewer-list-entry]',

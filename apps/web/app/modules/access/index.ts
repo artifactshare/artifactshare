@@ -18,6 +18,7 @@ export {
   writableShareables,
 } from './write'
 export type { WritableShareable } from './write'
+export { recordedMeetings } from './meeting'
 export {
   isPublisherArtifact,
   loadPublisherArtifact,
