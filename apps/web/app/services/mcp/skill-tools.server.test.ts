@@ -61,9 +61,11 @@ async function callMcp(
   userId: string,
   method: string,
   params: Record<string, unknown> = {},
+  readOnly = false,
 ) {
   const server = createMcpServer({
     identity: { userId, clientId: null, scopes: [], mode: 'dev' },
+    readOnly,
     ...(await mcpSkillsFlags(db, userId)),
     db,
     executionContext: { waitUntil: vi.fn() } as unknown as ExecutionContext,
@@ -775,4 +777,24 @@ test('the delegated access table names every tool, under what its hints say it d
       .map((tool) => tool.name)
       .sort(),
   ).toEqual([...read].sort())
+})
+
+test('a read-only connection offers the reading tools and refuses the others by name', async () => {
+  const { read, write, delete: remove } = delegatedAccess.mcpTools
+  const { result } = await callMcp('u1', 'tools/list', {}, true)
+  expect(
+    (result as { tools: { name: string }[] }).tools
+      .map((tool) => tool.name)
+      .sort(),
+  ).toEqual([...read].sort())
+
+  for (const name of [...write, ...remove]) {
+    const refused = await callMcp(
+      'u1',
+      'tools/call',
+      { name, arguments: {} },
+      true,
+    )
+    expect(JSON.stringify(refused)).toContain(`${name} disabled`)
+  }
 })

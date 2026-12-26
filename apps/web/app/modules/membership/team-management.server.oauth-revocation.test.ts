@@ -130,6 +130,11 @@ test('real OAuth JWTs and refresh exchanges stop on removal and new personal aut
   const old = await issue()
   expect(decodeJwtPayload(old.access_token).oauth_token_version).toBe(0)
   expect((await mcp(old.access_token)).status).toBe(200)
+  sqlite.exec(`INSERT INTO oauthClient (id, clientId, redirectUris)
+    VALUES ('client-1', 'client-1', '[]');
+    INSERT INTO oauthConsent (id, clientId, userId, scopes, createdAt)
+    VALUES ('legacy-1', 'client-1', 'u1', '[]', '2026-01-01T00:00:00.000Z'),
+      ('legacy-2', 'client-1', 'u2', '[]', '2026-01-01T00:00:00.000Z')`)
   const legacy = await signLegacy('u1')
   const other = await signLegacy('u2')
   expect((await mcp(legacy)).status).toBe(200)
@@ -344,6 +349,7 @@ async function signLegacy(sub: string) {
         scope: 'artifactshare:access',
         iss: 'https://example.com/api/auth',
         aud: 'https://example.com/mcp',
+        iat: Math.floor(Date.now() / 1000),
         exp: Math.floor(Date.now() / 1000) + 3600,
       },
     },

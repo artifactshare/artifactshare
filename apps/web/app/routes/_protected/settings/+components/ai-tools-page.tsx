@@ -21,6 +21,7 @@ import {
   API_TOKEN_UNUSED_EXPIRY_DAYS,
   API_TOKEN_UNUSED_NOTICE_DAYS,
 } from '~/lib/api-token-expiry'
+import type { McpConnection } from '~/lib/mcp-connection'
 import { withLang } from '~/lib/connect-link'
 import { useForm } from '~/lib/forms'
 import { MAX_TOKEN_NAME_LENGTH, tokenFormSchema } from '~/lib/token-form'
@@ -31,6 +32,7 @@ import { SettingsBanner, StatusBanner } from './settings-banner'
 import { CreatedTokenPanel, ExistingTokenPanel } from './created-token-panel'
 import { RevokeDialog } from './revoke-dialog'
 import { CliSessionsSection } from './cli-sessions-section'
+import { McpConnectionsSection } from './mcp-connections-section'
 import type { clientAction } from '../_content/tokens'
 import { useSettingsFormResult } from '../+lib/settings-form-result'
 
@@ -38,6 +40,7 @@ export interface TokensLoaderData {
   tokens: ApiTokenListItem[]
   createdToken: { name: string; token: string } | null
   cliFamilies: CliRefreshCredentialFamily[]
+  mcpConnections: McpConnection[]
 }
 
 export default function ApiTokensPage({
@@ -62,6 +65,10 @@ export default function ApiTokensPage({
         </SettingsBanner>
       )}
       <SettingsSection description={t('settings.connections.body')} />
+      <McpConnectionsSection
+        connections={loaderData.mcpConnections}
+        onDisconnected={() => onRevoked()}
+      />
       <CliSessionsSection
         cliFamilies={loaderData.cliFamilies}
         onRevoked={() => onRevoked()}

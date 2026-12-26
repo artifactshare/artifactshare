@@ -1,6 +1,7 @@
 {
   "credentials": {
     "full": "A personal CLI sign-in, a personal API token, or an MCP connection. It acts as the person.",
+    "mcp-read": "An MCP connection the person let only read. It sees what the person sees.",
     "agent": "A CLI sign-in approved for posting to one chosen project.",
     "bot": "A bot's CLI credential, with Can post in the chosen project only.",
     "publisher": "An app that keeps its own private files, such as a recorder.",
@@ -21,6 +22,7 @@
   "files": {
     "list": {
       "full": ["own-private", "own-chosen", "own-other-project"],
+      "mcp-read": ["own-private", "own-chosen", "own-other-project"],
       "agent": [
         "own-chosen",
         "others-chosen",
@@ -33,6 +35,15 @@
     },
     "read": {
       "full": [
+        "own-private",
+        "own-chosen",
+        "own-other-project",
+        "others-chosen",
+        "others-workspace-project",
+        "others-shared-project",
+        "others-granted"
+      ],
+      "mcp-read": [
         "own-private",
         "own-chosen",
         "own-other-project",
@@ -61,6 +72,7 @@
         "others-shared-project",
         "others-granted"
       ],
+      "mcp-read": [],
       "agent": [
         "own-chosen",
         "others-chosen",
@@ -73,6 +85,15 @@
     },
     "read-comments": {
       "full": [
+        "own-private",
+        "own-chosen",
+        "own-other-project",
+        "others-chosen",
+        "others-workspace-project",
+        "others-shared-project",
+        "others-granted"
+      ],
+      "mcp-read": [
         "own-private",
         "own-chosen",
         "own-other-project",
@@ -101,6 +122,7 @@
         "others-shared-project",
         "others-granted"
       ],
+      "mcp-read": [],
       "agent": [
         "own-chosen",
         "others-chosen",
@@ -113,12 +135,14 @@
     },
     "resolve-comment": {
       "full": ["own-private", "own-chosen", "own-other-project"],
+      "mcp-read": [],
       "agent": [],
       "bot": [],
       "publisher": []
     },
     "delete-comment": {
       "full": ["own-private", "own-chosen", "own-other-project"],
+      "mcp-read": [],
       "agent": [],
       "bot": [],
       "publisher": []
@@ -132,6 +156,7 @@
         "others-workspace-project",
         "others-shared-project"
       ],
+      "mcp-read": [],
       "agent": ["own-chosen", "others-chosen", "made-by-key"],
       "bot": ["own-chosen", "others-chosen", "made-by-key"],
       "publisher": ["made-by-key"]
@@ -145,6 +170,7 @@
         "others-workspace-project",
         "others-shared-project"
       ],
+      "mcp-read": [],
       "agent": ["own-chosen", "others-chosen", "made-by-key"],
       "bot": ["own-chosen", "others-chosen", "made-by-key"],
       "publisher": []
@@ -158,6 +184,7 @@
         "others-workspace-project",
         "others-shared-project"
       ],
+      "mcp-read": [],
       "agent": [],
       "bot": [],
       "publisher": []
@@ -171,24 +198,28 @@
         "others-workspace-project",
         "others-shared-project"
       ],
+      "mcp-read": [],
       "agent": [],
       "bot": [],
       "publisher": []
     },
     "invite": {
       "full": ["own-private", "own-chosen", "own-other-project"],
+      "mcp-read": [],
       "agent": [],
       "bot": [],
       "publisher": []
     },
     "publish-link": {
       "full": ["own-private", "own-chosen", "own-other-project"],
+      "mcp-read": [],
       "agent": [],
       "bot": [],
       "publisher": []
     },
     "delete": {
       "full": ["own-private", "own-chosen", "own-other-project"],
+      "mcp-read": [],
       "agent": [],
       "bot": [],
       "publisher": ["made-by-key"]

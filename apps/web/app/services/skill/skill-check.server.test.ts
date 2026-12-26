@@ -219,6 +219,7 @@ async function cliAppend(artifactId: string) {
 async function callTool(name: string, args: Record<string, unknown>) {
   const server = createMcpServer({
     identity: { userId: owner.id, clientId: null, scopes: [], mode: 'dev' },
+    readOnly: false,
     ...(await mcpSkillsFlags(db, owner.id)),
     db,
     executionContext: { waitUntil: vi.fn() } as unknown as ExecutionContext,

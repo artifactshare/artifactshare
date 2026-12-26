@@ -6,13 +6,20 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import Consent, { consentInfoFrom } from './consent'
-import { oauthClientInfo, oauthConsent } from '~/lib/auth-client'
+import {
+  chooseMcpAccess,
+  loadMcpAccess,
+  oauthClientInfo,
+  oauthConsent,
+} from '~/lib/auth-client'
 import type { AuthFetchResult } from '~/lib/auth-client'
 
 vi.mock('react-router', () => ({
   useSearchParams: () => [consentParams],
 }))
 vi.mock('~/lib/auth-client', () => ({
+  chooseMcpAccess: vi.fn(),
+  loadMcpAccess: vi.fn(),
   oauthClientInfo: vi.fn(),
   oauthConsent: vi.fn(),
 }))
@@ -36,6 +43,8 @@ vi.mock('~/components/ui/button', () => ({
 let consentParams = new URLSearchParams()
 const oauthClientInfoMock = vi.mocked(oauthClientInfo)
 const oauthConsentMock = vi.mocked(oauthConsent)
+const loadMcpAccessMock = vi.mocked(loadMcpAccess)
+const chooseMcpAccessMock = vi.mocked(chooseMcpAccess)
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 describe('/consent', () => {
@@ -43,6 +52,8 @@ describe('/consent', () => {
     consentParams = new URLSearchParams('client_id=client&scope=openid')
     oauthClientInfoMock.mockReset()
     oauthConsentMock.mockReset()
+    chooseMcpAccessMock.mockReset()
+    loadMcpAccessMock.mockReset().mockResolvedValue('write')
     document.body.innerHTML = ''
   })
 
@@ -56,24 +67,80 @@ describe('/consent', () => {
       kind: 'ready',
       name: 'Example app',
       scopes: ['openid', 'profile'],
+      access: null,
     })
   })
 
-  test('maps product access to a human-readable scope label', async () => {
+  async function openFileRequest() {
     consentParams = new URLSearchParams(
-      'client_id=client&scope=artifactshare%3Aaccess',
+      'client_id=client&scope=openid+artifactshare%3Aaccess',
     )
+    oauthClientInfoMock.mockResolvedValue({
+      data: { client_name: 'Example app' },
+    })
+    oauthConsentMock.mockResolvedValue({ data: {} })
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    await React.act(async () => root.render(<Consent />))
+    const click = (selector: string) =>
+      React.act(async () => {
+        container.querySelector<HTMLButtonElement>(selector)!.click()
+      })
+    return {
+      container,
+      click,
+      unmount: () => React.act(async () => root.unmount()),
+    }
+  }
+
+  test('allows reading and writing unless the person picks reading', async () => {
+    const page = await openFileRequest()
+    await page.click('button:not([role="radio"])')
+    expect(chooseMcpAccessMock).toHaveBeenLastCalledWith('client', 'write')
+
+    await page.click('#consent-access-read')
+    await page.click('button:not([role="radio"])')
+    expect(chooseMcpAccessMock).toHaveBeenLastCalledWith('client', 'read')
+    expect(oauthConsentMock).toHaveBeenLastCalledWith(true)
+    await page.unmount()
+  })
+
+  test('does not allow the app when the choice could not be stored', async () => {
+    const page = await openFileRequest()
+    chooseMcpAccessMock.mockRejectedValue(new Error('offline'))
+    await page.click('button:not([role="radio"])')
+    expect(oauthConsentMock).not.toHaveBeenCalled()
+    expect(page.container.querySelector('[role="alert"]')).not.toBeNull()
+    await page.unmount()
+  })
+
+  test('asking again keeps an earlier read-only choice', async () => {
+    loadMcpAccessMock.mockResolvedValue('read')
+    const page = await openFileRequest()
+    await page.click('button:not([role="radio"])')
+    expect(chooseMcpAccessMock).toHaveBeenLastCalledWith('client', 'read')
+    await page.unmount()
+  })
+
+  test('denying stores no choice', async () => {
+    const page = await openFileRequest()
+    const buttons = page.container.querySelectorAll<HTMLButtonElement>(
+      'button:not([role="radio"])',
+    )
+    await React.act(async () => buttons[1]!.click())
+    expect(chooseMcpAccessMock).not.toHaveBeenCalled()
+    expect(oauthConsentMock).toHaveBeenCalledWith(false)
+    await page.unmount()
+  })
+
+  test('an app that does not ask for files gets no access choice', async () => {
     oauthClientInfoMock.mockResolvedValue({
       data: { client_name: 'Example app' },
     })
     const container = document.createElement('div')
     const root = createRoot(container)
-
     await React.act(async () => root.render(<Consent />))
-
-    expect(container.querySelector('li')?.textContent).toBe(
-      'View, share, update, and permanently delete Artifact Share files; manage projects and comments',
-    )
+    expect(container.querySelector('[role="radio"]')).toBeNull()
     await React.act(async () => root.unmount())
   })
 
@@ -86,6 +153,7 @@ describe('/consent', () => {
       kind: 'ready',
       name: 'client.example',
       scopes: ['openid'],
+      access: null,
     })
   })
 

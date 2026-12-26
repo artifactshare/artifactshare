@@ -26,6 +26,9 @@ export const SETTINGS_SUBMISSION_SHELL_CHANGES: Record<
     revoke: [],
     'revoke-cli-family': [],
     'revoke-all-cli-families': [],
+    'disconnect-mcp': [],
+    'disconnect-all-mcp': [],
+    'set-mcp-access': [],
   },
   '/settings/bots': {
     destinations: [],

@@ -45,6 +45,10 @@ npx --yes @artifactshare/cli login --preset agent
 
 Choose one project in the browser. The AI can then post in that project, update files such as the ones it made, and comment. It cannot delete files, move them, or change who can view them.
 
+When you connect an app such as Claude or ChatGPT over remote MCP, the approval page asks you to choose “Read and write” or “Read only”. “Read and write” is selected at first. With “Read only”, the AI cannot create, change, share, or delete anything.
+
+To change this later, or to disconnect the app, open “AI tools and CLI” in Settings. Both take effect right away.
+
 To run an automated job for a team instead of using a personal account, use a [bot](/guides/bots).
 
 ## Make the AI follow company rules

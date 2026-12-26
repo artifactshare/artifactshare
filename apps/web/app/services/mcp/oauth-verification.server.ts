@@ -28,6 +28,7 @@ export async function verifyOAuthJwt(
       identity: McpIdentity
       claim: unknown
       sessionId: unknown
+      issuedAt: unknown
     }
   | { kind: 'invalid' | 'scope' | 'unavailable' }
 > {
@@ -61,6 +62,7 @@ export async function verifyOAuthJwt(
       },
       claim: jwt.oauth_token_version,
       sessionId: jwt.sid,
+      issuedAt: jwt.iat,
     }
   } catch {
     return { kind: keyFailure ? 'unavailable' : 'invalid' }
@@ -69,34 +71,57 @@ export async function verifyOAuthJwt(
 
 export async function verifyOAuthBinding(
   db: Db,
-  userId: string,
-  version: unknown,
-  sessionId: unknown,
-) {
-  const claim = version === undefined ? 0 : version
+  token: {
+    userId: string
+    clientId: string | null
+    claim: unknown
+    sessionId: unknown
+    issuedAt: unknown
+  },
+): Promise<{ readOnly: boolean } | null> {
+  const { userId, clientId, sessionId, issuedAt } = token
+  const claim = token.claim === undefined ? 0 : token.claim
   if (
     typeof claim !== 'number' ||
     !Number.isSafeInteger(claim) ||
     claim < 0 ||
+    typeof issuedAt !== 'number' ||
+    !clientId ||
     !userId.trim()
   )
-    return false
-  const user = await db
+    return null
+  const connection = await db
     .selectFrom('users')
-    .select('oauth_token_version')
-    .where('id', '=', userId)
+    .innerJoin('oauthConsent as consent', 'consent.userId', 'users.id')
+    .leftJoin('mcp_read_only_connections as read_only', (join) =>
+      join
+        .onRef('read_only.user_id', '=', 'users.id')
+        .onRef('read_only.client_id', '=', 'consent.clientId'),
+    )
+    .select([
+      'users.oauth_token_version',
+      'consent.createdAt as connected_at',
+      'read_only.client_id as read_only',
+    ])
+    .where('users.id', '=', userId)
+    .where('consent.clientId', '=', clientId)
     .executeTakeFirst()
-  if (!user || user.oauth_token_version !== claim) return false
+  if (!connection || connection.oauth_token_version !== claim) return null
+  const connectedAt = Math.floor(
+    Date.parse(connection.connected_at ?? '') / 1000,
+  )
+  const issuedSinceConnected = issuedAt >= connectedAt
+  if (!issuedSinceConnected) return null
   if (sessionId !== undefined && sessionId !== null) {
-    if (typeof sessionId !== 'string' || !sessionId.trim()) return false
+    if (typeof sessionId !== 'string' || !sessionId.trim()) return null
     const session = await db
       .selectFrom('sessions')
       .select('user_id')
       .where('id', '=', sessionId)
       .executeTakeFirst()
-    if (!session || session.user_id !== userId) return false
+    if (!session || session.user_id !== userId) return null
   }
-  return true
+  return { readOnly: connection.read_only !== null }
 }
 
 /** Same default key algorithm and 30-day expiry grace as pinned Better Auth;

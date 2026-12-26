@@ -140,6 +140,7 @@ async function mcpList(db: Kysely<DB>, user: SessionUser) {
     } as never,
     {
       identity: { userId: user.id, clientId: null, scopes: [], mode: 'dev' },
+      readOnly: false,
       skillsEnabled: false,
       db,
       executionContext: {} as ExecutionContext,

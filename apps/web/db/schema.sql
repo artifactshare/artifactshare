@@ -1424,6 +1424,13 @@ CREATE TABLE oauthConsent (
 CREATE INDEX oauthConsent_clientId ON oauthConsent(clientId);
 CREATE INDEX oauthConsent_userId ON oauthConsent(userId);
 
+CREATE TABLE mcp_read_only_connections (
+  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  client_id   TEXT NOT NULL REFERENCES oauthClient(clientId) ON DELETE CASCADE,
+  created_at  TEXT NOT NULL,
+  PRIMARY KEY (user_id, client_id)
+);
+
 CREATE TABLE mcp_artifact_posts (
   id            TEXT PRIMARY KEY,
   shareable_id  TEXT NOT NULL REFERENCES shareables(id) ON DELETE CASCADE,

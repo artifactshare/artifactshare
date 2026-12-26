@@ -14,26 +14,33 @@ function runMcp(
   request: Request,
   identity: McpIdentity,
   executionContext: ExecutionContext,
-  version?: { claim: unknown; resource: string; sessionId: unknown },
+  token?: {
+    claim: unknown
+    sessionId: unknown
+    issuedAt: unknown
+    resource: string
+  },
 ): Promise<Response> {
   return withDb(async (db) => {
-    if (version) {
+    let readOnly = false
+    if (token) {
       try {
-        if (
-          !(await verifyOAuthBinding(
-            db,
-            identity.userId,
-            version.claim,
-            version.sessionId,
-          ))
-        )
-          return unauthorized(version.resource)
+        const binding = await verifyOAuthBinding(db, {
+          userId: identity.userId,
+          clientId: identity.clientId,
+          claim: token.claim,
+          sessionId: token.sessionId,
+          issuedAt: token.issuedAt,
+        })
+        if (!binding) return unauthorized(token.resource)
+        readOnly = binding.readOnly
       } catch {
         return new Response('Service unavailable', { status: 503 })
       }
     }
     return await serveMcpRequest(request, {
       identity,
+      readOnly,
       ...(await mcpSkillsFlags(db, identity.userId)),
       db,
       executionContext,
@@ -121,5 +128,6 @@ export async function handleMcpRequest(
     claim: verified.claim,
     resource,
     sessionId: verified.sessionId,
+    issuedAt: verified.issuedAt,
   })
 }

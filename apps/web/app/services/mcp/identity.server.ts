@@ -18,6 +18,7 @@ export interface RateLimiter {
 
 export interface McpRequestContext {
   identity: McpIdentity
+  readOnly: boolean
   skillsEnabled: boolean
   db: Kysely<DB>
   executionContext: ExecutionContext

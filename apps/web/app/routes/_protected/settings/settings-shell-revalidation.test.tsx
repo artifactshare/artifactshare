@@ -14,6 +14,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { bindI18n } from '~/lib/i18n'
 import { userContext } from '~/middleware/context'
+import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import * as dom from '~/test/dom-actions'
 import * as settingsLayout from './_layout'
 import { SETTINGS_SUBMISSION_SHELL_CHANGES } from './+lib/shell-revalidation'
@@ -23,7 +24,8 @@ import * as tokens from './_content/tokens'
 import * as members from './_content/index'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
-vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
+const database = vi.hoisted(() => ({ current: null as unknown }))
+vi.mock('~/services/db.server', () => ({ createDb: () => database.current }))
 vi.mock('~/modules/organize', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/modules/organize')>()),
   listJoinedProjectsForDropdown: async () => [],
@@ -115,6 +117,8 @@ vi.mock('~/services/cli/cli-refresh-credentials.server', () => ({
   revokeAllCliRefreshCredentialFamilies: vi.fn(),
 }))
 
+database.current = createMigratedInMemoryDb().db
+
 const t = bindI18n('en').t
 const here = new URL('https://example.test/settings/tokens')
 
@@ -165,6 +169,9 @@ const SUBMISSIONS = [
   ['/settings/tokens', 'revoke', false, false],
   ['/settings/tokens', 'revoke-cli-family', false, false],
   ['/settings/tokens', 'revoke-all-cli-families', false, false],
+  ['/settings/tokens', 'disconnect-mcp', false, false],
+  ['/settings/tokens', 'disconnect-all-mcp', false, false],
+  ['/settings/tokens', 'set-mcp-access', false, false],
   ['/settings/bots', 'destinations', true, false],
   ['/settings/bots', 'create', false, false],
   ['/settings/bots', 'stop', true, false],

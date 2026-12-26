@@ -161,7 +161,12 @@ test.each(['en', 'ja'] as const)(
           path: '/settings/tokens',
           element: (
             <ApiTokensPage
-              loaderData={{ tokens: [], cliFamilies: [], createdToken: null }}
+              loaderData={{
+                tokens: [],
+                mcpConnections: [],
+                cliFamilies: [],
+                createdToken: null,
+              }}
             />
           ),
         },
@@ -224,6 +229,7 @@ for (const locale of ['en', 'ja'] as const)
             expiresAt: null,
           },
         ],
+        mcpConnections: [],
         cliFamilies: [
           {
             familyId: 'family-12345678',
@@ -275,6 +281,7 @@ for (const locale of ['en', 'ja'] as const)
         }
         currentData = {
           ...data,
+          mcpConnections: [],
           cliFamilies:
             intent === 'revoke-all-cli-families'
               ? []

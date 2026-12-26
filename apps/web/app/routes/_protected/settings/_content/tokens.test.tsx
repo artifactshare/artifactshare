@@ -18,7 +18,8 @@ const services = vi.hoisted(() => ({
   listCliRefreshCredentialFamilies: vi.fn(),
 }))
 
-vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
+const database = vi.hoisted(() => ({ current: null as unknown }))
+vi.mock('~/services/db.server', () => ({ createDb: () => database.current }))
 vi.mock('~/services/api-tokens.server', () => ({
   createApiTokenOnce: services.createApiTokenOnce,
   listApiTokens: services.listApiTokens,
@@ -28,7 +29,12 @@ vi.mock('~/services/api-tokens.server', () => ({
 vi.mock('~/services/cli/cli-refresh-credentials.server', () => ({
   listCliRefreshCredentialFamilies: services.listCliRefreshCredentialFamilies,
 }))
+import { listMcpConnections } from '~/services/mcp/connections.server'
+import { seedUser, seedWorkspace } from '~/test/db-seed-fixture'
+import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import TokensRoute, { action, loader } from './tokens'
+
+database.current = createMigratedInMemoryDb().db
 
 const viewer = sessionUser({ id: 'current-user' })
 
@@ -56,7 +62,7 @@ describe('/settings/tokens actions', () => {
     expect(result.data).toEqual({ ok: true, code: 'revoked', intent: 'revoke' })
     expect(result.init?.status).toBe(200)
     expect(services.revokeApiToken).toHaveBeenCalledWith(
-      {},
+      database.current,
       'current-user',
       'token-a',
     )
@@ -108,6 +114,50 @@ describe('/settings/tokens actions', () => {
   })
 })
 
+test('disconnects only the app the person named, and rejects a request that names none', async () => {
+  const { db, sqlite } = createMigratedInMemoryDb()
+  database.current = db
+  seedWorkspace(sqlite)
+  seedUser(sqlite, 'current-user')
+  sqlite.exec(`
+    INSERT INTO oauthClient(id,clientId,name,redirectUris) VALUES ('c1','one','One','[]'),('c2','two','Two','[]');
+    INSERT INTO oauthConsent(id,clientId,userId,scopes,createdAt) VALUES
+      ('k1','one','current-user','[]','2026-01-01T00:00:00.000Z'),
+      ('k2','two','current-user','[]','2026-01-01T00:00:00.000Z');
+  `)
+  const submit = async (values: Record<string, string>) =>
+    (
+      await action({
+        request: request(values),
+        context: routeContext({ user: viewer }),
+        params: {},
+        url: new URL('https://example.test/settings/tokens'),
+        pattern: '/settings/tokens',
+      })
+    ).data
+  const connections = async () =>
+    (await listMcpConnections(db, 'current-user')).map(
+      ({ clientId, access }) => [clientId, access],
+    )
+
+  expect(await submit({ intent: 'disconnect-mcp' })).toMatchObject({
+    ok: false,
+  })
+  expect(
+    await submit({ intent: 'set-mcp-access', clientId: 'one', access: 'all' }),
+  ).toMatchObject({ ok: false, code: 'access-failed' })
+  expect(await connections()).toEqual([
+    ['one', 'write'],
+    ['two', 'write'],
+  ])
+
+  await submit({ intent: 'set-mcp-access', clientId: 'two', access: 'read' })
+  await submit({ intent: 'disconnect-mcp', clientId: 'one' })
+  expect(await connections()).toEqual([['two', 'read']])
+  await submit({ intent: 'disconnect-all-mcp' })
+  expect(await connections()).toEqual([])
+})
+
 test('loads both current-user metadata lists without stored credentials', async () => {
   const tokens = [
     {
@@ -139,14 +189,22 @@ test('loads both current-user metadata lists without stored credentials', async 
     request: new Request('https://example.test/settings/tokens'),
   })
   expect(JSON.stringify(result)).toBe(
-    JSON.stringify({ tokens, createdToken: null, cliFamilies }),
+    JSON.stringify({
+      tokens,
+      createdToken: null,
+      cliFamilies,
+      mcpConnections: [],
+    }),
   )
   expect(JSON.stringify(result)).not.toMatch(
     /token_hash|rotation_request_hash|secret/,
   )
-  expect(services.listApiTokens).toHaveBeenCalledWith({}, 'current-user')
+  expect(services.listApiTokens).toHaveBeenCalledWith(
+    database.current,
+    'current-user',
+  )
   expect(services.listCliRefreshCredentialFamilies).toHaveBeenCalledWith(
-    {},
+    database.current,
     'current-user',
   )
 })
@@ -197,7 +255,7 @@ test('validates token names and returns a new one-time secret only on create', a
     init: { status: 200 },
   })
   expect(services.createApiTokenOnce).toHaveBeenCalledWith(
-    {},
+    database.current,
     'current-user',
     'Automation',
     undefined,
@@ -235,7 +293,7 @@ test('a create the form already sent answers with the token it made and no secre
   expect(JSON.stringify(reply)).not.toContain('token":')
   expect(reply.data).not.toMatchObject({ result: { reset: true } })
   expect(services.createApiTokenOnce).toHaveBeenLastCalledWith(
-    {},
+    database.current,
     'current-user',
     'Automation',
     key,
@@ -253,7 +311,7 @@ test('a create the form already sent answers with the token it made and no secre
     }),
   })
   expect(services.createApiTokenOnce).toHaveBeenLastCalledWith(
-    {},
+    database.current,
     'current-user',
     'Automation',
     undefined,
@@ -287,6 +345,7 @@ test('renders the tokens route with router-owned loader data', () => {
                 expiresAt: null,
               },
             ],
+            mcpConnections: [],
             cliFamilies: [],
             createdToken: null,
           },

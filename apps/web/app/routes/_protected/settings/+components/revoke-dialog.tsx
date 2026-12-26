@@ -1,6 +1,7 @@
 import { useFetcher } from 'react-router'
 import { useFetcherResult } from '~/hooks/use-fetcher-result'
 import { useT } from '~/hooks/use-t'
+import type { TKey } from '~/i18n/messages'
 import type { RevokeCredentialAction } from '../_content/tokens'
 import { ConfirmActionDialog } from './confirm-action-dialog'
 import { SettingsBanner } from './settings-banner'
@@ -9,6 +10,42 @@ export type RevokeTarget =
   | { intent: 'revoke'; tokenId: string; name: string }
   | { intent: 'revoke-cli-family'; familyId: string; name: string }
   | { intent: 'revoke-all-cli-families' }
+  | { intent: 'disconnect-mcp'; clientId: string; name: string }
+  | { intent: 'disconnect-all-mcp' }
+
+const REVOKE = {
+  title: 'team.tokens.revoke.title',
+  action: 'team.tokens.revoke',
+  pending: 'team.tokens.revoke.pending',
+  failed: 'team.tokens.revoke.failed',
+} as const
+const DISCONNECT = {
+  title: 'settings.mcp.disconnect.title',
+  body: 'settings.mcp.disconnect.body',
+  action: 'settings.mcp.disconnect',
+  pending: 'settings.mcp.disconnecting',
+  failed: 'settings.mcp.disconnect.failed',
+} as const
+const COPY = {
+  revoke: { ...REVOKE, body: 'team.tokens.revoke.body' },
+  'revoke-cli-family': { ...REVOKE, body: 'team.tokens.cli.revoke.body' },
+  'revoke-all-cli-families': {
+    ...REVOKE,
+    title: 'team.tokens.cli.revokeAllConfirm.title',
+    body: 'team.tokens.cli.revokeAllConfirm.body',
+    action: 'team.tokens.cli.revokeAllConfirm.action',
+  },
+  'disconnect-mcp': DISCONNECT,
+  'disconnect-all-mcp': {
+    ...DISCONNECT,
+    title: 'settings.mcp.disconnectAll.title',
+    body: 'settings.mcp.disconnectAll.body',
+    action: 'settings.mcp.disconnectAll',
+  },
+} satisfies Record<
+  RevokeTarget['intent'],
+  Record<'title' | 'body' | 'action' | 'pending' | 'failed', TKey>
+>
 
 export function RevokeDialog({
   target,
@@ -33,11 +70,10 @@ export function RevokeDialog({
     if (code === 'cli-revoke-noop') onAlreadyRevoked?.()
     if (code === 'revoked' || code === 'cli-revoke-noop') onClose()
   })
-  const all = target.intent === 'revoke-all-cli-families'
+  const copy = COPY[target.intent]
+  const name = 'name' in target ? target.name : ''
   const unavailable = result === 'revoke-unavailable'
-  let actionLabel: string | null = t(
-    all ? 'team.tokens.cli.revokeAllConfirm.action' : 'team.tokens.revoke',
-  )
+  let actionLabel: string | null = t(copy.action)
   let banner
   if (unavailable) {
     actionLabel = null
@@ -53,7 +89,7 @@ export function RevokeDialog({
         {t(
           result === 'submission-interrupted'
             ? 'settings.submissionInterrupted'
-            : 'team.tokens.revoke.failed',
+            : copy.failed,
         )}
       </SettingsBanner>
     )
@@ -69,21 +105,11 @@ export function RevokeDialog({
         if (!open) onClose()
       }}
       contentClassName="max-h-dvh overflow-y-auto [overflow-wrap:anywhere]"
-      title={
-        all
-          ? t('team.tokens.cli.revokeAllConfirm.title')
-          : t('team.tokens.revoke.title', { name: target.name })
-      }
-      description={
-        all
-          ? t('team.tokens.cli.revokeAllConfirm.body')
-          : target.intent === 'revoke'
-            ? t('team.tokens.revoke.body', { name: target.name })
-            : t('team.tokens.cli.revoke.body')
-      }
+      title={t(copy.title, { name })}
+      description={t(copy.body, { name })}
       dismissLabel={unavailable ? t('common.close') : undefined}
       action={actionLabel}
-      pendingLabel={t('team.tokens.revoke.pending')}
+      pendingLabel={t(copy.pending)}
       pending={fetcher.state !== 'idle'}
       result={banner}
       onConfirm={() => {
@@ -92,6 +118,8 @@ export function RevokeDialog({
         if (target.intent === 'revoke') form.set('tokenId', target.tokenId)
         if (target.intent === 'revoke-cli-family')
           form.set('familyId', target.familyId)
+        if (target.intent === 'disconnect-mcp')
+          form.set('clientId', target.clientId)
         void fetcher.submit(form, {
           method: 'post',
           action: '/settings/tokens',

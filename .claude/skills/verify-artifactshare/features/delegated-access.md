@@ -12,12 +12,12 @@ A person can let a program act for them: a personal API token, a CLI sign-in, an
 
 - API token: Settings › AI tools and CLI › Create token.
 - CLI sign-in, agent key, and publisher app: the program opens `/device?user_code=<code>`, and the person approves.
-- MCP connection: the AI service opens the `Allow access` page.
+- MCP connection: the AI service opens the `Allow access` page, where the person picks `Read and write` or `Read only`. `Settings > AI tools and CLI` switches or disconnects it later.
 - Bot: a workspace admin opens Settings › Bots › Add bot.
 
 ## Driving it with Playwright and the CLI
 
-- `scripts/journeys/delegated-access.mjs` approves all six credentials in the browser, then calls the REST API and the MCP endpoint with each one. The credential is the subject here, so direct calls are the proof, unlike in the other features.
+- `scripts/journeys/delegated-access.mjs` approves every credential in the browser, then calls the REST API and the MCP endpoint with each one. The credential is the subject here, so direct calls are the proof, unlike in the other features.
 - Every difference from the table is one line, such as `publisher read own-private: the table says refused, the app answered 200`.
 - After a deliberate change to what a credential may do, change the table in the same commit.
 

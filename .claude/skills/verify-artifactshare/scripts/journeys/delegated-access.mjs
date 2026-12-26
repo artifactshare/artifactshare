@@ -2,10 +2,11 @@
 // Journey: every kind of credential a program can hold for someone reaches
 // exactly the files apps/web/app/lib/delegated-access.json says. A Team member
 // approves each one on its real screen: an API token, a CLI sign-in, an agent
-// key for one project, a publisher app, an MCP connection, and the owner adds
-// a bot. Each credential then tries every operation on every target, and any
+// key for one project, a publisher app, an MCP connection, another that may
+// only read, and the owner adds a bot. Each credential then tries every operation on every target, and any
 // difference from the table fails the journey, in either direction. A refused
-// write must also leave the file as it was.
+// write must also leave the file as it was. The member then switches and
+// disconnects the MCP connections in Settings, which ends them at once.
 //
 //   node .claude/skills/verify-artifactshare/scripts/journeys/delegated-access.mjs [--run <id>]
 //
@@ -166,7 +167,8 @@ const refresh = async (refresh_token) =>
     )
   ).access_token
 
-async function connectMcp(page) {
+async function connectMcp(page, access) {
+  const name = `Delegated ${access} ${stamp}`
   const well = (path) =>
     fetch(`${run.appOrigin}/.well-known/${path}`).then((r) => r.json())
   const { resource, scopes_supported } = await well(
@@ -176,7 +178,7 @@ async function connectMcp(page) {
     'client registration',
     call(null, 'POST', '/api/auth/oauth2/register', {
       json: {
-        client_name: `Delegated access ${stamp}`,
+        client_name: name,
         redirect_uris: [REDIRECT],
         token_endpoint_auth_method: 'none',
         grant_types: ['authorization_code', 'refresh_token'],
@@ -204,23 +206,43 @@ async function connectMcp(page) {
     exact: true,
   })
   await allow.waitFor()
-  await capture(run, FEATURE, 'consent-mcp', page)
+  if (access === 'read')
+    await actUntil(
+      page,
+      () => page.getByRole('radio', { name: t('oa.consent.access.read') }).click(),
+      page.locator('#consent-access-read[aria-checked="true"]'),
+    )
+  await capture(run, FEATURE, `consent-mcp-${access}`, page)
   await allow.click()
   const code = new URL((await returned).url()).searchParams.get('code')
-  const response = await fetch(`${run.appOrigin}/api/auth/oauth2/token`, {
-    method: 'POST',
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: REDIRECT,
-      client_id: client.client_id,
-      code_verifier: verifier,
-      resource,
-    }),
+  const exchange = async (fields) => {
+    const response = await fetch(`${run.appOrigin}/api/auth/oauth2/token`, {
+      method: 'POST',
+      body: new URLSearchParams({
+        client_id: client.client_id,
+        resource,
+        ...fields,
+      }),
+    })
+    return { status: response.status, ...(await response.json()) }
+  }
+  const issued = await exchange({
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: REDIRECT,
+    code_verifier: verifier,
   })
-  const { access_token } = await response.json()
-  if (!access_token) throw new Error(`MCP token: ${response.status}`)
-  return { token: access_token, resource }
+  if (!issued.access_token) throw new Error(`MCP token: ${issued.status}`)
+  return {
+    name,
+    resource,
+    token: issued.access_token,
+    renew: () =>
+      exchange({
+        grant_type: 'refresh_token',
+        refresh_token: issued.refresh_token,
+      }),
+  }
 }
 
 async function addBot(page, projectName) {
@@ -321,8 +343,8 @@ const overMcp = ({ token, resource }) => {
           params: { name, arguments: { ...args(file) } },
         }),
       })
-      const text = await response.text()
-      const { result, error } = JSON.parse(text)
+      if (response.status === 401) return { ok: false, status: 401 }
+      const { result, error } = await response.json()
       const failure = error || result?.isError
       let code
       try {
@@ -469,7 +491,8 @@ try {
     project_selector: projects.chosen,
   })
   tokens.publisher = await approveDevice(member.page, 'publisher')
-  const mcp = await connectMcp(member.page)
+  const mcp = await connectMcp(member.page, 'write')
+  const mcpRead = await connectMcp(member.page, 'read')
   tokens.bot = await addBot(owner.page, chosenName)
   step('each entrance has a credential from its own approval screen')
 
@@ -477,6 +500,7 @@ try {
     token: { row: 'full', operations: overRest(tokens.token) },
     cli: { row: 'full', operations: overRest(tokens.cli) },
     mcp: { row: 'full', operations: overMcp(mcp) },
+    'mcp-read': { row: 'mcp-read', operations: overMcp(mcpRead) },
     agent: { row: 'agent', operations: overRest(tokens.agent) },
     bot: { row: 'bot', operations: overRest(tokens.bot) },
     publisher: { row: 'publisher', operations: overRest(tokens.publisher) },
@@ -550,6 +574,73 @@ try {
       `${differences.length} of ${checked} calls differ from delegated-access.json:\n${differences.join('\n')}`,
     )
   step('every call matches the delegated access table', { checked })
+
+  const made = await must('settings file', upload(memberToken, { visibility: 'private' }))
+  const can = async (connection) => {
+    const { read, rename } = overMcp(connection)
+    const [reads, writes] = [await read(made), await rename(made)]
+    return { reads: reads.ok, writes: writes.ok, status: reads.status }
+  }
+  const expectCan = async (what, connection, expected) => {
+    const actual = await can(connection)
+    if (JSON.stringify(actual) !== JSON.stringify(expected))
+      throw new Error(`${what}: ${JSON.stringify(actual)}`)
+    step(what, actual)
+  }
+  const { page } = member
+  await page.goto(`${run.appOrigin}/settings/tokens`)
+  const switchAccess = async (connection, access) => {
+    const select = page.getByRole('combobox', {
+      name: t('settings.mcp.access', { name: connection.name }),
+    })
+    const option = page.getByRole('option', {
+      name: t(`settings.mcp.access.${access}`),
+    })
+    await actUntil(page, () => select.click(), option)
+    const saved = page.waitForResponse(
+      (response) => response.request().method() === 'POST',
+    )
+    await option.click()
+    await saved
+  }
+  await switchAccess(mcp, 'read')
+  await capture(run, FEATURE, 'settings-mcp', page)
+  await expectCan('a connection switched to read only stops writing', mcp, {
+    reads: true,
+    writes: false,
+    status: 200,
+  })
+  await switchAccess(mcpRead, 'write')
+  await expectCan('a connection switched to read and write writes', mcpRead, {
+    reads: true,
+    writes: true,
+    status: 200,
+  })
+  await page
+    .getByRole('button', {
+      name: `${t('settings.mcp.disconnect')} ${mcp.name}`,
+    })
+    .click()
+  const dialog = page.getByRole('alertdialog')
+  await capture(run, FEATURE, 'settings-mcp-disconnect', page)
+  await dialog
+    .getByRole('button', { name: t('settings.mcp.disconnect'), exact: true })
+    .click()
+  await dialog.waitFor({ state: 'hidden' })
+  await expectCan('a disconnected app is refused at once', mcp, {
+    reads: false,
+    writes: false,
+    status: 401,
+  })
+  const renewed = await mcp.renew()
+  if (renewed.access_token)
+    throw new Error('a disconnected app renewed its access')
+  step('a disconnected app cannot renew its access', { status: renewed.status })
+  await expectCan('the other connection keeps working', mcpRead, {
+    reads: true,
+    writes: true,
+    status: 200,
+  })
 } finally {
   writeFileSync(
     join(evidenceDir(run, FEATURE), 'steps.json'),
