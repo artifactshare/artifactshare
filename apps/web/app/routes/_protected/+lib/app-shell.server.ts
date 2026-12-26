@@ -55,13 +55,14 @@ export async function loadAppShell(
   context: Readonly<RouterContextProvider>,
 ): Promise<AppShellData> {
   const user = requireUser(context)
-  const [workspaceName, joined, skills, leftNav] = await Promise.all([
+  const [workspaceName, joined, skills, meetings, leftNav] = await Promise.all([
     shellWorkspaceName(context),
     requestJoinedProjects(context).catch((error) => {
       logErrorDiagnostic('app-shell.joined-projects', error)
       return []
     }),
     isFlagOn('skills', { workspaceId: user.workspaceId }),
+    isFlagOn('meetings', { workspaceId: user.workspaceId }),
     isFlagOn('left-nav', { workspaceId: user.workspaceId }),
   ])
   return {
@@ -71,6 +72,7 @@ export async function loadAppShell(
       leftNav ? joined : joined.slice(0, PROJECTS_IN_TOPBAR),
     ),
     skills,
+    meetings,
     leftNav,
   }
 }

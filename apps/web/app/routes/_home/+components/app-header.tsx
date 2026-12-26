@@ -50,6 +50,7 @@ export function AppHeader({
   user,
   joinedProjects,
   skills,
+  meetings,
   searchProject,
   searchResults = false,
 }: AppHeaderProps) {
@@ -57,7 +58,7 @@ export function AppHeader({
   const { pathname } = useLocation()
   const results = searchResults || /\/search$/.test(pathname)
   const besideSearch = results && 'max-nav:hidden'
-  const menu = { joinedProjects, skills }
+  const menu = { joinedProjects, skills, meetings }
 
   return (
     <AppTopbar className="tablet:h-(--height-app-nav) tablet:w-app-nav tablet:shrink-0 tablet:flex-col tablet:items-stretch tablet:gap-3 tablet:self-start tablet:border-r tablet:border-b-0 tablet:bg-surface-warm tablet:p-2">

@@ -71,6 +71,14 @@ test('the header lists the skills page only where skills are on', async () => {
   flags.dev = ''
 })
 
+test('the menu lists the meetings page only where meetings are on', async () => {
+  joined.mockResolvedValue([])
+  expect((await loadAppShell(signedIn())).meetings).toBe(false)
+  flags.dev = 'meetings'
+  expect((await loadAppShell(signedIn())).meetings).toBe(true)
+  flags.dev = ''
+})
+
 test('the left menu, with room for more projects, shows only where its flag is on', async () => {
   joined.mockImplementation(async (_db, _user, limit: number) =>
     Array.from({ length: limit }, (_, index) => ({

@@ -189,6 +189,7 @@ describe('app shell ancestry', () => {
     '/projects/p1/activity',
     '/projects/p1/files',
     '/access-requests',
+    '/meetings',
     '/skills',
     '/skills/about',
     '/skills/s1',
