@@ -46,6 +46,7 @@ const expectedMiddleware: Record<string, AuthMiddleware> = {
   'api.cli.whoami.tsx': 'requireUserApiWithBearerMiddleware',
   'api.mcp.connection-access.tsx': 'requireUserApiMiddleware',
   'api.meetings.$id.tsx': 'requireUserApiWithBearerMiddleware',
+  'api.meetings.tsx': 'requireUserApiWithBearerMiddleware',
   'api.project-candidates.tsx': 'requireUserApiMiddleware',
   'api.projects.$id.share-defaults.tsx': 'requireUserApiMiddleware',
   'api.projects.$id.tsx': 'requireUserApiMiddleware',

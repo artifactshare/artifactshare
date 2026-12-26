@@ -5,6 +5,7 @@ import {
   refusalResponse,
 } from '~/lib/api-errors'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
+import { isFlagOn } from '~/lib/feature-flags.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { withDb } from '~/services/db.server'
@@ -25,6 +26,8 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   if (authority?.kind !== 'publisher') return cliScopeDeniedResponse()
   const id = ArtifactIdParamsSchema.safeParse(params)
   if (!id.success) return refusalResponse('artifact-not-found')
+  if (!(await isFlagOn('meetings', { workspaceId: user.workspaceId })))
+    return cliScopeDeniedResponse()
   const body = await request.blob()
   if (body.size > MAX_BYTES_WITHIN_D1_ROW)
     return errorResponse('file-too-large', 'The meeting is too long.', 413)

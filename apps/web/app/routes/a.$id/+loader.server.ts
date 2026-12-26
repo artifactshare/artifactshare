@@ -1,3 +1,4 @@
+import { loadRecordedMeeting } from '~/services/meeting/meetings.server'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { hasExtraProtectedCurrentVersion } from '~/services/version-retention.server'
 import {
@@ -82,6 +83,7 @@ interface ArtifactSummary {
   artifactKind: ArtifactKind
   entrypointPath?: string | null
   text?: ViewerArtifactText | null
+  meeting?: Awaited<ReturnType<typeof loadRecordedMeeting>>
   id: string
   storageKey: string
   name: string
@@ -509,6 +511,7 @@ export async function loader({
     latestCommentCreatedAt,
     viewerListStats,
     bundleFiles,
+    meeting,
   ] = await Promise.all([
     loadHistoryVersions(
       db,
@@ -551,6 +554,9 @@ export async function loader({
         })
       : null,
     isStaticSite ? loadBundlePaths(db, displayedVersion.id) : null,
+    ownerManagementAccess && detectedRenderType === 'md'
+      ? loadRecordedMeeting(db, user, shareable.id)
+      : null,
   ])
   const { canReplaceFile, grants, hasDirectGrants, retentionMetadata } =
     management
@@ -799,6 +805,7 @@ export async function loader({
       revisitContext,
       showViewerListMetaEntry,
       viewerListCount,
+      meeting,
     },
     renderType,
     sandboxUrl,

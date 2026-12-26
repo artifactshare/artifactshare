@@ -8,6 +8,7 @@ import {
   DotsThreeIcon,
   FolderDashedIcon,
   ChatTextIcon,
+  TextAlignLeftIcon,
   PuzzlePieceIcon,
   StackIcon,
 } from '@phosphor-icons/react'
@@ -185,6 +186,8 @@ interface ViewerChromeProps {
   commentCount?: number
   presence?: ReadonlyArray<ViewerPresence>
   onCommentsOpen?: (returnFocusTo?: HTMLElement | null) => void
+  onTranscriptOpen?: (returnFocusTo?: HTMLElement | null) => void
+  transcriptOpen?: boolean
   versionSkill?: VersionSkillLabel | null
   viewerListOpen?: boolean
   onViewerListEntrySelect?: (
@@ -272,6 +275,8 @@ export function ViewerChrome({
   commentCount = 0,
   presence = emptyPresence,
   onCommentsOpen,
+  onTranscriptOpen,
+  transcriptOpen = false,
   versionSkill = null,
   viewerListOpen = false,
   onViewerListEntrySelect,
@@ -396,6 +401,8 @@ export function ViewerChrome({
           presence={presence}
           canMove={canMove}
           onCommentsOpen={onCommentsOpen}
+          onTranscriptOpen={onTranscriptOpen}
+          transcriptOpen={transcriptOpen}
           versionSkill={versionSkill}
           showViewerListMenuItem={showViewerListEntry}
           onViewerListEntrySelect={onViewerListEntrySelect}
@@ -763,6 +770,8 @@ interface ViewerActionsProps {
   historyLabel: string
   moreButtonRef: RefObject<HTMLButtonElement | null>
   onCommentsOpen?: (returnFocusTo?: HTMLElement | null) => void
+  onTranscriptOpen?: (returnFocusTo?: HTMLElement | null) => void
+  transcriptOpen?: boolean
   versionSkill: VersionSkillLabel | null
   showViewerListMenuItem: boolean
   onViewerListEntrySelect?: (
@@ -788,6 +797,34 @@ interface ViewerActionsProps {
   user: UserInfo | null
 }
 
+function TranscriptButton({
+  open,
+  onOpen,
+  t,
+}: {
+  open?: boolean
+  onOpen: ViewerActionsProps['onTranscriptOpen']
+  t: ViewerActionsProps['translator']['t']
+}) {
+  if (!onOpen) return null
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className={cn(
+        panelEntryClassName,
+        'aria-expanded:bg-accent aria-expanded:text-foreground max-viewer:[&>span:first-of-type]:inline max-sheet:hidden',
+      )}
+      aria-expanded={open}
+      onClick={(event) => onOpen(event.currentTarget)}
+    >
+      <TextAlignLeftIcon aria-hidden="true" />
+      <span>{t('meeting.transcript')}</span>
+    </Button>
+  )
+}
+
 function ViewerActions(props: ViewerActionsProps) {
   const {
     bodyHref,
@@ -805,6 +842,8 @@ function ViewerActions(props: ViewerActionsProps) {
     historyLabel,
     moreButtonRef,
     onCommentsOpen,
+    onTranscriptOpen,
+    transcriptOpen,
     showViewerListMenuItem,
     onViewerListEntrySelect,
     onHistoryOpenChange,
@@ -877,6 +916,7 @@ function ViewerActions(props: ViewerActionsProps) {
           onClick={canChangeVisibility ? onVisibilityOpen : undefined}
         />
       ) : null}
+      <TranscriptButton open={transcriptOpen} onOpen={onTranscriptOpen} t={t} />
       {user && commentsAvailable ? (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -1113,7 +1153,14 @@ function ViewerFilingLocation({
 }
 
 function ViewerOverflowMenu(props: ViewerActionsProps) {
-  const { user, bodyHref, versionSkill, moreButtonRef, translator } = props
+  const {
+    user,
+    bodyHref,
+    versionSkill,
+    moreButtonRef,
+    translator,
+    onTranscriptOpen,
+  } = props
   const { t } = translator
   const panelOpeningRef = useRef(false)
   const onlyTabletItems = !user && !bodyHref
@@ -1160,6 +1207,18 @@ function ViewerOverflowMenu(props: ViewerActionsProps) {
           event.preventDefault()
         }}
       >
+        {onTranscriptOpen ? (
+          <DropdownMenuItem
+            className="sheet:hidden"
+            onSelect={() => {
+              panelOpeningRef.current = true
+              onTranscriptOpen(moreButtonRef.current)
+            }}
+          >
+            <TextAlignLeftIcon size={16} aria-hidden="true" />
+            {t('meeting.transcript')}
+          </DropdownMenuItem>
+        ) : null}
         {bodyHref ? (
           <DropdownMenuItem asChild>
             <a href={bodyHref} target="_blank" rel="noopener">

@@ -6,10 +6,19 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 
 const sqliteRef = vi.hoisted(() => ({ current: null as DatabaseSync | null }))
+const flags = vi.hoisted(() => ({ on: 'meetings' }))
 vi.mock('cloudflare:workers', async () => {
   const { createD1MockFromSqliteRef } = await import('~/test/sqlite-fixture')
-  return { env: { DB: createD1MockFromSqliteRef(sqliteRef) } }
+  return {
+    env: {
+      DB: createD1MockFromSqliteRef(sqliteRef),
+      get DEV_FLAGS() {
+        return flags.on
+      },
+    },
+  }
 })
+import { loader } from './api.meetings'
 import { action } from './api.meetings.$id'
 
 const ID = 'abc123def4'
@@ -22,6 +31,7 @@ const meeting = {
 let sqlite: DatabaseSync
 
 beforeEach(() => {
+  flags.on = 'meetings'
   sqlite = createMigratedInMemoryDb().sqlite
   sqliteRef.current = sqlite
   sqlite.exec(`
@@ -108,5 +118,19 @@ test('refuses a malformed or an oversized meeting', async () => {
 test('the transcript goes away with the file', async () => {
   await put(meeting)
   sqlite.exec('PRAGMA foreign_keys = ON; DELETE FROM shareables')
+  expect(rows()).toEqual([])
+})
+
+test('a workspace without the feature takes no meeting, and the app can tell', async () => {
+  const enabled = async () => {
+    const response = await loader({
+      context: routeContext({ user: sessionUser() }),
+    } as never)
+    return response.json()
+  }
+  expect(await enabled()).toEqual({ enabled: true })
+  flags.on = ''
+  expect(await enabled()).toEqual({ enabled: false })
+  expect((await put(meeting)).status).toBe(403)
   expect(rows()).toEqual([])
 })

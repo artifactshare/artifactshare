@@ -1,7 +1,13 @@
 import { sql, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { nowIso } from '~/lib/datetime'
-import { publisherArtifacts, type PublisherAuthority } from '~/modules/access'
+import { isFlagOn } from '~/lib/feature-flags.server'
+import type { MeetingRecord } from '~/lib/meeting'
+import {
+  publisherArtifacts,
+  recordedMeetings,
+  type PublisherAuthority,
+} from '~/modules/access'
 import type { DB } from '~/types/db'
 
 const TranscriptSchema = z.array(
@@ -71,4 +77,22 @@ export async function saveMeeting(
     .returning('shareable_id')
     .executeTakeFirst()
   return saved !== undefined
+}
+
+export async function loadRecordedMeeting(
+  db: Kysely<DB>,
+  user: { id: string; workspaceId: string },
+  artifactId: string,
+): Promise<MeetingRecord | null> {
+  const row = await recordedMeetings(db, user.id)
+    .where('shareables.id', '=', artifactId)
+    .select(['meetings.transcript', 'meetings.notes'])
+    .executeTakeFirst()
+  if (!row) return null
+  if (!(await isFlagOn('meetings', { workspaceId: user.workspaceId })))
+    return null
+  return {
+    transcript: TranscriptSchema.parse(JSON.parse(row.transcript)),
+    notes: row.notes,
+  }
 }

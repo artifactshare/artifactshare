@@ -72,6 +72,9 @@ import {
   type ExportSourceData,
 } from './export-actions'
 import { Link } from 'react-router'
+import { cn } from '~/lib/utils'
+import type { MeetingRecord } from '~/lib/meeting'
+import { TranscriptPanel } from './transcript-panel'
 
 export type ViewerShellArtifact = {
   id: string
@@ -93,6 +96,7 @@ export type ViewerShellArtifact = {
   comments?: ReadonlyArray<CommentThreadView>
   revisitContext?: ViewerRevisitContext | null
   text?: ViewerArtifactText | null
+  meeting?: MeetingRecord | null
 } & Parameters<typeof ViewerChrome>[0]['artifact']
 
 const emptyCommentThreads: ReadonlyArray<CommentThreadView> = []
@@ -154,7 +158,11 @@ function useViewerShellController({
   const [state, dispatch] = useReducer(viewerShellReducer, null, () =>
     createViewerShellState(
       artifact.id,
-      accessRequestId === null ? null : 'access-requests',
+      accessRequestId !== null
+        ? 'access-requests'
+        : artifact.meeting && search.get('panel') === 'transcript'
+          ? 'transcript'
+          : null,
     ),
   )
   if (state.artifactId !== artifact.id) {
@@ -657,6 +665,7 @@ function ViewerShellView(controller: ViewerShellController) {
 
   const { t } = useT()
   const collapseToggleRef = useRef<HTMLButtonElement | null>(null)
+  const transcript = useTranscriptEntry(controller)
 
   return (
     <div
@@ -686,6 +695,8 @@ function ViewerShellView(controller: ViewerShellController) {
         commentCount={comments.totalCount}
         presence={comments.presence}
         onCommentsOpen={commentsEnabled ? comments.openPanel : undefined}
+        onTranscriptOpen={transcript.onEntrySelect}
+        transcriptOpen={transcript.open}
         viewerListOpen={state.openPanel === 'viewers'}
         onViewerListEntrySelect={
           viewerListAvailable ? handleViewerListEntrySelect : undefined
@@ -712,7 +723,9 @@ function ViewerShellView(controller: ViewerShellController) {
           currentVersionHref={currentVersionHref}
         />
       ) : null}
-      <ViewerBody {...controller} />
+      <ViewerBodyArea besideTranscript={transcript.open}>
+        <ViewerBody {...controller} />
+      </ViewerBodyArea>
       <VersionWidget
         retention={{
           limit: artifact.retainVersions ?? null,
@@ -766,6 +779,13 @@ function ViewerShellView(controller: ViewerShellController) {
           collapsedFallbackRef={collapseToggleRef}
         />
       ) : null}
+      <TranscriptPanel
+        meeting={artifact.meeting}
+        open={transcript.open}
+        onOpenChange={transcript.changeOpen}
+        returnFocusRef={transcript.returnFocusRef}
+        topbarCollapsed={state.chromeCollapsed}
+      />
       {viewerListAvailable && user ? (
         <ViewerListPanel
           open={state.openPanel === 'viewers'}
@@ -834,6 +854,49 @@ function ViewerCommentPanel({
         showNewThreadComposer={newThreadComposerEnabled}
       />
     </CommentLocationsContext>
+  )
+}
+
+function useTranscriptEntry({
+  artifact,
+  state,
+  dispatch,
+  openViewerPanel,
+}: ViewerShellController) {
+  const returnFocusRef = useRef<HTMLElement | null>(null)
+  const open = state.openPanel === 'transcript'
+  const changeOpen = (next: boolean) =>
+    next
+      ? openViewerPanel('transcript')
+      : dispatch({ type: 'panel-closed', panel: 'transcript' })
+  const toggle = (returnFocusTo?: HTMLElement | null) => {
+    returnFocusRef.current = returnFocusTo ?? null
+    changeOpen(!open)
+  }
+  return {
+    open,
+    changeOpen,
+    returnFocusRef,
+    onEntrySelect: artifact.meeting ? toggle : undefined,
+  }
+}
+
+function ViewerBodyArea({
+  besideTranscript,
+  children,
+}: {
+  besideTranscript: boolean
+  children: ReactNode
+}) {
+  return (
+    <div
+      className={cn(
+        'flex min-h-0 flex-auto flex-col',
+        besideTranscript && 'sheet:mr-(--width-version-panel)',
+      )}
+    >
+      {children}
+    </div>
   )
 }
 
