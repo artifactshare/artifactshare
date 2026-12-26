@@ -37,7 +37,7 @@ test('390px settings sheet exposes all groups, closes on selection, and contains
     )
     await waitForBrowserLayout()
     const trigger = page.getByRole('button', {
-      name: 'AI tools and CLI Your settings',
+      name: 'MCP and CLI Your settings',
       exact: true,
     })
     await expect.element(trigger).toBeVisible()
@@ -53,7 +53,7 @@ test('390px settings sheet exposes all groups, closes on selection, and contains
     await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
     expect(sheet.contains(document.activeElement)).toBe(true)
     expect(sheet.querySelector('[aria-current="page"]')?.textContent).toBe(
-      'AI tools and CLI',
+      'MCP and CLI',
     )
     const paths = [...sheet.querySelectorAll<HTMLAnchorElement>('a')].map((a) =>
       a.getAttribute('href')!,

@@ -172,7 +172,7 @@ describe('/consent', () => {
     const html = renderToStaticMarkup(<Consent />)
 
     expect(html).toContain('<h1')
-    expect(html).toContain('Allow access</h1>')
+    expect(html).toContain('Allow MCP connection</h1>')
   })
 
   test('keeps loading non-interactive until client info is ready', async () => {

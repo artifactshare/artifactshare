@@ -40,7 +40,7 @@ describe('/dev/sign-in loader', () => {
     )
   })
 
-  test('defaults next to AI tools and CLI', async () => {
+  test('defaults next to MCP and CLI', async () => {
     isViteDevMock.mockReturnValueOnce(true)
 
     const result = await loader({
@@ -103,7 +103,7 @@ describe('/dev/sign-in loader', () => {
     }
   })
 
-  test('sanitizes an unsafe next path to AI tools and CLI', async () => {
+  test('sanitizes an unsafe next path to MCP and CLI', async () => {
     isViteDevMock.mockReturnValueOnce(true)
 
     const result = await loader({
@@ -211,7 +211,7 @@ describe('/dev/sign-in action', () => {
     ).resolves.toEqual({ persona: 'team-owner' })
   })
 
-  test('an empty next falls back to AI tools and CLI', async () => {
+  test('an empty next falls back to MCP and CLI', async () => {
     isViteDevMock.mockReturnValueOnce(true)
     authHandlerMock.mockResolvedValueOnce(
       new Response(JSON.stringify({ ok: true })),

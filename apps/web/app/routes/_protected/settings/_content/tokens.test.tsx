@@ -356,7 +356,7 @@ test('renders the tokens route with router-owned loader data', () => {
   try {
     const html = renderToStaticMarkup(<RouterProvider router={router} />)
     expect(html).toContain('Route automation')
-    expect(html).toContain('CLI sessions signed in')
+    expect(html).toContain('Devices signed in with the CLI')
     expect(html).toContain('API tokens')
   } finally {
     router.dispose()

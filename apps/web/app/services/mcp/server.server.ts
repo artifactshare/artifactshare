@@ -20,7 +20,7 @@ const MCP_SERVER_INFO = {
 } as const
 
 const READ_ONLY_INSTRUCTIONS =
-  'This connection is read-only: the person let it read Artifact Share, not create, change, share, or delete. When a task needs that, tell them to switch this connection to "Read and write" under Settings > AI tools and CLI on Artifact Share.'
+  'This connection is read-only: the person let it read Artifact Share, not create, change, share, or delete. When a task needs that, tell them to switch this connection to "Read and write" under Settings > MCP and CLI on Artifact Share.'
 
 function disableWritingToolsOnRegistration(server: McpServer) {
   const register = server.registerTool.bind(server) as (
