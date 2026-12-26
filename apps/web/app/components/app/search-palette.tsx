@@ -55,9 +55,11 @@ export type SearchProject = { id: string; name: string }
 export function SearchPalette({
   project,
   results = false,
+  inMenu = false,
 }: {
   project?: SearchProject
   results?: boolean
+  inMenu?: boolean
 }) {
   const location = useLocation()
   const trigger = useRef<HTMLButtonElement>(null)
@@ -86,7 +88,13 @@ export function SearchPalette({
     keepFocus.current = false
   }
   useSearchShortcuts(setOpen)
-  const field = (
+  const field = inMenu ? (
+    <MenuSearchTrigger
+      trigger={trigger}
+      currentQuery={currentQuery}
+      onOpen={() => setOpen(true)}
+    />
+  ) : (
     <SearchTrigger
       trigger={trigger}
       mobile={mobile}
@@ -108,9 +116,11 @@ export function SearchPalette({
   return (
     <div
       className={
-        resultsPage
-          ? 'nav:max-w-xl nav:min-w-40 min-w-0 flex-1'
-          : 'max-nav:ml-auto max-nav:shrink-0 nav:max-w-xl nav:min-w-40 nav:flex-1'
+        inMenu
+          ? 'nav:max-w-xl tablet:relative tablet:h-8 tablet:flex-none min-w-0 flex-1'
+          : resultsPage
+            ? 'nav:max-w-xl nav:min-w-40 min-w-0 flex-1'
+            : 'max-nav:ml-auto max-nav:shrink-0 nav:max-w-xl nav:min-w-40 nav:flex-1'
       }
     >
       {mobile ? (
@@ -174,6 +184,44 @@ function SearchTrigger({
         )}
       >
         {currentQuery || t('pal.placeholder')}
+      </span>
+      <kbd aria-hidden="true" className="max-nav:hidden text-xs">
+        ⌘K
+      </kbd>
+    </Button>
+  )
+}
+
+function MenuSearchTrigger({
+  trigger,
+  currentQuery,
+  onOpen,
+}: {
+  trigger: RefObject<HTMLButtonElement | null>
+  currentQuery: string
+  onOpen: () => void
+}) {
+  const { t } = useT()
+  return (
+    <Button
+      ref={trigger}
+      variant="outline"
+      data-search-trigger
+      aria-keyshortcuts="Meta+K Control+K"
+      className="text-muted-foreground max-nav:h-10 max-nav:flex-1 nav:w-full min-w-0 justify-start gap-2"
+      onClick={onOpen}
+    >
+      <MagnifyingGlassIcon aria-hidden="true" />
+      <span className="sr-only">{t('pal.search')}: </span>
+      <span className="relative min-w-0 flex-1 truncate text-left">
+        {currentQuery || (
+          <>
+            <span className="tablet:sr-only">{t('pal.placeholder')}</span>
+            <span aria-hidden="true" className="max-tablet:hidden">
+              {t('pal.search')}
+            </span>
+          </>
+        )}
       </span>
       <kbd aria-hidden="true" className="max-nav:hidden text-xs">
         ⌘K
@@ -463,13 +511,13 @@ function PaletteBody({
       onPointerDownCapture={(event) =>
         fieldPointers.current.add(event.nativeEvent)
       }
-      className="flex min-w-0 items-center gap-2"
+      className="left-nav:absolute left-nav:top-0 left-nav:left-0 left-nav:w-xl flex min-w-0 items-center gap-2"
       onSubmit={(event) => {
         event.preventDefault()
         if (!composition.current) submit()
       }}
     >
-      <div className="border-input bg-background flex min-w-0 flex-1 flex-wrap items-center gap-2 rounded-md border px-2">
+      <div className="border-input bg-background left-nav:shadow-md flex min-w-0 flex-1 flex-wrap items-center gap-2 rounded-md border px-2">
         <MagnifyingGlassIcon
           className="text-muted-foreground size-4 shrink-0"
           aria-hidden="true"

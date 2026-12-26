@@ -1,4 +1,5 @@
 import { Topbar } from '~/routes/_home/+components/topbar'
+import { AppShell } from '~/routes/_protected/+components/app-shell'
 import { RecentContent } from '~/routes/_home/+components/recent-content'
 import type { FileRowData } from '~/lib/file-row-data'
 import { listMainClassName } from '~/components/app/page-shell-styles'
@@ -76,3 +77,32 @@ export function HomeFixture({ content }: { content: boolean }) {
     </>
   )
 }
+
+export function LeftNavFixture() {
+  return (
+    <AppShell
+      data={{
+        workspaceName: 'Example workspace',
+        user: FIXTURE_USER,
+        joinedProjects: LEFT_NAV_PROJECTS,
+        skills: true,
+        leftNav: true,
+      }}
+    >
+      <main
+        data-regression-region="main"
+        className={listMainClassName}
+        aria-label="Home"
+      >
+        <h1 className="text-xl font-semibold">Home</h1>
+      </main>
+    </AppShell>
+  )
+}
+
+const LEFT_NAV_PROJECTS = Array.from({ length: 9 }, (_, index) => ({
+  id: `fixture-project-${index}`,
+  name: `Project ${index + 1}`,
+  newCount: index === 1 ? 3 : 0,
+  workspaceName: index === 2 ? 'partner.example' : undefined,
+}))

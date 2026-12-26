@@ -71,6 +71,24 @@ test('the header lists the skills page only where skills are on', async () => {
   flags.dev = ''
 })
 
+test('the left menu, with room for more projects, shows only where its flag is on', async () => {
+  joined.mockImplementation(async (_db, _user, limit: number) =>
+    Array.from({ length: limit }, (_, index) => ({
+      id: `p${index}`,
+      name: `Project ${index}`,
+      newCount: 0,
+    })),
+  )
+  const off = await loadAppShell(signedIn())
+  expect(off.leftNav).toBe(false)
+  expect(off.joinedProjects).toHaveLength(5)
+  flags.dev = 'left-nav'
+  const on = await loadAppShell(signedIn())
+  expect(on.leftNav).toBe(true)
+  expect(on.joinedProjects.length).toBeGreaterThan(8)
+  flags.dev = ''
+})
+
 test('a failed joined-projects read leaves the header with an empty list', async () => {
   joined.mockRejectedValueOnce(new TypeError('query failed'))
   const log = vi.spyOn(console, 'error').mockImplementation(() => {})

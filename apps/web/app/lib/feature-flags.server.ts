@@ -27,6 +27,7 @@ const FEATURE_FLAGS = {
   'bot-members': { target: 'workspace' },
   'business-bot-limit': { target: 'workspace' },
   'github-app': { target: 'workspace' },
+  'left-nav': { target: 'workspace' },
   maintenance: { target: 'host' },
   skills: { target: 'workspace' },
 } as const satisfies Record<string, { target: FlagTarget }>

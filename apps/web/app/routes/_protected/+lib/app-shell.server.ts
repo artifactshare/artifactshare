@@ -5,11 +5,12 @@ import { isFlagOn } from '~/lib/feature-flags.server'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { listJoinedProjectsForDropdown } from '~/modules/organize'
+import { PROJECTS_IN_MENU } from '~/routes/_home/+components/menu-items'
 import type { JoinedProjectNav } from '~/routes/_home/+components/primary-nav'
 import type { AppShellData } from '../+components/app-shell'
 import { settingsWorkspace } from '../settings/+lib/settings-request.server'
 
-const JOINED_PROJECTS_IN_NAV = 5
+const PROJECTS_IN_TOPBAR = 5
 
 export type JoinedProjectRow = Awaited<
   ReturnType<typeof listJoinedProjectsForDropdown>
@@ -27,7 +28,7 @@ export function requestJoinedProjects(
     read = listJoinedProjectsForDropdown(
       createDb(),
       requireUser(context),
-      JOINED_PROJECTS_IN_NAV,
+      PROJECTS_IN_MENU + 1,
     )
     context.set(joinedProjectsRead, read)
   }
@@ -54,18 +55,22 @@ export async function loadAppShell(
   context: Readonly<RouterContextProvider>,
 ): Promise<AppShellData> {
   const user = requireUser(context)
-  const [workspaceName, joined, skills] = await Promise.all([
+  const [workspaceName, joined, skills, leftNav] = await Promise.all([
     shellWorkspaceName(context),
     requestJoinedProjects(context).catch((error) => {
       logErrorDiagnostic('app-shell.joined-projects', error)
       return []
     }),
     isFlagOn('skills', { workspaceId: user.workspaceId }),
+    isFlagOn('left-nav', { workspaceId: user.workspaceId }),
   ])
   return {
     workspaceName,
     user: toUserInfo(user),
-    joinedProjects: toJoinedProjectNav(joined),
+    joinedProjects: toJoinedProjectNav(
+      leftNav ? joined : joined.slice(0, PROJECTS_IN_TOPBAR),
+    ),
     skills,
+    leftNav,
   }
 }
