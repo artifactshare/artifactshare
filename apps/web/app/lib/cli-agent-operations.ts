@@ -36,6 +36,7 @@ const PUBLISHER_RULES: Rule[] = [
   ...BOOTSTRAP_RULES,
   { method: 'POST', pattern: /^\/api\/shareables\/uploads$/ },
   { method: 'POST', pattern: /^\/api\/shareables\/[^/]+\/versions$/ },
+  { method: 'PUT', pattern: /^\/api\/meetings\/[^/]+$/ },
   { method: 'GET', pattern: /^\/api\/cli\/artifacts\/[^/]+\/download$/ },
 ]
 

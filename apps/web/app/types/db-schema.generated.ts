@@ -352,6 +352,15 @@ export interface SchemaColumns {
     created_at: 'notnull'
     user_id: 'notnull'
   }
+  meetings: {
+    notes: 'notnull'
+    recorder_user_id: 'notnull'
+    seconds: 'notnull'
+    shareable_id: 'notnull'
+    started_at: 'notnull'
+    transcript: 'notnull'
+    updated_at: 'notnull'
+  }
   oauthAccessToken: {
     authorizationCodeId: 'nullable'
     clientId: 'notnull'
