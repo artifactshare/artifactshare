@@ -261,7 +261,7 @@ function SkillCount({
 function SkillsTable({ skills }: { skills: SkillCatalogEntry[] }) {
   const { t } = useT()
   return (
-    <Table className="max-wide:hidden table-fixed">
+    <Table className="content-narrow:hidden table-fixed">
       <TableHeader>
         <TableRow>
           <TableHead className="w-2/5">{t('skills.col.skill')}</TableHead>
@@ -306,7 +306,7 @@ function SkillsTable({ skills }: { skills: SkillCatalogEntry[] }) {
 function SkillBlocks({ skills }: { skills: SkillCatalogEntry[] }) {
   const { t } = useT()
   return (
-    <ul className="wide:hidden border-divider m-0 list-none border-t p-0">
+    <ul className="content-narrow:block border-divider m-0 hidden list-none border-t p-0">
       {skills.map((skill) => (
         <li key={skill.id} className="border-divider border-b py-4">
           <SkillName skill={skill} />

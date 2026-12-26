@@ -33,7 +33,7 @@ import type { SidePanelTopbar } from '~/components/app/app-side-panel'
 
 interface AvatarMenuProps {
   user: UserInfo
-  variant?: 'default' | 'viewer'
+  variant?: 'default' | 'shell' | 'viewer'
   className?: string
   initialAccessRequestId?: string | null
   accessRequestsOpen?: boolean

@@ -43,7 +43,7 @@ export default function ActivityPage({
         description={t('team.activity.body')}
       >
         <Table>
-          <TableHeader className="max-wide:hidden">
+          <TableHeader className="content-narrow:hidden">
             <TableRow>
               <TableHead>{t('team.activity.actionHeader')}</TableHead>
               <TableHead>{t('team.activity.subject')}</TableHead>
@@ -128,11 +128,11 @@ function ActivityRow({
   ] as const
   return (
     <TableRow>
-      <TableCell className="max-wide:hidden">{action}</TableCell>
-      <TableCell className="max-wide:hidden max-w-96 break-words whitespace-normal">
+      <TableCell className="content-narrow:hidden">{action}</TableCell>
+      <TableCell className="content-narrow:hidden max-w-96 break-words whitespace-normal">
         {subjectNode}
       </TableCell>
-      <TableCell className="max-wide:hidden">
+      <TableCell className="content-narrow:hidden">
         <span
           className={
             accessRequestEvent
@@ -144,11 +144,11 @@ function ActivityRow({
           {actorNode}
         </span>
       </TableCell>
-      <TableCell className="max-wide:hidden">
+      <TableCell className="content-narrow:hidden">
         {formatRelative(event.createdAt, locale)}
       </TableCell>
       <TableCell
-        className="max-wide:table-cell max-wide:whitespace-normal hidden"
+        className="content-narrow:table-cell content-narrow:whitespace-normal hidden"
         colSpan={4}
       >
         <dl className="grid gap-2">

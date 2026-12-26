@@ -36,7 +36,7 @@ export function ProjectsTable({
   const { t } = useT()
   return (
     <>
-      <Table className="max-wide:hidden">
+      <Table className="content-narrow:hidden">
         <TableHeader>
           <TableRow>
             {PROJECT_HEADERS.map((key) => (
@@ -55,7 +55,7 @@ export function ProjectsTable({
           ) : null}
         </TableBody>
       </Table>
-      <div className="max-wide:block max-wide:space-y-3 hidden">
+      <div className="content-narrow:block content-narrow:space-y-3 hidden">
         {!rows.length ? (
           <p className="text-muted-foreground py-6 text-center text-sm">
             {t('team.inventory.empty')}

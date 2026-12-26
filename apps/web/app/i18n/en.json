@@ -166,6 +166,7 @@
   "analyticsConsent.status.denied": "You are currently opted out of analytics.",
   "tb.recent": "Recently seen",
   "tb.projects": "Projects",
+  "tb.joinedProjects": "Followed projects",
   "tb.fileCountOne": "1 file",
   "tb.home": "Home",
   "tb.fileCountOther": "{n} files",

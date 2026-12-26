@@ -1,3 +1,4 @@
+import { cn } from '~/lib/utils'
 import { inlineLinkClassName } from '~/components/form/settings-text-styles'
 import { TableEmptyRow } from '~/components/form/table-empty-row'
 import { Link } from 'react-router'
@@ -16,7 +17,6 @@ import { formatBytes } from '~/lib/format'
 import { shortVisibilityLabelKey } from '~/lib/visibility-labels'
 import type { Visibility } from '~/lib/shareable-types'
 import type { InventoryArtifactEntry } from '~/lib/team-management'
-import { nameCellClassName } from './inventory'
 
 const ARTIFACT_HEADERS = [
   'team.inventory.name',
@@ -45,7 +45,7 @@ export function ArtifactsTable({
   const { t } = useT()
   return (
     <>
-      <Table className="max-wide:hidden">
+      <Table className="content-narrow:hidden">
         <TableHeader>
           <TableRow>
             {ARTIFACT_HEADERS.map((key) => (
@@ -64,7 +64,7 @@ export function ArtifactsTable({
           ) : null}
         </TableBody>
       </Table>
-      <div className="max-wide:block max-wide:space-y-3 hidden">
+      <div className="content-narrow:block content-narrow:space-y-3 hidden">
         {!rows.length ? (
           <p className="text-muted-foreground py-6 text-center text-sm">
             {t('team.inventory.empty')}
@@ -135,12 +135,14 @@ function ArtifactRow({
   const { t } = useT()
   return (
     <TableRow>
-      <TableCell>
-        <span className={nameCellClassName} title={row.name}>
-          <Link className={inlineLinkClassName} to={`/a/${row.id}`}>
-            {row.name}
-          </Link>
-        </span>
+      <TableCell className="w-full max-w-0 min-w-48">
+        <Link
+          className={cn(inlineLinkClassName, 'block truncate')}
+          title={row.name}
+          to={`/a/${row.id}`}
+        >
+          {row.name}
+        </Link>
       </TableCell>
       <TableCell>
         <span

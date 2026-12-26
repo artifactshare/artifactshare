@@ -43,14 +43,15 @@ import { Checkbox } from '~/components/ui/checkbox'
 const rowClassName = cn(
   'group border-divider relative box-border grid min-h-15.5 items-center gap-4 border-b px-3 text-sm',
   'hover:bg-accent last:border-b-0',
-  'max-wide:min-h-16',
+  'content-narrow:min-h-16 left-nav:content-narrow:py-2',
 )
 
-const mobileColsClassName = 'max-wide:grid-cols-[minmax(0,1fr)_40px]'
-const mobileColsActionsClassName = 'max-wide:grid-cols-[minmax(0,1fr)_76px]'
+const mobileColsClassName = 'content-narrow:grid-cols-[minmax(0,1fr)_40px]'
+const mobileColsActionsClassName =
+  'content-narrow:grid-cols-[minmax(0,1fr)_76px]'
 
 const rowLinkClassName =
-  'absolute inset-y-0 left-0 right-12 z-1 rounded-[var(--r-sm)] text-inherit no-underline max-wide:right-13'
+  'absolute inset-y-0 left-0 right-12 z-1 rounded-[var(--r-sm)] text-inherit no-underline content-narrow:right-13'
 
 const rowLinkActionsClassName =
   'absolute inset-y-0 left-0 right-22 z-1 rounded-[var(--r-sm)] text-inherit no-underline'
@@ -75,19 +76,19 @@ const projectClassName =
   'inline-flex min-w-0 items-center gap-1 text-xs text-muted-foreground'
 
 const commentPreviewClassName =
-  'mt-0.5 flex min-w-0 items-start gap-1.5 text-xs text-muted-foreground max-wide:flex-col max-wide:gap-0.5'
+  'mt-0.5 flex min-w-0 items-start gap-1.5 text-xs text-muted-foreground content-narrow:flex-col content-narrow:gap-0.5'
 
 const mobileMetaClassName =
-  'hidden max-wide:grid max-wide:min-w-0 max-wide:grid-cols-[auto_minmax(0,1fr)] max-wide:items-center max-wide:gap-x-2 max-wide:gap-y-1 max-wide:text-xs max-wide:text-muted-foreground'
+  'hidden content-narrow:grid content-narrow:min-w-0 content-narrow:grid-cols-[auto_minmax(0,1fr)] content-narrow:items-center content-narrow:gap-x-2 content-narrow:gap-y-1 content-narrow:text-xs content-narrow:text-muted-foreground'
 
 const mobileOwnerClassName =
   'inline-flex min-w-0 grow basis-23 items-center gap-1 truncate'
 
 const desktopCellClassName =
-  'relative z-0 truncate text-muted-foreground pointer-events-none max-wide:hidden'
+  'relative z-0 truncate text-muted-foreground pointer-events-none content-narrow:hidden'
 
 const authorClassName =
-  'relative z-0 inline-flex min-w-0 items-center gap-1.5 overflow-hidden text-muted-foreground pointer-events-none max-wide:hidden'
+  'relative z-0 inline-flex min-w-0 items-center gap-1.5 overflow-hidden text-muted-foreground pointer-events-none content-narrow:hidden'
 
 interface FileRowDisplay {
   showOwner?: boolean
@@ -270,7 +271,7 @@ function FileRowView({
       {selectable && !data.lostAccess && data.isOwner ? (
         <label
           className={cn(
-            'bg-accent max-wide:hidden absolute top-1/2 left-3 z-2 flex -translate-y-1/2 items-center justify-center rounded-[var(--r-sm)] p-1',
+            'bg-accent content-narrow:hidden absolute top-1/2 left-3 z-2 flex -translate-y-1/2 items-center justify-center rounded-[var(--r-sm)] p-1',
             selected
               ? 'opacity-100'
               : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100',
@@ -710,7 +711,7 @@ function FileRowActions({
           icon={PushPinIcon}
           active={pinned}
           size="sm"
-          className={cn(rowCopyClassName, 'max-wide:hidden')}
+          className={cn(rowCopyClassName, 'content-narrow:hidden')}
           aria-label={t(pinned ? 'project.unpin' : 'project.pin')}
           onClick={onPinToggle}
         />
@@ -722,7 +723,7 @@ function FileRowActions({
         sharingActionSignal={sharingRecoverySignal}
         className={cn(
           rowCopyClassName,
-          menuEnabled && 'max-wide:hidden',
+          menuEnabled && 'content-narrow:hidden',
           homeCompact &&
             '@max-[theme(--breakpoint-stack)]:hidden @min-[theme(--breakpoint-stack)]:inline-flex',
           dateRail &&
@@ -779,7 +780,9 @@ function FileProjectSubline({
         <>
           {inlineOwner || motionSubline ? (
             <span
-              className={cn(!inlineOwner && motionSubline && 'max-wide:hidden')}
+              className={cn(
+                !inlineOwner && motionSubline && 'content-narrow:hidden',
+              )}
               aria-hidden="true"
             >
               {' '}
@@ -821,7 +824,7 @@ function FileCommentPreview({
       <span className="grid min-w-0 gap-0.5">
         <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere] break-words">
           {data.latestUnreadComment.authorName ? (
-            <span className="max-wide:max-w-1/3 inline-block truncate align-bottom">
+            <span className="content-narrow:max-w-1/3 inline-block truncate align-bottom">
               {data.latestUnreadComment.authorName}
             </span>
           ) : null}
@@ -884,7 +887,7 @@ function FileMobileMetadata({
       <VisibilityChip
         visibility={data.visibility}
         label={visibility}
-        className={hideMobileVisibility ? 'max-wide:hidden' : undefined}
+        className={hideMobileVisibility ? 'content-narrow:hidden' : undefined}
       />
       {recencyPresentation === 'row' ? (
         <span className="min-w-0 flex-none truncate">{modified ?? '—'}</span>
@@ -996,7 +999,7 @@ function FileDesktopMetadata({
         visibility={data.visibility}
         label={visibility}
         className={cn(
-          'max-wide:hidden pointer-events-none relative z-0 justify-self-start',
+          'content-narrow:hidden pointer-events-none relative z-0 justify-self-start',
           compactOnly,
         )}
         data-regression-responsive="desktop-only"
@@ -1060,7 +1063,7 @@ function motionSublineVisibility(
   if (inlineOwner && dateRail) return '@max-recent-rail-wide:hidden'
   if (inlineOwner && homeCompact)
     return '@max-[theme(--breakpoint-stack)]:hidden'
-  return 'max-wide:hidden'
+  return 'content-narrow:hidden'
 }
 
 function compactFileColumnVisibility(

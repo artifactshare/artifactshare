@@ -9,7 +9,7 @@ import { Sheet, SheetContent } from '~/components/ui/sheet'
 import { useEventListener } from '~/hooks/use-event-listener'
 import { cn } from '~/lib/utils'
 
-export type SidePanelTopbar = 'app' | 'viewer' | 'none'
+export type SidePanelTopbar = 'app' | 'shell' | 'viewer' | 'none'
 
 type AppSidePanelProps = Omit<
   ComponentProps<typeof SheetContent>,
@@ -118,7 +118,9 @@ export function AppSidePanel({
         style={{ ...style, top: viewerTop ?? style?.top }}
         className={cn(
           'max-sheet:data-open:slide-in-from-right-0 max-sheet:data-open:slide-in-from-bottom max-sheet:data-closed:slide-out-to-right-0 max-sheet:data-closed:slide-out-to-bottom max-sheet:inset-x-2.5 max-sheet:top-auto max-sheet:bottom-0 max-sheet:h-[var(--height-comment-panel-sheet)] max-sheet:w-auto max-sheet:max-w-none max-sheet:rounded-t-[var(--r-lg)] max-sheet:border-t-divider max-sheet:border-r-divider max-sheet:border-l-divider gap-0',
-          topbar === 'app' && 'sheet:top-12 sheet:h-auto',
+          (topbar === 'app' || topbar === 'shell') &&
+            'sheet:top-12 sheet:h-auto',
+          topbar === 'shell' && 'tablet:top-0',
           topbar === 'viewer' && 'sheet:top-topbar-expanded sheet:h-auto',
           className,
         )}

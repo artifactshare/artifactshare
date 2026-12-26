@@ -55,7 +55,7 @@ export default function SkillFilePage({ loaderData }: Route.ComponentProps) {
           </p>
         </AppPageHeaderMain>
       </AppPageHeader>
-      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)] lg:items-start">
+      <div className="left-nav:content-narrow:flex flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)] lg:items-start">
         {content.kind === 'text' ? (
           <pre className="border-border bg-muted text-foreground m-0 min-w-0 rounded-[var(--r-lg)] border px-4 py-3 font-mono text-xs leading-(--lh-loose) [overflow-wrap:anywhere] whitespace-pre-wrap">
             {content.text}

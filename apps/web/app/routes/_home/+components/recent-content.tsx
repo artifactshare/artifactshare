@@ -300,7 +300,7 @@ function RestrictedRow({
     <div
       data-slot="restricted-recent-row"
       data-gap-audit-allow-touch={dateRail ? '' : undefined}
-      className={`${dateRail ? dateRailRestrictedColumns : homeCompact ? homeCompactLostAccessColumns : fileTableColumnsActions} border-divider text-muted-foreground ${dateRail ? 'max-stack:px-0 px-3' : homeCompact ? 'max-wide:grid-cols-[minmax(0,1fr)] max-stack:px-0' : 'max-wide:grid-cols-[minmax(0,1fr)]'} grid min-h-15.5 items-center gap-4 border-b px-3.5 py-2.5 text-sm last:border-b-0`}
+      className={`${dateRail ? dateRailRestrictedColumns : homeCompact ? homeCompactLostAccessColumns : fileTableColumnsActions} border-divider text-muted-foreground ${dateRail ? 'max-stack:px-0 px-3' : homeCompact ? 'content-narrow:grid-cols-[minmax(0,1fr)] max-stack:px-0' : 'content-narrow:grid-cols-[minmax(0,1fr)]'} grid min-h-15.5 items-center gap-4 border-b px-3.5 py-2.5 text-sm last:border-b-0`}
     >
       {dateRail ? <RestrictedDateCell presentation={dateRail} /> : null}
       <span
@@ -336,7 +336,7 @@ function RestrictedRow({
               {row.ownerName ?? t('recent.unknownOwner')}
             </span>
             <span
-              className={`${dateRail ? '@min-recent-rail-wide:hidden' : 'max-wide:inline-flex hidden'} border-divider bg-muted/60 shrink-0 rounded-full border px-2 py-0.5 leading-tight`}
+              className={`${dateRail ? '@min-recent-rail-wide:hidden' : 'content-narrow:inline-flex hidden'} border-divider bg-muted/60 shrink-0 rounded-full border px-2 py-0.5 leading-tight`}
               title={t('recent.restricted')}
             >
               {t('recent.restrictedShort')}
@@ -345,7 +345,7 @@ function RestrictedRow({
         </span>
       </span>
       <span
-        className={`${dateRail ? '@max-recent-rail-wide:hidden @min-recent-rail-wide:inline-flex' : 'max-wide:hidden'} border-divider bg-muted/60 w-fit items-center rounded-full border px-2 py-0.5 text-xs leading-tight`}
+        className={`${dateRail ? '@max-recent-rail-wide:hidden @min-recent-rail-wide:inline-flex' : 'content-narrow:hidden'} border-divider bg-muted/60 w-fit items-center rounded-full border px-2 py-0.5 text-xs leading-tight`}
         title={t('recent.restricted')}
       >
         {t('recent.restrictedShort')}
@@ -601,7 +601,7 @@ function RecentFilters({
       aria-label={t('recent.filters')}
       className="mb-4 flex flex-wrap items-center gap-2"
     >
-      <div className="max-phone:w-full max-phone:overflow-x-auto max-phone:flex-nowrap flex min-w-0 gap-2">
+      <div className="max-phone:w-full max-phone:overflow-x-auto max-phone:flex-nowrap left-nav:flex-wrap flex min-w-0 gap-2">
         {(['all', 'own', 'project', 'shared'] as const).map((value) => (
           <Link
             key={value}
