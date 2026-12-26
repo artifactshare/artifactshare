@@ -79,9 +79,10 @@ node .claude/skills/verify-artifactshare/scripts/journeys/skills-settings.mjs [-
 node .claude/skills/verify-artifactshare/scripts/journeys/skills-official.mjs [--run <id>]
 node .claude/skills/verify-artifactshare/scripts/journeys/skills-create.mjs [--run <id>]
 node .claude/skills/verify-artifactshare/scripts/journeys/media-permissions.mjs [--run <id>] [--phase before|after]
+node .claude/skills/verify-artifactshare/scripts/journeys/delegated-access.mjs [--run <id>]
 ```
 
-Each journey uses unique names, so they can run one after another on the same stack. `skills-settings` reads what `skills-discovery` seeded, so run that one first, and `skills-official` and `skills-create` need network access to github.com. The `Nightly journeys` workflow (`.github/workflows/nightly-journeys.yml`) drives all fifteen that way every night and on demand, and keeps the evidence of a failed run as a build artifact for 7 days.
+Each journey uses unique names, so they can run one after another on the same stack. `skills-settings` reads what `skills-discovery` seeded, so run that one first, and `skills-official` and `skills-create` need network access to github.com. The `Nightly journeys` workflow (`.github/workflows/nightly-journeys.yml`) drives all sixteen that way every night and on demand, and keeps the evidence of a failed run as a build artifact for 7 days.
 
 Write new journeys as `scripts/journeys/<feature>.mjs` that import `harness.mjs`, following that file. The feature map in `features/` lists the handles for each feature.
 
@@ -131,6 +132,8 @@ Check that the ports are free afterwards: `lsof -nP -iTCP:<app port>,<sandbox po
 | `scripts/journeys/skills-settings.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/skills-settings.mjs [--run <id>] [--phase before\|after]` |
 | `scripts/journeys/skills-official.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/skills-official.mjs [--run <id>]` |
 | `scripts/journeys/skills-create.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/skills-create.mjs [--run <id>]` |
+
+`delegated-access` holds `apps/web/app/lib/delegated-access.json`, the table of what each kind of credential may do, to the running app. It calls the REST API and the MCP endpoint directly, because the credential is the subject. After a deliberate change to what a credential may do, change the table in the same commit.
 
 ## Feature map
 

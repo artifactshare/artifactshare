@@ -3,6 +3,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { SkillGetResponseSchema } from '@artifactshare/contract'
 import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import delegatedAccess from '~/lib/delegated-access.json'
 import { computeTextSha256Hex } from '~/lib/sha256'
 import { sessionUser } from '~/test/auth-fixtures'
 import { fakeGitHub } from '~/test/github-fixtures'
@@ -755,4 +756,23 @@ test('an AI sees the official skills before anyone adds them, and making one its
     rows(`SELECT user_id FROM skill_reads WHERE skill_shareable_id = '${id}'`),
   ).toHaveLength(2)
   vi.unstubAllGlobals()
+})
+
+test('the delegated access table names every tool, under what its hints say it does', async () => {
+  const { result } = await callMcp('u1', 'tools/list')
+  const tools = result?.tools as {
+    name: string
+    annotations: { readOnlyHint: boolean }
+  }[]
+  const { read, write, delete: remove } = delegatedAccess.mcpTools
+
+  expect(tools.map((tool) => tool.name).sort()).toEqual(
+    [...read, ...write, ...remove].sort(),
+  )
+  expect(
+    tools
+      .filter((tool) => tool.annotations.readOnlyHint)
+      .map((tool) => tool.name)
+      .sort(),
+  ).toEqual([...read].sort())
 })
