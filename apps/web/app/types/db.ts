@@ -169,6 +169,15 @@ export interface DB {
     copied_at: string | null
     unreferenced_since: string | null
   }
+  meetings: {
+    shareable_id: string
+    recorder_user_id: string
+    started_at: string
+    seconds: number
+    transcript: string
+    notes: string
+    updated_at: string
+  }
   skill_versions: SkillVersionsTable
   skill_sources: SkillSourcesTable
   skill_maintainers: SkillMaintainersTable

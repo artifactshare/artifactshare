@@ -166,6 +166,9 @@ export type DbColumnsMatchSchema = {
       SchemaColumns['link_publications']
     >
   >
+  meetings: Expect<
+    Same<DeclaredColumns<DB['meetings']>, SchemaColumns['meetings']>
+  >
   mcp_artifact_posts: Expect<
     Same<
       DeclaredColumns<DB['mcp_artifact_posts']>,
