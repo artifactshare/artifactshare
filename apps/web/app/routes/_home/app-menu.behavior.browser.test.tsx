@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { createRoot, type Root } from 'react-dom/client'
 import { createRoutesStub, useLocation, useNavigate } from 'react-router'
 import { page, userEvent } from 'vitest/browser'
@@ -130,7 +130,9 @@ describe('App menu', () => {
     await menuButton().click()
     await expect.element(dialog()).toBeVisible()
     await page.viewport(1280, 800)
-    await expect.element(dialog()).not.toBeInTheDocument()
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-slot="sheet-content"]')).toBeNull(),
+    )
     await page.viewport(768, 800)
     await expect.element(menuButton()).toBeVisible()
     await expect.element(dialog()).not.toBeInTheDocument()
