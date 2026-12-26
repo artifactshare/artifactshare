@@ -3,6 +3,7 @@ import {
   ClockCounterClockwiseIcon,
   GearIcon,
   HouseIcon,
+  MicrophoneIcon,
   PuzzlePieceIcon,
   StackIcon,
   type Icon,
@@ -33,6 +34,12 @@ const skillsPage: NavItem = {
   icon: PuzzlePieceIcon,
 }
 
+const meetingsPage: NavItem = {
+  to: '/meetings',
+  label: 'meetings.title',
+  icon: MicrophoneIcon,
+}
+
 export const projectsNavItem: NavItem = {
   to: '/projects',
   label: 'tb.projects',
@@ -46,8 +53,16 @@ export const settingsNavItem: NavItem = {
   section: '/settings',
 }
 
-export function primaryNav(skills: boolean | undefined) {
-  return skills ? [home, recent, files, skillsPage] : [home, recent, files]
+export type OptionalPages = { skills?: boolean; meetings?: boolean }
+
+export function primaryNav({ skills, meetings }: OptionalPages) {
+  return [
+    home,
+    recent,
+    files,
+    ...(meetings ? [meetingsPage] : []),
+    ...(skills ? [skillsPage] : []),
+  ]
 }
 
 export const tabBarNav = [home, files, projectsNavItem]

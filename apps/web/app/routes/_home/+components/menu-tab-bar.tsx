@@ -23,7 +23,7 @@ export function MenuTabBar({
   const isCurrent = (item: NavItem) => isNavItemCurrent(item, pathname)
   const inMenu =
     !tabBarNav.some(isCurrent) &&
-    [...primaryNav(menu.skills), settingsNavItem].some(isCurrent)
+    [...primaryNav(menu), settingsNavItem].some(isCurrent)
   return (
     <nav
       data-bottom-tab-bar

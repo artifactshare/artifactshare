@@ -57,18 +57,23 @@ function current(pathname: string, menu?: NavMenuData) {
 
 describe('AppHeader menu', () => {
   test('lists every section as text, with settings last', () => {
-    expect(menuAt('/', { skills: true }).map((link) => link.text)).toEqual([
+    expect(
+      menuAt('/', { skills: true, meetings: true }).map((link) => link.text),
+    ).toEqual([
       'Home',
       'Recently seen',
       'My files',
+      'Meetings',
       'Skills',
       'Projects',
       'Settings',
     ])
   })
 
-  test('leaves skills out where they are off', () => {
-    expect(menuAt('/').map((link) => link.to)).not.toContain('/skills')
+  test('leaves skills and meetings out where they are off', () => {
+    const links = menuAt('/').map((link) => link.to)
+    expect(links).not.toContain('/skills')
+    expect(links).not.toContain('/meetings')
   })
 
   test.each([

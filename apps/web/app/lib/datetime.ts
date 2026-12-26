@@ -26,6 +26,7 @@ const RTF = {
 
 const dayFormatterCache = new Map<string, Intl.DateTimeFormat>()
 const dayKeyFormatterCache = new Map<string, Intl.DateTimeFormat>()
+const clockFormatterCache = new Map<string, Intl.DateTimeFormat>()
 const recentDateFormatterCache = new Map<string, Intl.DateTimeFormat>()
 
 function dayFormatter(locale: Locale, includeYear: boolean, timeZone: string) {
@@ -52,6 +53,24 @@ function dayFormatter(locale: Locale, includeYear: boolean, timeZone: string) {
     dayFormatterCache.set(key, formatter)
   }
   return formatter
+}
+
+export function formatClockTime(
+  iso: string,
+  locale: Locale,
+  timeZone: string,
+): string {
+  const key = `${locale}:${timeZone}`
+  let formatter = clockFormatterCache.get(key)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, {
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone,
+    })
+    clockFormatterCache.set(key, formatter)
+  }
+  return formatter.format(new Date(iso))
 }
 
 export const TODAY = {

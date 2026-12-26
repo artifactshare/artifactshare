@@ -22,6 +22,7 @@ export type AppShellData = {
   user: UserInfo
   joinedProjects: JoinedProjectNav[]
   skills?: boolean
+  meetings?: boolean
   leftNav?: boolean
 }
 
@@ -48,7 +49,7 @@ export function AppShell({
   children: ReactNode
 }) {
   const searchProject = useSearchProject()
-  const { leftNav, joinedProjects, ...rest } = data
+  const { leftNav, meetings, joinedProjects, ...rest } = data
   const shell = {
     ...rest,
     workspaceName: data.workspaceName || '—',
@@ -56,7 +57,9 @@ export function AppShell({
     searchProject,
   }
   return leftNav ? (
-    <LeftNavShell {...shell}>{children}</LeftNavShell>
+    <LeftNavShell {...shell} meetings={meetings}>
+      {children}
+    </LeftNavShell>
   ) : (
     <>
       <Topbar {...shell} />
@@ -95,6 +98,7 @@ function LeftNavShell({
       <MenuTabBar
         joinedProjects={header.joinedProjects}
         skills={header.skills}
+        meetings={header.meetings}
         workspaceName={header.workspaceName}
       />
     </>

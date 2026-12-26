@@ -9,12 +9,12 @@ import {
   primaryNav,
   projectsNavItem,
   type NavItem,
+  type OptionalPages,
 } from './menu-items'
 import type { JoinedProjectNav } from './primary-nav'
 
-export interface NavMenuData {
+export interface NavMenuData extends OptionalPages {
   joinedProjects?: JoinedProjectNav[]
-  skills?: boolean
 }
 
 const NO_PROJECTS: JoinedProjectNav[] = []
@@ -41,7 +41,8 @@ export function NavMenuLink({
 
 export function NavMenu({
   joinedProjects = NO_PROJECTS,
-  skills = false,
+  skills,
+  meetings,
   onNavigate,
 }: NavMenuData & { onNavigate?: () => void }) {
   const { t } = useT()
@@ -52,7 +53,7 @@ export function NavMenu({
   })
   return (
     <ul className="m-0 flex list-none flex-col gap-1 p-0">
-      {primaryNav(skills).map((item) => (
+      {primaryNav({ skills, meetings }).map((item) => (
         <li key={item.to}>
           <NavMenuLink item={item} onNavigate={onNavigate} />
         </li>
