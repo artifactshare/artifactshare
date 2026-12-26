@@ -601,7 +601,7 @@ function RecentFilters({
       aria-label={t('recent.filters')}
       className="mb-4 flex flex-wrap items-center gap-2"
     >
-      <div className="max-phone:w-full max-phone:overflow-x-auto max-phone:flex-nowrap flex min-w-0 gap-2">
+      <div className="max-phone:w-full max-phone:overflow-x-auto max-phone:flex-nowrap left-nav:flex-wrap flex min-w-0 gap-2">
         {(['all', 'own', 'project', 'shared'] as const).map((value) => (
           <Link
             key={value}

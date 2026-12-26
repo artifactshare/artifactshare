@@ -9,6 +9,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '~/components/ui/sheet'
+import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
+import { useMediaQuery } from '~/hooks/use-media-query'
 import { useT } from '~/hooks/use-t'
 import { cn } from '~/lib/utils'
 import { NavMenu, NavMenuLink, type NavMenuData } from './nav-menu'
@@ -26,13 +28,12 @@ export function NavDrawer({
 }) {
   const { t } = useT()
   const { key } = useLocation()
-  const [openedAt, setOpenedAt] = useState<string | null>(null)
-  const close = () => setOpenedAt(null)
+  const columnShown = useMediaQuery('(min-width: 1024px)')
+  const [open, setOpen] = useState(false)
+  const close = () => setOpen(false)
+  useAdjustOnChange(`${key} ${columnShown}`, close)
   return (
-    <Sheet
-      open={openedAt === key}
-      onOpenChange={(open) => setOpenedAt(open ? key : null)}
-    >
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>{trigger}</SheetTrigger>
       <SheetContent
         side={side}

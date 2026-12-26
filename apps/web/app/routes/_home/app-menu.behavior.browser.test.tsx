@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { createRoot, type Root } from 'react-dom/client'
-import { createRoutesStub, useLocation } from 'react-router'
+import { createRoutesStub, useLocation, useNavigate } from 'react-router'
 import { page, userEvent } from 'vitest/browser'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { AppShell } from '~/routes/_protected/+components/app-shell'
@@ -32,7 +32,18 @@ const data = {
 }
 
 function Page() {
-  return <output data-route>{useLocation().pathname}</output>
+  const navigate = useNavigate()
+  return (
+    <>
+      <output data-route>{useLocation().pathname}</output>
+      <button type="button" onClick={() => void navigate(-1)}>
+        Go back
+      </button>
+      <button type="button" onClick={() => void navigate(1)}>
+        Go forward
+      </button>
+    </>
+  )
 }
 
 const Stub = createRoutesStub([
@@ -113,6 +124,51 @@ describe('App menu', () => {
       await expect.element(dialog()).not.toBeInTheDocument()
     },
   )
+
+  test('widening to the left column closes the open menu', async () => {
+    await mount(768)
+    await menuButton().click()
+    await expect.element(dialog()).toBeVisible()
+    await page.viewport(1280, 800)
+    await expect.element(dialog()).not.toBeInTheDocument()
+    await page.viewport(768, 800)
+    await expect.element(menuButton()).toBeVisible()
+    await expect.element(dialog()).not.toBeInTheDocument()
+  })
+
+  test('the menu stays closed after Back and Forward', async () => {
+    await mount(768)
+    await menuButton().click()
+    await dialog().getByRole('link', { name: 'My files' }).click()
+    await expect.element(page.getByText('/files')).toBeVisible()
+    await menuButton().click()
+    await expect.element(dialog()).toBeVisible()
+    page
+      .getByRole('button', { name: 'Go back', includeHidden: true })
+      .element()
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await expect.element(page.getByText('/', { exact: true })).toBeVisible()
+    await expect.element(dialog()).not.toBeInTheDocument()
+    await page.getByRole('button', { name: 'Go forward' }).click()
+    await expect.element(page.getByText('/files')).toBeVisible()
+    await expect.element(dialog()).not.toBeInTheDocument()
+  })
+
+  test('search opens over the page, wider than the column', async () => {
+    await mount(1280)
+    await userEvent.keyboard('{Control>}k{/Control}')
+    const field = page.getByRole('combobox')
+    await expect.element(field).toHaveFocus()
+    const box = document
+      .querySelector('[data-search-field]')!
+      .getBoundingClientRect()
+    expect(box.left).toBeLessThan(240)
+    expect(box.right).toBeGreaterThan(500)
+    await userEvent.keyboard('{Escape}')
+    await expect
+      .element(page.getByRole('button', { name: /^Search/ }))
+      .toHaveFocus()
+  })
 
   test('the phone menu keeps settings in view', async () => {
     await mount(390)
