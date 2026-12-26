@@ -277,6 +277,29 @@ const OWNER_TOKENS: TokensLoaderData = {
     },
   ],
   createdToken: null,
+  mcpConnections: [
+    {
+      clientId: 'vQ3mZt8LkRw2Yx7NcBd4',
+      name: 'Claude',
+      access: 'write',
+      connectedAt: '2026-09-14T02:00:00.000Z',
+      lastUsedAt: '2026-11-26T00:20:00.000Z',
+    },
+    {
+      clientId: 'Jp6Wd1Hs9Fq5Tn3Vb0Xa',
+      name: 'ChatGPT',
+      access: 'read',
+      connectedAt: '2026-11-02T06:00:00.000Z',
+      lastUsedAt: '2026-11-24T09:10:00.000Z',
+    },
+    {
+      clientId: 'Ue2Gy7Kc4Mr8Lz6Po1Sd',
+      name: 'Claude Code (artifactshare)',
+      access: 'write',
+      connectedAt: '2026-10-08T01:30:00.000Z',
+      lastUsedAt: null,
+    },
+  ],
   cliFamilies: [
     {
       familyId: 'q8Fz3LkWm2Tn7RbXc4Hd9',
@@ -316,6 +339,7 @@ const MEMBER_TOKENS: TokensLoaderData = {
     },
   ],
   createdToken: null,
+  mcpConnections: [],
   cliFamilies: [
     {
       familyId: 'Hs4Gk8Xv1Np6Cq3Zt7Lm2',

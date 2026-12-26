@@ -1264,7 +1264,7 @@ test.each([
 
 test('Japanese unrestricted disclosure uses the settings session and revocation terms', () => {
   expect(ja['device.unrestricted_disclosure']).toContain(
-    `設定の「${ja['team.tokens.cli.title']}」でセッションを失効させるまで`,
+    `設定の「${ja['settings.connections']}」でセッションを失効させるまで`,
   )
 })
 

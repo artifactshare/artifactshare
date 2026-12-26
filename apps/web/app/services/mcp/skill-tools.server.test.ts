@@ -3,6 +3,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { SkillGetResponseSchema } from '@artifactshare/contract'
 import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import delegatedAccess from '~/lib/delegated-access.json'
 import { computeTextSha256Hex } from '~/lib/sha256'
 import { sessionUser } from '~/test/auth-fixtures'
 import { fakeGitHub } from '~/test/github-fixtures'
@@ -60,9 +61,11 @@ async function callMcp(
   userId: string,
   method: string,
   params: Record<string, unknown> = {},
+  readOnly = false,
 ) {
   const server = createMcpServer({
     identity: { userId, clientId: null, scopes: [], mode: 'dev' },
+    readOnly,
     ...(await mcpSkillsFlags(db, userId)),
     db,
     executionContext: { waitUntil: vi.fn() } as unknown as ExecutionContext,
@@ -755,4 +758,43 @@ test('an AI sees the official skills before anyone adds them, and making one its
     rows(`SELECT user_id FROM skill_reads WHERE skill_shareable_id = '${id}'`),
   ).toHaveLength(2)
   vi.unstubAllGlobals()
+})
+
+test('the delegated access table names every tool, under what its hints say it does', async () => {
+  const { result } = await callMcp('u1', 'tools/list')
+  const tools = result?.tools as {
+    name: string
+    annotations: { readOnlyHint: boolean }
+  }[]
+  const { read, write, delete: remove } = delegatedAccess.mcpTools
+
+  expect(tools.map((tool) => tool.name).sort()).toEqual(
+    [...read, ...write, ...remove].sort(),
+  )
+  expect(
+    tools
+      .filter((tool) => tool.annotations.readOnlyHint)
+      .map((tool) => tool.name)
+      .sort(),
+  ).toEqual([...read].sort())
+})
+
+test('a read-only connection offers the reading tools and refuses the others by name', async () => {
+  const { read, write, delete: remove } = delegatedAccess.mcpTools
+  const { result } = await callMcp('u1', 'tools/list', {}, true)
+  expect(
+    (result as { tools: { name: string }[] }).tools
+      .map((tool) => tool.name)
+      .sort(),
+  ).toEqual([...read].sort())
+
+  for (const name of [...write, ...remove]) {
+    const refused = await callMcp(
+      'u1',
+      'tools/call',
+      { name, arguments: {} },
+      true,
+    )
+    expect(JSON.stringify(refused)).toContain(`${name} disabled`)
+  }
 })

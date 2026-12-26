@@ -4,6 +4,7 @@ import type {
   PublisherApproval,
 } from '@artifactshare/contract'
 import { z } from 'zod'
+import type { McpAccess } from '~/lib/mcp-connection'
 import { oauthProviderClient } from '@better-auth/oauth-provider/client'
 import { createAuthClient } from 'better-auth/react'
 import {
@@ -90,6 +91,24 @@ export function signInWithOtp(
 
 export function oauthConsent(accept: boolean): Promise<AuthFetchResult> {
   return authClient.oauth2.consent({ accept })
+}
+
+export async function loadMcpAccess(clientId: string): Promise<McpAccess> {
+  const response = await fetch(
+    `/api/mcp/connection-access?${new URLSearchParams({ client_id: clientId })}`,
+  )
+  if (!response.ok) throw new Error('MCP access was not loaded')
+  const body = (await response.json()) as { access: McpAccess }
+  return body.access
+}
+
+export async function chooseMcpAccess(clientId: string, access: McpAccess) {
+  const response = await fetch('/api/mcp/connection-access', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ clientId, access }),
+  })
+  if (!response.ok) throw new Error('MCP access was not stored')
 }
 
 export function oauthClientInfo(clientId: string): Promise<AuthFetchResult> {

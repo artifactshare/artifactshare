@@ -108,6 +108,11 @@ export interface DB {
   oauthRefreshToken: OauthRefreshTokenTable
   oauthAccessToken: OauthAccessTokenTable
   oauthConsent: OauthConsentTable
+  mcp_read_only_connections: {
+    user_id: string
+    client_id: string
+    created_at: string
+  }
   accounts: AccountsTable
   sessions: SessionsTable
   cli_refresh_credentials: CliRefreshCredentialsTable

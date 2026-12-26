@@ -213,8 +213,6 @@ export const PUBLIC_COPY_MODULES = [
 export const COPY_GLOSSARY_ALLOW = {
   copy: {
     'AI ツールと接続': ['ツール'],
-    'AI ツールと CLI': ['ツール'],
-    'AI ツールや CLI、自動化の処理からの接続を管理します。': ['ツール'],
     管理者から外す: ['外す'],
     公開価格表を見る: ['公開'],
     公開価格表でプランを詳しく比べる: ['公開'],

@@ -347,6 +347,11 @@ export interface SchemaColumns {
     user_id: 'notnull'
     workspace_id: 'notnull'
   }
+  mcp_read_only_connections: {
+    client_id: 'notnull'
+    created_at: 'notnull'
+    user_id: 'notnull'
+  }
   oauthAccessToken: {
     authorizationCodeId: 'nullable'
     clientId: 'notnull'

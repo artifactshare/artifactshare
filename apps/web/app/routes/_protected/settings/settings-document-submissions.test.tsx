@@ -122,7 +122,12 @@ const generalAction: ActionFunction = (args) =>
   general.action({ ...args, params: {}, pattern: '/settings/general' })
 const TokensPage = () => (
   <tokens.default
-    loaderData={{ tokens: [], createdToken: null, cliFamilies: [] }}
+    loaderData={{
+      tokens: [],
+      mcpConnections: [],
+      createdToken: null,
+      cliFamilies: [],
+    }}
   />
 )
 const tokensAction: ActionFunction = (args) =>

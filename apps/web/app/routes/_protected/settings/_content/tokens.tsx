@@ -8,6 +8,7 @@ import {
 import { interruptedOutcome } from '~/lib/settings-confirmation'
 import type { Route } from './+types/tokens'
 import { stringValue } from '~/lib/form'
+import { mcpAccessSchema } from '~/lib/mcp-connection'
 import { validateForm } from '~/lib/forms'
 import { tokenFormSchema } from '~/lib/token-form'
 import { requireUser } from '~/middleware/context'
@@ -22,6 +23,11 @@ import {
   revokeAllCliRefreshCredentialFamilies,
 } from '~/services/cli/cli-refresh-credentials.server'
 import { createDb } from '~/services/db.server'
+import {
+  disconnectMcp,
+  listMcpConnections,
+  setMcpAccess,
+} from '~/services/mcp/connections.server'
 import ApiTokensPage, {
   type TokensLoaderData,
 } from '../+components/ai-tools-page'
@@ -35,19 +41,21 @@ export async function loader({
 }: Route.LoaderArgs): Promise<TokensLoaderData> {
   const user = requireUser(context)
   const db = createDb()
-  const tokens = await listApiTokens(db, user.id)
-  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-  const cliFamilies = await listCliRefreshCredentialFamilies(db, user.id)
-  return { tokens, createdToken: null, cliFamilies }
+  const [tokens, cliFamilies, mcpConnections] = await Promise.all([
+    listApiTokens(db, user.id),
+    listCliRefreshCredentialFamilies(db, user.id),
+    listMcpConnections(db, user.id),
+  ])
+  return { tokens, createdToken: null, cliFamilies, mcpConnections }
 }
 
 export function action({ request, context }: Route.ActionArgs) {
   return runConfirmedMutation(async () => {
     const form = await request.formData()
     const intent = stringValue(form.get('intent')) ?? ''
-    return intent === 'create'
-      ? createToken(context, form)
-      : revokeCredential(context, form, intent)
+    if (intent === 'create') return createToken(context, form)
+    if (intent === 'set-mcp-access') return changeMcpAccess(context, form)
+    return revokeCredential(context, form, intent)
   })
 }
 
@@ -94,6 +102,28 @@ async function createToken(
   )
 }
 
+export type ChangeMcpAccessAction = typeof changeMcpAccess
+
+async function changeMcpAccess(
+  context: Route.ActionArgs['context'],
+  form: FormData,
+) {
+  const intent = 'set-mcp-access' as const
+  const user = requireUser(context)
+  const clientId = stringValue(form.get('clientId'))
+  const access = mcpAccessSchema.safeParse(form.get('access'))
+  if (
+    !clientId ||
+    !access.success ||
+    !(await setMcpAccess(createDb(), user.id, clientId, access.data))
+  )
+    return data(
+      { ok: false as const, code: 'access-failed' as const, intent },
+      { status: 400 },
+    )
+  return data({ ok: true as const, code: 'access-changed' as const, intent })
+}
+
 export type RevokeCredentialAction = typeof revokeCredential
 
 async function revokeCredential(
@@ -134,6 +164,16 @@ async function revokeCredential(
         { ok: true as const, code: 'cli-revoke-noop' as const, intent },
         { status: 200 },
       )
+  } else if (intent === 'disconnect-mcp') {
+    const clientId = stringValue(form.get('clientId'))
+    if (!clientId)
+      return data(
+        { ok: false as const, code: 'revoke-failed', intent },
+        { status: 400 },
+      )
+    await disconnectMcp(db, user.id, { clientId })
+  } else if (intent === 'disconnect-all-mcp') {
+    await disconnectMcp(db, user.id, 'all')
   } else {
     await revokeAllCliRefreshCredentialFamilies(db, user.id)
   }
@@ -147,14 +187,16 @@ function isRevokeIntent(intent: string) {
   return (
     intent === 'revoke' ||
     intent === 'revoke-cli-family' ||
-    intent === 'revoke-all-cli-families'
+    intent === 'revoke-all-cli-families' ||
+    intent === 'disconnect-mcp' ||
+    intent === 'disconnect-all-mcp'
   )
 }
 
 export function clientAction(args: Route.ClientActionArgs) {
   return interruptible(args, (submission, form) => {
     const intent = stringValue(form.get('intent')) ?? ''
-    return isRevokeIntent(intent)
+    return isRevokeIntent(intent) || intent === 'set-mcp-access'
       ? interruptedOutcome(intent)
       : {
           intent: 'create' as const,

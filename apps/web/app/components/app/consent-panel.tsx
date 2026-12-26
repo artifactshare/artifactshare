@@ -4,7 +4,7 @@ import { cn } from '~/lib/utils'
 
 export function ConsentDetailList({ children }: { children: ReactNode }) {
   return (
-    <dl className="mt-2 mb-1 grid w-full max-w-90 gap-1.5 text-left">
+    <dl className="mt-2 mb-1 grid w-full max-w-90 grid-cols-1 gap-1.5 text-left">
       {children}
     </dl>
   )
@@ -19,7 +19,7 @@ export function ConsentDetailValue({ children }: { children: ReactNode }) {
 }
 
 export function ConsentScopeList({ children }: { children: ReactNode }) {
-  return <ul className="m-0 grid gap-0.5 pl-4.5">{children}</ul>
+  return <ul className="m-0 grid list-disc gap-0.5 pl-4.5">{children}</ul>
 }
 
 export function ConsentStatusText({
@@ -66,7 +66,12 @@ export function ConsentActions({
   children: ReactNode
 }) {
   return (
-    <div className={cn('mt-4 flex items-center gap-2.5', className)}>
+    <div
+      className={cn(
+        'mt-4 flex items-center gap-2.5 max-sm:[&>button]:min-h-11',
+        className,
+      )}
+    >
       {children}
     </div>
   )

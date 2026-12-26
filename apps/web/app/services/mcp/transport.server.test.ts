@@ -50,7 +50,10 @@ vi.mock('cloudflare:workers', async () => {
 })
 
 vi.mock('better-auth/oauth2', () => ({
-  verifyJwsAccessToken: mocks.verifyJwsAccessToken,
+  verifyJwsAccessToken: async (...args: unknown[]) => ({
+    iat: 1_800_000_000,
+    ...(await mocks.verifyJwsAccessToken(...args)),
+  }),
 }))
 
 vi.mock('~/services/auth/auth.server', () => ({
@@ -99,6 +102,14 @@ function seedIdentity(
         AT,
         id === (options.userId ?? 'u1') ? (options.oauthTokenVersion ?? 0) : 0,
       )
+  fixture.sqlite.exec(
+    "INSERT INTO oauthClient (id, clientId, redirectUris) VALUES ('c1', 'client-1', '[]')",
+  )
+  fixture.sqlite
+    .prepare(
+      "INSERT INTO oauthConsent (id, clientId, userId, scopes, createdAt) VALUES ('k1', 'client-1', ?, '[]', ?)",
+    )
+    .run(options.userId ?? 'u1', AT)
   if (options.session)
     fixture.sqlite
       .prepare(
@@ -334,6 +345,41 @@ describe('handleMcpRequest product scope enforcement', () => {
       )
       expect(mocks.serveMcpRequest).not.toHaveBeenCalled()
       expect(destroyCalls).toBe(1)
+    },
+  )
+
+  test('a disconnected app is refused with the token it already holds', async () => {
+    mocks.verifyJwsAccessToken.mockResolvedValue({
+      sub: 'u1',
+      azp: 'client-1',
+      scope: 'artifactshare:access',
+    })
+    const { sqlite } = seedIdentity()
+    const call = async () =>
+      (await handleMcpRequest(mcpRequest(), executionContext)).status
+    expect(await call()).toBe(200)
+    sqlite.exec('DELETE FROM oauthConsent')
+    expect(await call()).toBe(401)
+  })
+
+  test.each([false, true])(
+    'serves readOnly %s as the person chose',
+    async (readOnly) => {
+      mocks.verifyJwsAccessToken.mockResolvedValue({
+        sub: 'u1',
+        azp: 'client-1',
+        scope: 'artifactshare:access',
+      })
+      const { sqlite } = seedIdentity()
+      if (readOnly)
+        sqlite.exec(
+          `INSERT INTO mcp_read_only_connections VALUES ('u1', 'client-1', '${AT}')`,
+        )
+      await handleMcpRequest(mcpRequest(), executionContext)
+      expect(mocks.serveMcpRequest).toHaveBeenCalledWith(
+        expect.any(Request),
+        expect.objectContaining({ readOnly }),
+      )
     },
   )
 

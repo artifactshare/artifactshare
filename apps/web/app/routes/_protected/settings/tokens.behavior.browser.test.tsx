@@ -61,6 +61,7 @@ function TokensPage({ tabBar }: { tabBar: boolean }) {
       <ApiTokensPage
         loaderData={{
           tokens: loaded.tokens,
+          mcpConnections: [],
           cliFamilies: families,
           createdToken: null,
         }}
@@ -162,6 +163,7 @@ test('on a phone, the message sits between the name and Create, in reading order
 test('on a wide screen, Create stays centred beside the name and keeps its colour while the message appears under the name', async () => {
   await page.viewport(1280, 800)
   await mount(async (form) => created(form))
+  createButton().element().scrollIntoView({ block: 'center' })
   await waitForBrowserLayout()
   const before = createButton().element().getBoundingClientRect()
   const colour = getComputedStyle(createButton().element()).color

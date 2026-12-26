@@ -1427,7 +1427,12 @@ const ledgerPages = () => [
     path: '/settings/tokens',
     content: (
       <AiToolsPage
-        loaderData={{ tokens: [], cliFamilies: [], createdToken: null }}
+        loaderData={{
+          tokens: [],
+          mcpConnections: [],
+          cliFamilies: [],
+          createdToken: null,
+        }}
       />
     ),
   },

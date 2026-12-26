@@ -98,12 +98,13 @@ export async function resolveDeceptionIdentity(
         if (result.kind === 'unavailable') return { kind: 'unavailable' }
         if (result.kind !== 'verified') return { kind: 'unauthenticated' }
         if (
-          !(await verifyOAuthBinding(
-            db,
-            result.identity.userId,
-            result.claim,
-            result.sessionId,
-          ))
+          !(await verifyOAuthBinding(db, {
+            userId: result.identity.userId,
+            clientId: result.identity.clientId,
+            claim: result.claim,
+            sessionId: result.sessionId,
+            issuedAt: result.issuedAt,
+          }))
         )
           return { kind: 'unauthenticated' }
         userId = result.identity.userId

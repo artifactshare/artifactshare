@@ -1,6 +1,7 @@
 import { CfWorkerJsonSchemaValidator } from '@modelcontextprotocol/server/validators/cf-worker'
 import {
   McpServer,
+  type RegisteredTool,
   WebStandardStreamableHTTPServerTransport,
   createMcpHandler,
   isLegacyRequest,
@@ -18,6 +19,20 @@ const MCP_SERVER_INFO = {
   title: 'Artifact Share',
 } as const
 
+const READ_ONLY_INSTRUCTIONS =
+  'This connection is read-only: the person let it read Artifact Share, not create, change, share, or delete. When a task needs that, tell them to switch this connection to "Read and write" under Settings > MCP and CLI on Artifact Share.'
+
+function disableWritingToolsOnRegistration(server: McpServer) {
+  const register = server.registerTool.bind(server) as (
+    ...args: unknown[]
+  ) => RegisteredTool
+  server.registerTool = ((...args: unknown[]) => {
+    const tool = register(...args)
+    if (tool.annotations?.readOnlyHint !== true) tool.disable()
+    return tool
+  }) as McpServer['registerTool']
+}
+
 /**
  * Build a fresh MCP server for one stateless request. The Streamable HTTP
  * transport handles a single request per instance, so each request creates a
@@ -28,11 +43,18 @@ const MCP_SERVER_INFO = {
  * Workers. This provider validates without code generation.
  */
 export function createMcpServer(ctx: McpRequestContext): McpServer {
+  const instructions = [
+    ...(ctx.skillsEnabled ? [SKILL_INSTRUCTIONS] : []),
+    ...(ctx.readOnly ? [READ_ONLY_INSTRUCTIONS] : []),
+  ]
   const server = new McpServer(MCP_SERVER_INFO, {
     capabilities: { tools: {}, resources: {} },
     jsonSchemaValidator: new CfWorkerJsonSchemaValidator(),
-    ...(ctx.skillsEnabled ? { instructions: SKILL_INSTRUCTIONS } : {}),
+    ...(instructions.length > 0
+      ? { instructions: instructions.join('\n\n') }
+      : {}),
   })
+  if (ctx.readOnly) disableWritingToolsOnRegistration(server)
   registerArtifactTools(server, ctx)
   const artifactResource = registerArtifactResource(server, ctx)
   registerArtifactPreviewResource(

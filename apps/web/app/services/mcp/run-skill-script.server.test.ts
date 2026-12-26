@@ -125,6 +125,7 @@ async function callMcp(
 ) {
   const server = createMcpServer({
     identity: { userId, clientId: null, scopes: [], mode: 'dev' },
+    readOnly: false,
     ...(await mcpSkillsFlags(db, userId)),
     db,
     executionContext: { waitUntil: vi.fn() } as unknown as ExecutionContext,

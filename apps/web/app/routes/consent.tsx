@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react'
 import { useSearchParams } from 'react-router'
 import {
   ConsentActions,
@@ -14,18 +21,27 @@ import {
   landingTitleClassName,
 } from '~/components/app/landing-styles'
 import { Button } from '~/components/ui/button'
+import { FieldLabel } from '~/components/ui/field'
+import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
 import { useT } from '~/hooks/use-t'
 import { FocusedFlowBrand } from '~/components/app/focused-flow-brand'
 import type { TKey } from '~/i18n/messages'
-import { oauthClientInfo, oauthConsent } from '~/lib/auth-client'
+import {
+  chooseMcpAccess,
+  loadMcpAccess,
+  oauthClientInfo,
+  oauthConsent,
+} from '~/lib/auth-client'
+import { mcpAccessSchema, type McpAccess } from '~/lib/mcp-connection'
 import { pageTitleMeta } from '~/lib/page-title'
 const SCOPE_LABEL: Record<string, TKey> = {
   openid: 'oa.scope.openid',
   profile: 'oa.scope.profile',
   email: 'oa.scope.email',
   offline_access: 'oa.scope.offline_access',
-  'artifactshare:access': 'oa.scope.artifactshare:access',
 }
+
+const FILES_SCOPE = 'artifactshare:access'
 
 const useIsomorphicLayoutEffect =
   typeof window === 'undefined' ? useEffect : useLayoutEffect
@@ -65,10 +81,13 @@ function useConsentRequest(params: URLSearchParams) {
       return
     }
     let cancelled = false
-    oauthClientInfo(clientId)
-      .then((res) => {
+    const access = requestedScopes.includes(FILES_SCOPE)
+      ? loadMcpAccess(clientId)
+      : Promise.resolve(null)
+    Promise.all([oauthClientInfo(clientId), access])
+      .then(([res, earlier]) => {
         if (!cancelled) {
-          const info = consentInfoFrom(res, requestedScopes)
+          const info = consentInfoFrom(res, requestedScopes, earlier)
           dispatch({ type: 'client-info', key: requestKey, info })
         }
       })
@@ -89,11 +108,12 @@ function useConsentRequest(params: URLSearchParams) {
   const expired = state.key === requestKey && state.failure === 'expired'
   const available = clientInfo.kind === 'ready'
 
-  const decide = async (accept: boolean) => {
+  const decide = async (accept: boolean, access: McpAccess | null = null) => {
     if (state.busy || expired || (accept && !available)) return
     const decisionRequestKey = requestKey
     dispatch({ type: 'busy-changed', key: decisionRequestKey, busy: true })
     try {
+      if (access) await chooseMcpAccess(clientId, access)
       const res = await oauthConsent(accept)
       const url = redirectUrlOf(res)
       if (url && activeRequestKey.current === decisionRequestKey) {
@@ -123,8 +143,12 @@ function useConsentRequest(params: URLSearchParams) {
 export default function Consent() {
   const { t } = useT()
   const [params] = useSearchParams()
+  const [choice, setChoice] = useState<{ app: string; access: McpAccess }>()
   const { clientInfo, state, expired, available, retryableFailure, decide } =
     useConsentRequest(params)
+  const app = params.get('client_id') ?? ''
+  const earlier = clientInfo.kind === 'ready' ? clientInfo.access : null
+  const access = earlier && choice?.app === app ? choice.access : earlier
 
   if (expired)
     return (
@@ -141,7 +165,25 @@ export default function Consent() {
         <p className={landingSubClassName}>{t('oa.consent.sub')}</p>
 
         {clientInfo.kind === 'ready' ? (
-          <ClientDetails name={clientInfo.name} scopes={clientInfo.scopes} />
+          <>
+            <ConsentDetailList>
+              <ConsentDetailTerm>{t('oa.consent.app')}</ConsentDetailTerm>
+              <ConsentDetailValue>
+                <span className="font-medium">{clientInfo.name}</span>
+                <span className="text-muted-foreground block text-sm">
+                  {t('oa.consent.appNote')}
+                </span>
+              </ConsentDetailValue>
+            </ConsentDetailList>
+            {access ? (
+              <AccessChoice
+                access={access}
+                disabled={state.busy}
+                onChange={(next) => setChoice({ app, access: next })}
+              />
+            ) : null}
+            <AccountScopes scopes={clientInfo.scopes} />
+          </>
         ) : null}
 
         {clientInfo.kind === 'loading' ? (
@@ -149,21 +191,7 @@ export default function Consent() {
         ) : null}
 
         {clientInfo.kind === 'unavailable' ? (
-          <>
-            <ConsentErrorAlert>
-              <strong>{t('oa.consent.unavailable.title')}</strong>
-              <br />
-              {t('oa.consent.unavailable.body')}
-            </ConsentErrorAlert>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={state.busy}
-              onClick={() => decide(false)}
-            >
-              {t('oa.consent.close')}
-            </Button>
-          </>
+          <UnavailableConsent busy={state.busy} onClose={() => decide(false)} />
         ) : null}
 
         {retryableFailure ? (
@@ -171,45 +199,133 @@ export default function Consent() {
         ) : null}
 
         {available ? (
-          <ConsentActions>
-            <Button
-              type="button"
-              disabled={state.busy}
-              onClick={() => decide(true)}
-            >
-              {state.busy ? t('oa.consent.working') : t('oa.consent.allow')}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={state.busy}
-              onClick={() => decide(false)}
-            >
-              {t('oa.consent.deny')}
-            </Button>
-          </ConsentActions>
+          <ConsentDecision
+            busy={state.busy}
+            onAllow={() => decide(true, access)}
+            onDeny={() => decide(false)}
+          />
         ) : null}
       </LandingHero>
     </LandingShell>
   )
 }
 
-function ClientDetails({ name, scopes }: { name: string; scopes: string[] }) {
+function UnavailableConsent({
+  busy,
+  onClose,
+}: {
+  busy: boolean
+  onClose: () => void
+}) {
   const { t } = useT()
   return (
+    <>
+      <ConsentErrorAlert>
+        <strong>{t('oa.consent.unavailable.title')}</strong>
+        <br />
+        {t('oa.consent.unavailable.body')}
+      </ConsentErrorAlert>
+      <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+        {t('oa.consent.close')}
+      </Button>
+    </>
+  )
+}
+
+function ConsentDecision({
+  busy,
+  onAllow,
+  onDeny,
+}: {
+  busy: boolean
+  onAllow: () => void
+  onDeny: () => void
+}) {
+  const { t } = useT()
+  return (
+    <ConsentActions>
+      <Button type="button" disabled={busy} onClick={onAllow}>
+        {busy ? t('oa.consent.working') : t('oa.consent.allow')}
+      </Button>
+      <Button type="button" variant="outline" disabled={busy} onClick={onDeny}>
+        {t('oa.consent.deny')}
+      </Button>
+    </ConsentActions>
+  )
+}
+
+function AccountScopes({ scopes }: { scopes: string[] }) {
+  const { t } = useT()
+  const account = scopes.filter((scope) => scope !== FILES_SCOPE)
+  if (account.length === 0) return null
+  return (
     <ConsentDetailList>
-      <ConsentDetailTerm>{t('oa.consent.app')}</ConsentDetailTerm>
-      <ConsentDetailValue>{name}</ConsentDetailValue>
       <ConsentDetailTerm>{t('oa.consent.scopes')}</ConsentDetailTerm>
       <ConsentDetailValue>
         <ConsentScopeList>
-          {scopes.map((scope) => {
+          {account.map((scope) => {
             const label = SCOPE_LABEL[scope]
-            return <li key={scope}>{label ? t(label) : scope}</li>
+            return (
+              <li key={scope} className="text-sm">
+                {label ? t(label) : scope}
+              </li>
+            )
           })}
         </ConsentScopeList>
       </ConsentDetailValue>
     </ConsentDetailList>
+  )
+}
+
+function AccessChoice({
+  access,
+  disabled,
+  onChange,
+}: {
+  access: McpAccess
+  disabled: boolean
+  onChange: (access: McpAccess) => void
+}) {
+  const { t } = useT()
+  return (
+    <div className="my-4 grid w-full max-w-90 gap-2 text-left">
+      <p id="consent-access" className="text-muted-foreground text-xs">
+        {t('oa.consent.access')}
+      </p>
+      <RadioGroup
+        aria-labelledby="consent-access"
+        aria-describedby="consent-access-later"
+        className="gap-3"
+        disabled={disabled}
+        value={access}
+        onValueChange={(value) => onChange(mcpAccessSchema.parse(value))}
+      >
+        {mcpAccessSchema.options.map((option) => (
+          <div key={option} className="flex items-start gap-2">
+            <RadioGroupItem
+              id={`consent-access-${option}`}
+              value={option}
+              aria-describedby={`consent-access-${option}-body`}
+              className="mt-0.5"
+            />
+            <div className="grid gap-0.5">
+              <FieldLabel htmlFor={`consent-access-${option}`}>
+                {t(`oa.consent.access.${option}`)}
+              </FieldLabel>
+              <p
+                id={`consent-access-${option}-body`}
+                className="text-muted-foreground text-sm"
+              >
+                {t(`oa.consent.access.${option}.body`)}
+              </p>
+            </div>
+          </div>
+        ))}
+      </RadioGroup>
+      <p id="consent-access-later" className="text-muted-foreground text-sm">
+        {t('oa.consent.later')}
+      </p>
+    </div>
   )
 }
 
@@ -270,11 +386,12 @@ function consentReducer(
 type ConsentInfoState =
   | { kind: 'loading' }
   | { kind: 'unavailable' }
-  | { kind: 'ready'; name: string; scopes: string[] }
+  | { kind: 'ready'; name: string; scopes: string[]; access: McpAccess | null }
 
 export function consentInfoFrom(
   res: unknown,
   requestedScopes: string[],
+  access: McpAccess | null = null,
 ): ConsentInfoState {
   const data = (res as { data?: unknown } | null)?.data
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
@@ -298,7 +415,7 @@ export function consentInfoFrom(
         ? (hostOf(clientUri) ?? clientId?.trim() ?? '')
         : (clientId?.trim() ?? '')
   return displayName.length > 0 && scopes.length > 0
-    ? { kind: 'ready', name: displayName, scopes }
+    ? { kind: 'ready', name: displayName, scopes, access }
     : { kind: 'unavailable' }
 }
 

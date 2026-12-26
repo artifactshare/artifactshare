@@ -40,6 +40,7 @@ export function SettingsFixture({
                 name: 'Report automation',
                 token: 'as_dev_screen_created_secret',
               },
+              mcpConnections: [],
               cliFamilies: [
                 {
                   familyId: 'session-a1234567',

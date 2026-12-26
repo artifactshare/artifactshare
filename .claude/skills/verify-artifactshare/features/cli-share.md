@@ -4,7 +4,7 @@ A user creates an API token in Settings, shares a local HTML or Markdown file wi
 
 ## Sub-features
 
-- `token-create` issues an API token from Settings › AI tools and CLI and shows its value once.
+- `token-create` issues an API token from Settings › MCP and CLI and shows its value once.
 - `cli-whoami` reports the signed-in dev persona for that token.
 - `cli-share` creates an artifact and returns its URL on the run's app origin.
 - `viewer-render` renders the shared content inside the sandbox iframe.
@@ -15,7 +15,7 @@ A user creates an API token in Settings, shares a local HTML or Markdown file wi
 
 ## How to get to it (user POV)
 
-- Settings › `AI tools and CLI` (`/settings/tokens`) › `Name` textbox › `Create token`.
+- Settings › `MCP and CLI` (`/settings/tokens`) › `Name` textbox › `Create token`.
 - Terminal: `artifactshare whoami`, `artifactshare share <path>`, `artifactshare update <id-or-url> <path>`, `artifactshare artifacts list`.
 - Open the URL printed by `share` in a browser, or choose the file's link on Home.
 

@@ -73,6 +73,10 @@ beforeEach(() => {
   sqlite.exec(
     "INSERT INTO workspace_members(workspace_id,user_id,role,status,created_at,updated_at) VALUES ('ws1','u1','owner','active','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z')",
   )
+  sqlite.exec(`
+    INSERT INTO oauthClient(id,clientId,redirectUris) VALUES ('c1','verified-client','[]');
+    INSERT INTO oauthConsent(id,clientId,userId,scopes,createdAt) VALUES ('k1','verified-client','u1','[]','2026-01-01T00:00:00.000Z');
+  `)
   logs = vi.spyOn(console, 'log').mockImplementation(() => {})
   errors = vi.spyOn(console, 'error').mockImplementation(() => {})
   transport.mockReset().mockResolvedValue({ ok: true })
@@ -141,6 +145,7 @@ function oauth(overrides: Record<string, unknown> = {}) {
       iss: oauthIssuer(authEnv.BETTER_AUTH_URL),
       aud: mcpResourceUrl(authEnv.BETTER_AUTH_URL),
       scope: 'artifactshare:access',
+      iat: Math.floor(Date.now() / 1000),
       exp: Math.floor(Date.now() / 1000) + 3600,
       oauth_token_version: 0,
       sid: 'sess1',

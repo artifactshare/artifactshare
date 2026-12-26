@@ -199,7 +199,7 @@ try {
     .click()
   await revokeDialog.waitFor({ state: 'hidden' })
   await fPage.reload()
-  await fPage.getByRole('heading', { name: 'AI tools and CLI' }).first().waitFor()
+  await fPage.getByRole('heading', { name: 'MCP and CLI' }).first().waitFor()
   if (await tokenRow.count())
     throw new Error('the revoked token is still listed')
   await capture(run, FEATURE, '13-tokens-after-revoke', fPage)

@@ -1,0 +1,459 @@
+{
+  "credentials": {
+    "full": "A personal CLI sign-in, a personal API token, or an MCP connection. It acts as the person.",
+    "mcp-read": "An MCP connection the person let only read. It sees what the person sees.",
+    "agent": "A CLI sign-in approved for posting to one chosen project.",
+    "bot": "A bot's CLI credential, with Can post in the chosen project only.",
+    "publisher": "An app that keeps its own private files, such as a recorder.",
+    "bootstrap": "The first minutes of a sign-in, before its lasting credential exists."
+  },
+  "targets": {
+    "own-private": "The person's own private file outside any project.",
+    "own-chosen": "The person's own file in the project chosen for the agent key and the bot.",
+    "own-other-project": "The person's own file in a private project they created and did not choose.",
+    "others-chosen": "A coworker's file in the chosen project.",
+    "others-workspace-project": "A coworker's file in another project the whole workspace can see.",
+    "others-shared-project": "A coworker's file in a private project shared with the person.",
+    "others-granted": "A coworker's private file shared with the person by address.",
+    "others-hidden": "A coworker's file in a private project the person cannot see.",
+    "others-private": "A coworker's private file.",
+    "made-by-key": "A file this very key created."
+  },
+  "files": {
+    "list": {
+      "full": ["own-private", "own-chosen", "own-other-project"],
+      "mcp-read": ["own-private", "own-chosen", "own-other-project"],
+      "agent": [
+        "own-chosen",
+        "others-chosen",
+        "others-workspace-project",
+        "others-shared-project",
+        "made-by-key"
+      ],
+      "bot": ["own-chosen", "others-chosen", "made-by-key"],
+      "publisher": []
+    },
+    "read": {
+      "full": [
+        "own-private",
+        "own-chosen",
+        "own-other-project",
+        "others-chosen",
+        "others-workspace-project",
+        "others-shared-project",
+        "others-granted"
+      ],
+      "mcp-read": [
+        "own-private",
+        "own-chosen",
+        "own-other-project",
+        "others-chosen",
+        "others-workspace-project",
+        "others-shared-project",
+        "others-granted"
+      ],
+      "agent": [
+        "own-chosen",
+        "others-chosen",
+        "others-workspace-project",
+        "others-shared-project",
+        "made-by-key"
+      ],
+      "bot": ["own-chosen", "others-chosen", "made-by-key"],
+      "publisher": ["made-by-key"]
+    },
+    "download": {
+      "full": [
+        "own-private",
+        "own-chosen",
+        "own-other-project",
+        "others-chosen",
+        "others-workspace-project",
+        "others-shared-project",
+        "others-granted"
+      ],
+      "mcp-read": [],
+      "agent": [
+        "own-chosen",
+        "others-chosen",
+        "others-workspace-project",
+        "others-shared-project",
+        "made-by-key"
+      ],
+      "bot": ["own-chosen", "others-chosen", "made-by-key"],
+      "publisher": ["made-by-key"]
+    },
+    "read-comments": {
+      "full": [
+        "own-private",
+        "own-chosen",
+        "own-other-project",
+        "others-chosen",
+        "others-workspace-project",
+        "others-shared-project",
+        "others-granted"
+      ],
+      "mcp-read": [
+        "own-private",
+        "own-chosen",
+        "own-other-project",
+        "others-chosen",
+        "others-workspace-project",
+        "others-shared-project",
+        "others-granted"
+      ],
+      "agent": [
+        "own-chosen",
+        "others-chosen",
+        "others-workspace-project",
+        "others-shared-project",
+        "made-by-key"
+      ],
+      "bot": ["own-chosen", "others-chosen", "made-by-key"],
+      "publisher": []
+    },
+    "comment": {
+      "full": [
+        "own-private",
+        "own-chosen",
+        "own-other-project",
+        "others-chosen",
+        "others-workspace-project",
+        "others-shared-project",
+        "others-granted"
+      ],
+      "mcp-read": [],
+      "agent": [
+        "own-chosen",
+        "others-chosen",
+        "others-workspace-project",
+        "others-shared-project",
+        "made-by-key"
+      ],
+      "bot": ["own-chosen", "others-chosen", "made-by-key"],
+      "publisher": []
+    },
+    "resolve-comment": {
+      "full": ["own-private", "own-chosen", "own-other-project"],
+      "mcp-read": [],
+      "agent": [],
+      "bot": [],
+      "publisher": []
+    },
+    "delete-comment": {
+      "full": ["own-private", "own-chosen", "own-other-project"],
+      "mcp-read": [],
+      "agent": [],
+      "bot": [],
+      "publisher": []
+    },
+    "update": {
+      "full": [
+        "own-private",
+        "own-chosen",
+        "own-other-project",
+        "others-chosen",
+        "others-workspace-project",
+        "others-shared-project"
+      ],
+      "mcp-read": [],
+      "agent": ["own-chosen", "others-chosen", "made-by-key"],
+      "bot": ["own-chosen", "others-chosen", "made-by-key"],
+      "publisher": ["made-by-key"]
+    },
+    "append": {
+      "full": [
+        "own-private",
+        "own-chosen",
+        "own-other-project",
+        "others-chosen",
+        "others-workspace-project",
+        "others-shared-project"
+      ],
+      "mcp-read": [],
+      "agent": ["own-chosen", "others-chosen", "made-by-key"],
+      "bot": ["own-chosen", "others-chosen", "made-by-key"],
+      "publisher": []
+    },
+    "rename": {
+      "full": [
+        "own-private",
+        "own-chosen",
+        "own-other-project",
+        "others-chosen",
+        "others-workspace-project",
+        "others-shared-project"
+      ],
+      "mcp-read": [],
+      "agent": [],
+      "bot": [],
+      "publisher": []
+    },
+    "move": {
+      "full": [
+        "own-private",
+        "own-chosen",
+        "own-other-project",
+        "others-chosen",
+        "others-workspace-project",
+        "others-shared-project"
+      ],
+      "mcp-read": [],
+      "agent": [],
+      "bot": [],
+      "publisher": []
+    },
+    "invite": {
+      "full": ["own-private", "own-chosen", "own-other-project"],
+      "mcp-read": [],
+      "agent": [],
+      "bot": [],
+      "publisher": []
+    },
+    "publish-link": {
+      "full": ["own-private", "own-chosen", "own-other-project"],
+      "mcp-read": [],
+      "agent": [],
+      "bot": [],
+      "publisher": []
+    },
+    "delete": {
+      "full": ["own-private", "own-chosen", "own-other-project"],
+      "mcp-read": [],
+      "agent": [],
+      "bot": [],
+      "publisher": ["made-by-key"]
+    }
+  },
+  "create": {
+    "home-private": ["full", "publisher"],
+    "home-link": ["full"],
+    "home-invite": ["full"],
+    "chosen-project": ["full", "agent", "bot"],
+    "chosen-project-link": ["full"],
+    "other-project": ["full"],
+    "hidden-project": []
+  },
+  "account": {
+    "list-projects": ["full", "agent", "bot"],
+    "create-project": ["full"],
+    "manage-own-project": ["full"],
+    "manage-others-project": []
+  },
+  "rest": [
+    {
+      "method": "GET",
+      "path": "/api/cli/whoami",
+      "credentials": ["agent", "bot", "publisher", "bootstrap"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/doctor",
+      "credentials": ["agent", "bot", "publisher", "bootstrap"]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli/auth/refresh-credentials",
+      "credentials": ["agent", "bot", "publisher", "bootstrap"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/artifacts",
+      "credentials": ["agent", "bot"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/artifacts/{id}",
+      "credentials": ["agent", "bot", "publisher"]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/cli/artifacts/{id}",
+      "credentials": ["publisher"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/artifacts/{id}/versions",
+      "credentials": ["agent", "bot"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/artifacts/{id}/download",
+      "credentials": ["agent", "bot", "publisher"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/artifacts/{id}/download/{path}",
+      "credentials": ["agent", "bot"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/artifacts/{id}/comments",
+      "credentials": ["agent", "bot"]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli/artifacts/{id}/comments",
+      "credentials": ["agent", "bot"]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli/artifacts/{id}/append",
+      "credentials": ["agent", "bot"]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli/artifacts/{id}/adopt",
+      "credentials": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli/shareables/{id}/edit",
+      "credentials": ["publisher"]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/cli/shareables/{id}/edit",
+      "credentials": ["publisher"]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli/shareables/{id}/move",
+      "credentials": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/resolve",
+      "credentials": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/projects",
+      "credentials": ["agent", "bot"]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli/projects",
+      "credentials": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli/projects/{id}",
+      "credentials": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/skills",
+      "credentials": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli/skills",
+      "credentials": ["agent", "bot"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/skills/{id}",
+      "credentials": ["agent", "bot"]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli/skills/{id}",
+      "credentials": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/skills/{id}/details",
+      "credentials": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/skills/{id}/files/{path}",
+      "credentials": ["agent", "bot"]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli/skills/{id}/copy",
+      "credentials": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/skills/{id}/maintainers",
+      "credentials": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli/skills/{id}/maintainers",
+      "credentials": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli/skills/{id}/owner",
+      "credentials": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli/skills/{id}/restore",
+      "credentials": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/skills/default",
+      "credentials": ["agent", "bot"]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/cli/skills/default",
+      "credentials": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/skills/default/chain",
+      "credentials": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/shareables/uploads",
+      "credentials": ["agent", "bot", "publisher"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/shareables/{id}/versions",
+      "credentials": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/shareables/{id}/versions",
+      "credentials": ["agent", "bot", "publisher"]
+    }
+  ],
+  "mcpTools": {
+    "read": [
+      "whoami",
+      "list_artifacts",
+      "get_artifact",
+      "preview_artifact",
+      "list_comments",
+      "list_projects",
+      "list_skills",
+      "get_skill",
+      "read_skill_file",
+      "run_skill_script"
+    ],
+    "write": [
+      "share_artifact",
+      "update_artifact",
+      "append_artifact",
+      "edit_artifact",
+      "post_comment",
+      "update_comment",
+      "resolve_comment",
+      "reopen_comment",
+      "create_project",
+      "edit_project",
+      "set_default_skill",
+      "update_skill"
+    ],
+    "delete": ["delete_artifact", "delete_comment"]
+  }
+}

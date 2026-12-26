@@ -245,6 +245,7 @@ function screenFor(type: keyof typeof pages, intent: string) {
                 expiresAt: null,
               },
             ],
+            mcpConnections: [],
             cliFamilies: [
               {
                 familyId: 'target',

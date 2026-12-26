@@ -172,6 +172,12 @@ export type DbColumnsMatchSchema = {
       SchemaColumns['mcp_artifact_posts']
     >
   >
+  mcp_read_only_connections: Expect<
+    Same<
+      DeclaredColumns<DB['mcp_read_only_connections']>,
+      SchemaColumns['mcp_read_only_connections']
+    >
+  >
   oauthAccessToken: Expect<
     Same<
       DeclaredColumns<DB['oauthAccessToken']>,

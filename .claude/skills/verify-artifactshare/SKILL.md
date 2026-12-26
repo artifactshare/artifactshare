@@ -57,7 +57,7 @@ Two harnesses, both through `scripts/harness.mjs`:
   - `actUntil(page, act, settled)` runs `act` once the network is idle and runs it again if `act` fails or `settled` never appears. Use it for the first interaction after a load: React can discard the server HTML and re-render, and a click in that window is lost, so a longer timeout alone never finds the dialog. When it gives up, it saves `evidence/<journey>/failed-step.png`, `.aria.yml`, and `.input.json` (the last clicks and named keys on the page, with the control each landed on).
   - `chooseProjectCandidate(page, scope, name, fieldLabel)` picks a project in a bot-destination or agent-approval picker. The picker is a button group for a small workspace and a search combobox past `PROJECT_CANDIDATE_SEARCH_THRESHOLD`, so it drives both by role and accessible name and confirms the choice took. It returns the form it drove, which is worth recording in the step.
   - `uiText(locale, key, vars)` and `countedLabel(locale, stem, n)` read the app's own catalog. Assert a value the app renders (a count, a state label) through them, so rewritten copy does not fail a journey, and keep literal English for the role names the feature files list as handles.
-- **CLI**: `runCli(run, feature, name, args, { token, cwd })` runs `packages/cli/dist/index.js` with `ARTIFACTSHARE_BASE_URL=<run app origin>`, `--insecure-localhost`, a throwaway `HOME` and `ARTIFACTSHARE_CONFIG_HOME` under the run, and the native token store disabled. It never reads the developer's saved production credentials. Get the token the way a user does: `createApiToken(page, run, name)` creates it in Settings › AI tools and CLI and reads the value shown once.
+- **CLI**: `runCli(run, feature, name, args, { token, cwd })` runs `packages/cli/dist/index.js` with `ARTIFACTSHARE_BASE_URL=<run app origin>`, `--insecure-localhost`, a throwaway `HOME` and `ARTIFACTSHARE_CONFIG_HOME` under the run, and the native token store disabled. It never reads the developer's saved production credentials. Get the token the way a user does: `createApiToken(page, run, name)` creates it in Settings › MCP and CLI and reads the value shown once.
   - The run serves HTTPS with the development certificate, so `runCli` passes `--insecure-localhost`. Pass `insecureLocalhost: false` to see what happens without it. Pass `stdin: '<text>'` for a command that reads standard input, e.g. `profiles import-token`. `--json` prints a failure to stderr, and `result.json` is parsed from whichever stream holds it.
   - **Never run the CLI without `ARTIFACTSHARE_BASE_URL`.** Its default is production. Before any write, check that `whoami --json` reports an `@artifactshare.local` email.
 
@@ -79,9 +79,10 @@ node .claude/skills/verify-artifactshare/scripts/journeys/skills-settings.mjs [-
 node .claude/skills/verify-artifactshare/scripts/journeys/skills-official.mjs [--run <id>]
 node .claude/skills/verify-artifactshare/scripts/journeys/skills-create.mjs [--run <id>]
 node .claude/skills/verify-artifactshare/scripts/journeys/media-permissions.mjs [--run <id>] [--phase before|after]
+node .claude/skills/verify-artifactshare/scripts/journeys/delegated-access.mjs [--run <id>]
 ```
 
-Each journey uses unique names, so they can run one after another on the same stack. `skills-settings` reads what `skills-discovery` seeded, so run that one first, and `skills-official` and `skills-create` need network access to github.com. The `Nightly journeys` workflow (`.github/workflows/nightly-journeys.yml`) drives all fifteen that way every night and on demand, and keeps the evidence of a failed run as a build artifact for 7 days.
+Each journey uses unique names, so they can run one after another on the same stack. `skills-settings` reads what `skills-discovery` seeded, so run that one first, and `skills-official` and `skills-create` need network access to github.com. The `Nightly journeys` workflow (`.github/workflows/nightly-journeys.yml`) drives all sixteen that way every night and on demand, and keeps the evidence of a failed run as a build artifact for 7 days.
 
 Write new journeys as `scripts/journeys/<feature>.mjs` that import `harness.mjs`, following that file. The feature map in `features/` lists the handles for each feature.
 
@@ -131,6 +132,8 @@ Check that the ports are free afterwards: `lsof -nP -iTCP:<app port>,<sandbox po
 | `scripts/journeys/skills-settings.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/skills-settings.mjs [--run <id>] [--phase before\|after]` |
 | `scripts/journeys/skills-official.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/skills-official.mjs [--run <id>]` |
 | `scripts/journeys/skills-create.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/skills-create.mjs [--run <id>]` |
+
+`delegated-access` holds `apps/web/app/lib/delegated-access.json`, the table of what each kind of credential may do, to the running app. It calls the REST API and the MCP endpoint directly, because the credential is the subject. After a deliberate change to what a credential may do, change the table in the same commit.
 
 ## Feature map
 
