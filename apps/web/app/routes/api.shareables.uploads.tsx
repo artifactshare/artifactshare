@@ -49,6 +49,7 @@ import { recordFirstArtifactPost } from '~/services/first-post-analytics.server'
 import { getAnalyticsConsent } from '~/lib/analytics-consent.server'
 import { resolveAnalyticsConsent } from '~/lib/analytics-consent'
 import {
+  artifactIdForKey,
   normalizeArtifactKey,
   resolveArtifactKey,
   type ResolveArtifactKeyResult,
@@ -71,7 +72,12 @@ import {
 } from '~/lib/product-contracts'
 import type { Route } from './+types/api.shareables.uploads'
 import { assertNever } from '~/lib/assert-never'
-import { actorFrom, isAgentPublishableDestination } from '~/modules/access'
+import {
+  actorFrom,
+  isAgentPublishableDestination,
+  loadPublisherArtifact,
+  type PublisherAuthority,
+} from '~/modules/access'
 import type { SessionUser } from '~/lib/user'
 import {
   cliSkillWriter,
@@ -165,7 +171,19 @@ export async function action({ request, context }: Route.ActionArgs) {
   const authorized = await resolveAndAuthorizeUpload(db, user, containerId)
   if (authorized.kind === 'response') return authorized.response
 
-  if (publishKey !== null) {
+  if (publishKey !== null && authority?.kind === 'publisher') {
+    const earlier = await earlierPublisherUpload(
+      db,
+      authority,
+      {
+        ownerUserId: user.id,
+        containerId: authorized.destination.containerId,
+        stableKey: publishKey,
+      },
+      request,
+    )
+    if (earlier) return earlier
+  } else if (publishKey !== null) {
     const resolution = await resolveArtifactKey(
       db,
       user,
@@ -708,6 +726,36 @@ async function contractUploadResponse(
   )
 }
 
+async function earlierPublisherUpload(
+  db: Kysely<DB>,
+  authority: PublisherAuthority,
+  key: Parameters<typeof artifactIdForKey>[1],
+  request: Request,
+): Promise<Response | null> {
+  const artifactId = await artifactIdForKey(db, key)
+  if (artifactId === null) return null
+  const artifact = await loadPublisherArtifact(
+    db,
+    key.ownerUserId,
+    authority,
+    artifactId,
+  )
+  if (!artifact?.current_version_id) return keyTargetMovedResponse()
+  if (artifact.artifact_kind === 'static_site') return keyKindMismatchResponse()
+  return Response.json(
+    ArtifactUploadResponseSchema.parse({
+      id: artifact.id,
+      versionId: artifact.current_version_id,
+      artifactKind: artifact.artifact_kind,
+      visibility: artifact.visibility,
+      link_expires_at: artifact.link_expires_at,
+      containerId: artifact.container_id,
+      shareUrl: `${new URL(request.url).origin}/a/${artifact.id}`,
+      created: false,
+    }),
+  )
+}
+
 async function hasErrorCode(response: Response, code: string) {
   if (response.ok) return false
   const body = (await response
@@ -733,14 +781,18 @@ function keyResolutionFailureResponse(
         400,
       )
     case 'key-target-moved':
-      return errorResponse(
-        'key-target-moved',
-        'The artifact for this key moved to another destination.',
-        409,
-      )
+      return keyTargetMovedResponse()
     case 'key-kind-mismatch':
       return keyKindMismatchResponse()
   }
+}
+
+function keyTargetMovedResponse(): Response {
+  return errorResponse(
+    'key-target-moved',
+    'The artifact for this key moved to another destination.',
+    409,
+  )
 }
 
 function keyKindMismatchResponse(): Response {
@@ -761,11 +813,12 @@ function parseUploadQuery(searchParams: URLSearchParams, publisher: boolean) {
   if (
     publisher &&
     (Array.from(searchParams.keys()).some(
-      (key) => !['visibility', 'artifact_kind'].includes(key),
+      (key) => !['visibility', 'artifact_kind', 'publish_key'].includes(key),
     ) ||
-      ['visibility', 'artifact_kind'].some(
+      ['visibility', 'artifact_kind', 'publish_key'].some(
         (key) => searchParams.getAll(key).length > 1,
       ) ||
+      (searchParams.has('publish_key') && searchParams.has('artifact_kind')) ||
       (searchParams.has('visibility') &&
         searchParams.get('visibility') !== 'private') ||
       (searchParams.has('artifact_kind') &&

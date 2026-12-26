@@ -168,7 +168,7 @@ async function publishWithDb(
         (create.visibility !== undefined && create.visibility !== 'private') ||
         create.grantEmails?.length ||
         create.linkExpiresAt != null ||
-        create.idempotencyKey != null
+        (create.content.kind === 'site' && create.idempotencyKey != null)
       )
         return { kind: 'forbidden' }
     }

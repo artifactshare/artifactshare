@@ -292,11 +292,83 @@ test('publisher version uploads outside the allowed query leave rows, storage an
   }
 })
 
+const keyed = '/api/shareables/uploads?publish_key=meeting-1'
+
+test('publisher upload sent again with its key names the first file and writes nothing', async () => {
+  const first = await upload(args(keyed, form()))
+  expect(first.status).toBe(200)
+  const created = (await first.json()) as { id: string; versionId: string }
+  expect(created).toMatchObject({ created: true, visibility: 'private' })
+  await Promise.all(background.splice(0))
+  const before = snapshot()
+
+  const again = await upload(args(keyed, form('<p>Later text</p>')))
+  expect(again.status).toBe(200)
+  expect(await again.json()).toMatchObject({
+    id: created.id,
+    versionId: created.versionId,
+    created: false,
+    shareUrl: `https://example.test/a/${created.id}`,
+  })
+  expect(snapshot()).toEqual(before)
+
+  const other = await upload(
+    args('/api/shareables/uploads?publish_key=meeting-2', form()),
+  )
+  expect(((await other.json()) as { id: string }).id).not.toBe(created.id)
+})
+
+test('publisher upload with a key answers with the current version of a moved file', async () => {
+  const created = (await (await upload(args(keyed, form()))).json()) as {
+    id: string
+    versionId: string
+  }
+  const updated = await update(
+    args(
+      `/api/shareables/${created.id}/versions?expected_version=${created.versionId}`,
+      form('<p>Updated</p>'),
+      created.id,
+    ),
+  )
+  const { versionId } = (await updated.json()) as { versionId: string }
+  fixture.current!.exec(`
+    INSERT INTO artifact_containers (id, workspace_id, kind, name, created_by_id, created_at, updated_at) VALUES ('project9', 'workspace1', 'project', 'Project 9', 'owner1', '2026-01-01', '2026-01-01');
+    UPDATE shareables SET container_id = 'project9' WHERE id = '${created.id}';
+  `)
+  const again = await upload(args(keyed, form()))
+  expect(again.status).toBe(200)
+  expect(await again.json()).toMatchObject({
+    id: created.id,
+    versionId,
+    containerId: 'project9',
+    created: false,
+  })
+})
+
+test('publisher upload with a key never names a file its client cannot manage', async () => {
+  const created = (await (await upload(args(keyed, form()))).json()) as {
+    id: string
+  }
+  await Promise.all(background.splice(0))
+  fixture
+    .current!.prepare(
+      'UPDATE shareables SET assigned_publisher_client_id = ? WHERE id = ?',
+    )
+    .run('client2', created.id)
+  const before = snapshot()
+  const again = await upload(args(keyed, form()))
+  await expectApiError(again, { status: 409, code: 'key-target-moved' })
+  expect(snapshot()).toEqual(before)
+})
+
 test('publisher upload bypasses leave every database row, blob and notification unchanged', async () => {
   await create()
   const before = snapshot()
   for (const query of [
-    '?publish_key=reports',
+    '?publish_key=reports&artifact_kind=static_site',
+    '?publish_key=reports&publish_key=other',
+    '?publish_key=reports&key_visibility=private',
+    '?publish_key=reports&expected_version=version1',
     '?container_id=project1',
     '?expected_version=version1',
     '?visibility=workspace',
