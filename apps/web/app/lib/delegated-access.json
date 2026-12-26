@@ -417,6 +417,11 @@
       "credentials": ["agent", "bot", "publisher"]
     },
     {
+      "method": "PUT",
+      "path": "/api/meetings/{id}",
+      "credentials": ["publisher"]
+    },
+    {
       "method": "GET",
       "path": "/api/shareables/{id}/versions",
       "credentials": []
