@@ -278,7 +278,7 @@ describe('FileRow unread motion layout', () => {
           body,
           homeCompact
             ? '@max-[theme(--breakpoint-stack)]:hidden'
-            : 'max-wide:hidden',
+            : 'content-narrow:hidden',
         ),
       ).toBe(true)
     },
@@ -295,7 +295,7 @@ describe('FileRow unread motion layout', () => {
         />
       </MemoryRouter>,
     )
-    expect(hasClass(parse(html), 'max-wide:hidden')).toBe(true)
+    expect(hasClass(parse(html), 'content-narrow:hidden')).toBe(true)
   })
 })
 

@@ -230,7 +230,9 @@ export function SettingsNavigation({
   )
   return (
     <div className="max-stack:grid-cols-[1fr] max-stack:gap-4 grid grid-cols-[200px_minmax(0,1fr)] items-start gap-6">
-      <div className="max-stack:hidden sticky top-16">{menu}</div>
+      <div className="max-stack:hidden left-nav:top-6 sticky top-16">
+        {menu}
+      </div>
       <div className="stack:hidden">
         <Sheet
           open={openPath === pathname}

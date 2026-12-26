@@ -24,11 +24,11 @@ export const dateRailFilesColumns =
 export const dateRailRestrictedColumns =
   '@max-recent-rail-collapse:grid-cols-[minmax(0,1fr)] @min-recent-rail-collapse:@max-recent-rail-wide:grid-cols-[3.5rem_minmax(0,1fr)] @min-recent-rail-wide:grid-cols-[6rem_minmax(0,1fr)_calc(9rem+5.5rem+76px+2rem)]'
 export const projectFileColumns =
-  'grid-cols-[minmax(0,1fr)_auto_76px] max-wide:grid-cols-[minmax(0,1fr)_auto_76px]'
+  'grid-cols-[minmax(0,1fr)_auto_76px] content-narrow:grid-cols-[minmax(0,1fr)_auto_76px]'
 export const fileTableListClassName =
   'flex flex-col gap-1 border-t border-divider'
 export const fileTableHeadClassName =
-  'max-wide:hidden text-faint box-border grid min-h-8.5 items-center gap-4 px-3 text-xs font-medium'
+  'content-narrow:hidden text-faint box-border grid min-h-8.5 items-center gap-4 px-3 text-xs font-medium'
 export const fileDateHeadingClassName =
   'text-faint mt-4 mb-1 px-3 text-xs font-normal'
 

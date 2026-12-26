@@ -87,7 +87,7 @@ function BulkBarContent({ bulk, files }: BulkBarProps) {
   }
   return (
     <>
-      <div className="max-wide:hidden bg-popover text-popover-foreground ring-foreground/10 fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full px-4 py-2 text-sm shadow-md ring-1">
+      <div className="content-narrow:hidden bg-popover text-popover-foreground ring-foreground/10 left-nav:left-(--app-content-center) fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full px-4 py-2 text-sm shadow-md ring-1">
         <span className="font-medium">
           {t('bulk.selected', { n: String(bulk.selected.length) })}
         </span>
