@@ -865,6 +865,24 @@ CREATE INDEX file_backups_uncopied ON file_backups(r2_key) WHERE copied_at IS NU
 CREATE INDEX file_backups_unreferenced_since ON file_backups(unreferenced_since) WHERE unreferenced_since IS NOT NULL;
 
 -- ────────────────────────────────────────────────
+-- meetings
+-- 録音した会議に、議事録（ファイルの本文）のほかに付くもの。
+-- transcript は [{"start":秒,"speaker":"名前","text":"発言"}] 形式の JSON。
+-- transcript と notes を読めるのは recorder_user_id の人だけ。
+-- ────────────────────────────────────────────────
+
+CREATE TABLE meetings (
+  shareable_id     TEXT PRIMARY KEY REFERENCES shareables(id) ON DELETE CASCADE,
+  recorder_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  started_at       TEXT NOT NULL,
+  seconds          INTEGER NOT NULL CHECK (seconds >= 0),
+  transcript       TEXT NOT NULL CHECK (json_valid(transcript)),
+  notes            TEXT NOT NULL,
+  updated_at       TEXT NOT NULL
+);
+CREATE INDEX meetings_recorder_started ON meetings(recorder_user_id, started_at DESC);
+
+-- ────────────────────────────────────────────────
 -- skill_versions
 -- A skill is a shareable with artifact_kind 'skill'. Each version is a
 -- static_site bundle whose entrypoint is /SKILL.md, plus one skill_versions

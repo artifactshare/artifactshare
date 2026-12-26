@@ -1,0 +1,74 @@
+import { sql, type Kysely } from 'kysely'
+import { z } from 'zod'
+import { nowIso } from '~/lib/datetime'
+import { publisherArtifacts, type PublisherAuthority } from '~/modules/access'
+import type { DB } from '~/types/db'
+
+const TranscriptSchema = z.array(
+  z.strictObject({
+    start: z.number().nonnegative(),
+    speaker: z.string().max(80),
+    text: z.string(),
+  }),
+)
+
+export const MeetingInputSchema = z.strictObject({
+  started_at: z.iso.datetime(),
+  seconds: z.number().int().nonnegative(),
+  transcript: TranscriptSchema,
+  notes: z.string(),
+})
+type MeetingInput = z.infer<typeof MeetingInputSchema>
+
+export async function saveMeeting(
+  db: Kysely<DB>,
+  userId: string,
+  authority: PublisherAuthority,
+  artifactId: string,
+  meeting: MeetingInput,
+): Promise<boolean> {
+  const saved = await db
+    .insertInto('meetings')
+    .columns([
+      'shareable_id',
+      'recorder_user_id',
+      'started_at',
+      'seconds',
+      'transcript',
+      'notes',
+      'updated_at',
+    ])
+    .expression(
+      publisherArtifacts(db, userId, authority)
+        .where('shareables.id', '=', artifactId)
+        .where('shareables.artifact_kind', '=', 'markdown_page')
+        .select([
+          'shareables.id',
+          sql.val(userId).as('recorder_user_id'),
+          sql.val(meeting.started_at).as('started_at'),
+          sql.val(meeting.seconds).as('seconds'),
+          sql.val(JSON.stringify(meeting.transcript)).as('transcript'),
+          sql.val(meeting.notes).as('notes'),
+          sql.val(nowIso()).as('updated_at'),
+        ]),
+    )
+    .onConflict((conflict) =>
+      conflict
+        .column('shareable_id')
+        .doUpdateSet((eb) => ({
+          started_at: eb.ref('excluded.started_at'),
+          seconds: eb.ref('excluded.seconds'),
+          transcript: eb.ref('excluded.transcript'),
+          notes: eb.ref('excluded.notes'),
+          updated_at: eb.ref('excluded.updated_at'),
+        }))
+        .whereRef(
+          'meetings.recorder_user_id',
+          '=',
+          'excluded.recorder_user_id',
+        ),
+    )
+    .returning('shareable_id')
+    .executeTakeFirst()
+  return saved !== undefined
+}
