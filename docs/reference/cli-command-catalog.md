@@ -383,6 +383,11 @@ A publisher can create private HTML, Markdown, or static-site artifacts in the
 approver's home. Static sites use `POST /api/shareables/uploads?artifact_kind=static_site`.
 It can manage only artifacts created by or assigned to its client, still owned by
 that approver in the same workspace, including after the owner shares or moves them.
+A single-file upload may carry `publish_key`, a value of 1–128 characters that
+the client picks once per file. When the answer to an upload is lost, send the
+upload again with the same key. If the first one arrived, the answer names that
+file with its current `versionId` and `created: false`, and the sent content is
+not saved. Static-site uploads do not accept a key.
 Single-file versions require `expected_version`. Static-site versions accept
 `artifact_kind=static_site` with either `expected_version` for replacement or
 `base_version` for changed-files uploads and repeated `delete_path` removals.

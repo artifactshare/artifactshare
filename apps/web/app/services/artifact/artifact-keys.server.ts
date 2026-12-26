@@ -89,3 +89,17 @@ export async function resolveArtifactKey(
     linkExpiresAt: row.link_expires_at,
   }
 }
+
+export async function artifactIdForKey(
+  db: Kysely<DB>,
+  key: { ownerUserId: string; containerId: string; stableKey: string },
+): Promise<string | null> {
+  const row = await db
+    .selectFrom('artifact_keys')
+    .select('shareable_id')
+    .where('owner_user_id', '=', key.ownerUserId)
+    .where('container_id', '=', key.containerId)
+    .where('stable_key', '=', key.stableKey)
+    .executeTakeFirst()
+  return row?.shareable_id ?? null
+}

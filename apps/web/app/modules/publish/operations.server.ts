@@ -631,7 +631,6 @@ async function createNewShareableFromFile(
     (user.workspaceId !== publisher.workspaceId ||
       visibility !== 'private' ||
       requestedContainerId !== null ||
-      stableKey !== null ||
       initialGrantEmails.length > 0 ||
       options?.agentProfileId ||
       options?.linkExpiresAt != null)
