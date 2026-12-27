@@ -45,6 +45,7 @@
   --width-version-panel: min(340px, calc(100vw - var(--spacing-6)));
   --width-product-preview: min(320px, calc(100vw - var(--spacing-6)));
   --height-search-filter-sheet: 85dvh;
+  --height-search-dialog: calc(100dvh - 2 * var(--spacing-16));
   --height-app-nav: calc(100dvh - var(--consent-banner-height, 0px));
   --app-content-center: calc(50% + var(--spacing-app-nav) / 2);
   --height-history-panel-sheet: min(70dvh, 560px);

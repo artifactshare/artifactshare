@@ -17,22 +17,18 @@ export function MenuRow({
   current,
   onClick,
 }: {
-  to: string
+  to?: string
   icon?: PhosphorIcon
   mark?: ReactNode
   label: string
   detail?: string
   trailing?: ReactNode
-  current: boolean
+  current?: boolean
   onClick?: () => void
 }) {
-  return (
-    <Link
-      to={to}
-      onClick={onClick}
-      aria-current={current ? 'page' : undefined}
-      className={cn(menuRowClassName, detail && 'py-1')}
-    >
+  const className = cn(menuRowClassName, detail && 'py-1')
+  const content = (
+    <>
       <span className="flex size-5 shrink-0 items-center justify-center">
         {Icon ? (
           <Icon
@@ -55,6 +51,30 @@ export function MenuRow({
         ) : null}
       </span>
       {trailing}
+    </>
+  )
+  if (to === undefined)
+    return (
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={onClick}
+        className={cn(
+          className,
+          'cursor-pointer border-0 bg-transparent text-left',
+        )}
+      >
+        {content}
+      </button>
+    )
+  return (
+    <Link
+      to={to}
+      onClick={onClick}
+      aria-current={current ? 'page' : undefined}
+      className={className}
+    >
+      {content}
     </Link>
   )
 }

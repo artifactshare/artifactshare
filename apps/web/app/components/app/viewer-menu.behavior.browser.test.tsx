@@ -79,7 +79,7 @@ test('hovering the logo opens the menu, and moving to the file closes it', async
     .element(menu().getByRole('link', { name: 'Launch' }))
     .toHaveAttribute('href', '/projects/p1')
   await expect
-    .element(menu().getByRole('link', { name: 'Search' }))
+    .element(menu().getByRole('button', { name: 'Search' }))
     .toBeVisible()
   await userEvent.hover(menu().getByRole('link', { name: 'Settings' }))
   await expect.element(menu()).toBeVisible()
@@ -119,6 +119,37 @@ test('the keyboard opens the menu, and Escape returns to the button', async () =
   await userEvent.keyboard('{Escape}')
   await expect.element(menu()).not.toBeInTheDocument()
   await expect.element(trigger()).toHaveFocus()
+})
+
+test('Search opens a search box over the file, and a query leads to results', async () => {
+  const router = await render()
+  await userEvent.hover(logo())
+  await expect
+    .element(menu().getByRole('link', { name: 'Launch' }))
+    .toBeVisible()
+  respond = () =>
+    Response.json({
+      files: [],
+      recent: [],
+      owners: [],
+      projects: [],
+      searches: [],
+    })
+  await userEvent.click(menu().getByRole('button', { name: 'Search' }))
+  const input = page.getByRole('combobox')
+  await expect.element(input).toHaveFocus()
+  await expect.element(menu()).not.toBeInTheDocument()
+  expect(router.state.location.pathname).toBe('/a/demo')
+  await userEvent.keyboard('{Escape}')
+  await expect.element(input).not.toBeInTheDocument()
+  await expect.element(trigger()).toHaveFocus()
+
+  await userEvent.keyboard('{Enter}')
+  await userEvent.click(menu().getByRole('button', { name: 'Search' }))
+  await userEvent.fill(input, 'budget')
+  await userEvent.keyboard('{Enter}')
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe('/search'))
+  expect(router.state.location.search).toContain('q=budget')
 })
 
 test('clicking the logo still goes home', async () => {
