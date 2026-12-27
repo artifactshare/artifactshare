@@ -297,6 +297,67 @@ describe('D1BackupWorkflow', () => {
     expect(step.sleep).not.toHaveBeenCalled()
   })
 
+  test('a retry after an interrupted export starts a new export', async () => {
+    const put = vi.fn(async () => undefined)
+    const workflow = Object.create(
+      D1BackupWorkflow.prototype,
+    ) as D1BackupWorkflow
+    Object.assign(workflow, {
+      env: {
+        BACKUP_BUCKET: { put },
+        D1_BACKUP_ACCOUNT_ID: 'account-1',
+        D1_BACKUP_DATABASE_ID: 'database-1',
+        D1_REST_API_TOKEN: 'token-1',
+      },
+    })
+    let exporting = false
+    let interrupted = false
+    globalThis.fetch = vi.fn<typeof fetch>(async (url, init) => {
+      if (url === 'https://example.com/export.sql') return new Response('dump')
+      const { current_bookmark } = JSON.parse(String(init?.body))
+      if (!current_bookmark) {
+        exporting = true
+        return Response.json({ success: true, at_bookmark: 'bookmark-1' })
+      }
+      if (!interrupted) {
+        interrupted = true
+        exporting = false
+        return Response.json({ success: false, error: 'internal error' })
+      }
+      return exporting
+        ? Response.json({
+            success: true,
+            signed_url: 'https://example.com/export.sql',
+          })
+        : Response.json({
+            success: false,
+            error: 'Not currently exporting anything.',
+          })
+    })
+    const step = {
+      do: async (
+        _name: string,
+        config: { retries: { limit: number } },
+        callback: () => Promise<unknown>,
+      ) => {
+        for (let retry = 0; ; retry += 1) {
+          try {
+            return await callback()
+          } catch (error) {
+            if (retry >= config.retries.limit) throw error
+          }
+        }
+      },
+    }
+
+    await workflow.run(
+      { timestamp: new Date('2026-05-22T18:30:00.000Z') } as never,
+      step as never,
+    )
+
+    expect(put).toHaveBeenCalledOnce()
+  })
+
   test('notifies Slack when the backup workflow fails', async () => {
     const workflow = Object.create(
       D1BackupWorkflow.prototype,

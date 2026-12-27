@@ -25,7 +25,8 @@ const d1ExportResponseSchema = d1ExportFieldsSchema.extend({
 
 type D1ExportFields = z.infer<typeof d1ExportFieldsSchema>
 
-const d1ExportPollTimeoutMs = 60_000
+const d1ExportPollTimeoutMs = 25 * 60_000
+const d1ExportPollIntervalMs = 1_000
 
 const d1ExportDumpOptions = {
   no_schema: false,
@@ -70,52 +71,13 @@ async function runD1Backup(
   const exportUrl = d1ExportUrl(env)
   const headers = d1ExportHeaders(env)
 
-  const bookmark = await step.do(
-    'start d1 export',
-    {
-      retries: { limit: 5, delay: '10 seconds', backoff: 'exponential' },
-      timeout: '1 minute',
-    },
-    async () => {
-      const result = await fetchD1Export(exportUrl, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          output_format: 'polling',
-          dump_options: d1ExportDumpOptions,
-        }),
-      })
-      if (!result.at_bookmark) throw new Error('D1 export did not start')
-      return result.at_bookmark
-    },
-  )
-
-  let currentBookmark = bookmark
   const exportResult = await step.do(
-    'poll d1 export',
+    'export d1',
     {
-      retries: { limit: 3, delay: '10 seconds', backoff: 'exponential' },
-      timeout: '2 minutes',
+      retries: { limit: 3, delay: '1 minute', backoff: 'exponential' },
+      timeout: '30 minutes',
     },
-    async () => {
-      const deadline = Date.now() + d1ExportPollTimeoutMs
-      while (Date.now() < deadline) {
-        const result = await fetchD1Export(exportUrl, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            output_format: 'polling',
-            dump_options: d1ExportDumpOptions,
-            current_bookmark: currentBookmark,
-          }),
-        })
-        if (result.signed_url)
-          return { signed_url: result.signed_url, filename: result.filename }
-        if (result.at_bookmark) currentBookmark = result.at_bookmark
-        await wait(250)
-      }
-      throw new Error('D1 export did not finish')
-    },
+    () => exportD1(exportUrl, headers),
   )
 
   await step.do(
@@ -141,6 +103,35 @@ async function runD1Backup(
     },
   )
   return { backup_key: backupKey }
+}
+
+async function exportD1(
+  exportUrl: string,
+  headers: Headers,
+): Promise<{ signed_url: string; filename: string | undefined }> {
+  const poll = (bookmark?: string) =>
+    fetchD1Export(exportUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        output_format: 'polling',
+        dump_options: d1ExportDumpOptions,
+        current_bookmark: bookmark,
+      }),
+    })
+
+  const deadline = Date.now() + d1ExportPollTimeoutMs
+  let result = await poll()
+  if (!result.at_bookmark && !result.signed_url)
+    throw new Error('D1 export did not start')
+  let bookmark = result.at_bookmark
+  while (!result.signed_url) {
+    if (Date.now() >= deadline) throw new Error('D1 export did not finish')
+    await wait(d1ExportPollIntervalMs)
+    result = await poll(bookmark)
+    bookmark = result.at_bookmark ?? bookmark
+  }
+  return { signed_url: result.signed_url, filename: result.filename }
 }
 
 function d1ExportUrl(env: Cloudflare.Env): string {
