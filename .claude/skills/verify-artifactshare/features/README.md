@@ -38,7 +38,7 @@ Each feature has a shipped journey in `scripts/journeys/` that proves it end to 
 
 - [Delegated access](./delegated-access.md) covers what a token, a CLI sign-in, an agent key, a publisher app, an MCP connection, and a bot can each reach.
 - [Share with the CLI and view](./cli-share.md) covers token creation, `share`, `update`, the sandboxed viewer, and Home listing.
-- [Upload from Home](./home-upload.md) covers the `Add a file` dialog for a single file and a site folder, and the entry on Home for sharing straight from an AI.
+- [Upload from Home](./home-upload.md) covers the `Add a file` dialog for a single file, a site folder, and pasted Markdown, and the entry on Home for sharing straight from an AI.
 - [Comments](./comments.md) covers the viewer Comments panel, inline comments on selected text, replies, resolving, and the `comments` CLI.
 - [Who can view](./sharing.md) covers the visibility dialog, adding specific people, refusal pages, link sharing, and `edit --visibility`.
 - [Projects](./projects.md) covers creating a project from the UI and the CLI, sharing into it, and its file list.

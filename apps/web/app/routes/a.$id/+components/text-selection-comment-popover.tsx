@@ -5,7 +5,7 @@ import { IconButton } from '~/components/app/icon-button'
 import { MAX_COMMENT_BODY_LENGTH } from '~/lib/comments'
 import { useT } from '~/hooks/use-t'
 import { useLatestRef } from '~/hooks/use-latest-ref'
-import { CommentQuote, submitOnModEnter } from './comment-thread-parts'
+import { CommentQuote } from './comment-thread-parts'
 import { useCommentMutations } from './use-comment-mutations'
 import { type PendingTextAnchor } from './viewer-comment-types'
 import {
@@ -17,6 +17,7 @@ import {
 import { ChatTextIcon, XIcon } from '@phosphor-icons/react'
 import { Textarea } from '~/components/ui/textarea'
 import { lockedClassName } from '~/lib/locked-class-name'
+import { submitOnModEnter } from '~/lib/submit-on-mod-enter'
 
 export function TextSelectionCommentPopover({
   shareableId,

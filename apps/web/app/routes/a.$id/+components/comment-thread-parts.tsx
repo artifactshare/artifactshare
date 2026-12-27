@@ -1,4 +1,4 @@
-import type { FormEvent, KeyboardEvent, Ref } from 'react'
+import type { FormEvent, Ref } from 'react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,6 +24,7 @@ import { cn } from '~/lib/utils'
 import type { CommentThreadView } from '~/lib/comments'
 import { DotsThreeIcon, TrashIcon } from '@phosphor-icons/react'
 import { lockedClassName } from '~/lib/locked-class-name'
+import { submitOnModEnter } from '~/lib/submit-on-mod-enter'
 
 type ThreadStatus = CommentThreadView['status']
 
@@ -185,19 +186,6 @@ export function CommentThreadDeleteDialog({
       </AlertDialogContent>
     </AlertDialog>
   )
-}
-
-export function submitOnModEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
-  if (
-    event.key !== 'Enter' ||
-    !(event.metaKey || event.ctrlKey) ||
-    event.nativeEvent.isComposing
-  )
-    return
-  event.preventDefault()
-  const form = event.currentTarget.form
-  const submit = form?.querySelector<HTMLButtonElement>('button[type="submit"]')
-  if (form && submit && !submit.disabled) form.requestSubmit(submit)
 }
 
 export function CommentQuote({ text }: { text: string }) {

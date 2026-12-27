@@ -6,6 +6,7 @@ import {
   useState,
   type ChangeEvent,
   type ReactNode,
+  type Ref,
   type RefObject,
 } from 'react'
 // react-doctor-disable-next-line react-doctor/no-flush-sync -- an upload problem renders its text before focus moves to the dropzone it describes
@@ -16,6 +17,7 @@ import { toast } from 'sonner'
 import { FormProblem } from '~/components/form/form-problem'
 import { Alert, AlertDescription } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import {
   Dialog,
   DialogContent,
@@ -41,6 +43,7 @@ import {
 } from '~/lib/api-errors'
 import type { Translator } from '~/lib/i18n'
 import { lockedClassName } from '~/lib/locked-class-name'
+import { pastedMarkdownFile } from '~/lib/pasted-markdown'
 import { signInReturnHref } from '~/lib/session-expired'
 import { withLang } from '~/lib/connect-link'
 import type {
@@ -50,12 +53,17 @@ import type {
 import type { UserInfo } from '~/lib/user'
 import { configureDirectoryInput } from '~/lib/directory-input'
 import { UploadDropzone } from './upload-dropzone'
+import {
+  UploadMarkdownPaste,
+  UploadMarkdownSubmit,
+} from './upload-markdown-paste'
 import { UploadInitialGrants } from './upload-initial-grants'
 import {
   createUploadDialogState,
   resolveGrantEmailsForUpload,
   resolveUploadDialogState,
   uploadDialogReducer,
+  type UploadSource,
 } from './upload-artifact-dialog-state'
 import {
   sendUpload,
@@ -86,7 +94,7 @@ import {
 import { Checkbox } from '~/components/ui/checkbox'
 
 const uploadDialogContentClassName =
-  'max-w-[var(--breakpoint-phone)] sm:max-w-[var(--breakpoint-phone)]'
+  'max-h-dvh max-w-[var(--breakpoint-phone)] overflow-y-auto sm:max-w-[var(--breakpoint-phone)]'
 
 const uploadDestinationClassName =
   'text-muted-foreground grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-[var(--spacing-2)] border-0 bg-transparent p-0 text-xs'
@@ -99,6 +107,13 @@ const uploadDestinationBadgeClassName =
 const uploadDestinationIconClassName = 'shrink-0 text-link'
 
 const uploadDestinationNameClassName = 'min-w-0 overflow-hidden text-ellipsis'
+
+const uploadTabsListClassName =
+  'w-full max-sm:group-data-horizontal/tabs:h-auto'
+
+const uploadTabClassName = cn(lockedClassName, 'max-sm:min-h-11')
+
+const uploadTabPanelClassName = 'grid gap-4'
 
 const uploadPickersClassName =
   'flex flex-wrap justify-center gap-[var(--spacing-2)]'
@@ -272,9 +287,10 @@ function useSlackNotifyOptOut(open: boolean) {
 
 function useUploadRun(
   open: boolean,
-  dropzoneRef: RefObject<HTMLButtonElement | null>,
+  targetRef: RefObject<HTMLButtonElement | HTMLTextAreaElement | null>,
 ) {
   const { t } = useT()
+  const id = useId()
   const [failure, setFailure] = useState<UploadFailure | null>(null)
   const [notice, setNotice] = useState<UploadNotice | null>(null)
   useAdjustOnChange(open, () => {
@@ -295,12 +311,17 @@ function useUploadRun(
     setInFlight(null)
   }
 
+  const clearFailure = () => {
+    problem.clear()
+    setFailure(null)
+  }
+
   const showFailure = (next: UploadFailure, settleFirst: () => void) => {
     flushSync(() => {
       settleFirst()
       setFailure(next)
     })
-    problem.show(dropzoneRef.current, next.message)
+    problem.show(targetRef.current, next.message)
   }
 
   const start = async (
@@ -309,8 +330,7 @@ function useUploadRun(
     onOpened: () => void,
   ) => {
     if (!submission.acquire('upload')) return
-    problem.clear()
-    setFailure(null)
+    clearFailure()
     setNotice(null)
     setInFlight({ label: uploadingLabel(files, t), opening: false })
     const controller = new AbortController()
@@ -355,6 +375,8 @@ function useUploadRun(
   )
 
   return {
+    problemId: `${id}-problem`,
+    noticeId: `${id}-notice`,
     uploading,
     inFlight,
     failure,
@@ -368,11 +390,18 @@ function useUploadRun(
       showFailure({ ...settledFailure, message }, () => setNotice(null)),
     cancel: () => {
       controllerRef.current?.abort()
-      dropzoneRef.current?.focus()
+      targetRef.current?.focus()
+    },
+    clearFailure,
+    clear: () => {
+      clearFailure()
+      setNotice(null)
     },
     abortWhenDismissed,
   }
 }
+
+type UploadRun = ReturnType<typeof useUploadRun>
 
 export function UploadArtifactDialog({
   open,
@@ -385,10 +414,8 @@ export function UploadArtifactDialog({
   destination = null,
 }: UploadArtifactDialogProps) {
   const { t } = useT()
-  const id = useId()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const directoryInputRef = useRef<HTMLInputElement>(null)
   const dropzoneRef = useRef<HTMLButtonElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)
   const [state, dispatch] = useReducer(
     uploadDialogReducer,
@@ -397,19 +424,17 @@ export function UploadArtifactDialog({
   )
   const [slackNotifyDisabled, setSlackNotifyDisabled] =
     useSlackNotifyOptOut(open)
-  const run = useUploadRun(open, dropzoneRef)
-  const { uploading, failure, notice } = run
   const currentState = resolveUploadDialogState(state, {
     defaultVisibility,
     open,
   })
+  const pasting = currentState.source === 'paste'
+  const run = useUploadRun(open, pasting ? textareaRef : dropzoneRef)
+  const { uploading } = run
   const homeDestinationLabel = t('move.inbox')
   if (currentState !== state) {
     dispatch({ type: 'props-changed', defaultVisibility, open })
   }
-  const location = useLocation()
-  const problemId = `${id}-problem`
-  const noticeId = `${id}-notice`
 
   const startUpload = (files: File[]) =>
     run.start(
@@ -427,7 +452,7 @@ export function UploadArtifactDialog({
         containerId: destination?.containerId ?? null,
         slackNotifyDisabled,
       },
-      () => dispatch({ type: 'grants-cleared' }),
+      () => dispatch({ type: 'uploaded' }),
     )
 
   const handleFiles = (picked: FileList | File[]) => {
@@ -441,23 +466,22 @@ export function UploadArtifactDialog({
     else void startUpload(files)
   }
 
-  const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
-    if (event.currentTarget.files) handleFiles(event.currentTarget.files)
-    event.currentTarget.value = ''
+  const handleMarkdown = () => {
+    if (uploading) return
+    if (currentState.markdown.trim() === '')
+      run.refuse(t('upload.error.emptyPaste'))
+    else handleFiles([pastedMarkdownFile(currentState.markdown)])
+  }
+
+  const selectSource = (source: UploadSource) => {
+    run.clear()
+    dispatch({ type: 'source-selected', source })
   }
 
   const retry = (files: File[]) => {
     dropzoneRef.current?.focus()
     void startUpload(files)
   }
-
-  const setDirectoryInputRef = useCallback(
-    (element: HTMLInputElement | null) => {
-      directoryInputRef.current = element
-      configureDirectoryInput(element)
-    },
-    [],
-  )
 
   const showSlackNotification = shouldShowSlackNotification(
     destination?.hasSlackChannel,
@@ -545,74 +569,34 @@ export function UploadArtifactDialog({
           />
         ) : null}
 
-        <UploadDropzone
-          ref={dropzoneRef}
-          id={`${id}-dropzone`}
-          dragOver={currentState.dragOver}
-          busy={uploading}
-          busyLabel={run.inFlight?.label ?? ''}
-          invalid={failure !== null}
-          problemId={failure ? problemId : undefined}
-          noticeId={notice ? noticeId : undefined}
-          label={t('upload.drop.label')}
-          help={t('upload.drop.help')}
-          limits={t('upload.drop.limits', UPLOAD_LIMITS_IN_MEGABYTES)}
-          onOpenPicker={() => inputRef.current?.click()}
-          onDragOverChange={(dragOver) =>
-            dispatch({ type: 'drag-over-changed', dragOver })
-          }
-          onFiles={handleFiles}
-          onDropError={() => run.refuse(t('upload.error.dropReadFailed'))}
-        />
-
-        {failure ? (
-          <UploadProblem id={problemId} failure={failure} />
-        ) : notice ? (
-          <UploadNoticeLine id={noticeId} notice={notice}>
-            {run.noticeText}
-          </UploadNoticeLine>
-        ) : null}
-
-        <UploadFileInputs
-          inputRef={inputRef}
-          setDirectoryInputRef={setDirectoryInputRef}
-          onChange={handleInputChange}
-        />
-
-        <div className={uploadPickersClassName}>
-          {failure ? (
-            <UploadProblemActions
-              id={problemId}
-              failure={failure}
-              signInHref={signInReturnHref(location)}
+        <UploadSourceTabs
+          source={currentState.source}
+          locked={uploading}
+          onSelect={selectSource}
+          file={
+            <UploadFilePanel
+              ref={dropzoneRef}
+              run={run}
+              dragOver={currentState.dragOver}
+              onDragOverChange={(dragOver) =>
+                dispatch({ type: 'drag-over-changed', dragOver })
+              }
+              onFiles={handleFiles}
               onRetry={retry}
             />
-          ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-disabled={uploading || undefined}
-            className={cn(lockedClassName, uploadActionButtonClassName)}
-            onClick={() => {
-              if (!uploading) directoryInputRef.current?.click()
-            }}
-          >
-            <FolderOpenIcon aria-hidden="true" />
-            {t('upload.pick.folder')}
-          </Button>
-          {uploading && !run.inFlight?.opening ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className={uploadActionButtonClassName}
-              onClick={run.cancel}
-            >
-              {t('upload.cancel')}
-            </Button>
-          ) : null}
-        </div>
+          }
+          paste={
+            <UploadPastePanel
+              ref={textareaRef}
+              run={run}
+              markdown={currentState.markdown}
+              onMarkdownChange={(markdown) =>
+                dispatch({ type: 'markdown-changed', markdown })
+              }
+              onSubmit={handleMarkdown}
+            />
+          }
+        />
         <UploadConnectAiLink
           hidden={uploading}
           onNavigate={() => onOpenChange(false)}
@@ -622,6 +606,226 @@ export function UploadArtifactDialog({
         </p>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function UploadSourceTabs({
+  source,
+  locked,
+  onSelect,
+  file,
+  paste,
+}: {
+  source: UploadSource
+  locked: boolean
+  onSelect: (source: UploadSource) => void
+  file: ReactNode
+  paste: ReactNode
+}) {
+  const { t } = useT()
+  return (
+    <Tabs
+      value={source}
+      onValueChange={(value) => {
+        if (!locked) onSelect(value as UploadSource)
+      }}
+      className="gap-4"
+    >
+      <TabsList
+        className={uploadTabsListClassName}
+        aria-label={t('upload.source.label')}
+      >
+        <TabsTrigger
+          value="file"
+          aria-disabled={locked || undefined}
+          className={uploadTabClassName}
+        >
+          {t('upload.source.file')}
+        </TabsTrigger>
+        <TabsTrigger
+          value="paste"
+          aria-disabled={locked || undefined}
+          className={uploadTabClassName}
+        >
+          {t('upload.source.paste')}
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent
+        value="file"
+        tabIndex={-1}
+        className={uploadTabPanelClassName}
+      >
+        {file}
+      </TabsContent>
+      <TabsContent
+        value="paste"
+        tabIndex={-1}
+        className={uploadTabPanelClassName}
+      >
+        {paste}
+      </TabsContent>
+    </Tabs>
+  )
+}
+
+function UploadFilePanel({
+  ref,
+  run,
+  dragOver,
+  onDragOverChange,
+  onFiles,
+  onRetry,
+}: {
+  ref: Ref<HTMLButtonElement>
+  run: UploadRun
+  dragOver: boolean
+  onDragOverChange: (dragOver: boolean) => void
+  onFiles: (files: FileList | File[]) => void
+  onRetry: (files: File[]) => void
+}) {
+  const { t } = useT()
+  const id = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const directoryInputRef = useRef<HTMLInputElement>(null)
+  const setDirectoryInputRef = useCallback(
+    (element: HTMLInputElement | null) => {
+      directoryInputRef.current = element
+      configureDirectoryInput(element)
+    },
+    [],
+  )
+  const { uploading, failure, notice } = run
+  return (
+    <>
+      <UploadDropzone
+        ref={ref}
+        id={id}
+        dragOver={dragOver}
+        busy={uploading}
+        busyLabel={run.inFlight?.label ?? ''}
+        invalid={failure !== null}
+        problemId={failure ? run.problemId : undefined}
+        noticeId={notice ? run.noticeId : undefined}
+        label={t('upload.drop.label')}
+        help={t('upload.drop.help')}
+        limits={t('upload.drop.limits', UPLOAD_LIMITS_IN_MEGABYTES)}
+        onOpenPicker={() => inputRef.current?.click()}
+        onDragOverChange={onDragOverChange}
+        onFiles={onFiles}
+        onDropError={() => run.refuse(t('upload.error.dropReadFailed'))}
+      />
+      <UploadFeedback run={run} />
+      <UploadFileInputs
+        inputRef={inputRef}
+        setDirectoryInputRef={setDirectoryInputRef}
+        onChange={(event) => {
+          if (event.currentTarget.files) onFiles(event.currentTarget.files)
+          event.currentTarget.value = ''
+        }}
+      />
+      <UploadActions run={run} onRetry={onRetry}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-disabled={uploading || undefined}
+          className={cn(lockedClassName, uploadActionButtonClassName)}
+          onClick={() => {
+            if (!uploading) directoryInputRef.current?.click()
+          }}
+        >
+          <FolderOpenIcon aria-hidden="true" />
+          {t('upload.pick.folder')}
+        </Button>
+      </UploadActions>
+    </>
+  )
+}
+
+function UploadPastePanel({
+  ref,
+  run,
+  markdown,
+  onMarkdownChange,
+  onSubmit,
+}: {
+  ref: Ref<HTMLTextAreaElement>
+  run: UploadRun
+  markdown: string
+  onMarkdownChange: (markdown: string) => void
+  onSubmit: () => void
+}) {
+  const { uploading, failure, notice } = run
+  return (
+    <UploadMarkdownPaste
+      ref={ref}
+      markdown={markdown}
+      busy={uploading}
+      invalid={failure !== null}
+      problemId={failure ? run.problemId : undefined}
+      noticeId={notice ? run.noticeId : undefined}
+      onMarkdownChange={(next) => {
+        run.clearFailure()
+        onMarkdownChange(next)
+      }}
+      onSubmit={onSubmit}
+    >
+      <UploadFeedback run={run} />
+      <UploadActions run={run}>
+        <UploadMarkdownSubmit pending={uploading} />
+      </UploadActions>
+    </UploadMarkdownPaste>
+  )
+}
+
+function UploadFeedback({
+  run: { failure, notice, noticeText, problemId, noticeId },
+}: {
+  run: UploadRun
+}) {
+  if (failure) return <UploadProblem id={problemId} failure={failure} />
+  if (!notice) return null
+  return (
+    <UploadNoticeLine id={noticeId} notice={notice}>
+      {noticeText}
+    </UploadNoticeLine>
+  )
+}
+
+function UploadActions({
+  run: { problemId, failure, uploading, inFlight, cancel },
+  onRetry,
+  children,
+}: {
+  run: UploadRun
+  onRetry?: (files: File[]) => void
+  children: ReactNode
+}) {
+  const { t } = useT()
+  const location = useLocation()
+  return (
+    <div className={uploadPickersClassName}>
+      {failure ? (
+        <UploadProblemActions
+          id={problemId}
+          failure={failure}
+          signInHref={signInReturnHref(location)}
+          onRetry={onRetry}
+        />
+      ) : null}
+      {children}
+      {uploading && !inFlight?.opening ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={uploadActionButtonClassName}
+          onClick={cancel}
+        >
+          {t('upload.cancel')}
+        </Button>
+      ) : null}
+    </div>
   )
 }
 
@@ -700,13 +904,13 @@ function UploadProblemActions({
   id: string
   failure: UploadFailure
   signInHref: string
-  onRetry: (files: File[]) => void
+  onRetry?: (files: File[]) => void
 }) {
   const { t } = useT()
   const { retry, signIn, checkFiles } = failure
   return (
     <>
-      {retry ? (
+      {retry && onRetry ? (
         <Button
           type="button"
           variant="outline"

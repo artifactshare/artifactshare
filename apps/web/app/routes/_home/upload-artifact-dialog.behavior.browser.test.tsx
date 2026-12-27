@@ -12,7 +12,11 @@ type Responder = (signal: AbortSignal | undefined) => Promise<Response>
 
 const network = vi.hoisted(() => {
   const state = {
-    calls: [] as Array<{ url: string; signal: AbortSignal | undefined }>,
+    calls: [] as Array<{
+      url: string
+      signal: AbortSignal | undefined
+      body: BodyInit | null | undefined
+    }>,
     respond: (() => Promise.reject(new Error('unset'))) as (
       signal: AbortSignal | undefined,
     ) => Promise<Response>,
@@ -20,7 +24,7 @@ const network = vi.hoisted(() => {
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     if ((init?.method ?? 'GET') === 'GET') return Response.json({})
     const signal = init?.signal ?? undefined
-    state.calls.push({ url: String(input), signal })
+    state.calls.push({ url: String(input), signal, body: init?.body })
     return state.respond(signal)
   }) as typeof fetch
   return state
@@ -115,6 +119,11 @@ const cancel = () => dialog().getByRole('button', { name: en['upload.cancel'] })
 const retry = () => dialog().getByRole('button', { name: en['upload.retry'] })
 const status = (text: string) =>
   dialog().getByRole('status').filter({ hasText: text })
+const tab = (name: string) => dialog().getByRole('tab', { name, exact: true })
+const markdown = () =>
+  dialog().getByRole('textbox', { name: en['upload.paste.label'] })
+const submit = () =>
+  dialog().getByRole('button', { name: en['upload.paste.submit'], exact: true })
 const lateReply = () => {
   const reply: { finish?: () => void; response?: Response } = {}
   network.respond = () =>
@@ -130,6 +139,25 @@ const lateReply = () => {
 async function openDialog() {
   await opener().click()
   await expect.element(dropzone()).toBeVisible()
+}
+
+async function openPaste() {
+  await openDialog()
+  await tab(en['upload.source.paste']).click()
+  await expect.element(markdown()).toBeVisible()
+}
+
+async function sentUpload(call: number) {
+  const body = network.calls[call]?.body
+  if (!(body instanceof FormData)) throw new Error('No form was sent')
+  const file = body.get('file')
+  if (!(file instanceof File)) throw new Error('No file was sent')
+  return {
+    name: file.name,
+    type: file.type,
+    text: await file.text(),
+    visibility: body.get('visibility'),
+  }
 }
 
 function fileInput() {
@@ -346,4 +374,161 @@ test('closing the dialog returns focus to the button that opened it', async () =
   await userEvent.keyboard('{Escape}')
   await expect.element(dialog()).not.toBeInTheDocument()
   await expect.element(opener()).toHaveFocus()
+})
+
+test('pasted Markdown is sent as a named .md file with the chosen audience, and opens', async () => {
+  await mount()
+  await openPaste()
+  await audience().click()
+  await page
+    .getByRole('menuitemradio')
+    .filter({ hasText: en['upload.visibility.private'] })
+    .click()
+  const text = '# Plan / Q3\n\n- first\n- second\n'
+  await markdown().fill(text)
+  await submit().click()
+  await expect.element(page.getByText('Opened artifact')).toBeInTheDocument()
+  expect(router?.state.location.pathname).toBe('/a/art1234567')
+  expect(network.calls).toHaveLength(1)
+  expect(network.calls[0]?.url).toBe('/api/shareables/uploads')
+  expect(await sentUpload(0)).toEqual({
+    name: 'Plan Q3.md',
+    type: 'text/markdown',
+    text,
+    visibility: 'private',
+  })
+})
+
+test('Control+Enter in the Markdown field uploads, and Enter alone does not', async () => {
+  await mount()
+  await openPaste()
+  await markdown().fill('# Shortcut')
+  await userEvent.keyboard('{Enter}')
+  expect(network.calls).toHaveLength(0)
+  await userEvent.keyboard('{Control>}{Enter}{/Control}')
+  await expect.element(page.getByText('Opened artifact')).toBeInTheDocument()
+  expect(network.calls).toHaveLength(1)
+})
+
+test('blank Markdown is refused on the field, and typing or switching tabs clears the refusal', async () => {
+  await mount()
+  await openPaste()
+  await markdown().fill(' \n ')
+  await submit().click()
+  await expect.element(markdown()).toHaveFocus()
+  await expect.element(markdown()).toHaveAttribute('aria-invalid', 'true')
+  await expect
+    .element(markdown())
+    .toHaveAccessibleDescription(startingWith(en['upload.error.emptyPaste']))
+  expect(network.calls).toHaveLength(0)
+
+  await userEvent.keyboard('a')
+  await expect.element(markdown()).not.toHaveAttribute('aria-invalid')
+  await expect
+    .element(dialog().getByText(en['upload.error.emptyPaste']))
+    .not.toBeInTheDocument()
+
+  await markdown().fill('')
+  await submit().click()
+  await expect.element(markdown()).toHaveAttribute('aria-invalid', 'true')
+  await tab(en['upload.source.file']).click()
+  await expect.element(dropzone()).not.toHaveAttribute('aria-invalid')
+  await expect
+    .element(dialog().getByText(en['upload.error.emptyPaste']))
+    .not.toBeInTheDocument()
+})
+
+test('a refused paste keeps the text, and the submit button sends what is there now', async () => {
+  network.respond = () =>
+    Promise.resolve(
+      Response.json(
+        { error: { code: 'storage-failed', message: 'R2 down' } },
+        { status: 500 },
+      ),
+    )
+  await mount()
+  await openPaste()
+  await markdown().fill('# Draft')
+  await submit().click()
+  await expect.element(markdown()).toHaveFocus()
+  await expect
+    .element(markdown())
+    .toHaveAccessibleDescription(startingWith(en['upload.error.storageFailed']))
+  await expect.element(markdown()).toHaveValue('# Draft')
+  await expect.element(retry()).not.toBeInTheDocument()
+
+  network.respond = () => Promise.resolve(uploaded())
+  await markdown().fill('# Final')
+  await submit().click()
+  await expect.element(page.getByText('Opened artifact')).toBeInTheDocument()
+  expect(await sentUpload(1)).toMatchObject({
+    name: 'Final.md',
+    text: '# Final',
+  })
+})
+
+test('closing and reopening the dialog keeps the pasted text and its tab', async () => {
+  await mount()
+  await openPaste()
+  await markdown().fill('# Unsent')
+  await userEvent.keyboard('{Escape}')
+  await expect.element(dialog()).not.toBeInTheDocument()
+  await opener().click()
+  await expect
+    .element(tab(en['upload.source.paste']))
+    .toHaveAttribute('aria-selected', 'true')
+  await expect.element(markdown()).toHaveValue('# Unsent')
+})
+
+test('a paste in flight locks the field and the tabs, and Cancel returns to the text', async () => {
+  network.respond = hangUntilAborted
+  await mount()
+  await openPaste()
+  await markdown().fill('# Slow')
+  await submit().click()
+  await expect.element(cancel()).toBeVisible()
+  await expect.element(markdown()).toHaveAttribute('readonly')
+  await expect
+    .element(dialog().getByRole('button', { name: 'Uploading…' }))
+    .toHaveAttribute('aria-disabled', 'true')
+  const fileTab = tab(en['upload.source.file'])
+  await expect.element(fileTab).toHaveAttribute('aria-disabled', 'true')
+  await fileTab.click({ force: true })
+  ;(fileTab.element() as HTMLElement).focus()
+  await userEvent.keyboard('{Enter}')
+  await expect
+    .element(tab(en['upload.source.paste']))
+    .toHaveAttribute('aria-selected', 'true')
+  expect(network.calls).toHaveLength(1)
+
+  await cancel().click()
+  await expect.element(markdown()).toHaveFocus()
+  await expect.element(markdown()).not.toHaveAttribute('readonly')
+  await expect.element(markdown()).toHaveValue('# Slow')
+  await expect
+    .element(markdown())
+    .toHaveAccessibleDescription(startingWith(en['upload.canceled']))
+  await expect.element(fileTab).not.toHaveAttribute('aria-disabled')
+})
+
+test('on a phone the paste controls are 44px tall and long text scrolls inside the field', async () => {
+  await page.viewport(375, 667)
+  await mount()
+  await openPaste()
+  await markdown().fill('# Long\n'.repeat(400))
+  for (const control of [
+    tab(en['upload.source.file']),
+    tab(en['upload.source.paste']),
+    submit(),
+  ])
+    expect(
+      control.element().getBoundingClientRect().height,
+    ).toBeGreaterThanOrEqual(44)
+  const field = markdown().element()
+  expect(field.scrollHeight).toBeGreaterThan(field.clientHeight)
+  expect(dialog().element().getBoundingClientRect().height).toBeLessThanOrEqual(
+    667,
+  )
+  await submit().click()
+  await expect.element(page.getByText('Opened artifact')).toBeInTheDocument()
 })

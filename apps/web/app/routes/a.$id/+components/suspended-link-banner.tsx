@@ -32,8 +32,8 @@ import {
   sendLinkAppeal,
 } from '~/lib/link-appeal'
 import { cn } from '~/lib/utils'
-import { submitOnModEnter } from './comment-thread-parts'
 import { lockedClassName } from '~/lib/locked-class-name'
+import { submitOnModEnter } from '~/lib/submit-on-mod-enter'
 
 type BannerProps = {
   shareableId: string
