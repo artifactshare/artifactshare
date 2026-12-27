@@ -3,10 +3,8 @@ import type { UserInfo } from '~/lib/user'
 import { MAX_GRANT_EMAILS, parseGrantEmails } from '~/lib/grant-emails'
 import { assertNever } from '~/lib/assert-never'
 
-export type UploadSource = 'file' | 'paste'
-
 export interface UploadDialogState {
-  source: UploadSource
+  files: File[] | null
   markdown: string
   dragOver: boolean
   visibility: EditableVisibility
@@ -27,7 +25,8 @@ export type UploadDialogAction =
   | { type: 'grant-input-changed'; value: string }
   | { type: 'grant-input-committed'; user: UserInfo; value?: string }
   | { type: 'grant-email-removed'; email: string }
-  | { type: 'source-selected'; source: UploadSource }
+  | { type: 'files-picked'; files: File[] }
+  | { type: 'files-cleared' }
   | { type: 'markdown-changed'; markdown: string }
   | { type: 'uploaded' }
 
@@ -39,7 +38,7 @@ export function createUploadDialogState({
   open: boolean
 }): UploadDialogState {
   return {
-    source: 'file',
+    files: null,
     markdown: '',
     dragOver: false,
     visibility: defaultVisibility,
@@ -87,14 +86,16 @@ export function uploadDialogReducer(
         ...state,
         grantEmails: state.grantEmails.filter((item) => item !== action.email),
       }
-    case 'source-selected':
-      return { ...state, source: action.source }
+    case 'files-picked':
+      return { ...state, files: action.files }
+    case 'files-cleared':
+      return { ...state, files: null }
     case 'markdown-changed':
       return { ...state, markdown: action.markdown }
     case 'uploaded':
       return {
         ...state,
-        source: 'file',
+        files: null,
         markdown: '',
         grantInput: '',
         grantEmails: [],

@@ -22,23 +22,28 @@ const ICON: Record<ArtifactKind, PhosphorIcon> = {
   workspace_app: FileIcon,
 }
 
+const TILE = {
+  sm: { className: 'size-5', icon: 14 },
+  md: { className: 'size-6', icon: 16 },
+  lg: { className: 'size-14 rounded-[var(--r-lg)]', icon: 28 },
+} as const
+
 interface FileTypeIconProps {
   kind: ArtifactKind | null
-  size?: 'md' | 'sm'
+  size?: 'lg' | 'md' | 'sm'
 }
 
 export function FileTypeIcon({ kind, size = 'md' }: FileTypeIconProps) {
   const Icon = kind ? ICON[kind] : FileIcon
-  const isSm = size === 'sm'
   return (
     <span
       className={cn(
         'border-divider bg-muted text-muted-foreground inline-flex shrink-0 items-center justify-center rounded-[var(--r-sm)] border select-none',
-        isSm ? 'size-5' : 'size-6',
+        TILE[size].className,
       )}
       aria-hidden="true"
     >
-      <Icon size={isSm ? 14 : 16} />
+      <Icon size={TILE[size].icon} />
     </span>
   )
 }
