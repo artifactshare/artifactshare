@@ -2,6 +2,23 @@ import { expect, test, vi } from 'vitest'
 import * as access from '~/modules/access'
 import { loadPublishedViewer } from '~/test/published-viewer-loader-fixture'
 
+test('minutes that became HTML keep their transcript, for the owner only', async () => {
+  const meeting = {
+    transcript: [{ start: 0, speaker: '自分', text: 'では始めます' }],
+    notes: '次回は火曜',
+  }
+  const options = {
+    locale: 'ja',
+    scheduled: false,
+    historical: false,
+    meeting,
+  } as const
+  const owner = await loadPublishedViewer({ ...options, persona: 'owner' })
+  expect(owner.artifact.meeting).toEqual(meeting)
+  const member = await loadPublishedViewer({ ...options, persona: 'member' })
+  expect(member.artifact.meeting).toBeNull()
+})
+
 test('published viewer fixture preserves access exports used by loader dependencies', async () => {
   const original =
     await vi.importActual<typeof import('~/modules/access')>('~/modules/access')
