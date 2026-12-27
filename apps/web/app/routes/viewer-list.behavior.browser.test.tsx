@@ -4,7 +4,7 @@
 import { LocaleProvider } from '~/hooks/use-t'
 import { useReducer, useRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import '~/app.css'
@@ -21,7 +21,7 @@ import { useViewerList } from './a.$id/+hooks/use-viewer-list'
 
 // root loader が無い harness のため locale を en に固定した実カタログを使う。
 
-// MemoryRouter は data router ではないため、revalidator を使う hooks を差し替える。
+// この router には loader がないため、revalidator を使う hooks を差し替える。
 vi.mock('./a.$id/+hooks/use-remove-artifact', () => ({
   useRemoveArtifact: () => () => {},
 }))
@@ -212,9 +212,12 @@ describe('viewer list browser behavior', () => {
   async function renderHarness(ownerName?: string) {
     root.render(
       <LocaleProvider locale="en">
-        <MemoryRouter initialEntries={['/a/s1']}>
-          <Harness ownerName={ownerName} />
-        </MemoryRouter>
+        <RouterProvider
+          router={createMemoryRouter(
+            [{ path: '*', element: <Harness ownerName={ownerName} /> }],
+            { initialEntries: ['/a/s1'] },
+          )}
+        />
       </LocaleProvider>,
     )
     await vi.waitFor(() => {
