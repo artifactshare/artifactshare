@@ -504,7 +504,33 @@ describe('ArtifactLiveRoom bounded admission and delivery', () => {
     },
   )
 
-  test('retains failed transports against capacity and retries cleanup in bounded lifecycle work', async () => {
+  test('stops scheduling alarms while expired peers never answer the close handshake', async () => {
+    const sockets = Array.from({ length: 8 }, () => {
+      const peer = socket(attachment('viewer', epoch + 10_000))
+      peer.close.mockImplementation(() => {
+        Object.assign(peer, { readyState: 2 })
+      })
+      return peer
+    })
+    const fixture = await setup(sockets)
+    let alarms = 0
+    for (let due; alarms < 10; alarms++) {
+      due = await fixture.storage.getAlarm()
+      if (due === null) break
+      clock.mockReturnValue(due)
+      await fixture.room.alarm()
+    }
+    expect(await fixture.storage.getAlarm()).toBe(null)
+    expect(alarms).toBeLessThan(10)
+    expect((await fixture.room.fetch(admission())).status).toBe(429)
+    const room = await reconstruct(fixture)
+    expect(await fixture.storage.getAlarm()).toBe(null)
+    expect((await room.fetch(admission())).status).toBe(429)
+    await room.webSocketClose(sockets[0]!, 1006, '', false)
+    expect((await room.fetch(admission())).status).toBe(101)
+  })
+
+  test('retains failed transports against capacity until the runtime removes them', async () => {
     const sockets = Array.from({ length: 8 }, () =>
       socket(attachment('viewer', epoch + 60_000), {
         sendThrows: true,
@@ -518,17 +544,8 @@ describe('ArtifactLiveRoom bounded admission and delivery', () => {
       expect(ws.send).toHaveBeenCalledTimes(1)
       expect(ws.attachment).toEqual(attachment('viewer', 0))
     }
-    const calls = sockets.map((ws) => ws.close.mock.calls.length)
-    clock.mockReturnValue(epoch + 1_000)
-    await fixture.room.alarm()
-    sockets.forEach((ws, i) =>
-      expect(ws.close.mock.calls.length - calls[i]!).toBe(1),
-    )
-    expect(fixture.ctx.getWebSockets).toHaveBeenCalledTimes(2)
     // Runtime removal makes capacity reusable even without a close callback.
     sockets.splice(0)
-    clock.mockReturnValue(epoch + 2_000)
-    await fixture.room.alarm()
     expect((await fixture.room.fetch(admission())).status).toBe(101)
   })
 
