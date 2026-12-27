@@ -91,6 +91,19 @@ test('the app that made the minutes attaches the meeting and replaces it later',
   expect(rows()).toMatchObject([{ notes: '次回は水曜' }])
 })
 
+test('keeps the data of the app as it came, and takes a meeting without it', async () => {
+  const appData = {
+    version: 1,
+    follows: 1766700000000,
+    minutes: { todos: [{ what: '送る', at: '00:10', done: false }] },
+  }
+  expect((await put({ ...meeting, app_data: appData })).status).toBe(200)
+  expect(rows()).toMatchObject([{ app_data: JSON.stringify(appData) }])
+  expect((await put({ ...meeting, app_data: 'text' })).status).toBe(400)
+  expect((await put(meeting)).status).toBe(200)
+  expect(rows()).toMatchObject([{ app_data: null }])
+})
+
 test.each([
   ['made by another app', "created_by_publisher_client_id = 'client-2'"],
   ['handed to a colleague', "owner_user_id = 'u2'"],

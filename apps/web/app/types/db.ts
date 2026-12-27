@@ -177,6 +177,7 @@ export interface DB {
     transcript: string
     notes: string
     updated_at: string
+    app_data: string | null
   }
   skill_versions: SkillVersionsTable
   skill_sources: SkillSourcesTable
