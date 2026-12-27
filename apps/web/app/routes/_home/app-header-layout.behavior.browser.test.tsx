@@ -7,7 +7,8 @@ import { AppShell } from '~/routes/_protected/+components/app-shell'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import '~/app.css'
 
-const LONG_NAME = 'A workspace with a rather long name for the menu'
+const LONG_NAME =
+  '株式会社アーティファクトシェア・ホールディングス 東日本営業本部 デジタル推進室 共有ワークスペース'
 
 const data = {
   workspaceName: LONG_NAME,
@@ -89,6 +90,15 @@ describe('AppHeader layout across widths', () => {
       expect(overlaps(header)).toEqual([])
       expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth)
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width)
+    },
+  )
+
+  test.each([600, 768, 1023])(
+    'a long workspace name leaves room to read the search box at %ipx',
+    async (width) => {
+      const header = await mount(width)
+      const search = header.querySelector('[data-search-trigger]')!
+      expect(search.getBoundingClientRect().width).toBeGreaterThanOrEqual(160)
     },
   )
 
