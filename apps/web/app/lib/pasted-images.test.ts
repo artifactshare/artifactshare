@@ -2,7 +2,6 @@ import { expect, test } from 'vitest'
 import { validatePreparedStaticSitePath } from './static-site-bundle-paths'
 import type { PastedImage } from './pasted-images'
 import {
-  imageDescriptionRange,
   imageMarkdown,
   imagesInMarkdown,
   namePastedImages,
@@ -54,13 +53,13 @@ test('refuses a file that only claims to be an image', async () => {
   ).resolves.toEqual({ unsupported: 'a.png' })
 })
 
-test('follows the text: only referenced images count, and their description can be found', async () => {
+test('follows the text: only referenced images count', async () => {
   const images = await named([image('a.png'), image('b.png')])
   const [a, b] = images
-  expect(imageMarkdown(images, 'x\n', '\ny')).toBe(
+  expect(imageMarkdown([a!.path, b!.path], 'x\n', '\ny')).toBe(
     '![](images/a.png)\n\n![](images/b.png)',
   )
-  expect(imageMarkdown([a!], 'before', ' after')).toBe(
+  expect(imageMarkdown([a!.path], 'before', ' after')).toBe(
     '\n\n![](images/a.png)\n\n',
   )
   expect(
@@ -68,9 +67,6 @@ test('follows the text: only referenced images count, and their description can 
   ).toEqual([b, a])
   const text = 'x ![Sales](images/b.png "Q3") y'
   expect(imagesInMarkdown(text, images)).toEqual([b])
-  const range = imageDescriptionRange(text, b!.path)!
-  expect(text.slice(range.start, range.end)).toBe('Sales')
-  expect(imageDescriptionRange(text, a!.path)).toBeNull()
 })
 
 test.each([

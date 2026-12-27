@@ -1,4 +1,11 @@
-import { useCallback, useRef, type DragEvent, type Ref } from 'react'
+import {
+  Suspense,
+  use,
+  useCallback,
+  useImperativeHandle,
+  useRef,
+  type DragEvent,
+} from 'react'
 import {
   FileArrowUpIcon,
   FolderOpenIcon,
@@ -6,13 +13,8 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 import { FileTypeIcon } from '~/components/app/file-type-icon'
+import type { MarkdownFieldProps } from '~/components/markdown-editor/markdown-editor'
 import { Button } from '~/components/ui/button'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '~/components/ui/tooltip'
-import { useMediaQuery } from '~/hooks/use-media-query'
 import { useT } from '~/hooks/use-t'
 import { detectArtifactType } from '~/lib/artifact-type'
 import { configureDirectoryInput } from '~/lib/directory-input'
@@ -20,83 +22,100 @@ import { formatBytes } from '~/lib/format'
 import { lockedClassName } from '~/lib/locked-class-name'
 import type { ArtifactKind } from '~/lib/shareable-types'
 import {
-  richTextFromClipboard,
-  richTextToMarkdown,
-} from '~/lib/rich-text-markdown'
-import {
   ACCEPTED_FILE_UPLOAD_TYPES,
   ACCEPTED_SITE_UPLOAD_TYPES,
   isStaticSiteUpload,
 } from '~/lib/upload-artifact-validation'
 import { filesFromDrop } from '~/lib/upload-drop-items'
-import {
-  ACCEPTED_IMAGE_TYPES,
-  areImages,
-  type PastedImage,
-} from '~/lib/pasted-images'
+import { ACCEPTED_IMAGE_TYPES, imageMarkdown } from '~/lib/pasted-images'
 import { cn } from '~/lib/utils'
 
-export function UploadMarkdownField({
+const loadMarkdownEditor = lazyModule(
+  () => import('~/components/markdown-editor/markdown-editor'),
+)
+
+function lazyModule<Module>(load: () => Promise<Module>) {
+  let loading: Promise<Module | null> | undefined
+  return () => (loading ??= load().catch(() => null))
+}
+
+export const markdownFieldReady = () => loadMarkdownEditor()
+
+export function UploadMarkdownField(props: MarkdownFieldProps) {
+  return (
+    <Suspense
+      fallback={
+        <div aria-busy="true" className="min-h-0 flex-1" data-slot="loading" />
+      }
+    >
+      <LoadedMarkdownField {...props} />
+    </Suspense>
+  )
+}
+
+function LoadedMarkdownField(props: MarkdownFieldProps) {
+  const editor = use(loadMarkdownEditor())
+  return editor ? (
+    <editor.MarkdownEditor {...props} />
+  ) : (
+    <PlainMarkdownField {...props} />
+  )
+}
+
+function PlainMarkdownField({
   ref,
   markdown,
   busy,
   invalid,
   describedBy,
+  placeholder,
   onMarkdownChange,
   onFiles,
-}: {
-  ref: Ref<HTMLTextAreaElement>
-  markdown: string
-  busy: boolean
-  invalid: boolean
-  describedBy?: string
-  onMarkdownChange: (markdown: string) => void
-  onFiles: (files: FileList) => void
-}) {
+}: MarkdownFieldProps) {
   const { t } = useT()
-  const touch = useMediaQuery('(pointer: coarse)')
+  const fieldRef = useRef<HTMLTextAreaElement>(null)
+  useImperativeHandle(ref, () => ({
+    leaveInnerField: () => false,
+    get element() {
+      return fieldRef.current
+    },
+    insertImages: (paths) => {
+      const field = fieldRef.current
+      if (!field) return
+      insertText(
+        field,
+        imageMarkdown(
+          paths,
+          field.value.slice(0, field.selectionStart),
+          field.value.slice(field.selectionEnd),
+        ),
+      )
+    },
+  }))
   return (
     <textarea
-      ref={ref}
+      ref={fieldRef}
       value={markdown}
       readOnly={busy}
       spellCheck={false}
       aria-label={t('upload.paste.label')}
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
-      placeholder={t(
-        touch ? 'upload.dialog.placeholderTouch' : 'upload.dialog.placeholder',
-      )}
+      placeholder={placeholder}
       className={cn(
         'placeholder:text-faint caret-link min-h-0 flex-1 resize-none bg-transparent px-5 py-4 text-sm leading-6 outline-none',
         'read-only:text-muted-foreground max-nav:px-4 max-nav:text-base max-nav:leading-7',
       )}
       onChange={(event) => onMarkdownChange(event.currentTarget.value)}
       onPaste={(event) => {
-        const { clipboardData, currentTarget } = event
+        const { files } = event.clipboardData
         if (
-          areImages(Array.from(clipboardData.files)) &&
-          clipboardData.getData('text/plain').trim() === ''
-        ) {
-          event.preventDefault()
-          onFiles(clipboardData.files)
-          return
-        }
-        const richText = richTextFromClipboard(clipboardData)
-        if (richText) {
-          event.preventDefault()
-          if (busy) return
-          const plain = clipboardData.getData('text/plain')
-          void insertRichText(currentTarget, richText, plain)
-          return
-        }
-        if (
-          clipboardData.files.length === 0 ||
-          clipboardData.types.includes('text/html')
+          files.length === 0 ||
+          event.clipboardData.getData('text/plain').trim() !== ''
         )
           return
         event.preventDefault()
-        onFiles(clipboardData.files)
+        onFiles(files)
       }}
     />
   )
@@ -104,7 +123,7 @@ export function UploadMarkdownField({
 
 const UNDOABLE_INSERT_LIMIT = 20_000
 
-export function insertText(field: HTMLTextAreaElement, text: string) {
+function insertText(field: HTMLTextAreaElement, text: string) {
   if (!field.isConnected || field.readOnly) return
   field.blur()
   field.focus()
@@ -115,87 +134,6 @@ export function insertText(field: HTMLTextAreaElement, text: string) {
     return
   field.setRangeText(text, field.selectionStart, field.selectionEnd, 'end')
   field.dispatchEvent(new Event('input', { bubbles: true }))
-}
-
-async function insertRichText(
-  field: HTMLTextAreaElement,
-  richText: Document,
-  plain: string,
-) {
-  try {
-    insertText(field, await richTextToMarkdown(richText))
-  } catch {
-    insertText(field, plain)
-  }
-}
-
-export function UploadImages({
-  images,
-  busy,
-  onDescribe,
-}: {
-  images: PastedImage[]
-  busy: boolean
-  onDescribe: (path: string) => void
-}) {
-  const { t } = useT()
-  if (images.length === 0) return null
-  return (
-    <ul
-      aria-label={t('upload.image.list')}
-      className="border-divider max-nav:px-4 flex shrink-0 list-none gap-2 overflow-x-auto border-t px-5 py-2.5"
-    >
-      {images.map((image) => (
-        <li key={image.path} className="shrink-0">
-          <UploadImage image={image} busy={busy} onDescribe={onDescribe} />
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function UploadImage({
-  image: { path, file },
-  busy,
-  onDescribe,
-}: {
-  image: PastedImage
-  busy: boolean
-  onDescribe: (path: string) => void
-}) {
-  const { t } = useT()
-  const label = t('upload.image.describe', {
-    name: path.replace('images/', ''),
-  })
-  const showFile = useCallback(
-    (element: HTMLImageElement) => {
-      const url = URL.createObjectURL(file)
-      element.src = url
-      return () => URL.revokeObjectURL(url)
-    },
-    [file],
-  )
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          aria-disabled={busy || undefined}
-          className={cn(
-            lockedClassName,
-            'border-divider focus-visible:ring-ring hover:border-border bg-muted block size-12 overflow-hidden rounded-md border outline-none focus-visible:ring-2',
-          )}
-          onClick={() => {
-            if (!busy) onDescribe(path)
-          }}
-        >
-          <img ref={showFile} alt="" className="size-full object-contain" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  )
 }
 
 const KIND = {

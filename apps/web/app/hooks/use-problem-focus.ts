@@ -3,11 +3,7 @@ import { useCallback, useState } from 'react'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 
-export type ProblemTarget =
-  | HTMLInputElement
-  | HTMLTextAreaElement
-  | HTMLButtonElement
-  | null
+export type ProblemTarget = HTMLElement | null
 
 export function useProblemFocus() {
   const [said, setSaid] = useState<{ text: string; count: number } | null>(null)

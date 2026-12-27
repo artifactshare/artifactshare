@@ -44,11 +44,11 @@ export async function namePastedImages(
 }
 
 export function imageMarkdown(
-  images: ReadonlyArray<PastedImage>,
+  paths: ReadonlyArray<string>,
   before: string,
   after: string,
 ): string {
-  const references = images.map(({ path }) => `![](${path})`).join('\n\n')
+  const references = paths.map((path) => `![](${path})`).join('\n\n')
   const lead = /\S.*$/.test(before) ? '\n\n' : ''
   const tail = /^.*\S/.test(after) ? '\n\n' : ''
   return `${lead}${references}${tail}`
@@ -63,15 +63,6 @@ export function imagesInMarkdown(
     .filter(({ at }) => at !== -1)
     .sort((a, b) => a.at - b.at)
     .map(({ image }) => image)
-}
-
-export function imageDescriptionRange(
-  markdown: string,
-  path: string,
-): { start: number; end: number } | null {
-  const end = destinationIndex(markdown, path)
-  const start = markdown.lastIndexOf('![', end)
-  return end === -1 || start === -1 ? null : { start: start + 2, end }
 }
 
 export function pastedImagesProblem(
@@ -91,10 +82,6 @@ export function pastedImagesProblem(
   return images.length > 0 && total > STATIC_SITE_UPLOAD_LIMITS.totalBytes
     ? 'upload.error.imagesTooLarge'
     : null
-}
-
-export function imageName(path: string): string {
-  return path.replace(/^images\/|\.[^.]*$/g, '')
 }
 
 function destinationIndex(markdown: string, path: string): number {
