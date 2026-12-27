@@ -14,7 +14,10 @@ import { configureDirectoryInput } from '~/lib/directory-input'
 import { formatBytes } from '~/lib/format'
 import { lockedClassName } from '~/lib/locked-class-name'
 import type { ArtifactKind } from '~/lib/shareable-types'
-import { submitOnModEnter } from '~/lib/submit-on-mod-enter'
+import {
+  richTextFromClipboard,
+  richTextToMarkdown,
+} from '~/lib/rich-text-markdown'
 import {
   ACCEPTED_FILE_UPLOAD_TYPES,
   ACCEPTED_SITE_UPLOAD_TYPES,
@@ -59,14 +62,52 @@ export function UploadMarkdownField({
         'read-only:text-muted-foreground max-nav:px-4 max-nav:text-base max-nav:leading-7',
       )}
       onChange={(event) => onMarkdownChange(event.currentTarget.value)}
-      onKeyDown={submitOnModEnter}
       onPaste={(event) => {
-        if (event.clipboardData.files.length === 0) return
+        const { clipboardData, currentTarget } = event
+        const richText = richTextFromClipboard(clipboardData)
+        if (richText) {
+          event.preventDefault()
+          if (busy) return
+          const plain = clipboardData.getData('text/plain')
+          void insertRichText(currentTarget, richText, plain)
+          return
+        }
+        if (
+          clipboardData.files.length === 0 ||
+          clipboardData.types.includes('text/html')
+        )
+          return
         event.preventDefault()
-        onFiles(event.clipboardData.files)
+        onFiles(clipboardData.files)
       }}
     />
   )
+}
+
+const UNDOABLE_INSERT_LIMIT = 20_000
+
+function insertText(field: HTMLTextAreaElement, text: string) {
+  if (!field.isConnected || field.readOnly) return
+  field.focus()
+  if (
+    text.length <= UNDOABLE_INSERT_LIMIT &&
+    document.execCommand('insertText', false, text)
+  )
+    return
+  field.setRangeText(text, field.selectionStart, field.selectionEnd, 'end')
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+async function insertRichText(
+  field: HTMLTextAreaElement,
+  richText: Document,
+  plain: string,
+) {
+  try {
+    insertText(field, await richTextToMarkdown(richText))
+  } catch {
+    insertText(field, plain)
+  }
 }
 
 const KIND = {
@@ -76,7 +117,7 @@ const KIND = {
   video: 'video',
 } as const satisfies Record<string, ArtifactKind>
 
-function describeFiles(files: File[]) {
+export function describeFiles(files: File[]) {
   const size = files.reduce((total, file) => total + file.size, 0)
   const [first] = files
   if (!isStaticSiteUpload(files)) {
@@ -98,16 +139,14 @@ function describeFiles(files: File[]) {
 }
 
 export function UploadPickedFiles({
-  ref,
+  nameId,
   files,
   busy,
-  problemId,
   onClear,
 }: {
-  ref: Ref<HTMLButtonElement>
+  nameId: string
   files: File[]
   busy: boolean
-  problemId?: string
   onClear: () => void
 }) {
   const { t } = useT()
@@ -115,7 +154,10 @@ export function UploadPickedFiles({
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-5 text-center">
       <FileTypeIcon kind={kind} size="lg" />
-      <p className="mt-4 line-clamp-2 max-w-full text-base font-semibold wrap-anywhere">
+      <p
+        id={nameId}
+        className="mt-4 line-clamp-2 max-w-full text-base font-semibold wrap-anywhere"
+      >
         {name}
       </p>
       <p className="text-muted-foreground mt-1 text-xs tabular-nums">
@@ -125,11 +167,10 @@ export function UploadPickedFiles({
         {formatBytes(size)}
       </p>
       <Button
-        ref={ref}
         type="button"
         variant="outline"
         aria-disabled={busy || undefined}
-        aria-describedby={problemId}
+        aria-describedby={nameId}
         className={cn(lockedClassName, 'max-nav:h-11 mt-5')}
         onClick={onClear}
       >

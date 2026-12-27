@@ -267,7 +267,6 @@ export default function ProjectFiles({
           open={uploadOpen}
           onOpenChange={setUploadOpen}
           defaultVisibility={ctx.defaultVisibility}
-          workspaceHd={ctx.workspaceHd}
           availableVisibilities={ctx.availableVisibilities}
           linkSharingAvailable={ctx.linkSharingAvailable}
           user={ctx.user}

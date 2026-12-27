@@ -71,7 +71,6 @@ describe('/ home layout loader', () => {
     expect(result).toMatchObject({
       signedIn: true,
       workspaceName: 'TechTalk',
-      workspaceHd: 'techtalk.jp',
     })
   })
 })

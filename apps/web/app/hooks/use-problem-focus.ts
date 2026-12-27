@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 
-type ProblemTarget =
+export type ProblemTarget =
   | HTMLInputElement
   | HTMLTextAreaElement
   | HTMLButtonElement

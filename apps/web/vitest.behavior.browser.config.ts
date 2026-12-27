@@ -176,6 +176,8 @@ export default defineConfig({
         {
           browser: 'webkit',
           include: [
+            'app/routes/_home/upload-artifact-dialog.behavior.browser.test.tsx',
+            'app/lib/rich-text-markdown.behavior.browser.test.tsx',
             'app/routes/_protected/settings/_content/billing-states.behavior.browser.test.tsx',
             'app/routes/_protected/settings/_content/bots.behavior.browser.test.tsx',
             'app/lib/usercontent-delivery.behavior.browser.test.tsx',

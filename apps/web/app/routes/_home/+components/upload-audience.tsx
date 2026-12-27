@@ -1,4 +1,4 @@
-import { useId, type Dispatch, type ReactNode } from 'react'
+import { useId, type ReactNode, type Ref } from 'react'
 import { CaretDownIcon, XIcon } from '@phosphor-icons/react'
 import { AuthorAvatar } from '~/components/app/author-avatar'
 import { grantsInputClassName } from '~/components/app/grant-editor-styles'
@@ -50,6 +50,8 @@ function audienceLabel(
 }
 
 export function UploadAudience({
+  ref,
+  describedBy,
   visibility,
   availableVisibilities,
   linkSharingAvailable,
@@ -61,6 +63,8 @@ export function UploadAudience({
   note,
   dispatch,
 }: {
+  ref: Ref<HTMLButtonElement>
+  describedBy?: string
   visibility: EditableVisibility
   availableVisibilities: ReadonlyArray<EditableVisibility>
   linkSharingAvailable: boolean
@@ -70,19 +74,26 @@ export function UploadAudience({
   locked: boolean
   user: UserInfo
   note: ReactNode
-  dispatch: Dispatch<UploadDialogAction>
+  dispatch: (action: UploadDialogAction) => void
 }) {
   const { t } = useT()
   const id = useId()
   const current = shownAs(visibility, projectBase)
   const label = audienceLabel(current, grantEmails.length, t)
   return (
-    <Popover>
+    <Popover
+      onOpenChange={(open) => {
+        if (!open && parseGrantEmails(grantInput, user.email).length > 0)
+          dispatch({ type: 'grant-input-committed', user })
+      }}
+    >
       <PopoverTrigger asChild>
         <Button
+          ref={ref}
           type="button"
           variant="ghost"
           disabled={locked}
+          aria-describedby={describedBy}
           aria-label={`${t('upload.visibility.label')}: ${label}`}
           className={cn(lockedClassName, 'max-nav:h-11 min-w-0 shrink')}
         >
@@ -99,7 +110,7 @@ export function UploadAudience({
         align="end"
         sideOffset={17}
         collisionPadding={12}
-        className="w-88 max-w-[calc(100vw-1.5rem)] rounded-lg p-1.5"
+        className="max-h-(--radix-popover-content-available-height) w-88 max-w-(--radix-popover-content-available-width) overflow-y-auto rounded-lg p-1.5"
         aria-label={t('upload.visibility.label')}
       >
         <RadioGroup
@@ -154,6 +165,7 @@ export function UploadAudience({
                     id={`${id}-${value}`}
                     value={value}
                     disabled={unavailable}
+                    className="disabled:[--input:var(--muted-foreground)]"
                   />
                 </label>
                 {selected && value === 'private' ? (
@@ -185,7 +197,7 @@ function People({
   emails: ReadonlyArray<string>
   input: string
   user: UserInfo
-  dispatch: Dispatch<UploadDialogAction>
+  dispatch: (action: UploadDialogAction) => void
 }) {
   const { t } = useT()
   const full = emails.length >= MAX_GRANT_EMAILS
@@ -232,14 +244,17 @@ function People({
       {emails.length > 0 ? (
         <ul className="mt-2 max-h-36 overflow-y-auto">
           {emails.map((email) => (
-            <li key={email} className="flex h-9 items-center gap-2">
+            <li
+              key={email}
+              className="max-nav:h-11 flex h-9 items-center gap-2"
+            >
               <AuthorAvatar id={email} image={null} initial={email.charAt(0)} />
               <span className="min-w-0 flex-1 truncate text-sm">{email}</span>
               <IconButton
                 type="button"
                 icon={XIcon}
                 size="sm"
-                className="-mr-1.5"
+                className="max-nav:-mr-3.5 max-nav:size-11 -mr-1.5"
                 aria-label={t('visibilityDialog.grants.removeAria', { email })}
                 onClick={() => dispatch({ type: 'grant-email-removed', email })}
               />

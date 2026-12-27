@@ -1,6 +1,8 @@
 import type { KeyboardEvent } from 'react'
 
-export function submitOnModEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
+export function submitOnModEnter(
+  event: KeyboardEvent<HTMLTextAreaElement | HTMLFormElement>,
+) {
   if (
     event.key !== 'Enter' ||
     !(event.metaKey || event.ctrlKey) ||
@@ -8,7 +10,11 @@ export function submitOnModEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
   )
     return
   event.preventDefault()
-  const form = event.currentTarget.form
+  const { currentTarget } = event
+  const form =
+    currentTarget instanceof HTMLFormElement
+      ? currentTarget
+      : currentTarget.form
   const submit = form?.querySelector<HTMLButtonElement>('button[type="submit"]')
   if (form && submit && !submit.disabled) form.requestSubmit(submit)
 }

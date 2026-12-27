@@ -1,7 +1,4 @@
-import { createElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, test, vi } from 'vitest'
-import { LocaleProvider } from '~/hooks/use-t'
+import { describe, expect, test } from 'vitest'
 import {
   ACCEPTED_FILE_UPLOAD_TYPES,
   ACCEPTED_SITE_UPLOAD_TYPES,
@@ -17,188 +14,12 @@ import {
   type UploadDialogState,
   uploadDialogReducer,
 } from './upload-artifact-dialog-state'
-import { UploadInitialGrants } from './upload-initial-grants'
-import {
-  UploadArtifactDialog,
-  shouldShowSlackNotification,
-} from './upload-artifact-dialog'
+import { shouldShowSlackNotification } from './upload-artifact-dialog'
 import { appendSlackNotificationPreference } from './upload-request'
 
-vi.mock('react-router', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('react-router')>()),
-  useNavigate: () => () => {},
-  useLocation: () => ({ pathname: '/', search: '' }),
-  useRevalidator: () => ({ revalidate: () => {} }),
-  Link: ({ children, to }: { children: ReactNode; to: string }) =>
-    createElement('a', { href: to }, children),
-}))
-vi.mock('~/components/ui/dialog', () => ({
-  Dialog: ({ children }: { children: ReactNode }) => children,
-  DialogContent: ({ children }: { children: ReactNode }) => children,
-  DialogHeader: ({ children }: { children: ReactNode }) => children,
-  DialogTitle: ({ children }: { children: ReactNode }) =>
-    createElement('h2', null, children),
-  DialogDescription: ({ children }: { children: ReactNode }) =>
-    createElement('p', null, children),
-}))
-
-const t = (key: string, vars?: Record<string, string | number>) => {
-  if (key === 'visibilityDialog.grants.header.count.private') {
-    return `${vars?.count ?? ''} people`
-  }
-  return key
-}
-
-describe('UploadInitialGrants', () => {
-  test('does not render the disabled notification email checkbox', () => {
-    const html = renderToStaticMarkup(
-      createElement(UploadInitialGrants, {
-        grantInput: '',
-        grantEmails: [],
-        uploading: false,
-        user: {
-          id: 'u1',
-          email: 'owner@example.com',
-          name: 'Owner',
-          image: null,
-          initial: 'O',
-        },
-        t,
-        onGrantInputChange: () => {},
-        onCommitGrantInput: () => {},
-        onRemoveGrantEmail: () => {},
-      }),
-    )
-
-    expect(html).not.toContain('as-grants-notify')
-    expect(html).not.toContain('visibilityDialog.grants.notify.label')
-  })
-})
+const t = (key: string) => key
 
 describe('UploadArtifactDialog upload validation', () => {
-  test.each([
-    ['en', '/connect', 'Share straight from your AI without downloading'],
-    ['ja', '/ja/connect', 'ダウンロードせずに AI から直接共有する'],
-  ] as const)(
-    'offers the AI connection guide below the pickers (%s)',
-    (locale, href, label) => {
-      const html = renderToStaticMarkup(
-        createElement(LocaleProvider, {
-          locale,
-          children: createElement(UploadArtifactDialog, {
-            open: true,
-            onOpenChange: () => {},
-            defaultVisibility: 'private',
-            availableVisibilities: ['private'],
-            user: {
-              id: 'u-owner',
-              email: 'owner@example.com',
-              name: 'Owner',
-              image: null,
-              initial: 'O',
-            },
-          }),
-        }),
-      )
-      expect(html).toContain(`href="${href}"`)
-      expect(html).toContain(label)
-    },
-  )
-
-  test.each([
-    [
-      'en',
-      'Share HTML, Markdown, PDF, MP4 video, or a built site folder. Viewers can sign in with Google, Microsoft, or an email code. Uploading requires Google or Microsoft.',
-    ],
-    [
-      'ja',
-      'HTML、Markdown、PDF、MP4 動画、ビルド済みのサイト一式を共有できます。見るだけなら Google、Microsoft、メールコードでログインできます。アップロードには Google または Microsoft が必要です。',
-    ],
-  ] as const)(
-    'explains viewer methods and upload requirements (%s)',
-    (locale, subtitleCopy) => {
-      const subtitle = renderToStaticMarkup(
-        createElement(LocaleProvider, {
-          locale,
-          children: createElement(UploadArtifactDialog, {
-            open: true,
-            onOpenChange: () => {},
-            defaultVisibility: 'private',
-            availableVisibilities: ['private'],
-            user: {
-              id: 'u-owner',
-              email: 'owner@example.com',
-              name: 'Owner',
-              image: null,
-              initial: 'O',
-            },
-          }),
-        }),
-      )
-      expect(subtitle).toContain(subtitleCopy)
-    },
-  )
-
-  test.each([
-    ['en', '1 person · 2 bots'],
-    ['ja', '1 人・bot 2'],
-  ] as const)(
-    'counts the project audience as people and bots (%s)',
-    (locale, countCopy) => {
-      const html = renderToStaticMarkup(
-        createElement(LocaleProvider, {
-          locale,
-          children: createElement(
-            UploadArtifactDialog,
-            projectAudienceProps([
-              botMember('bot-1', 'Nightly digest'),
-              personMember('p-1', 'writer@example.com'),
-              botMember('bot-2', 'Release notes'),
-            ]),
-          ),
-        }),
-      )
-
-      expect(html).toContain(countCopy)
-      expect(html).toContain('Nightly digest')
-      expect(html).toContain('Release notes')
-      expect(html).not.toContain(BOT_ADDRESS)
-    },
-  )
-
-  test('names a lone member once, without a bot tally', () => {
-    const html = renderToStaticMarkup(
-      createElement(LocaleProvider, {
-        locale: 'en',
-        children: createElement(
-          UploadArtifactDialog,
-          projectAudienceProps([personMember('p-1', 'writer@example.com')]),
-        ),
-      }),
-    )
-
-    expect(html).toContain('1 person')
-    expect(html).not.toContain('bots')
-    expect(html).not.toContain('1 people')
-  })
-
-  test('counts one outsider in the singular', () => {
-    const html = renderToStaticMarkup(
-      createElement(LocaleProvider, {
-        locale: 'en',
-        children: createElement(
-          UploadArtifactDialog,
-          projectAudienceProps([
-            { ...personMember('p-1', 'guest@other.example'), isExternal: true },
-            personMember('p-2', 'writer@example.com'),
-          ]),
-        ),
-      }),
-    )
-
-    expect(html).toContain('1 person is outside your company.')
-  })
-
   test.each([
     [true, 'workspace', true],
     [false, 'workspace', false],
@@ -532,7 +353,7 @@ describe('UploadArtifactDialog state', () => {
     expect(state.grantEmails).toEqual(['a@example.com', 'b@example.com'])
   })
 
-  test('clears pending grants when switching away from private visibility', () => {
+  test('keeps pending grants when switching away from private visibility and back', () => {
     const state = uploadDialogReducer(
       {
         ...createUploadDialogState({
@@ -546,8 +367,8 @@ describe('UploadArtifactDialog state', () => {
     )
 
     expect(state.visibility).toBe('workspace')
-    expect(state.grantInput).toBe('')
-    expect(state.grantEmails).toEqual([])
+    expect(state.grantInput).toBe('a@example.com')
+    expect(state.grantEmails).toEqual(['a@example.com'])
   })
 
   test('resets visibility and pending grants when the dialog opens again', () => {
@@ -647,55 +468,6 @@ describe('UploadArtifactDialog state', () => {
     expect(state.grantEmails.at(-1)).toBe('person-50@example.com')
   })
 })
-
-const BOT_ADDRESS = ['bot-9f3', 'bots.artifactshare.invalid'].join('@')
-
-type AudienceEntry = {
-  id: string
-  email: string
-  isExternal: boolean
-  user: { name: string | null; kind: 'human' | 'bot' }
-}
-
-function personMember(id: string, email: string): AudienceEntry {
-  return {
-    id,
-    email,
-    isExternal: false,
-    user: { name: null, kind: 'human' as const },
-  }
-}
-
-function botMember(id: string, name: string): AudienceEntry {
-  return {
-    id,
-    email: BOT_ADDRESS,
-    isExternal: false,
-    user: { name, kind: 'bot' as const },
-  }
-}
-
-function projectAudienceProps(shareDefaults: ReadonlyArray<AudienceEntry>) {
-  return {
-    open: true,
-    onOpenChange: () => {},
-    defaultVisibility: 'project' as const,
-    availableVisibilities: ['project' as const],
-    user: {
-      id: 'u-owner',
-      email: 'owner@example.com',
-      name: 'Owner',
-      image: null,
-      initial: 'O',
-    },
-    destination: {
-      containerId: 'c-1',
-      label: 'Launch',
-      baseVisibility: 'workspace' as const,
-      shareDefaults,
-    },
-  }
-}
 
 function fileWithRelativePath(name: string, webkitRelativePath: string): File {
   const file = new File(['x'], name)

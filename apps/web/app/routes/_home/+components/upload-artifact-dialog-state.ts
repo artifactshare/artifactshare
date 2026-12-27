@@ -59,12 +59,7 @@ export function uploadDialogReducer(
     case 'drag-over-changed':
       return { ...state, dragOver: action.dragOver }
     case 'visibility-selected':
-      return {
-        ...state,
-        visibility: action.visibility,
-        grantInput: action.visibility === 'private' ? state.grantInput : '',
-        grantEmails: action.visibility === 'private' ? state.grantEmails : [],
-      }
+      return { ...state, visibility: action.visibility }
     case 'grant-input-changed':
       return { ...state, grantInput: action.value }
     case 'grant-input-committed': {

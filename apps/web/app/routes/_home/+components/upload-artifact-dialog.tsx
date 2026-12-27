@@ -10,6 +10,7 @@ import {
 // react-doctor-disable-next-line react-doctor/no-flush-sync -- an upload problem renders its text before focus moves to the dropzone it describes
 import { flushSync } from 'react-dom'
 import { Link, useLocation, useNavigate, useRevalidator } from 'react-router'
+import { PlugsConnectedIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { FormProblem } from '~/components/form/form-problem'
 import { Alert, AlertDescription } from '~/components/ui/alert'
@@ -17,7 +18,7 @@ import { Button } from '~/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '~/components/ui/dialog'
 import { UserKindBadge } from '~/components/app/user-kind-badge'
 import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
-import { useProblemFocus } from '~/hooks/use-problem-focus'
+import { useProblemFocus, type ProblemTarget } from '~/hooks/use-problem-focus'
 import { useClientSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
 import {
@@ -28,12 +29,14 @@ import {
 import {
   isUploadShareableErrorCode,
   UPLOAD_SHAREABLE_ERROR_I18N,
-  type UploadShareableErrorCode,
 } from '~/lib/api-errors'
 import type { Translator } from '~/lib/i18n'
 import { useVisibleArea } from '~/hooks/use-visible-area'
 import { lockedClassName } from '~/lib/locked-class-name'
 import { pastedMarkdownFile } from '~/lib/pasted-markdown'
+import { withLang } from '~/lib/connect-link'
+import { submitOnModEnter } from '~/lib/submit-on-mod-enter'
+import { parseGrantEmails } from '~/lib/grant-emails'
 import { signInReturnHref } from '~/lib/session-expired'
 import type {
   EditableVisibility,
@@ -42,6 +45,7 @@ import type {
 import type { UserInfo } from '~/lib/user'
 import { UploadAudience } from './upload-audience'
 import {
+  describeFiles,
   UploadDropCue,
   UploadMarkdownField,
   UploadPickedFiles,
@@ -53,6 +57,7 @@ import {
   resolveGrantEmailsForUpload,
   resolveUploadDialogState,
   uploadDialogReducer,
+  type UploadDialogAction,
 } from './upload-artifact-dialog-state'
 import {
   sendUpload,
@@ -80,7 +85,7 @@ import { Checkbox } from '~/components/ui/checkbox'
 
 const uploadDialogContentClassName = cn(
   'grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0',
-  'h-[min(30rem,calc(100dvh-4rem))] sm:max-w-160',
+  'max-nav:max-h-none h-120 max-h-11/12 sm:max-w-160',
   'max-nav:top-[var(--visible-top,0px)] max-nav:left-0 max-nav:h-[var(--visible-height,100dvh)] max-nav:max-w-none max-nav:translate-none max-nav:rounded-none max-nav:ring-0',
   '[&>[data-slot=dialog-close]]:max-nav:right-1 [&>[data-slot=dialog-close]]:max-nav:size-11 [&>[data-slot=dialog-close]]:max-nav:top-1.5 [&>[data-slot=dialog-close]]:top-2.5 [&>[data-slot=dialog-close]]:right-2.5',
 )
@@ -114,31 +119,10 @@ export function shouldShowSlackNotification(
   return Boolean(hasSlackChannel && visibility !== 'private')
 }
 
-const TERMINAL_UPLOAD_ERRORS = new Set<UploadShareableErrorCode>([
-  'link-publish-rate-limited',
-  'self-upload-disabled',
-  'workspace-access-revoked',
-  'workspace-unavailable',
-  'contributor-limit-exceeded',
-  'invalid-grants',
-  'quota-exceeded',
-  'too-large',
-  'unsupported-type',
-  'file-too-large',
-  'path-too-long',
-  'path-too-deep',
-  'duplicate-path',
-  'missing-entrypoint',
-  'invalid-path',
-  'too-many-files',
-  'missing-file',
-])
-
 interface UploadArtifactDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   defaultVisibility: EditableVisibility
-  workspaceHd?: string | null
   availableVisibilities: ReadonlyArray<EditableVisibility>
   linkSharingAvailable?: boolean
   user: UserInfo
@@ -162,7 +146,6 @@ type ProjectUploadShareDefault = {
 
 type UploadFailure = {
   message: string
-  retry: File[] | null
   signIn: 'session' | 'self-upload' | null
   checkFiles: boolean
   upgradeRequest: UpgradeRequestView | null
@@ -175,7 +158,6 @@ type InFlight = { label: string; opening: boolean }
 type FailedUpload = Exclude<UploadOutcome, { kind: 'uploaded' | 'aborted' }>
 
 const settledFailure = {
-  retry: null,
   signIn: null,
   checkFiles: false,
   upgradeRequest: null,
@@ -183,7 +165,6 @@ const settledFailure = {
 
 function uploadFailure(
   outcome: FailedUpload,
-  files: File[],
   t: Translator['t'],
 ): UploadFailure {
   const settled = settledFailure
@@ -192,7 +173,6 @@ function uploadFailure(
       return {
         ...settled,
         message: t('upload.error.offline'),
-        retry: files,
       }
     case 'signed-out':
       return { ...settled, message: t('reauth.body'), signIn: 'session' }
@@ -212,7 +192,6 @@ function uploadFailure(
             : 'upload.error.generic'
       return {
         message: t(key),
-        retry: isTerminalUploadError(code) ? null : files,
         signIn: code === 'self-upload-disabled' ? 'self-upload' : null,
         checkFiles: false,
         upgradeRequest: outcome.upgradeRequest,
@@ -275,12 +254,16 @@ function useUploadRun(
     setFailure(null)
   }
 
-  const showFailure = (next: UploadFailure, settleFirst: () => void) => {
+  const showFailure = (
+    next: UploadFailure,
+    settleFirst: () => void,
+    target?: ProblemTarget,
+  ) => {
     flushSync(() => {
       settleFirst()
       setFailure(next)
     })
-    problem.show(targetRef.current, next.message)
+    problem.show(target ?? targetRef.current, next.message)
   }
 
   const start = async (
@@ -317,7 +300,7 @@ function useUploadRun(
       )
       return
     }
-    showFailure(uploadFailure(outcome, files, t), settle)
+    showFailure(uploadFailure(outcome, t), settle)
   }
 
   const noticeText = !notice
@@ -345,8 +328,13 @@ function useUploadRun(
       ? inFlight?.label
       : (problem.announcement ?? noticeText),
     start,
-    refuse: (message: string) =>
-      showFailure({ ...settledFailure, message }, () => setNotice(null)),
+    refuse: (message: string, target?: ProblemTarget) =>
+      showFailure(
+        { ...settledFailure, message },
+        () => setNotice(null),
+        target,
+      ),
+    announce: problem.say,
     cancel: () => {
       controllerRef.current?.abort()
       targetRef.current?.focus()
@@ -362,20 +350,20 @@ function useUploadRun(
 
 type UploadRun = ReturnType<typeof useUploadRun>
 
-export function UploadArtifactDialog({
+function useUploadComposer({
   open,
-  onOpenChange,
   defaultVisibility,
-  workspaceHd = null,
-  availableVisibilities,
-  linkSharingAvailable = true,
   user,
   destination = null,
-}: UploadArtifactDialogProps) {
+}: Pick<
+  UploadArtifactDialogProps,
+  'open' | 'defaultVisibility' | 'user' | 'destination'
+>) {
   const { t } = useT()
-  const clearRef = useRef<HTMLButtonElement>(null)
+  const submitRef = useRef<HTMLButtonElement>(null)
+  const audienceRef = useRef<HTMLButtonElement>(null)
+  const fileNameId = useId()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const openerRef = useRef<HTMLElement | null>(null)
   const [state, dispatch] = useReducer(
     uploadDialogReducer,
     { defaultVisibility, open },
@@ -388,11 +376,9 @@ export function UploadArtifactDialog({
     open,
   })
   const { files } = currentState
-  const run = useUploadRun(open, files ? clearRef : textareaRef)
+  const run = useUploadRun(open, files ? submitRef : textareaRef)
   const { uploading, failure, notice } = run
   const problemId = failure ? run.problemId : notice ? run.noticeId : undefined
-  const location = useLocation()
-  const visibleArea = useVisibleArea()
   if (currentState !== state) {
     dispatch({ type: 'props-changed', defaultVisibility, open })
   }
@@ -426,7 +412,9 @@ export function UploadArtifactDialog({
       return
     }
     run.clear()
-    dispatch({ type: 'files-picked', files: next })
+    flushSync(() => dispatch({ type: 'files-picked', files: next }))
+    if (document.activeElement === document.body) submitRef.current?.focus()
+    else run.announce(describeFiles(next).name)
   }
 
   const clearFiles = () => {
@@ -438,6 +426,18 @@ export function UploadArtifactDialog({
 
   const submit = () => {
     if (uploading) return
+    const unresolved = currentState.grantInput.trim()
+    if (
+      currentState.visibility === 'private' &&
+      unresolved !== '' &&
+      parseGrantEmails(unresolved, user.email).length === 0
+    ) {
+      run.refuse(
+        t('upload.audience.unresolved', { name: unresolved }),
+        audienceRef.current,
+      )
+      return
+    }
     if (files) {
       void startUpload(files)
       return
@@ -460,9 +460,56 @@ export function UploadArtifactDialog({
     onDropError: () => run.refuse(t('upload.error.dropReadFailed')),
   })
 
+  return {
+    state: currentState,
+    run,
+    problemId,
+    fileNameId,
+    submitRef,
+    audienceRef,
+    textareaRef,
+    slackNotifyDisabled,
+    setSlackNotifyDisabled,
+    drop,
+    pickFiles,
+    clearFiles,
+    submit,
+    changeMarkdown: (markdown: string) => {
+      run.clear()
+      dispatch({ type: 'markdown-changed', markdown })
+    },
+    changeAudience: (action: UploadDialogAction) => {
+      run.clear()
+      dispatch(action)
+    },
+  }
+}
+
+type UploadComposer = ReturnType<typeof useUploadComposer>
+
+export function UploadArtifactDialog({
+  open,
+  onOpenChange,
+  defaultVisibility,
+  availableVisibilities,
+  linkSharingAvailable = true,
+  user,
+  destination = null,
+}: UploadArtifactDialogProps) {
+  const composer = useUploadComposer({
+    open,
+    defaultVisibility,
+    user,
+    destination,
+  })
+  const { state, run, problemId, fileNameId, submitRef, textareaRef } = composer
+  const { files } = state
+  const { uploading } = run
+  const openerRef = useRef<HTMLElement | null>(null)
+  const visibleArea = useVisibleArea()
   const showSlackNotification = shouldShowSlackNotification(
     destination?.hasSlackChannel,
-    currentState.visibility,
+    state.visibility,
   )
 
   return (
@@ -479,11 +526,13 @@ export function UploadArtifactDialog({
         closeDisabled={uploading}
         aria-busy={uploading || undefined}
         aria-describedby={undefined}
-        onOpenAutoFocus={() => {
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
           openerRef.current =
             document.activeElement instanceof HTMLElement
               ? document.activeElement
               : null
+          ;(textareaRef.current ?? submitRef.current)?.focus()
         }}
         onCloseAutoFocus={(event) => {
           const opener = openerRef.current
@@ -492,58 +541,41 @@ export function UploadArtifactDialog({
           event.preventDefault()
           opener.focus({ preventScroll: true })
         }}
-        {...drop}
+        {...composer.drop}
       >
-        <DialogTitle className="border-divider max-nav:h-14 max-nav:pl-4 max-nav:text-base flex h-12 items-center border-b pr-12 pl-5 text-sm font-semibold">
-          <UploadTitle destination={destination?.label ?? null} />
-        </DialogTitle>
+        <div className="border-divider max-nav:h-14 max-nav:gap-1 max-nav:pr-12 max-nav:pl-4 flex h-12 items-center gap-3 border-b pr-11 pl-5">
+          <DialogTitle className="max-nav:text-base flex min-w-0 flex-1 items-center text-sm font-semibold">
+            <UploadTitle destination={destination?.label ?? null} />
+          </DialogTitle>
+          <UploadConnectAi />
+        </div>
         <form
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()
-            submit()
+            composer.submit()
           }}
+          onKeyDown={submitOnModEnter}
         >
           {files ? (
             <UploadPickedFiles
-              ref={clearRef}
+              nameId={fileNameId}
               files={files}
               busy={uploading}
-              problemId={problemId}
-              onClear={clearFiles}
+              onClear={composer.clearFiles}
             />
           ) : (
             <UploadMarkdownField
               ref={textareaRef}
-              markdown={currentState.markdown}
+              markdown={state.markdown}
               busy={uploading}
-              invalid={failure !== null}
+              invalid={run.failure !== null}
               describedBy={problemId}
-              onMarkdownChange={(markdown) => {
-                run.clear()
-                dispatch({ type: 'markdown-changed', markdown })
-              }}
-              onFiles={pickFiles}
+              onMarkdownChange={composer.changeMarkdown}
+              onFiles={composer.pickFiles}
             />
           )}
-          {failure || notice ? (
-            <div className="border-divider bg-muted max-nav:px-4 flex shrink-0 items-center justify-between gap-3 border-t px-5 py-2.5">
-              {failure ? (
-                <UploadProblem id={run.problemId} failure={failure} />
-              ) : notice ? (
-                <UploadNoticeLine id={run.noticeId} notice={notice}>
-                  {run.noticeText}
-                </UploadNoticeLine>
-              ) : null}
-              {failure ? (
-                <UploadProblemActions
-                  id={run.problemId}
-                  failure={failure}
-                  signInHref={signInReturnHref(location)}
-                />
-              ) : null}
-            </div>
-          ) : null}
+          <UploadMessage run={run} />
           {showSlackNotification ? (
             <div className="border-divider max-nav:px-4 shrink-0 border-t px-5 py-2.5">
               <UploadSlackNotification
@@ -551,69 +583,126 @@ export function UploadArtifactDialog({
                 requiresReauthorization={
                   destination?.slackRequiresReauthorization ?? false
                 }
-                disabled={slackNotifyDisabled}
+                disabled={composer.slackNotifyDisabled}
                 locked={uploading}
                 channelName={destination?.slackChannelName ?? ''}
-                onDisabledChange={setSlackNotifyDisabled}
+                onDisabledChange={composer.setSlackNotifyDisabled}
               />
             </div>
           ) : null}
-          <div className="border-divider max-nav:gap-1 max-nav:px-2 max-nav:py-2 max-nav:pb-[max(var(--spacing-2),env(safe-area-inset-bottom))] flex shrink-0 items-center gap-2 border-t px-2.5 py-2.5">
-            {uploading ? (
-              <Button
-                type="button"
-                variant="ghost"
-                aria-disabled={run.inFlight?.opening || undefined}
-                className={cn(lockedClassName, 'max-nav:h-11')}
-                onClick={() => {
-                  if (!run.inFlight?.opening) run.cancel()
-                }}
-              >
-                {t('upload.dialog.stop')}
-              </Button>
-            ) : (
-              <UploadPickers onFiles={pickFiles} />
-            )}
-            <div className="flex min-w-0 flex-1 justify-end">
-              <UploadAudience
-                visibility={currentState.visibility}
-                availableVisibilities={availableVisibilities}
-                linkSharingAvailable={linkSharingAvailable}
-                projectBase={
-                  destination
-                    ? (destination.baseVisibility ?? 'workspace')
-                    : null
-                }
-                grantEmails={currentState.grantEmails}
-                grantInput={currentState.grantInput}
-                locked={uploading}
-                user={user}
-                note={
-                  <UploadAudienceNote
-                    destination={destination}
-                    visibility={currentState.visibility}
-                  />
-                }
-                dispatch={dispatch}
-              />
-            </div>
-            <Button
-              type="submit"
-              aria-keyshortcuts="Meta+Enter Control+Enter"
-              pending={uploading}
-              pendingLabel={t('upload.dialog.sending')}
-              className="max-nav:h-11 px-3.5"
-            >
-              {t('upload.paste.submit')}
-            </Button>
-          </div>
+          <UploadFooter
+            composer={composer}
+            availableVisibilities={availableVisibilities}
+            linkSharingAvailable={linkSharingAvailable}
+            user={user}
+            destination={destination}
+          />
         </form>
-        {currentState.dragOver ? <UploadDropCue /> : null}
+        {state.dragOver ? <UploadDropCue /> : null}
         <p role="status" className="sr-only">
           {run.announcement}
         </p>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function UploadFooter({
+  composer,
+  availableVisibilities,
+  linkSharingAvailable,
+  user,
+  destination,
+}: {
+  composer: UploadComposer
+  linkSharingAvailable: boolean
+} & Pick<
+  UploadArtifactDialogProps,
+  'availableVisibilities' | 'user' | 'destination'
+>) {
+  const { t } = useT()
+  const { state, run, problemId, fileNameId } = composer
+  const { uploading } = run
+  return (
+    <div className="border-divider max-nav:gap-1 max-nav:px-2 max-nav:py-2 max-nav:pb-[max(var(--spacing-2),env(safe-area-inset-bottom))] flex shrink-0 items-center gap-2 border-t px-2.5 py-2.5">
+      {uploading ? (
+        <Button
+          type="button"
+          variant="ghost"
+          aria-disabled={run.inFlight?.opening || undefined}
+          className={cn(lockedClassName, 'max-nav:h-11')}
+          onClick={() => {
+            if (!run.inFlight?.opening) run.cancel()
+          }}
+        >
+          {t('upload.dialog.stop')}
+        </Button>
+      ) : (
+        <UploadPickers onFiles={composer.pickFiles} />
+      )}
+      <div className="flex min-w-0 flex-1 justify-end">
+        <UploadAudience
+          ref={composer.audienceRef}
+          describedBy={problemId}
+          visibility={state.visibility}
+          availableVisibilities={availableVisibilities}
+          linkSharingAvailable={linkSharingAvailable}
+          projectBase={
+            destination ? (destination.baseVisibility ?? 'workspace') : null
+          }
+          grantEmails={state.grantEmails}
+          grantInput={state.grantInput}
+          locked={uploading}
+          user={user}
+          note={
+            <UploadAudienceNote
+              destination={destination}
+              visibility={state.visibility}
+            />
+          }
+          dispatch={composer.changeAudience}
+        />
+      </div>
+      <Button
+        ref={composer.submitRef}
+        type="submit"
+        aria-describedby={
+          state.files
+            ? [problemId, fileNameId].filter(Boolean).join(' ')
+            : undefined
+        }
+        aria-keyshortcuts="Meta+Enter Control+Enter"
+        pending={uploading}
+        pendingLabel={t('upload.dialog.sending')}
+        className="max-nav:h-11 px-3.5"
+      >
+        {t('upload.paste.submit')}
+      </Button>
+    </div>
+  )
+}
+
+function UploadMessage({ run }: { run: UploadRun }) {
+  const location = useLocation()
+  const { failure, notice } = run
+  if (!failure && !notice) return null
+  return (
+    <div className="border-divider bg-muted max-nav:px-4 flex max-h-1/2 shrink-0 items-center justify-between gap-3 overflow-y-auto border-t px-5 py-2.5">
+      {failure ? (
+        <UploadProblem id={run.problemId} failure={failure} />
+      ) : notice ? (
+        <UploadNoticeLine id={run.noticeId} notice={notice}>
+          {run.noticeText}
+        </UploadNoticeLine>
+      ) : null}
+      {failure ? (
+        <UploadProblemActions
+          id={run.problemId}
+          failure={failure}
+          signInHref={signInReturnHref(location)}
+        />
+      ) : null}
+    </div>
   )
 }
 
@@ -629,6 +718,23 @@ function UploadTitle({ destination }: { destination: string | null }) {
       <span className="truncate">{destination}</span>
       <span className="shrink-0 whitespace-pre">{after}</span>
     </>
+  )
+}
+
+function UploadConnectAi() {
+  const { t, locale } = useT()
+  return (
+    <Button
+      asChild
+      variant="ghost"
+      className="text-link hover:text-link max-nav:h-11 shrink-0"
+    >
+      <Link to={withLang('/connect', locale)} target="_blank">
+        <PlugsConnectedIcon aria-hidden="true" />
+        {t('home.ai.connect')}
+        <span className="sr-only">{t('upload.dialog.newTab')}</span>
+      </Link>
+    </Button>
   )
 }
 
@@ -680,29 +786,15 @@ function UploadProblemActions({
   id,
   failure,
   signInHref,
-  onRetry,
 }: {
   id: string
   failure: UploadFailure
   signInHref: string
-  onRetry?: (files: File[]) => void
 }) {
   const { t } = useT()
-  const { retry, signIn, checkFiles } = failure
+  const { signIn, checkFiles } = failure
   return (
     <>
-      {retry && onRetry ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className={uploadActionButtonClassName}
-          aria-describedby={id}
-          onClick={() => onRetry(retry)}
-        >
-          {t('upload.retry')}
-        </Button>
-      ) : null}
       {signIn ? (
         <Button
           asChild
@@ -712,6 +804,7 @@ function UploadProblemActions({
         >
           <Link
             to={signIn === 'session' ? signInHref : '/sign-in'}
+            target="_blank"
             aria-describedby={id}
           >
             {t(
@@ -799,15 +892,14 @@ function UploadProjectAudience({
   const translator = useT()
   const { t, tPlural } = translator
   const externalCount = defaults.filter((entry) => entry.isExternal).length
-  const description =
-    baseVisibility === 'workspace'
-      ? t('projectShareDefaults.uploadDescriptionWorkspace')
-      : t('projectShareDefaults.uploadDescription')
+  const everyone = baseVisibility === 'workspace'
 
   return (
     <section className={uploadProjectDefaultsClassName}>
       <p className={uploadProjectDefaultsCopyClassName}>
-        {description}{' '}
+        {everyone ? (
+          <>{t('projectShareDefaults.uploadDescriptionWorkspace')} </>
+        ) : null}
         <span className="whitespace-nowrap tabular-nums">
           {memberCountLabel(
             translator,
@@ -840,10 +932,6 @@ function UploadProjectAudience({
       </ul>
     </section>
   )
-}
-
-function isTerminalUploadError(code: string | undefined): boolean {
-  return isUploadShareableErrorCode(code) && TERMINAL_UPLOAD_ERRORS.has(code)
 }
 
 function UploadAudienceNote({

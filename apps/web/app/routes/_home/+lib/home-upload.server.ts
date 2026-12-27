@@ -14,7 +14,6 @@ export async function loadHomeUpload(
   return {
     workspaceId: user.workspaceId,
     defaultVisibility: defaultVisibilityFor(isOrgWorkspace(user)),
-    workspaceHd: user.hd,
     availableVisibilities: availableVisibilitiesFor(
       isOrgWorkspace(user),
       'inbox',
