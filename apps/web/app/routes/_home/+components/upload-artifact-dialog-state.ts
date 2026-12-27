@@ -2,10 +2,12 @@ import type { EditableVisibility } from '~/lib/shareable-types'
 import type { UserInfo } from '~/lib/user'
 import { MAX_GRANT_EMAILS, parseGrantEmails } from '~/lib/grant-emails'
 import { assertNever } from '~/lib/assert-never'
+import type { PastedImage } from '~/lib/pasted-images'
 
 export interface UploadDialogState {
   files: File[] | null
   markdown: string
+  images: PastedImage[]
   dragOver: boolean
   visibility: EditableVisibility
   grantInput: string
@@ -28,6 +30,7 @@ export type UploadDialogAction =
   | { type: 'files-picked'; files: File[] }
   | { type: 'files-cleared' }
   | { type: 'markdown-changed'; markdown: string }
+  | { type: 'images-added'; images: PastedImage[] }
   | { type: 'uploaded' }
 
 export function createUploadDialogState({
@@ -40,6 +43,7 @@ export function createUploadDialogState({
   return {
     files: null,
     markdown: '',
+    images: [],
     dragOver: false,
     visibility: defaultVisibility,
     grantInput: '',
@@ -87,11 +91,18 @@ export function uploadDialogReducer(
       return { ...state, files: null }
     case 'markdown-changed':
       return { ...state, markdown: action.markdown }
+    case 'images-added':
+      return {
+        ...state,
+        files: null,
+        images: [...state.images, ...action.images],
+      }
     case 'uploaded':
       return {
         ...state,
         files: null,
         markdown: '',
+        images: [],
         grantInput: '',
         grantEmails: [],
       }

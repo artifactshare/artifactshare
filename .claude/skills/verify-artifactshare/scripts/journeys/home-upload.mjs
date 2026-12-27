@@ -4,8 +4,8 @@
 // content rendered in the sandbox frame, and finds the file on Home. Then the
 // same with `Folder` and a folder whose heading is written by its own
 // assets/app.js, so the frame proves the folder's other files load too. Last,
-// Markdown: blank text is refused, and pasted text becomes a file titled by its
-// first heading.
+// Markdown: blank text is refused, and pasted text with a pasted picture becomes
+// a file titled by its first heading that shows the picture.
 //
 //   node .claude/skills/verify-artifactshare/scripts/journeys/home-upload.mjs [--run <id>]
 //
@@ -122,6 +122,30 @@ try {
   await markdown.fill(
     `# ${pasteMarker}\n\nPasted by the verify-artifactshare journey.\n`,
   )
+  await markdown.press('ControlOrMeta+End')
+  await markdown.evaluate(async (field) => {
+    const canvas = Object.assign(document.createElement('canvas'), {
+      width: 320,
+      height: 180,
+    })
+    const context = canvas.getContext('2d')
+    context.fillStyle = '#0a7'
+    context.fillRect(0, 0, 320, 180)
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve))
+    const clipboardData = new DataTransfer()
+    clipboardData.items.add(
+      new File([blob], 'image.png', { type: 'image/png' }),
+    )
+    field.dispatchEvent(
+      new ClipboardEvent('paste', {
+        bubbles: true,
+        cancelable: true,
+        clipboardData,
+      }),
+    )
+  })
+  await dialog.getByRole('button', { name: 'Describe image.png' }).click()
+  await page.keyboard.type('Green chart')
   await capture(run, FEATURE, '06-paste-filled', page, dialog)
   await submit.click()
   await page.waitForURL(/\/a\/[^/]+$/u, { timeout: 30_000 })
@@ -131,12 +155,21 @@ try {
     .first()
     .getByRole('heading', { name: pasteMarker })
     .waitFor({ timeout: 30_000 })
+  const pictureWidth = await page
+    .frameLocator('iframe')
+    .first()
+    .getByRole('img', { name: 'Green chart' })
+    .evaluate(async (image) => {
+      await image.decode()
+      return image.naturalWidth
+    })
+  if (pictureWidth !== 320) throw new Error(`Picture width ${pictureWidth}`)
   await page
     .getByRole('heading', { level: 1, name: pasteMarker, exact: true })
     .getByRole('button', { name: pasteMarker, exact: true })
     .waitFor()
   await capture(run, FEATURE, '07-paste-viewer', page)
-  step('pasted Markdown opens as a file titled by its heading', {
+  step('pasted Markdown opens titled by its heading, with its picture', {
     url: pasteUrl,
   })
 } finally {
