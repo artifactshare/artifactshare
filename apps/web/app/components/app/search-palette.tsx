@@ -117,7 +117,7 @@ export function SearchPalette({
     <div
       className={
         inMenu
-          ? 'nav:max-w-xl tablet:relative tablet:h-8 tablet:flex-none min-w-0 flex-1'
+          ? 'nav:max-w-xl nav:max-tablet:min-w-40 tablet:relative tablet:h-8 tablet:flex-none min-w-0 flex-1'
           : resultsPage
             ? 'nav:max-w-xl nav:min-w-40 min-w-0 flex-1'
             : 'max-nav:ml-auto max-nav:shrink-0 nav:max-w-xl nav:min-w-40 nav:flex-1'

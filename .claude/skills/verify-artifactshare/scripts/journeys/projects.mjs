@@ -242,7 +242,7 @@ try {
     throw new Error(`the archived row is missing the file count: ${archivedText}`)
   await bottomNav(page).waitFor({ state: 'attached' })
   await page
-    .getByRole('navigation', { name: uiText('en', 'tb.homeView') })
+    .getByRole('navigation', { name: uiText('en', 'lp.nav.menu') })
     .first()
     .waitFor()
   await capture(run, FEATURE, '16-archived-projects', page)
