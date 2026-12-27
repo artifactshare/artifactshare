@@ -279,6 +279,7 @@ const members = (
         total: 2,
         page: 1,
       },
+      hasMeetings: false,
       removedMembers: [],
       filters: { query: '', role: 'all', activity: 'all', page: 1 },
     }}

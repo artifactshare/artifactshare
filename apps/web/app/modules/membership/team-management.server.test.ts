@@ -43,6 +43,7 @@ import {
   countWorkspaceContributors,
   grantWorkspaceAdmin,
   loadRemovedWorkspaceMembers,
+  workspaceHasMeetings,
   loadWorkspaceOwner,
   loadWorkspaceMembersPage,
   removeWorkspaceMember,
@@ -2142,6 +2143,8 @@ describe('team-management service', () => {
     const meetings = () =>
       sqlite.prepare('SELECT shareable_id AS id FROM meetings').all()
 
+    await expect(workspaceHasMeetings(db, 'ws1')).resolves.toBe(true)
+    await expect(workspaceHasMeetings(db, 'ws2')).resolves.toBe(false)
     await transferRemovedMemberAssets(db, user('u1'), 'u2', 'nobody')
     expect(meetings()).toHaveLength(2)
 

@@ -44,6 +44,7 @@ function renderMembers(
             <MembersPage
               loaderData={{
                 removedMembers,
+                hasMeetings: false,
                 filters,
                 membersPage: { members: [], total: 0, page: 1 },
               }}

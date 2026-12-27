@@ -36,7 +36,7 @@ export function ConfirmActionDialog({
   onConfirm: () => void
   title: string
   contentClassName?: string
-  description: string
+  description: ReactNode
   action: string | null
   pendingLabel?: string
   pending: boolean

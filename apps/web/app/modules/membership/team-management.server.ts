@@ -1253,6 +1253,24 @@ async function loadUser(db: Kysely<DB>, userId: string): Promise<TeamMember> {
   return row
 }
 
+export async function workspaceHasMeetings(
+  db: Kysely<DB>,
+  workspaceId: string,
+): Promise<boolean> {
+  const row = await db
+    .selectFrom('meetings')
+    .innerJoin(
+      'workspace_members',
+      'workspace_members.user_id',
+      'meetings.recorder_user_id',
+    )
+    .select('meetings.shareable_id')
+    .where('workspace_members.workspace_id', '=', workspaceId)
+    .limit(1)
+    .executeTakeFirst()
+  return row !== undefined
+}
+
 export async function loadRemovedWorkspaceMembers(
   db: Kysely<DB>,
   workspaceId: string,

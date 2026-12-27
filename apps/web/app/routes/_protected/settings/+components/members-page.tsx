@@ -57,6 +57,7 @@ import { DotsThreeIcon } from '@phosphor-icons/react'
 export interface MembersLoaderData {
   membersPage: MembersPageResult
   removedMembers: RemovedTeamMember[]
+  hasMeetings: boolean
   filters: MembersPageFilters
 }
 
@@ -104,6 +105,7 @@ export default function TeamMembersPage({
           <MemberConfirmation
             target={target}
             currentUser={shell.user}
+            hasMeetings={loaderData.hasMeetings}
             close={() => setTarget(null)}
             fetcher={fetcher}
           />

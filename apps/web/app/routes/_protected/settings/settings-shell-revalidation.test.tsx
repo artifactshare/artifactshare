@@ -87,6 +87,7 @@ vi.mock('~/modules/membership', () => ({
     page: 1,
   }),
   loadRemovedWorkspaceMembers: async () => [],
+  workspaceHasMeetings: async () => false,
   transferWorkspaceOwner: async () => {
     store.role = 'admin'
     store.caseyRole = 'owner'
