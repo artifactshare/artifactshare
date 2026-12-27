@@ -25,6 +25,7 @@ export const MeetingInputSchema = z.strictObject({
   seconds: z.number().int().nonnegative(),
   transcript: TranscriptSchema,
   notes: z.string(),
+  app_data: z.record(z.string(), z.unknown()).optional(),
 })
 type MeetingInput = z.infer<typeof MeetingInputSchema>
 
@@ -44,6 +45,7 @@ export async function saveMeeting(
       'seconds',
       'transcript',
       'notes',
+      'app_data',
       'updated_at',
     ])
     .expression(
@@ -57,6 +59,9 @@ export async function saveMeeting(
           sql.val(meeting.seconds).as('seconds'),
           sql.val(JSON.stringify(meeting.transcript)).as('transcript'),
           sql.val(meeting.notes).as('notes'),
+          sql
+            .val(meeting.app_data ? JSON.stringify(meeting.app_data) : null)
+            .as('app_data'),
           sql.val(nowIso()).as('updated_at'),
         ]),
     )
@@ -68,6 +73,7 @@ export async function saveMeeting(
           seconds: eb.ref('excluded.seconds'),
           transcript: eb.ref('excluded.transcript'),
           notes: eb.ref('excluded.notes'),
+          app_data: eb.ref('excluded.app_data'),
           updated_at: eb.ref('excluded.updated_at'),
         }))
         .whereRef(
