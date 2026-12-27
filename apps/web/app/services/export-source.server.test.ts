@@ -212,6 +212,12 @@ describe('getExportSource', () => {
       body: '# Report',
       contentType: 'text/markdown; charset=utf-8',
     })
+    seedVersionFile(sqlite, {
+      versionId: 'ver123',
+      path: '/images/a.png',
+      r2Key: 'ws1/abc123def4/ver123/images/a',
+      mimeType: 'image/png',
+    })
 
     const result = await getExportSource(db, user, { id: 'abc123def4' })
 
@@ -225,6 +231,7 @@ describe('getExportSource', () => {
         source: '# Report',
         fileName: 'report.md',
         renderedHtml: expect.stringContaining('<h1 id="report">Report</h1>'),
+        images: ['/images/a.png'],
       },
     })
     // The exported file has no reporter script, so its contents navigation

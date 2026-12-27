@@ -9,6 +9,7 @@ export type ExportSourceData = {
   source: string
   fileName: string
   renderedHtml?: string
+  images?: string[]
 }
 
 const READABILITY_BASE_ORIGIN = 'https://artifactshare.local'
@@ -52,6 +53,35 @@ export function markdownDownloadFileName(fileName: string): string {
 export function htmlDownloadFileName(fileName: string): string {
   const stem = fileName.replace(/\.[^.]+$/, '') || 'export'
   return `${stem}.html`
+}
+
+export async function resolveMarkdownDownload(
+  shareableId: string,
+  data: ExportSourceData,
+): Promise<{ fileName: string; content: BlobPart; type: string } | null> {
+  const markdown = await resolveExportMarkdown(data)
+  if (!markdown) return null
+  const fileName = markdownDownloadFileName(data.fileName)
+  if (!data.images?.length)
+    return { fileName, content: markdown, type: 'text/markdown;charset=utf-8' }
+  const [{ strToU8, zipSync }, ...images] = await Promise.all([
+    import('fflate'),
+    ...data.images.map(async (path) => {
+      const response = await fetch(exportAssetUrl(shareableId, path))
+      if (!response.ok) throw new Error('Image export failed')
+      return [path, new Uint8Array(await response.arrayBuffer())] as const
+    }),
+  ])
+  const files = Object.fromEntries(
+    [[data.path, strToU8(markdown)] as const, ...images].map(
+      ([path, bytes]) => [path.slice(1), bytes],
+    ),
+  )
+  return {
+    fileName: fileName.replace(/\.md$/, '.zip'),
+    content: zipSync(files, { level: 0 }),
+    type: 'application/zip',
+  }
 }
 
 export async function resolveExportHtml(
@@ -198,18 +228,21 @@ function normalizePath(path: string): string {
   return `/${resolved.join('/')}`
 }
 
-async function fetchAssetDataUri(
-  shareableId: string,
-  assetPath: string,
-): Promise<string | null> {
+function exportAssetUrl(shareableId: string, assetPath: string): string {
   const normalized = assetPath.startsWith('/') ? assetPath : `/${assetPath}`
   const encoded = normalized
     .split('/')
     .map((s) => encodeURIComponent(s))
     .join('/')
-  const url = `/api/shareables/${encodeURIComponent(shareableId)}/export-asset${encoded}`
+  return `/api/shareables/${encodeURIComponent(shareableId)}/export-asset${encoded}`
+}
+
+async function fetchAssetDataUri(
+  shareableId: string,
+  assetPath: string,
+): Promise<string | null> {
   try {
-    const response = await fetch(url)
+    const response = await fetch(exportAssetUrl(shareableId, assetPath))
     if (!response.ok) return null
     const blob = await response.blob()
     return new Promise<string | null>((resolve) => {
@@ -300,8 +333,12 @@ export async function extractMarkdownInBrowser(
   return normalizeReadabilityUrls(markdown, path)
 }
 
-export function downloadText(filename: string, text: string, type: string) {
-  const blob = new Blob([text], { type })
+export function downloadFile(
+  filename: string,
+  content: BlobPart,
+  type: string,
+) {
+  const blob = new Blob([content], { type })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
