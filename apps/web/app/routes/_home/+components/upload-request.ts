@@ -1,5 +1,6 @@
 import { ArtifactUploadResponseSchema } from '@artifactshare/contract'
 import type { UpgradeRequestView } from '~/components/app/upgrade-request-panel'
+import type { PastedImage } from '~/lib/pasted-images'
 import type { EditableVisibility } from '~/lib/shareable-types'
 import {
   appendUploadFiles,
@@ -20,6 +21,7 @@ export type UploadOutcome =
     }
 
 export type UploadRequest = {
+  images: ReadonlyArray<PastedImage>
   visibility: EditableVisibility
   grantEmails: ReadonlyArray<string>
   containerId: string | null
@@ -61,6 +63,7 @@ export async function sendUpload(
   const staticSite = isStaticSiteUpload(files)
   const form = new FormData()
   appendUploadFiles(form, files)
+  for (const { path, file } of request.images) form.append('image', file, path)
   form.set('visibility', request.visibility)
   for (const email of request.grantEmails) form.append('grant_email', email)
   if (request.containerId) form.set('container_id', request.containerId)

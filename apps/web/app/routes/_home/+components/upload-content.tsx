@@ -7,6 +7,11 @@ import {
 } from '@phosphor-icons/react'
 import { FileTypeIcon } from '~/components/app/file-type-icon'
 import { Button } from '~/components/ui/button'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '~/components/ui/tooltip'
 import { useMediaQuery } from '~/hooks/use-media-query'
 import { useT } from '~/hooks/use-t'
 import { detectArtifactType } from '~/lib/artifact-type'
@@ -24,6 +29,11 @@ import {
   isStaticSiteUpload,
 } from '~/lib/upload-artifact-validation'
 import { filesFromDrop } from '~/lib/upload-drop-items'
+import {
+  ACCEPTED_IMAGE_TYPES,
+  areImages,
+  type PastedImage,
+} from '~/lib/pasted-images'
 import { cn } from '~/lib/utils'
 
 export function UploadMarkdownField({
@@ -64,6 +74,14 @@ export function UploadMarkdownField({
       onChange={(event) => onMarkdownChange(event.currentTarget.value)}
       onPaste={(event) => {
         const { clipboardData, currentTarget } = event
+        if (
+          areImages(Array.from(clipboardData.files)) &&
+          clipboardData.getData('text/plain').trim() === ''
+        ) {
+          event.preventDefault()
+          onFiles(clipboardData.files)
+          return
+        }
         const richText = richTextFromClipboard(clipboardData)
         if (richText) {
           event.preventDefault()
@@ -86,8 +104,9 @@ export function UploadMarkdownField({
 
 const UNDOABLE_INSERT_LIMIT = 20_000
 
-function insertText(field: HTMLTextAreaElement, text: string) {
+export function insertText(field: HTMLTextAreaElement, text: string) {
   if (!field.isConnected || field.readOnly) return
+  field.blur()
   field.focus()
   if (
     text.length <= UNDOABLE_INSERT_LIMIT &&
@@ -108,6 +127,75 @@ async function insertRichText(
   } catch {
     insertText(field, plain)
   }
+}
+
+export function UploadImages({
+  images,
+  busy,
+  onDescribe,
+}: {
+  images: PastedImage[]
+  busy: boolean
+  onDescribe: (path: string) => void
+}) {
+  const { t } = useT()
+  if (images.length === 0) return null
+  return (
+    <ul
+      aria-label={t('upload.image.list')}
+      className="border-divider max-nav:px-4 flex shrink-0 list-none gap-2 overflow-x-auto border-t px-5 py-2.5"
+    >
+      {images.map((image) => (
+        <li key={image.path} className="shrink-0">
+          <UploadImage image={image} busy={busy} onDescribe={onDescribe} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function UploadImage({
+  image: { path, file },
+  busy,
+  onDescribe,
+}: {
+  image: PastedImage
+  busy: boolean
+  onDescribe: (path: string) => void
+}) {
+  const { t } = useT()
+  const label = t('upload.image.describe', {
+    name: path.replace('images/', ''),
+  })
+  const showFile = useCallback(
+    (element: HTMLImageElement) => {
+      const url = URL.createObjectURL(file)
+      element.src = url
+      return () => URL.revokeObjectURL(url)
+    },
+    [file],
+  )
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          aria-disabled={busy || undefined}
+          className={cn(
+            lockedClassName,
+            'border-divider focus-visible:ring-ring hover:border-border bg-muted block size-12 overflow-hidden rounded-md border outline-none focus-visible:ring-2',
+          )}
+          onClick={() => {
+            if (!busy) onDescribe(path)
+          }}
+        >
+          <img ref={showFile} alt="" className="size-full object-contain" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
 }
 
 const KIND = {
@@ -221,8 +309,9 @@ export function UploadPickers({
         ref={fileRef}
         className="hidden"
         type="file"
+        multiple
         aria-label={t('picker.title')}
-        accept={ACCEPTED_FILE_UPLOAD_TYPES}
+        accept={`${ACCEPTED_FILE_UPLOAD_TYPES},${ACCEPTED_IMAGE_TYPES}`}
         onChange={(event) => pick(event.currentTarget)}
       />
       <input

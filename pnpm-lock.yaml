@@ -339,6 +339,9 @@ importers:
       dompurify:
         specifier: 3.5.2
         version: 3.5.2
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
       isbot:
         specifier: 5.2.6
         version: 5.2.6

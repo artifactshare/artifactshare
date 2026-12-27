@@ -1,7 +1,10 @@
 import { extractTitleFromMarkdown } from './extract-title'
 
 export function pastedMarkdownFile(text: string): File {
-  const title = extractTitleFromMarkdown(text) ?? /\S.*/.exec(text)?.[0] ?? ''
+  const firstLine = /\S.*/.exec(
+    text.replace(/!\[([^\]\n]*)\]\([^)\n]*\)/g, '$1'),
+  )
+  const title = extractTitleFromMarkdown(text) ?? firstLine?.[0] ?? ''
   return new File([text], `${safeFileStem(title) || 'markdown'}.md`, {
     type: 'text/markdown',
   })

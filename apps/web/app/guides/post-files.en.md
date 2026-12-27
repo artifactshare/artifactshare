@@ -41,13 +41,15 @@ You can embed YouTube videos in HTML, Markdown, and static sites.
 
 1. Sign in with a Google or Microsoft account.
 2. On Home, select **Add a file**.
-3. Paste your Markdown, or drop a file. You can also select **File** or **Folder**.
+3. Paste your Markdown and pictures, or drop a file. You can also select **File** or **Folder**.
 4. Choose who can view it with the button to the left of **Upload**.
 5. Select **Upload**.
 
 ![The upload dialog. A large field for pasting Markdown sits above a row with File, Folder, the audience, and Upload.](/guides/images/upload.en.webp)
 
 Text you copy from an AI answer, Google Docs, or a similar page keeps its headings, lists, tables, and links, because it is turned into Markdown as you paste. Pasted text becomes a new file, titled by its first heading. To update it later, use an AI or the CLI.
+
+You can paste or drop PNG, JPEG, GIF, or WebP pictures while you write, up to 10 MB each and 50 in total. They are saved with the text. Select a small preview below the text to describe that picture.
 
 The shared page opens when the upload finishes. Select **Copy link** and send the link.
 

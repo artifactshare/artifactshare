@@ -9,7 +9,7 @@ import { waitForBrowserLayout } from '~/test/browser-layout'
 import { ViewerShell } from './+components/viewer-shell'
 import {
   artifactSupportsExport,
-  downloadText,
+  downloadFile,
   fetchExportSource,
   htmlDownloadFileName,
   markdownDownloadFileName,
@@ -285,12 +285,12 @@ test('surviving exports preserve Markdown, HTML extraction and nested assets', a
   ) {
     downloads.push(this.download)
   })
-  downloadText(
+  downloadFile(
     markdownDownloadFileName(nested.fileName),
     extracted!,
     'text/markdown;charset=utf-8',
   )
-  downloadText(
+  downloadFile(
     htmlDownloadFileName(markdown.fileName),
     html!,
     'text/html;charset=utf-8',

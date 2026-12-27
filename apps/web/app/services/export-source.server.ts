@@ -57,6 +57,7 @@ interface ExportSourceData {
   source: string
   fileName: string
   renderedHtml?: string
+  images?: string[]
 }
 
 export async function getExportSource(
@@ -69,7 +70,7 @@ export async function getExportSource(
 
   switch (access.artifactKind) {
     case 'markdown_page':
-      return loadMarkdownExportSource(access)
+      return loadMarkdownExportSource(db, access)
     case 'html_page':
       return loadHtmlPageExportSource(access, args.path)
     case 'static_site':
@@ -189,6 +190,7 @@ export function exportSourceErrorResponse(
 type Access = NonNullable<Awaited<ReturnType<typeof loadCommentAccess>>>
 
 async function loadMarkdownExportSource(
+  db: Kysely<DB>,
   access: Access,
 ): Promise<ExportSourceResult> {
   if (!access.r2Key) return { kind: 'source-unavailable' }
@@ -199,6 +201,12 @@ async function loadMarkdownExportSource(
   const object = await getArtifact(env.BUCKET, access.r2Key)
   if (!object) return { kind: 'source-unavailable' }
   const source = await object.text()
+  const images = await db
+    .selectFrom('version_files')
+    .select('path')
+    .where('version_id', '=', access.currentVersionId!)
+    .orderBy('path')
+    .execute()
 
   return {
     kind: 'ok',
@@ -210,6 +218,7 @@ async function loadMarkdownExportSource(
       source,
       fileName: exportFileName(path, 'index.md'),
       renderedHtml: renderMarkdownDocument(source, { mode: 'export' }),
+      images: images.map((image) => image.path),
     },
   }
 }

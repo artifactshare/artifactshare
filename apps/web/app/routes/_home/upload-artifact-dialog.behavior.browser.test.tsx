@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { TooltipProvider } from '~/components/ui/tooltip'
 import { LocaleProvider } from '~/hooks/use-t'
 import en from '~/i18n/en.json'
 import { UploadArtifactDialog } from './+components/upload-artifact-dialog'
@@ -103,7 +104,9 @@ async function mount(props: Partial<DialogProps> = {}) {
   await act(async () =>
     root?.render(
       <LocaleProvider locale="en">
-        <RouterProvider router={activeRouter} />
+        <TooltipProvider>
+          <RouterProvider router={activeRouter} />
+        </TooltipProvider>
       </LocaleProvider>,
     ),
   )
@@ -189,7 +192,7 @@ async function sentUpload(call: number) {
 
 function fileInput() {
   const input = document.querySelector<HTMLInputElement>(
-    'input[type="file"]:not([multiple])',
+    'input[type="file"][accept*="image/png"]',
   )
   expect(input).not.toBeNull()
   return input!
@@ -202,6 +205,26 @@ function startingWith(text: string) {
 function html(name: string, body = '<p>hi</p>') {
   return new File([body], name, { type: 'text/html' })
 }
+
+function picture(name: string) {
+  const png = Uint8Array.from(
+    atob(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    ),
+    (char) => char.charCodeAt(0),
+  )
+  return new File([png], name, { type: 'image/png' })
+}
+
+function translated(key: keyof typeof en, values: Record<string, unknown>) {
+  return en[key].replace(/\{(\w+)\}/g, (_, name) => String(values[name]))
+}
+
+const imageButton = (name: string) =>
+  dialog().getByRole('button', {
+    name: translated('upload.image.describe', { name }),
+    exact: true,
+  })
 
 function drop(target: Element, files: File[]) {
   const transfer = new DataTransfer()
@@ -594,6 +617,79 @@ test('text that is already Markdown is left to the browser, and a picture beside
     [new File(['x'], 'image.png', { type: 'image/png' })],
   )
   await expect.element(markdown()).toHaveValue('| A | B |\n| --- | --- |')
+})
+
+test('a pasted picture goes into the text at the caret, can be described, and is sent with it', async () => {
+  await mount()
+  await openDialog()
+  await markdown().fill('# Plan')
+  await userEvent.keyboard('{End}{Enter}')
+  const height = dialogHeight()
+  paste({}, [picture('image.png')])
+  await expect.element(markdown()).toHaveValue('# Plan\n![](images/image.png)')
+  await expect
+    .element(status(translated('upload.image.added', { n: 1 })))
+    .toBeInTheDocument()
+  paste({ 'text/html': '<a href="https://example.com"><img></a>' }, [
+    picture('image.png'),
+  ])
+  await expect.element(imageButton('image-2.png')).toBeVisible()
+  expect(dialogHeight()).toBe(height)
+
+  await imageButton('image.png').click()
+  await expect
+    .poll(() => {
+      const field = markdown().element() as HTMLTextAreaElement
+      return field.value.slice(field.selectionStart, field.selectionEnd)
+    })
+    .toBe('image')
+  await userEvent.keyboard('Sales chart')
+  await expect
+    .element(markdown())
+    .toHaveValue(
+      '# Plan\n![Sales chart](images/image.png)\n\n![](images/image-2.png)',
+    )
+
+  await markdown().fill('# Plan\n![Sales chart](images/image.png)')
+  await expect.element(imageButton('image-2.png')).not.toBeInTheDocument()
+  await submit().click()
+  await expect.element(page.getByText('Opened artifact')).toBeVisible()
+  const form = network.calls[0]?.body as FormData
+  const sent = form.getAll('image') as File[]
+  expect(sent.map(({ name, type }) => [name, type])).toEqual([
+    ['images/image.png', 'image/png'],
+  ])
+  expect((await sentUpload(0)).name).toBe('Plan.md')
+})
+
+test('dropped or chosen pictures go into the text, one undo takes them back, and other image types are refused', async () => {
+  await mount()
+  await openDialog()
+  drop(dialog().element(), [picture('one.png'), picture('two.png')])
+  await expect
+    .element(markdown())
+    .toHaveValue('![](images/one.png)\n\n![](images/two.png)')
+  await userEvent.keyboard('{ControlOrMeta>}z{/ControlOrMeta}')
+  await expect.element(markdown()).toHaveValue('')
+  await expect.element(imageButton('one.png')).not.toBeInTheDocument()
+
+  drop(dialog().element(), [
+    new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' }),
+  ])
+  await expect
+    .element(
+      dialog()
+        .getByText(
+          translated('upload.error.unsupportedImage', { name: 'logo.svg' }),
+        )
+        .first(),
+    )
+    .toBeVisible()
+
+  await pick(html('report.html'))
+  await userEvent.upload(fileInput(), picture('three.png'))
+  await expect.element(markdown()).toHaveValue('![](images/three.png)')
+  await expect.element(imageButton('three.png')).toBeVisible()
 })
 
 test('a copied file is chosen on paste', async () => {

@@ -63,12 +63,12 @@ import { filesFromDrop } from '~/lib/upload-drop-items'
 import {
   artifactSupportsExport,
   defaultExportPath,
-  downloadText,
+  downloadFile,
   fetchExportSource,
   htmlDownloadFileName,
-  markdownDownloadFileName,
   resolveExportHtml,
   resolveExportMarkdown,
+  resolveMarkdownDownload,
   type ExportSourceData,
 } from './export-actions'
 import { Link } from 'react-router'
@@ -417,17 +417,13 @@ function useViewerShellController({
 
   const handleDownloadMarkdown = useCallback(() => {
     void runExportAction('download', async (source) => {
-      const markdown = await resolveExportMarkdown(source)
-      if (!markdown) {
+      const file = await resolveMarkdownDownload(artifact.id, source)
+      if (!file) {
         throw new Error('Markdown export failed')
       }
-      downloadText(
-        markdownDownloadFileName(source.fileName),
-        markdown,
-        'text/markdown;charset=utf-8',
-      )
+      downloadFile(file.fileName, file.content, file.type)
     })
-  }, [runExportAction])
+  }, [artifact.id, runExportAction])
 
   const handleDownloadHtml = useCallback(() => {
     void runExportAction('download', async (source) => {
@@ -435,7 +431,7 @@ function useViewerShellController({
       if (!html) {
         throw new Error('HTML export failed')
       }
-      downloadText(
+      downloadFile(
         htmlDownloadFileName(source.fileName),
         html,
         'text/html;charset=utf-8',

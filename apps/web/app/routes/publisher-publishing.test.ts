@@ -121,6 +121,9 @@ function form(text = '<p>Report</p>') {
   result.set('file', new File([text], 'report.html', { type: 'text/html' }))
   return result
 }
+function pngBytes(signature: string) {
+  return Uint8Array.from(signature, (char) => char.charCodeAt(0))
+}
 function args(path: string, body?: FormData, id?: string) {
   return {
     url: new URL(`https://example.test${path}`),
@@ -290,6 +293,35 @@ test('publisher version uploads outside the allowed query leave rows, storage an
     ).toBe(403)
     expect(snapshot()).toEqual(before)
   }
+})
+
+test('publisher uploads and updates keep the images a Markdown file refers to', async () => {
+  const markdown = () => {
+    const body = new FormData()
+    body.set(
+      'file',
+      new File(['![](images/a.png)'], 'report.md', { type: 'text/markdown' }),
+    )
+    body.append(
+      'image',
+      new File(['\x89PNG\r\n\x1a\n'].map(pngBytes), 'images/a.png'),
+    )
+    return body
+  }
+  const posted = await upload(args('/api/shareables/uploads', markdown()))
+  expect(posted.status).toBe(200)
+  const created = (await posted.json()) as { id: string; versionId: string }
+  const updated = await update(
+    args(
+      `/api/shareables/${created.id}/versions?expected_version=${created.versionId}`,
+      markdown(),
+      created.id,
+    ),
+  )
+  expect(updated.status).toBe(200)
+  expect(
+    fixture.current!.prepare('SELECT path FROM version_files').all(),
+  ).toEqual([{ path: '/images/a.png' }, { path: '/images/a.png' }])
 })
 
 const keyed = '/api/shareables/uploads?publish_key=meeting-1'

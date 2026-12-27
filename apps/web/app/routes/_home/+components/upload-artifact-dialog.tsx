@@ -33,6 +33,15 @@ import {
 import type { Translator } from '~/lib/i18n'
 import { useVisibleArea } from '~/hooks/use-visible-area'
 import { lockedClassName } from '~/lib/locked-class-name'
+import {
+  areImages,
+  imageDescriptionRange,
+  imageMarkdown,
+  imageName,
+  imagesInMarkdown,
+  namePastedImages,
+  pastedImagesProblem,
+} from '~/lib/pasted-images'
 import { pastedMarkdownFile } from '~/lib/pasted-markdown'
 import { withLang } from '~/lib/connect-link'
 import { submitOnModEnter } from '~/lib/submit-on-mod-enter'
@@ -46,7 +55,9 @@ import type { UserInfo } from '~/lib/user'
 import { UploadAudience } from './upload-audience'
 import {
   describeFiles,
+  insertText,
   UploadDropCue,
+  UploadImages,
   UploadMarkdownField,
   UploadPickedFiles,
   UploadPickers,
@@ -383,10 +394,13 @@ function useUploadComposer({
     dispatch({ type: 'props-changed', defaultVisibility, open })
   }
 
+  const images = imagesInMarkdown(currentState.markdown, currentState.images)
+
   const startUpload = (chosen: File[]) =>
     run.start(
       chosen,
       {
+        images: files ? [] : images,
         visibility: currentState.visibility,
         grantEmails:
           currentState.visibility === 'private'
@@ -402,9 +416,53 @@ function useUploadComposer({
       () => dispatch({ type: 'uploaded' }),
     )
 
+  const addImages = async (picked: File[]) => {
+    const added = await namePastedImages(picked, currentState.images)
+    if ('unsupported' in added) {
+      run.refuse(
+        t('upload.error.unsupportedImage', { name: added.unsupported }),
+      )
+      return
+    }
+    const problem = pastedImagesProblem(currentState.markdown, [
+      ...images,
+      ...added.images,
+    ])
+    if (problem) {
+      run.refuse(t(problem))
+      return
+    }
+    flushSync(() => dispatch({ type: 'images-added', images: added.images }))
+    const field = textareaRef.current
+    if (!field) return
+    insertText(
+      field,
+      imageMarkdown(
+        added.images,
+        field.value.slice(0, field.selectionStart),
+        field.value.slice(field.selectionEnd),
+      ),
+    )
+    run.announce(t('upload.image.added', { n: added.images.length }))
+  }
+
+  const describeImage = (path: string) => {
+    const field = textareaRef.current
+    const range = imageDescriptionRange(currentState.markdown, path)
+    if (!field || !range) return
+    field.setSelectionRange(range.start, range.end)
+    if (range.start === range.end) insertText(field, imageName(path))
+    field.setSelectionRange(range.start, field.value.indexOf(']', range.start))
+    field.focus()
+  }
+
   const pickFiles = (picked: FileList | File[]) => {
     if (uploading) return
     const next = filterUploadFiles(Array.from(picked))
+    if (areImages(next)) {
+      void addImages(next)
+      return
+    }
     const invalid =
       next.length === 0 ? t('upload.error.missingFile') : validateFiles(next, t)
     if (invalid) {
@@ -447,7 +505,8 @@ function useUploadComposer({
       return
     }
     const pasted = [pastedMarkdownFile(currentState.markdown)]
-    const invalid = validateFiles(pasted, t)
+    const imagesProblem = pastedImagesProblem(currentState.markdown, images)
+    const invalid = imagesProblem ? t(imagesProblem) : validateFiles(pasted, t)
     if (invalid) run.refuse(invalid)
     else void startUpload(pasted)
   }
@@ -471,7 +530,9 @@ function useUploadComposer({
     slackNotifyDisabled,
     setSlackNotifyDisabled,
     drop,
+    images,
     pickFiles,
+    describeImage,
     clearFiles,
     submit,
     changeMarkdown: (markdown: string) => {
@@ -565,15 +626,22 @@ export function UploadArtifactDialog({
               onClear={composer.clearFiles}
             />
           ) : (
-            <UploadMarkdownField
-              ref={textareaRef}
-              markdown={state.markdown}
-              busy={uploading}
-              invalid={run.failure !== null}
-              describedBy={problemId}
-              onMarkdownChange={composer.changeMarkdown}
-              onFiles={composer.pickFiles}
-            />
+            <>
+              <UploadMarkdownField
+                ref={textareaRef}
+                markdown={state.markdown}
+                busy={uploading}
+                invalid={run.failure !== null}
+                describedBy={problemId}
+                onMarkdownChange={composer.changeMarkdown}
+                onFiles={composer.pickFiles}
+              />
+              <UploadImages
+                images={composer.images}
+                busy={uploading}
+                onDescribe={composer.describeImage}
+              />
+            </>
           )}
           <UploadMessage run={run} />
           {showSlackNotification ? (
