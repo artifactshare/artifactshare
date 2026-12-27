@@ -96,7 +96,7 @@ describe('getAllUpdates', () => {
       '2026-07-14-workspace-owner-admins',
       '2026-07-13-member-removal-transfer-restore',
     ])
-    expect(web.size).toBe(43)
+    expect(web.size).toBe(44)
   })
 
   test('falls back to English when Japanese entry is missing', () => {
