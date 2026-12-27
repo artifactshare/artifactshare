@@ -148,7 +148,7 @@ export async function reconcileR2Orphans(
   const start = Date.now()
   const graceCutoff = new Date(now.getTime() - R2_GRACE_MS)
 
-  const [versionRows, versionFileRows] = await Promise.all([
+  const [versionRows, versionFileRows, meetingRows] = await Promise.all([
     db
       .selectFrom('versions')
       .select('r2_key')
@@ -160,10 +160,17 @@ export async function reconcileR2Orphans(
       .select('version_files.r2_key')
       .where('versions.status', 'not in', ['failed', 'blocked'])
       .execute(),
+    db
+      .selectFrom('meetings')
+      .select('r2_key')
+      .where('r2_key', 'is not', null)
+      .$narrowType<{ r2_key: string }>()
+      .execute(),
   ])
   const usedKeys = new Set<string>([
     ...versionRows.map((r) => r.r2_key),
     ...versionFileRows.map((r) => r.r2_key),
+    ...meetingRows.map((r) => r.r2_key),
   ])
 
   const orphans: string[] = []
@@ -177,7 +184,9 @@ export async function reconcileR2Orphans(
     scanned += page.objects.length
     for (const obj of page.objects) {
       const artifactOwned =
-        obj.key.startsWith('artifacts/') || staticSiteKeyPattern.test(obj.key)
+        obj.key.startsWith('artifacts/') ||
+        obj.key.startsWith('meetings/') ||
+        staticSiteKeyPattern.test(obj.key)
       if (!artifactOwned || usedKeys.has(obj.key)) continue
       if (obj.uploaded > graceCutoff) {
         skippedGrace++
@@ -206,7 +215,7 @@ export async function verifyR2References(
   bucket: R2Bucket,
 ): Promise<R2ReferenceCheckResult> {
   const start = Date.now()
-  const [versionRows, versionFileRows] = await Promise.all([
+  const [versionRows, versionFileRows, meetingRows] = await Promise.all([
     db
       .selectFrom('versions')
       .select('r2_key')
@@ -218,11 +227,18 @@ export async function verifyR2References(
       .select('version_files.r2_key')
       .where('versions.status', '=', 'published')
       .execute(),
+    db
+      .selectFrom('meetings')
+      .select('r2_key')
+      .where('r2_key', 'is not', null)
+      .$narrowType<{ r2_key: string }>()
+      .execute(),
   ])
   const keys = [
     ...new Set([
       ...versionRows.map((row) => row.r2_key),
       ...versionFileRows.map((row) => row.r2_key),
+      ...meetingRows.map((row) => row.r2_key),
     ]),
   ]
   const existingKeys = new Set<string>()
@@ -265,7 +281,7 @@ async function findPersistingR2ReferenceKeys(
   const persisted = new Set<string>()
   for (let index = 0; index < keys.length; index += 100) {
     const chunk = keys.slice(index, index + 100)
-    const [versionRows, versionFileRows] = await Promise.all([
+    const [versionRows, versionFileRows, meetingRows] = await Promise.all([
       db
         .selectFrom('versions')
         .select('r2_key')
@@ -279,9 +295,16 @@ async function findPersistingR2ReferenceKeys(
         .where('version_files.r2_key', 'in', chunk)
         .where('versions.status', '=', 'published')
         .execute(),
+      db
+        .selectFrom('meetings')
+        .select('r2_key')
+        .where('r2_key', 'in', chunk)
+        .$narrowType<{ r2_key: string }>()
+        .execute(),
     ])
     for (const row of versionRows) persisted.add(row.r2_key)
     for (const row of versionFileRows) persisted.add(row.r2_key)
+    for (const row of meetingRows) persisted.add(row.r2_key)
   }
   return keys.filter((key) => persisted.has(key))
 }

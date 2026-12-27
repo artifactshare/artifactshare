@@ -355,6 +355,7 @@ export interface SchemaColumns {
   meetings: {
     app_data: 'nullable'
     notes: 'notnull'
+    r2_key: 'nullable'
     recorder_user_id: 'notnull'
     seconds: 'notnull'
     shareable_id: 'notnull'

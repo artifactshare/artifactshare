@@ -3,15 +3,20 @@ import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { publisherAuthority, sessionUser } from '~/test/auth-fixtures'
 import { routeContext } from '~/test/route-args'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { r2OnMemory } from '~/test/r2-on-memory'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 
 const sqliteRef = vi.hoisted(() => ({ current: null as DatabaseSync | null }))
+const r2 = vi.hoisted(() => ({ current: null as unknown as R2Bucket }))
 const flags = vi.hoisted(() => ({ on: 'meetings' }))
 vi.mock('cloudflare:workers', async () => {
   const { createD1MockFromSqliteRef } = await import('~/test/sqlite-fixture')
   return {
     env: {
       DB: createD1MockFromSqliteRef(sqliteRef),
+      get BUCKET() {
+        return r2.current
+      },
       get DEV_FLAGS() {
         return flags.on
       },
@@ -32,6 +37,7 @@ let sqlite: DatabaseSync
 
 beforeEach(() => {
   flags.on = 'meetings'
+  r2.current = r2OnMemory()
   sqlite = createMigratedInMemoryDb().sqlite
   sqliteRef.current = sqlite
   sqlite.exec(`
@@ -71,6 +77,16 @@ function put(
   } as never)
 }
 
+async function contents() {
+  const { objects } = await r2.current.list()
+  return Promise.all(
+    objects.map(async ({ key }) => ({
+      key,
+      content: JSON.parse(await (await r2.current.get(key))!.text()),
+    })),
+  )
+}
+
 function rows() {
   return sqlite.prepare('SELECT * FROM meetings').all()
 }
@@ -83,12 +99,21 @@ test('the app that made the minutes attaches the meeting and replaces it later',
       recorder_user_id: 'u1',
       started_at: meeting.started_at,
       seconds: 1800,
-      transcript: JSON.stringify(meeting.transcript),
-      notes: '次回は火曜',
+      transcript: '[]',
+      notes: '',
     },
   ])
+  const { transcript, notes } = meeting
+  expect(await contents()).toEqual([
+    { key: rows()[0]!.r2_key, content: { transcript, notes } },
+  ])
   expect((await put({ ...meeting, notes: '次回は水曜' })).status).toBe(200)
-  expect(rows()).toMatchObject([{ notes: '次回は水曜' }])
+  expect(await contents()).toEqual([
+    {
+      key: rows()[0]!.r2_key,
+      content: { transcript, notes: '次回は水曜' },
+    },
+  ])
 })
 
 test('keeps the data of the app as it came, and takes a meeting without it', async () => {
@@ -98,10 +123,10 @@ test('keeps the data of the app as it came, and takes a meeting without it', asy
     minutes: { todos: [{ what: '送る', at: '00:10', done: false }] },
   }
   expect((await put({ ...meeting, app_data: appData })).status).toBe(200)
-  expect(rows()).toMatchObject([{ app_data: JSON.stringify(appData) }])
+  expect(await contents()).toMatchObject([{ content: { app_data: appData } }])
   expect((await put({ ...meeting, app_data: 'text' })).status).toBe(400)
   expect((await put(meeting)).status).toBe(200)
-  expect(rows()).toMatchObject([{ app_data: null }])
+  expect((await contents())[0]!.content).not.toHaveProperty('app_data')
 })
 
 test.each([
@@ -112,13 +137,22 @@ test.each([
   sqlite.exec(`UPDATE shareables SET ${change}`)
   expect((await put(meeting)).status).toBe(404)
   expect(rows()).toEqual([])
+  expect(await contents()).toEqual([])
+})
+
+test('keeps the text of the first recorder when another user already has the meeting', async () => {
+  await put(meeting)
+  sqlite.exec("UPDATE meetings SET recorder_user_id = 'u2'")
+  const before = await contents()
+  expect((await put({ ...meeting, notes: '別の人' })).status).toBe(404)
+  expect(await contents()).toEqual(before)
 })
 
 test('takes the meeting after the minutes became HTML', async () => {
   await put(meeting)
   sqlite.exec("UPDATE shareables SET artifact_kind = 'html_page'")
   expect((await put({ ...meeting, notes: '次回は水曜' })).status).toBe(200)
-  expect(rows()).toMatchObject([{ notes: '次回は水曜' }])
+  expect(await contents()).toMatchObject([{ content: { notes: '次回は水曜' } }])
 })
 
 test('refuses every other credential', async () => {

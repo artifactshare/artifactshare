@@ -29,7 +29,7 @@ const FILE_COPY_CONCURRENCY = 5
 const EXPIRE_BATCH = 500
 const UNREFERENCED_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
-function publishedKeys(db: Kysely<DB>) {
+function liveKeys(db: Kysely<DB>) {
   return {
     entrypoints: db
       .selectFrom('versions')
@@ -40,16 +40,31 @@ function publishedKeys(db: Kysely<DB>) {
       .innerJoin('versions', 'versions.id', 'version_files.version_id')
       .select('version_files.r2_key')
       .where('versions.status', '=', 'published'),
+    meetings: db
+      .selectFrom('meetings')
+      .select('meetings.r2_key')
+      .where('meetings.r2_key', 'is not', null)
+      .$narrowType<{ r2_key: string }>(),
   }
 }
 
 function paidWorkspaceKeys(db: Kysely<DB>) {
-  const { entrypoints, bundleFiles } = publishedKeys(db)
+  const { entrypoints, bundleFiles, meetings } = liveKeys(db)
   const paid = shareableWorkspaceInTierSql(
     sql.ref('versions.shareable_id'),
     PAID_TIERS,
   )
-  return entrypoints.where(paid).union(bundleFiles.where(paid))
+  return entrypoints
+    .where(paid)
+    .union(bundleFiles.where(paid))
+    .union(
+      meetings.where(
+        shareableWorkspaceInTierSql(
+          sql.ref('meetings.shareable_id'),
+          PAID_TIERS,
+        ),
+      ),
+    )
 }
 
 function keysIn(keys: string[]) {
@@ -120,7 +135,7 @@ function filesToCopy(db: Kysely<DB>, mode: FileBackupMode) {
       .where('file_backups.copied_at', 'is', null)
       .where('file_backups.unreferenced_since', 'is', null)
   }
-  const { entrypoints, bundleFiles } = publishedKeys(db)
+  const { entrypoints, bundleFiles, meetings } = liveKeys(db)
   return files
     .where('file_backups.copied_at', 'is not', null)
     .where((eb) =>
@@ -134,6 +149,9 @@ function filesToCopy(db: Kysely<DB>, mode: FileBackupMode) {
           bundleFiles.where(
             sql<boolean>`version_files.r2_key = file_backups.r2_key`,
           ),
+        ),
+        eb.exists(
+          meetings.where(sql<boolean>`meetings.r2_key = file_backups.r2_key`),
         ),
       ]),
     )

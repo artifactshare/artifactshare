@@ -4,6 +4,7 @@ import {
   linkDomainContext,
   userContext,
 } from '~/middleware/context'
+import { env } from 'cloudflare:workers'
 import type { MeetingRecord } from '~/lib/meeting'
 import { loader } from '~/routes/a.$id/+loader.server'
 
@@ -153,9 +154,8 @@ export async function loadPublishedViewer({
     r2_key: 'artifacts/abc123def4/v1/index.html',
     entrypoint_path: '/index.html',
     version_artifact_kind: 'html_page',
-    transcript: JSON.stringify(meeting?.transcript),
-    notes: meeting?.notes,
   }
+  if (meeting) await env.BUCKET.put(shareable.r2_key, JSON.stringify(meeting))
   db.selectFrom.mockImplementation((table: string) => {
     if (table === 'shareables') return query(shareable)
     if (table === 'versions')

@@ -35,6 +35,7 @@ import {
   buildCliRefreshCredentialRevocationStatements,
   revokeAllCliRefreshCredentialFamiliesForMember as revokeMemberCliFamilies,
 } from '~/services/cli/cli-refresh-credentials.server'
+import { deleteContentsOfMeetings } from '~/services/meeting/meeting-content.server'
 import type { DB } from '~/types/db'
 
 export { WORKSPACE_NAME_MAX_LENGTH } from '~/lib/team-management'
@@ -332,6 +333,14 @@ export async function transferRemovedMemberAssets(
   }
   if (Number(owned.count) === 0) return { kind: 'ok' }
 
+  const meetings = await db
+    .selectFrom('meetings')
+    .innerJoin('shareables', 'shareables.id', 'meetings.shareable_id')
+    .select('shareables.id')
+    .where('shareables.workspace_id', '=', actor.workspaceId)
+    .where('shareables.owner_user_id', '=', targetUserId)
+    .execute()
+
   const now = nowIso()
   const inboxId = nanoid()
   const commonGuard = () =>
@@ -533,7 +542,9 @@ export async function transferRemovedMemberAssets(
     .where('workspace_id', '=', actor.workspaceId)
     .where('owner_user_id', '=', targetUserId)
     .executeTakeFirst()
-  return remaining ? { kind: 'not-found' } : { kind: 'ok' }
+  if (remaining) return { kind: 'not-found' }
+  await deleteContentsOfMeetings(meetings.map(({ id }) => id))
+  return { kind: 'ok' }
 }
 
 export async function restoreWorkspaceMember(

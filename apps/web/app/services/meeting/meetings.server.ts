@@ -11,21 +11,16 @@ import {
 } from '~/modules/access'
 import { directGrantsSelect } from '~/services/home/home.server'
 import type { DB } from '~/types/db'
+import {
+  deleteMeetingContent,
+  MeetingContentSchema,
+  putMeetingContent,
+  readMeetingContent,
+} from './meeting-content.server'
 
-const TranscriptSchema = z.array(
-  z.strictObject({
-    start: z.number().nonnegative(),
-    speaker: z.string().max(80),
-    text: z.string(),
-  }),
-)
-
-export const MeetingInputSchema = z.strictObject({
+export const MeetingInputSchema = MeetingContentSchema.extend({
   started_at: z.iso.datetime(),
   seconds: z.number().int().nonnegative(),
-  transcript: TranscriptSchema,
-  notes: z.string(),
-  app_data: z.record(z.string(), z.unknown()).optional(),
 })
 type MeetingInput = z.infer<typeof MeetingInputSchema>
 
@@ -34,8 +29,17 @@ export async function saveMeeting(
   userId: string,
   authority: PublisherAuthority,
   artifactId: string,
-  meeting: MeetingInput,
+  { started_at, seconds, ...content }: MeetingInput,
 ): Promise<boolean> {
+  const target = publisherArtifacts(db, userId, authority)
+    .where('shareables.id', '=', artifactId)
+    .where('shareables.artifact_kind', 'in', ['markdown_page', 'html_page'])
+  const before = await target
+    .leftJoin('meetings', 'meetings.shareable_id', 'shareables.id')
+    .select('meetings.r2_key')
+    .executeTakeFirst()
+  if (!before) return false
+  const key = await putMeetingContent(artifactId, content)
   const saved = await db
     .insertInto('meetings')
     .columns([
@@ -43,27 +47,24 @@ export async function saveMeeting(
       'recorder_user_id',
       'started_at',
       'seconds',
+      'r2_key',
       'transcript',
       'notes',
       'app_data',
       'updated_at',
     ])
     .expression(
-      publisherArtifacts(db, userId, authority)
-        .where('shareables.id', '=', artifactId)
-        .where('shareables.artifact_kind', 'in', ['markdown_page', 'html_page'])
-        .select([
-          'shareables.id',
-          sql.val(userId).as('recorder_user_id'),
-          sql.val(meeting.started_at).as('started_at'),
-          sql.val(meeting.seconds).as('seconds'),
-          sql.val(JSON.stringify(meeting.transcript)).as('transcript'),
-          sql.val(meeting.notes).as('notes'),
-          sql
-            .val(meeting.app_data ? JSON.stringify(meeting.app_data) : null)
-            .as('app_data'),
-          sql.val(nowIso()).as('updated_at'),
-        ]),
+      target.select([
+        'shareables.id',
+        sql.val(userId).as('recorder_user_id'),
+        sql.val(started_at).as('started_at'),
+        sql.val(seconds).as('seconds'),
+        sql.val(key).as('r2_key'),
+        sql.val('[]').as('transcript'),
+        sql.val('').as('notes'),
+        sql.val(null).as('app_data'),
+        sql.val(nowIso()).as('updated_at'),
+      ]),
     )
     .onConflict((conflict) =>
       conflict
@@ -71,6 +72,7 @@ export async function saveMeeting(
         .doUpdateSet((eb) => ({
           started_at: eb.ref('excluded.started_at'),
           seconds: eb.ref('excluded.seconds'),
+          r2_key: eb.ref('excluded.r2_key'),
           transcript: eb.ref('excluded.transcript'),
           notes: eb.ref('excluded.notes'),
           app_data: eb.ref('excluded.app_data'),
@@ -84,7 +86,45 @@ export async function saveMeeting(
     )
     .returning('shareable_id')
     .executeTakeFirst()
+  const unused = saved ? before.r2_key : key
+  if (unused) await deleteMeetingContent(unused)
   return saved !== undefined
+}
+
+const COPY_BATCH = 20
+
+export async function copyMeetingsToR2(db: Kysely<DB>): Promise<void> {
+  const rows = await db
+    .selectFrom('meetings')
+    .select(['shareable_id', 'transcript', 'notes', 'app_data', 'updated_at'])
+    .where('r2_key', 'is', null)
+    .limit(COPY_BATCH)
+    .execute()
+  for (const row of rows) {
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop -- one meeting at a time bounds the memory of the job.
+    const key = await putMeetingContent(row.shareable_id, storedContent(row))
+    const copied = await db
+      .updateTable('meetings')
+      .set({ r2_key: key })
+      .where('shareable_id', '=', row.shareable_id)
+      .where('r2_key', 'is', null)
+      .where('updated_at', '=', row.updated_at)
+      .returning('shareable_id')
+      .executeTakeFirst()
+    if (!copied) await deleteMeetingContent(key)
+  }
+}
+
+function storedContent(row: {
+  transcript: string
+  notes: string
+  app_data: string | null
+}) {
+  return MeetingContentSchema.parse({
+    transcript: JSON.parse(row.transcript),
+    notes: row.notes,
+    app_data: row.app_data === null ? undefined : JSON.parse(row.app_data),
+  })
 }
 
 export type MeetingListItem = {
@@ -139,13 +179,18 @@ export async function loadRecordedMeeting(
 ): Promise<MeetingRecord | null> {
   const row = await recordedMeetings(db, user.id)
     .where('shareables.id', '=', artifactId)
-    .select(['meetings.transcript', 'meetings.notes'])
+    .select([
+      'meetings.r2_key',
+      'meetings.transcript',
+      'meetings.notes',
+      'meetings.app_data',
+    ])
     .executeTakeFirst()
   if (!row) return null
   if (!(await isFlagOn('meetings', { workspaceId: user.workspaceId })))
     return null
-  return {
-    transcript: TranscriptSchema.parse(JSON.parse(row.transcript)),
-    notes: row.notes,
-  }
+  const content = row.r2_key
+    ? await readMeetingContent(row.r2_key)
+    : storedContent(row)
+  return content && { transcript: content.transcript, notes: content.notes }
 }

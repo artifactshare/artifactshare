@@ -136,6 +136,22 @@ async function seedShareableWithVersion(
     .execute()
 }
 
+async function seedMeeting(db: Kysely<DB>, r2Key: string) {
+  await db
+    .insertInto('meetings')
+    .values({
+      shareable_id: 'share1',
+      recorder_user_id: 'owner-1',
+      started_at: '2026-05-22T00:00:00.000Z',
+      seconds: 60,
+      transcript: '[]',
+      notes: '',
+      updated_at: '2026-05-22T00:00:00.000Z',
+      r2_key: r2Key,
+    })
+    .execute()
+}
+
 const fakeBucket = {} as R2Bucket
 
 test('reconciliation counts distinct physical static-site objects plus ordinary versions', async () => {
@@ -392,6 +408,33 @@ describe('reconcileR2Orphans', () => {
     expect(storageMock.deleteArtifacts).toHaveBeenCalledExactlyOnceWith(
       fakeBucket,
       ['artifacts/orphan/version/index.html'],
+    )
+  })
+
+  test('r2_orphan_meeting: keeps the text of a meeting and deletes a replaced one', async () => {
+    await seedWorkspaceAndUser(db)
+    await seedShareableWithVersion(db, {
+      userId: 'owner-1',
+      shareableId: 'share1',
+      versionId: 'v1',
+      r2Key: 'artifacts/share1/v1/index.html',
+      sizeBytes: 1024,
+    })
+    await seedMeeting(db, 'meetings/share1/new.json')
+    const uploaded = new Date(NOW.getTime() - 48 * 60 * 60 * 1000)
+    storageMock.listArtifacts.mockResolvedValueOnce({
+      objects: [
+        { key: 'meetings/share1/new.json', uploaded, size: 10 },
+        { key: 'meetings/share1/old.json', uploaded, size: 10 },
+      ],
+      cursor: null,
+    })
+
+    await reconcileR2Orphans(db, fakeBucket, NOW)
+
+    expect(storageMock.deleteArtifacts).toHaveBeenCalledExactlyOnceWith(
+      fakeBucket,
+      ['meetings/share1/old.json'],
     )
   })
 
@@ -686,6 +729,28 @@ describe('verifyR2References', () => {
     await expect(verifyR2References(db, fakeBucket)).rejects.toThrow(
       'R2 reference check failed: 1 missing object(s)',
     )
+  })
+
+  test('r2_reference_missing_meeting: throws when the text of a meeting is absent', async () => {
+    await seedWorkspaceAndUser(db)
+    await seedShareableWithVersion(db, {
+      userId: 'owner-1',
+      shareableId: 'share1',
+      versionId: 'v1',
+      r2Key: 'artifacts/share1/v1/index.html',
+      sizeBytes: 1024,
+    })
+    await seedMeeting(db, 'meetings/share1/a.json')
+    storageMock.listArtifacts.mockResolvedValueOnce({
+      objects: [
+        { key: 'artifacts/share1/v1/index.html', uploaded: NOW, size: 1 },
+      ],
+      cursor: null,
+    })
+
+    await expect(verifyR2References(db, fakeBucket)).rejects.toMatchObject({
+      message: 'R2 reference check failed: 1 missing object(s)',
+    })
   })
 
   test('r2_reference_delete_race: ignores references deleted before the final check', async () => {

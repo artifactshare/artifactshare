@@ -178,6 +178,7 @@ export interface DB {
     notes: string
     updated_at: string
     app_data: string | null
+    r2_key: string | null
   }
   skill_versions: SkillVersionsTable
   skill_sources: SkillSourcesTable

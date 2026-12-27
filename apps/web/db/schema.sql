@@ -867,6 +867,8 @@ CREATE INDEX file_backups_unreferenced_since ON file_backups(unreferenced_since)
 -- ────────────────────────────────────────────────
 -- meetings
 -- 録音した会議に、議事録（ファイルの本文）のほかに付くもの。
+-- r2_key は本文の置き場所（meetings/<shareable_id>/<id>.json）。本文は transcript、notes、app_data。
+-- r2_key が NULL の行だけ、本文がこの表の列にある。
 -- transcript は [{"start":秒,"speaker":"名前","text":"発言"}] 形式の JSON。
 -- app_data は録音アプリの元データ（根拠の時刻、やることの項目、前回の会議）。形はアプリが決める。
 -- transcript、notes、app_data を読めるのは recorder_user_id の人だけ。
@@ -880,7 +882,8 @@ CREATE TABLE meetings (
   transcript       TEXT NOT NULL CHECK (json_valid(transcript)),
   notes            TEXT NOT NULL,
   updated_at       TEXT NOT NULL,
-  app_data         TEXT CHECK (app_data IS NULL OR json_valid(app_data))
+  app_data         TEXT CHECK (app_data IS NULL OR json_valid(app_data)),
+  r2_key           TEXT
 );
 CREATE INDEX meetings_recorder_started ON meetings(recorder_user_id, started_at DESC);
 

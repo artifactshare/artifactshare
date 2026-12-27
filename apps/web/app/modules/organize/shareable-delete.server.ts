@@ -22,6 +22,7 @@ import { nanoid } from 'nanoid'
 import { runD1BatchWithResults } from '~/lib/d1-batch.server'
 import { scheduleWorkspaceSearch } from '~/services/search-index/schedule.server'
 import { chunkArray } from '~/lib/chunk-array'
+import { deleteContentsOfMeetings } from '~/services/meeting/meeting-content.server'
 import { deleteArtifacts } from '~/services/storage.server'
 import { env } from 'cloudflare:workers'
 import { normalizedEmail } from '~/lib/grant-emails'
@@ -131,7 +132,7 @@ async function deleteShareableWithAuthority(
   }
   if (!authorized) return { kind: 'not-found' }
 
-  const [versions, versionFiles] = await Promise.all([
+  const [versions, versionFiles, meetings] = await Promise.all([
     db
       .selectFrom('versions')
       .select(['r2_key', 'size_bytes'])
@@ -142,6 +143,11 @@ async function deleteShareableWithAuthority(
       .innerJoin('version_files', 'version_files.version_id', 'versions.id')
       .select('version_files.r2_key')
       .where('versions.shareable_id', '=', shareableId)
+      .execute(),
+    db
+      .selectFrom('meetings')
+      .select('shareable_id')
+      .where('shareable_id', '=', shareableId)
       .execute(),
   ])
 
@@ -255,6 +261,8 @@ async function deleteShareableWithAuthority(
       }
     }
   }
+
+  await deleteContentsOfMeetings(meetings.map((row) => row.shareable_id))
 
   return { kind: 'ok' }
 }
