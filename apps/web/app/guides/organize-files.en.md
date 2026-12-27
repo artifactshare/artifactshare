@@ -2,7 +2,7 @@
 
 In Artifact Share, you group files into projects and find them by title or body text. A project is a place for files and also decides who can see them.
 
-![The page of a project named Company rules and manuals. Files are listed on the left, and posts, updates, and comments appear on the right.](/guides/images/project.en.webp)
+![The page of a project named Company rules and manuals. Next to the menu is the list of files, with project activity and the most viewed files on the right.](/guides/images/project.en.webp)
 
 ## What you can do
 
