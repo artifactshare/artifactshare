@@ -29,6 +29,7 @@ export interface ShareUploadBody {
   created: boolean
   warnings: ShareWarning[]
   skillCheck: SkillCheck | null
+  missingImages: string[]
 }
 
 export async function postShareUpload(
@@ -109,6 +110,7 @@ export async function postShareUpload(
         (typeof recordBody?.created === 'boolean' ? recordBody.created : true),
       warnings,
       skillCheck: contractBody?.skill_check ?? null,
+      missingImages: contractBody?.missing_images ?? [],
     },
   }
 }

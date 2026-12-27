@@ -124,6 +124,8 @@ function emitSuccess(
   process.stdout.write(humanSuccess(command, data))
   const check = skillCheckNotice(data)
   if (check) process.stderr.write(`Skill check: ${check.message}\n`)
+  const images = missingImagesNotice(data)
+  if (images) process.stderr.write(`Warning: ${images}\n`)
 }
 
 function skillWarnings(
@@ -134,7 +136,9 @@ function skillWarnings(
   const stale = (autoUpdate?.targets ?? []).filter(
     (target) => target.action === 'update_recommended',
   )
+  const images = missingImagesNotice(data)
   return [
+    ...(images ? [{ code: 'images_missing', message: images }] : []),
     ...(check
       ? [{ code: `skill_check_${check.status}`, message: check.message }]
       : []),
@@ -143,6 +147,16 @@ function skillWarnings(
       message: `The Artifact Share agent skill at ${target.path} is ${target.installed_version === null ? 'not the bundled version' : `v${target.installed_version}`}; this CLI bundles v${target.bundled_version}, which may add steps such as \`skill get\` before writing. ${target.update_command ? `Run \`${target.update_command}\`` : 'Update it'}, then read it again.${target.hint ? ` ${target.hint}` : ''}`,
     })),
   ]
+}
+
+function missingImagesNotice(data: unknown): string | null {
+  if (!isRecord(data) || !isRecord(data.images)) return null
+  const { missing } = data.images
+  if (!Array.isArray(missing) || missing.length === 0) return null
+  const list = missing
+    .filter(isRecord)
+    .map(({ path, reason }) => `${String(path)} (${String(reason)})`)
+  return `The Markdown refers to images that Artifact Share does not have: ${list.join(', ')}. Put each file at that path beside the Markdown, then run update.`
 }
 
 const SKILL_CHECK_NOTICES = new Set([

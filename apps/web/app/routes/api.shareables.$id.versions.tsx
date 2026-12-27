@@ -1,4 +1,4 @@
-import { imageParts } from '~/lib/image-parts'
+import { imageParts, missingImagesField } from '~/lib/image-parts'
 import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import {
@@ -263,6 +263,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
           isProduction(env),
           devAppPort(env),
         ),
+        ...missingImagesField(result.missingImages),
         ...(skillCheck ? { skill_check: skillCheck } : {}),
       }),
     )

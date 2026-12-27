@@ -16,6 +16,7 @@ import {
   mapApiError,
   validationError,
 } from '../errors.js'
+import { uploadedImages } from '../markdown-images.js'
 import { withAuthenticatedClient } from './authenticated-client.js'
 import { updateSuccessFields, writeFailure, writeSuccess } from '../output.js'
 import { resolveArtifactId, targetResolutionError } from '../shared.js'
@@ -158,6 +159,7 @@ export async function runAppend(
     },
     version: { id: responseBody?.versionId },
     result: { appended: true },
+    ...uploadedImages(responseBody?.missing_images),
     ...(responseBody?.skill_check
       ? { skill_check: responseBody.skill_check }
       : {}),

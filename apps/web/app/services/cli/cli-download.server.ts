@@ -101,6 +101,10 @@ export async function getCliDownloadManifest(
       content_type: singleFileContentType(access.artifactKind),
       sha256: metadata.sha256,
     }
+    const files = [
+      file,
+      ...(await loadVersionFiles(db, access.currentVersionId)),
+    ]
     return {
       kind: 'ok',
       data: {
@@ -108,8 +112,8 @@ export async function getCliDownloadManifest(
         share_url: shareUrl(args.baseUrl, args.id, access.visibility),
         version_id: access.currentVersionId,
         artifact_kind: access.artifactKind,
-        files: [file],
-        total_size_bytes: metadata.sizeBytes,
+        files,
+        total_size_bytes: files.reduce((sum, item) => sum + item.size_bytes, 0),
         project_id: projectId,
       },
     }
@@ -119,12 +123,7 @@ export async function getCliDownloadManifest(
     return { kind: 'unsupported-kind', artifactKind: access.artifactKind }
   }
 
-  const stored = await db
-    .selectFrom('version_files')
-    .select(['path', 'size_bytes', 'mime_type', 'sha256'])
-    .where('version_id', '=', access.currentVersionId)
-    .orderBy('path')
-    .execute()
+  const stored = await loadVersionFiles(db, access.currentVersionId)
   if (stored.length === 0) return { kind: 'source-unavailable' }
   const withheld =
     'versionSummarySource' in access
@@ -142,12 +141,7 @@ export async function getCliDownloadManifest(
       share_url: shareUrl(args.baseUrl, args.id, access.visibility),
       version_id: access.currentVersionId,
       artifact_kind: access.artifactKind,
-      files: files.map((file) => ({
-        path: file.path,
-        size_bytes: file.size_bytes,
-        content_type: file.mime_type,
-        sha256: file.sha256,
-      })),
+      files,
       total_size_bytes: files.reduce((sum, file) => sum + file.size_bytes, 0),
       project_id: projectId,
     },
@@ -176,7 +170,11 @@ export async function getCliDownloadFile(
       access.artifactKind,
       access.entrypointPath,
     )
-    if (args.path !== filePath || !access.r2Key) return { kind: 'not-found' }
+    if (args.path !== filePath)
+      return access.artifactKind === 'markdown_page'
+        ? await loadVersionFile(db, access.currentVersionId, args.path)
+        : { kind: 'not-found' }
+    if (!access.r2Key) return { kind: 'not-found' }
     const object = await getArtifact(env.BUCKET, access.r2Key)
     if (!object) return { kind: 'source-unavailable' }
     const metadata = await loadSingleFileVersionMetadata(
@@ -200,30 +198,47 @@ export async function getCliDownloadFile(
     return { kind: 'unsupported-kind', artifactKind: access.artifactKind }
   }
 
-  const file = await db
-    .selectFrom('version_files')
-    .select(['path', 'r2_key', 'size_bytes', 'mime_type', 'sha256'])
-    .where('version_id', '=', access.currentVersionId)
-    .where('path', '=', args.path)
-    .executeTakeFirst()
   const withheld = skillScriptWithheld(user, {
     kind: access.versionSummarySource.artifact_kind,
     workspaceId: access.workspaceId,
   })
-  if (!file || withheld(file.path)) return { kind: 'not-found' }
+  if (withheld(args.path)) return { kind: 'not-found' }
+  return await loadVersionFile(db, access.currentVersionId, args.path)
+}
 
-  const object = await getArtifact(env.BUCKET, file.r2_key)
-  if (!object) return { kind: 'source-unavailable' }
-  return {
-    kind: 'ok',
-    file: {
-      path: file.path,
-      size_bytes: file.size_bytes,
-      content_type: file.mime_type,
-      sha256: file.sha256,
-    },
-    object,
-  }
+async function loadVersionFiles(
+  db: Kysely<DB>,
+  versionId: string,
+): Promise<CliDownloadFile[]> {
+  return await db
+    .selectFrom('version_files')
+    .select(['path', 'size_bytes', 'mime_type as content_type', 'sha256'])
+    .where('version_id', '=', versionId)
+    .orderBy('path')
+    .execute()
+}
+
+async function loadVersionFile(
+  db: Kysely<DB>,
+  versionId: string,
+  path: string,
+): Promise<CliDownloadFileResult> {
+  const stored = await db
+    .selectFrom('version_files')
+    .select([
+      'path',
+      'r2_key',
+      'size_bytes',
+      'mime_type as content_type',
+      'sha256',
+    ])
+    .where('version_id', '=', versionId)
+    .where('path', '=', path)
+    .executeTakeFirst()
+  if (!stored) return { kind: 'not-found' }
+  const { r2_key: r2Key, ...file } = stored
+  const object = await getArtifact(env.BUCKET, r2Key)
+  return object ? { kind: 'ok', file, object } : { kind: 'source-unavailable' }
 }
 
 function singleFileDownloadPath(

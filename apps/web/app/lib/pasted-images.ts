@@ -1,5 +1,5 @@
 import type { TKey } from '~/lib/i18n'
-import { sniffImageType } from '~/lib/image-type'
+import { sniffImageType } from '@artifactshare/viewer-kit/image-type'
 import { STATIC_SITE_UPLOAD_LIMITS } from '~/lib/product-contracts'
 
 export type PastedImage = { path: string; file: File }

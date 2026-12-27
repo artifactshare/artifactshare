@@ -1,3 +1,4 @@
+import type { LocalImages } from './markdown-images.js'
 import type { FormData, RequestInit } from 'undici'
 import type {
   ArtifactReadResponse,
@@ -320,6 +321,7 @@ export type ApiErrorOptions = {
 
 type UploadPayload = {
   form: FormData
+  images?: LocalImages
   kind: UploadArtifactKind
 }
 
@@ -735,6 +737,19 @@ type ShareDestination =
   | { type: 'project'; project_id: string }
   | { type: 'home' }
 
+export type MissingImageReason =
+  | 'not_found'
+  | 'not_allowed'
+  | 'unsupported_type'
+  | 'too_large'
+  | 'too_many'
+  | 'unreadable'
+  | 'not_sent'
+
+export type MissingImage = { path: string; reason: MissingImageReason }
+
+type UploadedImages = { sent: string[]; missing: MissingImage[] }
+
 export type ShareData = {
   artifact: { id: string | null; url: string | null; kind: string | null }
   version: { id: string | null }
@@ -749,6 +764,7 @@ export type ShareData = {
     link_expires_at: string | null
   }
   warnings?: ShareWarning[]
+  images?: UploadedImages
   skill_check?: SkillCheck
 }
 
@@ -756,6 +772,7 @@ export type UpdateData = {
   artifact: { id: string; url: string | null; kind: UploadArtifactKind }
   version: { number?: number; id: string | null; label: string | null }
   result: { updated: true }
+  images?: UploadedImages
   skill_check?: SkillCheck
 }
 
@@ -763,6 +780,7 @@ export type AppendData = {
   artifact: { id: string; url: string; kind: UploadArtifactKind | undefined }
   version: { id: string | undefined }
   result: { appended: true }
+  images?: UploadedImages
   skill_check?: SkillCheck
 }
 

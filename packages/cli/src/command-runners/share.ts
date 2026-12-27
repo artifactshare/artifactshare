@@ -27,6 +27,7 @@ import {
   invalidExpectedVersion,
 } from '../errors.js'
 import { createUploadForm, prepareUploadPayload } from '../files.js'
+import { uploadedImages } from '../markdown-images.js'
 import { postShareUpload } from '../share-upload.js'
 import { withAuthenticatedClient } from './authenticated-client.js'
 import { writeFailure, writeSuccess } from '../output.js'
@@ -221,6 +222,7 @@ export async function runShare(
     created,
     warnings,
     skillCheck,
+    missingImages,
   } = uploaded.data
   const data: ShareData = {
     artifact: {
@@ -248,6 +250,7 @@ export async function runShare(
       link_expires_at: linkExpiresAt,
     },
     ...(warnings.length > 0 ? { warnings } : {}),
+    ...uploadedImages(missingImages, upload.payload.images),
     ...(skillCheck ? { skill_check: skillCheck } : {}),
   }
   return writeSuccess(command, data, mode)

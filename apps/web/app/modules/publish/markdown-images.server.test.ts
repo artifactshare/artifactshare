@@ -173,6 +173,30 @@ test('a text-only update keeps referenced images, drops the rest, and finds them
   await expect(recordedBytes()).resolves.toBe(await storedBytes())
 })
 
+test('names the referenced images it has no file for', async () => {
+  const body =
+    '![a](images/a.png) ![b](./images/%E5%9B%B3.png) ![web](https://example.com/c.png) `![](images/code.png)`'
+  const artifact = await created(body)
+  expect(artifact.missingImages).toEqual(['images/a.png', 'images/図.png'])
+  const second = await publish({
+    db,
+    actor,
+    target: { kind: 'update', artifactId: artifact.id },
+    content: document(body, [image('images/a.png', 1)]),
+  })
+  expect(second).toMatchObject({ kind: 'ok', missingImages: ['images/図.png'] })
+  const third = await publish({
+    db,
+    actor,
+    target: { kind: 'append', artifactId: artifact.id },
+    content: { kind: 'append', content: '\n\n![](images/new.png)' },
+  })
+  expect(third).toMatchObject({
+    kind: 'ok',
+    missingImages: ['images/図.png', 'images/new.png'],
+  })
+})
+
 test('an append keeps the images', async () => {
   const { id } = await created('![a](images/a.png)', [image('images/a.png', 1)])
   const result = await publish({

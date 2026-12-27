@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { VIOLATION_REPORTER_SCRIPT_BODY } from '@artifactshare/viewer-kit/csp-reporter'
 import {
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   renameSync,
@@ -78,6 +79,28 @@ async function startContext(options?: {
   })
   return { dir, filePath, server, store }
 }
+
+it('serves only the images the current Markdown refers to', async () => {
+  const context = await startContext({
+    extension: '.md',
+    content: '![a](images/a%20b.png)\n\n![fake](fake.png)',
+  })
+  try {
+    const png = Buffer.from('89504e470d0a1a0a00', 'hex')
+    mkdirSync(join(context.dir, 'images'))
+    writeFileSync(join(context.dir, 'images/a b.png'), png)
+    writeFileSync(join(context.dir, 'other.png'), png)
+    writeFileSync(join(context.dir, 'fake.png'), 'text')
+    const image = await fetch(`${context.server.url}images/a%20b.png`)
+    expect(image.headers.get('content-type')).toBe('image/png')
+    expect(Buffer.from(await image.arrayBuffer())).toEqual(png)
+    for (const path of ['other.png', 'fake.png', 'artifact.md', '%E0%A4%A'])
+      expect((await fetch(`${context.server.url}${path}`)).status).toBe(404)
+  } finally {
+    await context.server.close()
+    rmSync(context.dir, { recursive: true, force: true })
+  }
+})
 
 function rawStatus(port: number, host: string): Promise<number> {
   // fetch() strips the forbidden Host header, so spoof it with node:http.

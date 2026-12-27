@@ -108,6 +108,7 @@ export type UploadShareableResult =
       id: string
       versionId: string
       artifactKind: ArtifactKind
+      missingImages: string[]
       visibility: Visibility
       linkExpiresAt: string | null
       slackNotificationSuppressed?: true
@@ -134,6 +135,7 @@ export type CreateVersionResult =
       versionId: string
       number: number
       artifactKind: ArtifactKind
+      missingImages: string[]
     }
   | { kind: 'version-conflict'; currentVersionId: string | null }
   | { kind: 'not-found' }
@@ -604,6 +606,7 @@ export async function createVersion(
     versionId: prepared.versionId,
     number: number!,
     artifactKind: prepared.artifactKind,
+    missingImages: images.missing,
   }
 }
 
@@ -976,6 +979,7 @@ async function createNewShareableFromFile(
       id: shareableId,
       versionId: prepared.versionId,
       artifactKind: prepared.artifactKind,
+      missingImages: images.missing,
       visibility: effectiveVisibility,
       linkExpiresAt: linkWrite.linkExpiresAt,
       ...(slackNotification.suppressed

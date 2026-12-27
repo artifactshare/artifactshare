@@ -493,6 +493,11 @@ the original file, up to 25 MiB. A static-site folder still cannot include a .pd
 A video needs a .mp4 name (any case) and an ftyp box at byte 4; it is stored as
 the original file, up to 25 MiB, and plays in the viewer. An .mp4 inside a folder stays a site asset.
 
+Images in Markdown: PNG, JPEG, GIF, and WebP files that the Markdown refers to by a relative path
+(such as ![Chart](images/chart.png)) and that sit in its folder or below are sent with it, up to 50
+images, 10 MiB each, and 25 MiB together with the text. data.images.sent lists them, and
+data.images.missing lists referenced images Artifact Share does not have, each with a reason.
+
 For repeat jobs, use --key: first share creates the artifact, later runs add versions.
 Resending never changes visibility. An explicit --visibility whose effective value differs from the stored value fails before creating a version. Home treats project as private, as on creation. Use edit <id> --visibility <value> --json to change it intentionally.
 
@@ -563,6 +568,12 @@ Access:
 
 After login --preset agent, pass --expected-version <version-id> using
 data.version.id from the previous successful share or update output.
+
+Images in Markdown: PNG, JPEG, GIF, and WebP files that the Markdown refers to by a relative path
+(such as ![Chart](images/chart.png)) and that sit in its folder or below are sent with it, up to 50
+images, 10 MiB each, and 25 MiB together with the text. data.images.sent lists them, and
+data.images.missing lists referenced images Artifact Share does not have, each with a reason.
+An update keeps images the artifact already has when the new Markdown still refers to them by the same path.
 
 JSON output:
   Successful JSON includes the stored label at data.version.label, or null when omitted. data.version.number matches the Viewer version number (v{number}); older servers may omit it.

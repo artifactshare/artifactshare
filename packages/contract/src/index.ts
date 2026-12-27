@@ -716,6 +716,13 @@ export const SkillCheckSchema = z
   )
 export type SkillCheck = z.infer<typeof SkillCheckSchema>
 
+const MissingImagesSchema = z
+  .array(z.string())
+  .describe(
+    'Local image paths the Markdown refers to that Artifact Share has no file for.',
+  )
+  .optional()
+
 export const ArtifactUploadResponseSchema = z.object({
   id: stringId,
   versionId: stringId,
@@ -732,6 +739,7 @@ export const ArtifactUploadResponseSchema = z.object({
   /** Present only for publish-key requests. */
   created: z.boolean().optional(),
   warnings: z.array(UploadWarningSchema).optional(),
+  missing_images: MissingImagesSchema,
   skill_check: SkillCheckSchema.optional(),
 })
 export type ArtifactUploadResponse = z.infer<
@@ -750,6 +758,7 @@ export const ArtifactVersionUpdateResponseSchema = z.object({
     .optional(),
   /** Static-site replacement responses include this field. */
   artifactKind: UploadArtifactKindSchema.optional(),
+  missing_images: MissingImagesSchema,
   skill_check: SkillCheckSchema.optional(),
 })
 export type ArtifactVersionUpdateResponse = z.infer<
@@ -1008,6 +1017,7 @@ export const ArtifactAppendResponseSchema = z.object({
   versionId: stringId,
   shareUrl: url.optional(),
   artifactKind: UploadArtifactKindSchema.optional(),
+  missing_images: MissingImagesSchema,
   skill_check: SkillCheckSchema.optional(),
 })
 export type ArtifactAppendResponse = z.infer<

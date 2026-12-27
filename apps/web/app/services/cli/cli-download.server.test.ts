@@ -264,6 +264,49 @@ describe('getCliDownloadManifest', () => {
   })
 })
 
+test('a Markdown download carries the images of its version', async () => {
+  const { db, sqlite } = seedWorld()
+  seedArtifact(sqlite, {
+    id: 'md12345678',
+    artifactKind: 'markdown_page',
+    versionId: 'ver123',
+    entrypointPath: '/plan.md',
+    r2Key: 'plan',
+    sizeBytes: 5,
+  })
+  seedVersionFile(sqlite, {
+    versionId: 'ver123',
+    path: '/images/a.png',
+    r2Key: 'image',
+    sizeBytes: 3,
+    mimeType: 'image/png',
+    sha256: 'sha-image',
+  })
+  const bytes = new Uint8Array([1, 2, 3])
+  bucket.objects.set('image', bytes)
+  const manifest = await getCliDownloadManifest(db, user, {
+    id: 'md12345678',
+    baseUrl: 'https://artifactshare.test',
+  })
+  if (manifest.kind !== 'ok') throw new Error(manifest.kind)
+  expect(manifest.data.files.map((file) => file.path)).toEqual([
+    '/plan.md',
+    '/images/a.png',
+  ])
+  expect(manifest.data.total_size_bytes).toBe(8)
+  const image = await getCliDownloadFile(db, user, {
+    id: 'md12345678',
+    path: '/images/a.png',
+  })
+  if (image.kind !== 'ok') throw new Error(image.kind)
+  expect(image.file).toEqual(manifest.data.files[1])
+  expect(await readBody(image.object.body)).toEqual(bytes)
+  await expect(
+    getCliDownloadFile(db, user, { id: 'md12345678', path: '/other.png' }),
+  ).resolves.toEqual({ kind: 'not-found' })
+  await db.destroy()
+})
+
 describe('getCliDownloadFile', () => {
   beforeEach(() => {
     bucket.requested.length = 0

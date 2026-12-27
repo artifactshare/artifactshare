@@ -1,4 +1,4 @@
-import { imageParts } from '~/lib/image-parts'
+import { imageParts, missingImagesField } from '~/lib/image-parts'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import {
   allowsHumanCliMutation,
@@ -296,6 +296,7 @@ export async function action({ request, context }: Route.ActionArgs) {
             devAppPort(env),
           ),
           created: false,
+          ...missingImagesField(updated.missingImages),
           ...(skillCheck ? { skill_check: skillCheck } : {}),
         }),
       )
@@ -369,6 +370,7 @@ export async function action({ request, context }: Route.ActionArgs) {
             devAppPort(env),
           ),
           ...(publishKey !== null ? { created: true } : {}),
+          ...missingImagesField(result.missingImages),
           ...(skillCheck ? { skill_check: skillCheck } : {}),
           ...(slackReauthorizationWarnings(
             result.slackNotificationSuppressed,

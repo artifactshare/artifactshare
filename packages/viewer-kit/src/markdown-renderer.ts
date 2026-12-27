@@ -1,3 +1,4 @@
+import type { UrlTransform } from '@tanstack/markdown'
 import { renderHtml } from '@tanstack/markdown/html'
 import { parseMarkdown } from '@tanstack/markdown/parser'
 
@@ -11,6 +12,13 @@ import {
 } from './tanstack-highlight.js'
 
 const markdownExtensions = [markdownDisclosureExtension, httpAutolinkExtension]
+
+const keepSpaces: UrlTransform = (url, _kind, defaultUrl) =>
+  defaultUrl &&
+  url
+    .trim()
+    .replace(/\p{Cc}+/gu, '')
+    .replaceAll(' ', '%20')
 
 export type HeadingIdStrategy = 'legacy' | 'unique'
 
@@ -43,6 +51,7 @@ export function renderMarkdownBody(
   const parsed = parseMarkdown(source, {
     allowHtml: true,
     extensions: markdownExtensions,
+    urlTransform: keepSpaces,
     headingIds: uniqueHeadingId(options.headingIds === 'unique'),
   })
   return embedYouTube(
@@ -56,18 +65,38 @@ export function renderMarkdownBody(
   ) as TrustedHtml
 }
 
-export function markdownImageSources(source: string): string[] {
+export function markdownImagePaths(
+  source: string,
+  documentPath: string,
+): string[] {
+  if (!source.includes('![')) return []
   const parsed = parseMarkdown(source, {
     allowHtml: true,
     extensions: markdownExtensions,
+    urlTransform: keepSpaces,
   })
   const html = renderHtml(parsed, {
     allowHtml: false,
     extensions: markdownExtensions,
   })
-  return Array.from(html.matchAll(/<img\b([^>]*)>/g), ([, attributes]) =>
-    readAttribute(attributes ?? '', 'src'),
-  ).filter((src) => src !== null)
+  const base = new URL(encodeURI(documentPath), 'https://document.invalid')
+  const paths = new Set<string>()
+  for (const [, attributes] of html.matchAll(/<img\b([^>]*)>/g)) {
+    const src = readAttribute(attributes ?? '', 'src')
+    const url = src === null ? null : URL.parse(src, base)
+    if (url?.origin !== base.origin) continue
+    const path = decodedPath(url.pathname)
+    if (path) paths.add(path)
+  }
+  return Array.from(paths)
+}
+
+function decodedPath(pathname: string): string | null {
+  try {
+    return decodeURIComponent(pathname)
+  } catch {
+    return null
+  }
 }
 
 function uniqueHeadingId(documentUnique: boolean) {

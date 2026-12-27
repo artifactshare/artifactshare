@@ -249,8 +249,8 @@ test('advertises output_ref on share_artifact and update_artifact only while ski
     expect(tool.description).not.toMatch(/output_ref|run_skill_script/)
   }
   expect(off.map((tool) => tool.description)).toEqual([
-    'Share one HTML or Markdown document from the content input and return its stable Artifact Share link. Images must be embedded as base64 data URIs. The visibility input controls who can view the artifact, and project_id files it under an existing project.',
-    'Replace an existing artifact with a new HTML or Markdown version while keeping the same share link. The content input must contain the complete new source. Use an artifact id returned by share_artifact or list_artifacts.',
+    'Share one HTML or Markdown document from the content input and return its stable Artifact Share link. Images must be embedded as base64 data URIs; local image files can be sent with the CLI, and missing_images lists the ones the Markdown refers to. The visibility input controls who can view the artifact, and project_id files it under an existing project.',
+    'Replace an existing artifact with a new HTML or Markdown version while keeping the same share link. The content input must contain the complete new source. Images a Markdown artifact already has stay when the new source still refers to them by the same path. Use an artifact id returned by share_artifact or list_artifacts.',
   ])
   expect(sharedWithRef.isError).toBe(true)
   expect(sharedWithRef.content[0]!.text).toMatch(/content/)

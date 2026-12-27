@@ -56,6 +56,7 @@ describe('getAllUpdates', () => {
 
   test('keeps only the cli entries when filtered', () => {
     expect(getAllUpdates('en', 'cli').map((item) => item.slug)).toEqual([
+      '2026-12-27-cli-images',
       '2026-12-22-antigravity',
       '2026-12-09-project-audience-on-move',
       '2026-12-07-bots-and-project-roles',
@@ -85,6 +86,7 @@ describe('getAllUpdates', () => {
         .map((item) => item.slug)
         .filter((slug) => !web.has(slug)),
     ).toEqual([
+      '2026-12-27-cli-images',
       '2026-12-22-antigravity',
       '2026-10-08-version-retention',
       '2026-08-29-cli-preview',

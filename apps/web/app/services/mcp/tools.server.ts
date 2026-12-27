@@ -1,3 +1,4 @@
+import { missingImagesField } from '~/lib/image-parts'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { LINK_SHARING_DISABLED } from '~/lib/api-errors'
 import { registerProjectTools } from './project-tools.server'
@@ -195,6 +196,7 @@ const ARTIFACT_OUTPUT_SCHEMA = {
   ),
   visibility_label: z.string(),
   warnings: ArtifactUploadResponseSchema.shape.warnings,
+  missing_images: ArtifactUploadResponseSchema.shape.missing_images,
   skill_check: SKILL_CHECK_OUTPUT,
 }
 
@@ -215,6 +217,7 @@ const UPDATE_OUTPUT_SCHEMA = {
     z.string(),
     ArtifactVersionUpdateResponseSchema.shape.versionId,
   ),
+  missing_images: ArtifactUploadResponseSchema.shape.missing_images,
   skill_check: SKILL_CHECK_OUTPUT,
 }
 
@@ -453,7 +456,7 @@ export function registerArtifactTools(
     {
       title: 'Share artifact',
       description: toolDescription(
-        `Share one HTML or Markdown document from the content input and return its stable Artifact Share link. Images must be embedded as base64 data URIs.${ctx.skillsEnabled ? ' To share a file run_skill_script wrote, pass its output_ref instead of content.' : ''} The visibility input controls who can view the artifact, and project_id files it under an existing project.`,
+        `Share one HTML or Markdown document from the content input and return its stable Artifact Share link. Images must be embedded as base64 data URIs; local image files can be sent with the CLI, and missing_images lists the ones the Markdown refers to.${ctx.skillsEnabled ? ' To share a file run_skill_script wrote, pass its output_ref instead of content.' : ''} The visibility input controls who can view the artifact, and project_id files it under an existing project.`,
       ),
       outputSchema: z.object(ARTIFACT_OUTPUT_SCHEMA),
       annotations: PUBLIC_DESTRUCTIVE_ANNOTATIONS,
@@ -646,6 +649,7 @@ export function registerArtifactTools(
               ),
             }
           : {}),
+        ...missingImagesField(result.missingImages),
         ...(skillCheck ? { skill_check: skillCheck } : {}),
       })
     },
@@ -656,7 +660,7 @@ export function registerArtifactTools(
     {
       title: 'Update artifact',
       description: toolDescription(
-        `Replace an existing artifact with a new HTML or Markdown version while keeping the same share link. The content input must contain the complete new source${ctx.skillsEnabled ? '; to use a file run_skill_script wrote, pass its output_ref instead' : ''}. Use an artifact id returned by share_artifact or list_artifacts.`,
+        `Replace an existing artifact with a new HTML or Markdown version while keeping the same share link. The content input must contain the complete new source${ctx.skillsEnabled ? '; to use a file run_skill_script wrote, pass its output_ref instead' : ''}. Images a Markdown artifact already has stay when the new source still refers to them by the same path. Use an artifact id returned by share_artifact or list_artifacts.`,
       ),
       outputSchema: z.object(UPDATE_OUTPUT_SCHEMA),
       annotations: PUBLIC_DESTRUCTIVE_ANNOTATIONS,
@@ -753,6 +757,7 @@ export function registerArtifactTools(
           ? scopeLabel(summary.visibility, user.locale)
           : null,
         version_id: result.versionId,
+        ...missingImagesField(result.missingImages),
         ...(skillCheck ? { skill_check: skillCheck } : {}),
       })
     },
@@ -852,6 +857,7 @@ export function registerArtifactTools(
           ? scopeLabel(summary.visibility, user.locale)
           : null,
         version_id: result.versionId,
+        ...missingImagesField(result.missingImages),
         ...(skillCheck ? { skill_check: skillCheck } : {}),
       })
     },
