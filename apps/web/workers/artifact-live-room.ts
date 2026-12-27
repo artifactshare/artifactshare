@@ -65,7 +65,6 @@ export class ArtifactLiveRoom extends DurableObject<Cloudflare.Env> {
   private readonly expirations = new Map<number, Set<RetainedSocket>>()
   private readonly cleanup = new Set<RetainedSocket>()
   private reservations = 0
-  private cleanupDue: number | null = null
   private presence: PresenceSchedule = { due: null, last: 0, published: null }
 
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
@@ -130,9 +129,8 @@ export class ArtifactLiveRoom extends DurableObject<Cloudflare.Env> {
 
     this.expire()
     const id = attachment.presence.id
-    const capacity =
-      this.records.size + this.reservations < ROOM_CAP &&
-      (this.occupancy.get(id) ?? 0) < USER_CAP
+    if (!this.hasCapacity(id)) this.forgetRemoved()
+    const capacity = this.hasCapacity(id)
     // Reserve before the first await, including budget persistence.
     if (capacity) {
       this.reservations += 1
@@ -254,20 +252,6 @@ export class ArtifactLiveRoom extends DurableObject<Cloudflare.Env> {
 
   async alarm(): Promise<void> {
     this.expire()
-    if (this.cleanupDue !== null && this.cleanupDue <= Date.now()) {
-      const retained = new Set(this.ctx.getWebSockets())
-      for (const record of this.cleanup) {
-        if (
-          !retained.has(record.socket) ||
-          record.socket.readyState === WebSocket.CLOSED
-        )
-          this.forget(record)
-        else this.invalidate(record)
-      }
-      this.cleanupDue = this.cleanup.size
-        ? Date.now() + PRESENCE_INTERVAL_MS
-        : null
-    }
     if (this.presence.due !== null && this.presence.due <= Date.now()) {
       for (const record of this.records.values()) this.valid(record)
       const body = this.presenceBody()
@@ -280,6 +264,13 @@ export class ArtifactLiveRoom extends DurableObject<Cloudflare.Env> {
       }
     }
     await this.queueAlarmUpdate()
+  }
+
+  private hasCapacity(id: string): boolean {
+    return (
+      this.records.size + this.reservations < ROOM_CAP &&
+      (this.occupancy.get(id) ?? 0) < USER_CAP
+    )
   }
 
   private adjustOccupancy(id: string, delta: number): void {
@@ -350,10 +341,7 @@ export class ArtifactLiveRoom extends DurableObject<Cloudflare.Env> {
       record.attachment,
     )
     if (record.socket.readyState === WebSocket.CLOSED) this.forget(record)
-    else {
-      this.cleanup.add(record)
-      this.cleanupDue ??= Date.now() + PRESENCE_INTERVAL_MS
-    }
+    else this.cleanup.add(record)
   }
 
   private forget(record: RetainedSocket): void {
@@ -361,7 +349,18 @@ export class ArtifactLiveRoom extends DurableObject<Cloudflare.Env> {
     if (record.attachment)
       this.adjustOccupancy(record.attachment.presence.id, -1)
     this.cleanup.delete(record)
-    if (!this.cleanup.size) this.cleanupDue = null
+  }
+
+  private forgetRemoved(): void {
+    if (!this.cleanup.size) return
+    const retained = new Set(this.ctx.getWebSockets())
+    for (const record of this.cleanup) {
+      if (
+        !retained.has(record.socket) ||
+        record.socket.readyState === WebSocket.CLOSED
+      )
+        this.forget(record)
+    }
   }
 
   private expire(): void {
@@ -436,11 +435,9 @@ export class ArtifactLiveRoom extends DurableObject<Cloudflare.Env> {
       this.persistedPresence = serialized
     }
     // State can change while the write is pending; the queued successor persists it.
-    const obligations = [
-      this.nextExpiry,
-      this.presence.due,
-      this.cleanupDue,
-    ].filter((value): value is number => value != null)
+    const obligations = [this.nextExpiry, this.presence.due].filter(
+      (value): value is number => value != null,
+    )
     const earliest = obligations.length ? Math.min(...obligations) : null
     if (installed === earliest) return
     if (earliest === null) await this.ctx.storage.deleteAlarm()

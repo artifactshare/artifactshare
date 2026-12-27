@@ -530,7 +530,7 @@ describe('ArtifactLiveRoom bounded admission and delivery', () => {
     expect((await room.fetch(admission())).status).toBe(101)
   })
 
-  test('retains failed transports against capacity and retries cleanup in bounded lifecycle work', async () => {
+  test('retains failed transports against capacity until the runtime removes them', async () => {
     const sockets = Array.from({ length: 8 }, () =>
       socket(attachment('viewer', epoch + 60_000), {
         sendThrows: true,
@@ -544,17 +544,8 @@ describe('ArtifactLiveRoom bounded admission and delivery', () => {
       expect(ws.send).toHaveBeenCalledTimes(1)
       expect(ws.attachment).toEqual(attachment('viewer', 0))
     }
-    const calls = sockets.map((ws) => ws.close.mock.calls.length)
-    clock.mockReturnValue(epoch + 1_000)
-    await fixture.room.alarm()
-    sockets.forEach((ws, i) =>
-      expect(ws.close.mock.calls.length - calls[i]!).toBe(1),
-    )
-    expect(fixture.ctx.getWebSockets).toHaveBeenCalledTimes(2)
     // Runtime removal makes capacity reusable even without a close callback.
     sockets.splice(0)
-    clock.mockReturnValue(epoch + 2_000)
-    await fixture.room.alarm()
     expect((await fixture.room.fetch(admission())).status).toBe(101)
   })
 
