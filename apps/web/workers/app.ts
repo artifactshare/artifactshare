@@ -39,7 +39,6 @@ import { createDb, withDb } from '../app/services/db.server'
 import { getOwnerInitial } from '../app/lib/user'
 import { MAINTENANCE_REQUEST_HEADER } from '../app/lib/maintenance'
 import { isFlagOn } from '../app/lib/feature-flags.server'
-import { handleD1BackupWorkflow } from './d1-backup-workflow-route'
 import {
   reconcileNow,
   runScheduled,
@@ -56,7 +55,6 @@ import { ANALYTICS_CONSENT_COOKIE } from '../app/lib/analytics-consent.server'
 export type { ScheduledWorkerEnv } from './scheduled-jobs'
 export { WorkspaceSearchIndex } from './workspace-search-index'
 export { ArtifactLiveRoom } from './artifact-live-room'
-export { D1BackupWorkflow } from './d1-backup-workflow'
 export { FileBackupWorkflow } from './file-backup-workflow'
 export { LinkAbuseJudgmentWorkflow } from './link-abuse-judgment-workflow'
 export { SkillEarlyAccessOps } from './skill-early-access-ops'
@@ -218,19 +216,6 @@ export default {
       }
       ctx.waitUntil(Promise.resolve().then(() => reconcileNow(env, new Date())))
       return new Response('reconcile triggered\n', { status: 200 })
-    }
-
-    if (url.pathname === '/__workflows/d1-backup') {
-      if (isProduction(env) || !isIntegrationTest(env)) {
-        return new Response('not found', { status: 404 })
-      }
-      if (!env.D1_BACKUP_WORKFLOW) {
-        return Response.json(
-          { error: 'D1_BACKUP_WORKFLOW binding is not configured' },
-          { status: 500 },
-        )
-      }
-      return handleD1BackupWorkflow(routedRequest, env.D1_BACKUP_WORKFLOW)
     }
 
     if (url.pathname === '/__integration/link-abuse-extract') {

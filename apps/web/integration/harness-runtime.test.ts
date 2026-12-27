@@ -24,7 +24,9 @@ describe('Worker integration harness: runtime', () => {
       'SELECT COUNT(*) AS count FROM sqlite_master',
     ).first<{ count: number }>()
     expect(row?.count).toBeGreaterThan(0)
-    expect((await worker.fetch('/__workflows/d1-backup')).status).toBe(405)
+    expect(
+      (await worker.fetch('/__integration/link-abuse-extract')).status,
+    ).toBe(405)
   })
 
   test('extracts judgment input with the runtime HTML tokenizer', async () => {
@@ -856,68 +858,6 @@ describe('Worker integration harness: runtime', () => {
     })
   })
 
-  test('runs D1 backup through the production workflow binding and saves R2 output', async () => {
-    const env = await worker.getEnv()
-    expect(env.D1_REST_API_TOKEN).toBe('test-token')
-    let pollCount = 0
-    network.use(
-      http.post(
-        'https://api.cloudflare.com/client/v4/accounts/test-account/d1/database/test-database/export',
-        async ({ request }) => {
-          const body = (await request.json()) as { current_bookmark?: string }
-          pollCount += 1
-          return HttpResponse.json({
-            success: true,
-            result: body.current_bookmark
-              ? {
-                  signed_url: 'https://signed.example.test/export.sql',
-                  filename: 'export.sql',
-                  status: 'complete',
-                }
-              : { at_bookmark: 'bookmark-1', status: 'active' },
-          })
-        },
-      ),
-      http.get('https://signed.example.test/export.sql', () =>
-        HttpResponse.text(
-          '-- integration export\nCREATE TABLE seeded (id TEXT);\n',
-        ),
-      ),
-    )
-    const introspector = await worker.introspectWorkflow('D1BackupWorkflow')
-    const route = await worker.fetch('/__workflows/d1-backup', {
-      method: 'POST',
-      body: JSON.stringify({ reason: 'integration-test' }),
-    })
-    expect(route.status).toBe(202)
-    const { id } = (await route.json()) as { id: string }
-    const instance = await worker.introspectWorkflowInstance(
-      'D1BackupWorkflow',
-      id,
-    )
-    try {
-      await expect(
-        instance.waitForStatus('complete', { timeout: 30_000 }),
-      ).resolves.not.toThrow()
-      await expect(instance.getOutput()).resolves.toMatchObject({
-        backup_key: expect.stringContaining('d1/artifactshare/'),
-      })
-      const output = (await instance.getOutput()) as { backup_key: string }
-      const object = await env.BACKUP_BUCKET.get(output.backup_key)
-      expect(object).not.toBeNull()
-      expect(object?.httpMetadata?.contentType).toBe('application/sql')
-      expect(object?.customMetadata).toMatchObject({
-        database_id: 'test-database',
-        source_filename: 'export.sql',
-      })
-      await expect(object?.text()).resolves.toContain('CREATE TABLE seeded')
-      expect(pollCount).toBeGreaterThanOrEqual(2)
-    } finally {
-      await instance.dispose()
-      await introspector.dispose()
-    }
-  })
-
   test('uses the production ArtifactLiveRoom namespace for SQLite-backed WebSocket presence', async () => {
     const env = await worker.getEnv()
     const id = env.ARTIFACT_LIVE.idFromName('integration-room')
@@ -1259,12 +1199,8 @@ describe('Worker integration harness: runtime', () => {
       { headers: { Upgrade: 'websocket' } },
     )
     expect(socketResponse.status).toBe(101)
-    const workflows = await worker.introspectWorkflow('D1BackupWorkflow')
-    const workflowResponse = await worker.fetch('/__workflows/d1-backup', {
-      method: 'POST',
-      body: '{}',
-    })
-    expect(workflowResponse.status).toBe(202)
+    const workflows = await worker.introspectWorkflow('FileBackupWorkflow')
+    await env.FILE_BACKUP_WORKFLOW.create()
     expect(await worker.listDurableObjectIds('ArtifactLiveRoom')).toHaveLength(
       1,
     )
@@ -1282,7 +1218,7 @@ describe('Worker integration harness: runtime', () => {
       ).first(),
     ).toBeNull()
     expect(await worker.listDurableObjectIds('ArtifactLiveRoom')).toEqual([])
-    const workflows = await worker.introspectWorkflow('D1BackupWorkflow')
+    const workflows = await worker.introspectWorkflow('FileBackupWorkflow')
     expect(await workflows.get()).toEqual([])
     await workflows.dispose()
     const value = await env.DB.prepare(

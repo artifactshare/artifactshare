@@ -12,14 +12,10 @@ declare namespace Cloudflare {
     MICROSOFT_CLIENT_SECRET: string
     BUCKET: R2Bucket
     BACKUP_BUCKET: R2Bucket
-    D1_BACKUP_ACCOUNT_ID: string
-    D1_BACKUP_DATABASE_ID: string
-    D1_BACKUP_WORKFLOW: Workflow
     FILE_BACKUP_WORKFLOW: Workflow<
       import('../../workers/file-backup-workflow').FileBackupParams
     >
     LINK_ABUSE_JUDGMENT_WORKFLOW: Workflow<LinkAbuseJudgmentWorkflowPayload>
-    D1_REST_API_TOKEN: string
     VIEW_DEDUP: KVNamespace
     AI: Ai
     ANTHROPIC_API_KEY?: string
