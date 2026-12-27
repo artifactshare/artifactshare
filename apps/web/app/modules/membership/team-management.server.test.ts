@@ -2141,9 +2141,9 @@ describe('team-management service', () => {
     seedArtifact(sqlite, 'a-removed', 'u2', 'project-1')
     seedArtifact(sqlite, 'a-member', 'u3', 'project-1')
     sqlite.exec(`
-      INSERT INTO meetings (shareable_id, recorder_user_id, started_at, seconds, transcript, notes, updated_at) VALUES
-        ('a-removed', 'u2', '2026-12-01', 60, '[]', '', '2026-12-01'),
-        ('a-member', 'u3', '2026-12-01', 60, '[]', '', '2026-12-01')
+      INSERT INTO meetings (shareable_id, recorder_user_id, started_at, seconds, r2_key, updated_at) VALUES
+        ('a-removed', 'u2', '2026-12-01', 60, 'meetings/a-removed/1.json', '2026-12-01'),
+        ('a-member', 'u3', '2026-12-01', 60, 'meetings/a-member/1.json', '2026-12-01')
     `)
     const meetings = () =>
       sqlite.prepare('SELECT shareable_id AS id FROM meetings').all()

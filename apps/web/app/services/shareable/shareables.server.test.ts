@@ -8180,8 +8180,6 @@ describe('deleteShareable', () => {
         recorder_user_id: OWNER.id,
         started_at: '2026-05-22T00:00:00.000Z',
         seconds: 60,
-        transcript: '[]',
-        notes: '',
         updated_at: '2026-05-22T00:00:00.000Z',
         r2_key: 'meetings/share1/a.json',
       })

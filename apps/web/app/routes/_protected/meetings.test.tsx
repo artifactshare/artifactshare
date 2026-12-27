@@ -50,8 +50,8 @@ function addMeeting(
   sqlite.exec(`
     INSERT INTO shareables (id, workspace_id, owner_user_id, name, derived_title, artifact_kind, visibility, created_at, updated_at, container_id)
       VALUES ('${id}', 'ws1', '${owner}', 'minutes.md', 'Title ${id}', 'markdown_page', 'private', '2026-09-01', '2026-09-01', 'c1');
-    INSERT INTO meetings (shareable_id, recorder_user_id, started_at, seconds, transcript, notes, updated_at)
-      VALUES ('${id}', '${recorder}', '${startedAt}', ${seconds}, '[]', '', '2026-09-01');
+    INSERT INTO meetings (shareable_id, recorder_user_id, started_at, seconds, r2_key, updated_at)
+      VALUES ('${id}', '${recorder}', '${startedAt}', ${seconds}, 'meetings/a.json', '2026-09-01');
   `)
 }
 

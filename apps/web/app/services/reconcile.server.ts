@@ -160,12 +160,7 @@ export async function reconcileR2Orphans(
       .select('version_files.r2_key')
       .where('versions.status', 'not in', ['failed', 'blocked'])
       .execute(),
-    db
-      .selectFrom('meetings')
-      .select('r2_key')
-      .where('r2_key', 'is not', null)
-      .$narrowType<{ r2_key: string }>()
-      .execute(),
+    db.selectFrom('meetings').select('r2_key').execute(),
   ])
   const usedKeys = new Set<string>([
     ...versionRows.map((r) => r.r2_key),
@@ -227,12 +222,7 @@ export async function verifyR2References(
       .select('version_files.r2_key')
       .where('versions.status', '=', 'published')
       .execute(),
-    db
-      .selectFrom('meetings')
-      .select('r2_key')
-      .where('r2_key', 'is not', null)
-      .$narrowType<{ r2_key: string }>()
-      .execute(),
+    db.selectFrom('meetings').select('r2_key').execute(),
   ])
   const keys = [
     ...new Set([
@@ -299,7 +289,6 @@ async function findPersistingR2ReferenceKeys(
         .selectFrom('meetings')
         .select('r2_key')
         .where('r2_key', 'in', chunk)
-        .$narrowType<{ r2_key: string }>()
         .execute(),
     ])
     for (const row of versionRows) persisted.add(row.r2_key)

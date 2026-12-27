@@ -40,11 +40,7 @@ function liveKeys(db: Kysely<DB>) {
       .innerJoin('versions', 'versions.id', 'version_files.version_id')
       .select('version_files.r2_key')
       .where('versions.status', '=', 'published'),
-    meetings: db
-      .selectFrom('meetings')
-      .select('meetings.r2_key')
-      .where('meetings.r2_key', 'is not', null)
-      .$narrowType<{ r2_key: string }>(),
+    meetings: db.selectFrom('meetings').select('meetings.r2_key'),
   }
 }
 
