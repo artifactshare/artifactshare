@@ -1,5 +1,7 @@
-import { CaretDownIcon } from '@phosphor-icons/react'
+import { CaretDownIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import {
+  lazy,
+  Suspense,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -19,8 +21,14 @@ import { useT } from '~/hooks/use-t'
 import { responseJson } from '~/lib/response-json'
 import { cn } from '~/lib/utils'
 import { guideFocusRingClassName } from './guide-styles'
-import { searchNavItem, settingsNavItem } from './menu-items'
+import { settingsNavItem } from './menu-items'
+import { MenuRow } from './menu-row'
 import { NavMenu, NavMenuLink, type NavMenuData } from './nav-menu'
+
+const importSearch = () => import('./search-palette')
+const MenuSearchDialog = lazy(() =>
+  importSearch().then((module) => ({ default: module.MenuSearchDialog })),
+)
 
 const HOVER_OPEN_MS = 150
 const HOVER_CLOSE_MS = 300
@@ -34,6 +42,7 @@ function useNavMenuData() {
   const load = () => {
     if (loading.current) return
     loading.current = true
+    void importSearch().catch(() => undefined)
     void fetch('/api/nav-menu')
       .then((response) => {
         if (!response.ok) throw new Error('nav-menu')
@@ -88,6 +97,8 @@ function LogoMenu({ brand, home }: ViewerMenuProps) {
   const [pointerInside, setPointerInside] = useState(false)
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const openedByHover = useRef(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [search, setSearch] = useState<'unused' | 'open' | 'closed'>('unused')
 
   const hoverChange =
     pointerInside && state === 'closed'
@@ -119,6 +130,10 @@ function LogoMenu({ brand, home }: ViewerMenuProps) {
     load()
     setState('pinned')
   }
+  const openSearch = () => {
+    close()
+    setSearch('open')
+  }
   const hoverHandlers = {
     onPointerEnter: (event: ReactPointerEvent) => {
       if (event.pointerType === 'touch' || event.buttons !== 0) return
@@ -128,7 +143,7 @@ function LogoMenu({ brand, home }: ViewerMenuProps) {
     onPointerLeave: () => setPointerInside(false),
   }
 
-  return (
+  const popover = (
     <Popover
       open={state !== 'closed'}
       onOpenChange={(open) => (open ? pin() : close())}
@@ -141,6 +156,7 @@ function LogoMenu({ brand, home }: ViewerMenuProps) {
         >
           <div className="flex pointer-coarse:hidden">{home}</div>
           <PopoverTrigger
+            ref={trigger}
             className={cn(
               'text-muted-foreground hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground inline-flex h-7 min-w-6 cursor-pointer items-center justify-center rounded-[var(--r-sm)] border-0 bg-transparent p-0 text-sm font-semibold pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:gap-1',
               guideFocusRingClassName,
@@ -181,7 +197,7 @@ function LogoMenu({ brand, home }: ViewerMenuProps) {
           if (event.target instanceof HTMLIFrameElement) event.preventDefault()
         }}
         onCloseAutoFocus={(event) => {
-          if (openedByHover.current) event.preventDefault()
+          if (openedByHover.current || search === 'open') event.preventDefault()
         }}
         {...hoverHandlers}
       >
@@ -191,7 +207,11 @@ function LogoMenu({ brand, home }: ViewerMenuProps) {
         >
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
             <div className="mb-1">
-              <NavMenuLink item={searchNavItem} onNavigate={close} />
+              <MenuRow
+                icon={MagnifyingGlassIcon}
+                label={t('pal.search')}
+                onClick={openSearch}
+              />
             </div>
             {data || failed ? (
               <>
@@ -222,5 +242,19 @@ function LogoMenu({ brand, home }: ViewerMenuProps) {
         </nav>
       </PopoverContent>
     </Popover>
+  )
+  return (
+    <>
+      {popover}
+      {search === 'unused' ? null : (
+        <Suspense fallback={null}>
+          <MenuSearchDialog
+            open={search === 'open'}
+            onClose={() => setSearch('closed')}
+            returnFocusTo={trigger}
+          />
+        </Suspense>
+      )}
+    </>
   )
 }

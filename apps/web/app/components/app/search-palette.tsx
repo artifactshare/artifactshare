@@ -230,6 +230,63 @@ function MenuSearchTrigger({
   )
 }
 
+function SearchDialog({
+  open,
+  onOpenChange,
+  onCloseAutoFocus,
+  children,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onCloseAutoFocus: () => void
+  children: ReactNode
+}) {
+  const { t } = useT()
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        showCloseButton={false}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          onCloseAutoFocus()
+        }}
+        className="nav:inset-x-0 nav:top-16 nav:bottom-auto nav:mx-auto nav:h-auto nav:max-h-(--height-search-dialog) nav:max-w-xl nav:rounded-xl inset-0 flex h-dvh max-h-dvh max-w-none translate-x-0 translate-y-0 flex-col gap-3 rounded-none p-3 sm:max-w-xl"
+        style={{
+          paddingBottom: 'max(var(--spacing-4), env(safe-area-inset-bottom))',
+        }}
+      >
+        <DialogTitle className="sr-only">{t('pal.search')}</DialogTitle>
+        <DialogDescription className="sr-only">
+          {t('pal.placeholder')}
+        </DialogDescription>
+        {open && children}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function MenuSearchDialog({
+  open,
+  onClose,
+  returnFocusTo,
+}: {
+  open: boolean
+  onClose: () => void
+  returnFocusTo: RefObject<HTMLElement | null>
+}) {
+  return (
+    <SearchDialog
+      open={open}
+      onOpenChange={(value) => {
+        if (!value) onClose()
+      }}
+      onCloseAutoFocus={() => returnFocusTo.current?.focus()}
+    >
+      <PaletteBody close={onClose} mobile initialQuery="" initialParams="" />
+    </SearchDialog>
+  )
+}
+
 function MobileSearch({
   field,
   body,
@@ -267,28 +324,13 @@ function MobileSearch({
           </Button>
         )}
       </div>
-      <Dialog
+      <SearchDialog
         open={open}
         onOpenChange={(value) => (value ? setOpen(true) : close())}
+        onCloseAutoFocus={focusAfterDialog}
       >
-        <DialogContent
-          showCloseButton={false}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault()
-            focusAfterDialog()
-          }}
-          className="inset-0 flex h-dvh max-h-dvh max-w-none translate-x-0 translate-y-0 flex-col gap-3 rounded-none p-3"
-          style={{
-            paddingBottom: 'max(var(--spacing-4), env(safe-area-inset-bottom))',
-          }}
-        >
-          <DialogTitle className="sr-only">{t('pal.search')}</DialogTitle>
-          <DialogDescription className="sr-only">
-            {t('pal.placeholder')}
-          </DialogDescription>
-          {open && body}
-        </DialogContent>
-      </Dialog>
+        {body}
+      </SearchDialog>
     </>
   )
 }

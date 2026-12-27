@@ -3,7 +3,6 @@ import {
   ClockCounterClockwiseIcon,
   GearIcon,
   HouseIcon,
-  MagnifyingGlassIcon,
   MicrophoneIcon,
   PuzzlePieceIcon,
   StackIcon,
@@ -52,12 +51,6 @@ export const projectsNavItem: NavItem = {
   to: '/projects',
   label: 'tb.projects',
   icon: StackIcon,
-}
-
-export const searchNavItem: NavItem = {
-  to: '/search',
-  label: 'pal.search',
-  icon: MagnifyingGlassIcon,
 }
 
 export const settingsNavItem: NavItem = {
