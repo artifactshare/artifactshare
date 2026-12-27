@@ -3,7 +3,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, test } from 'vitest'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { AppHeader } from './app-header'
-import type { NavMenuData } from './nav-menu'
+import type { NavMenuData } from '~/components/app/nav-menu'
 
 const user = {
   id: 'u1',

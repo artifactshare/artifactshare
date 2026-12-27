@@ -13,8 +13,12 @@ import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
 import { useMediaQuery } from '~/hooks/use-media-query'
 import { useT } from '~/hooks/use-t'
 import { cn } from '~/lib/utils'
-import { NavMenu, NavMenuLink, type NavMenuData } from './nav-menu'
-import { settingsNavItem } from './menu-items'
+import {
+  NavMenu,
+  NavMenuLink,
+  type NavMenuData,
+} from '~/components/app/nav-menu'
+import { settingsNavItem } from '~/components/app/menu-items'
 
 export function NavDrawer({
   side,

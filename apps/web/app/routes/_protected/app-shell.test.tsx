@@ -3,6 +3,8 @@ import type { ShouldRevalidateFunctionArgs } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { userContext } from '~/middleware/context'
 import { appShellShouldRevalidate } from './+lib/app-shell-revalidation'
+import { loaderArgs } from '~/test/route-args'
+import { loader as navMenuLoader } from '~/routes/api.nav-menu'
 import { loadAppShell } from './+lib/app-shell.server'
 
 const joined = vi.hoisted(() => vi.fn())
@@ -186,3 +188,16 @@ test.each([
     )
   },
 )
+
+test('the menu on a file page gets its projects and optional pages, and nothing else', async () => {
+  joined.mockResolvedValue([{ id: 'p1', name: 'Launch', newCount: 2 }])
+  flags.dev = 'left-nav,skills'
+  expect(
+    await (await navMenuLoader(loaderArgs({ context: signedIn() }))).json(),
+  ).toEqual({
+    joinedProjects: [{ id: 'p1', name: 'Launch', newCount: 2 }],
+    skills: true,
+    meetings: false,
+  })
+  flags.dev = ''
+})

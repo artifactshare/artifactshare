@@ -2,14 +2,14 @@ import { ListIcon } from '@phosphor-icons/react'
 import { Link, useLocation } from 'react-router'
 import { useT } from '~/hooks/use-t'
 import { NavDrawer } from './nav-drawer'
-import type { NavMenuData } from './nav-menu'
+import type { NavMenuData } from '~/components/app/nav-menu'
 import {
   isNavItemCurrent,
   primaryNav,
   settingsNavItem,
   tabBarNav,
   type NavItem,
-} from './menu-items'
+} from '~/components/app/menu-items'
 
 const tabClassName =
   'text-muted-foreground aria-[current=page]:text-foreground aria-[current=page]:bg-nav-current focus-visible:ring-ring/50 m-1 flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[var(--r-md)] border-0 bg-transparent p-0 text-xs font-medium whitespace-nowrap no-underline outline-none focus-visible:ring-3 aria-[current=page]:font-semibold data-current:text-foreground data-current:bg-nav-current data-current:font-semibold'

@@ -11,7 +11,7 @@ import {
 import { MenuTabBar } from '~/routes/_home/+components/menu-tab-bar'
 import { Topbar } from '~/routes/_home/+components/topbar'
 import { BottomTabBar } from '~/routes/_home/+components/bottom-tab-bar'
-import type { JoinedProjectNav } from '~/routes/_home/+components/primary-nav'
+import type { JoinedProjectNav } from '~/components/app/menu-items'
 
 export const APP_SHELL_ROUTE_ID = 'routes/_protected/_shell'
 

@@ -331,14 +331,15 @@ shadcn `Empty` (`ui/empty.tsx`) で組む: `EmptyHeader` (`EmptyMedia variant="i
 
 ワークスペース単位の feature flag `left-nav` がオンのとき、`AppShell` は `Topbar` と `BottomTabBar` の代わりに `AppHeader` と `MenuTabBar` を出す。全員に出すときに、flag と古い 2 つを消す。
 
-`AppHeader` (`routes/_home/+components/app-header.tsx`) が、どの幅でも 1 つの header 要素で出す。項目は `menu-items.ts` にだけ書き、左の列、引き出し、下タブの「メニュー」が同じ `NavMenu` を描く。
+`AppHeader` (`routes/_home/+components/app-header.tsx`) が、どの幅でも 1 つの header 要素で出す。項目は `components/app/menu-items.ts` にだけ書き、左の列、引き出し、下タブの「メニュー」が同じ `NavMenu` を描く。
 
 - **tablet 以上**: 幅 `--spacing-app-nav` の左の列。上からブランドとワークスペース名、検索、項目、フォロー中のプロジェクト (8 件まで)、設定、アカウント。スクロールするのは項目の部分だけで、設定とアカウントは常に見える。
 - **nav 以上 tablet 未満**: 上のバーの「メニュー」ボタンから、左の `Sheet` を開く。
 - **nav 未満**: 下タブはホーム、自分のファイル、プロジェクト、メニューの 4 つ。タブにないページでは「メニュー」に現在地の見た目を付ける。
 - 項目は必ず文字を出す。アイコンだけの項目は作らない。項目を足すときは `menu-items.ts` の `primaryNav` に足す。
 - 現在地は `--nav-current` の背景、太字、塗りのアイコンで示す。プロジェクトを開いているときは、一覧にあればそのプロジェクト、なければ「プロジェクト」に付ける。
-- 本文の前に「本文へ移動」のリンクを置く。共有 Viewer にはこのメニューを出さない。
+- 本文の前に「本文へ移動」のリンクを置く。
+- **共有 Viewer**: 左の列は出さず、ログイン中の人だけ、ロゴから `ViewerMenu` (`components/app/viewer-menu.tsx`) で同じ `NavMenu` を本文に重ねて開く。マウスではロゴか「∨」に乗せると開き、離れると閉じる。「∨」を押すと、Esc、メニューの外のクリック、項目の選択まで開いたままになる。ロゴのクリックはホームへ移動する。タッチではロゴと「∨」を 1 つのボタンにする。中身は開くときに `/api/nav-menu` から読み、ファイルの表示を待たせない。
 
 ### 11.9 Visibility chip
 
