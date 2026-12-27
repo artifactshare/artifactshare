@@ -3,7 +3,6 @@ import type { SecretBinding } from 'cf/config'
 
 const SECRET_NAMES = [
   'BETTER_AUTH_SECRET',
-  'D1_REST_API_TOKEN',
   'GA4_MP_API_SECRET',
   'GITHUB_APP_CLIENT_ID',
   'GITHUB_APP_CLIENT_SECRET',
@@ -119,8 +118,6 @@ const production = {
       DEFAULT_LOCALE: text('en'),
       ...linkAbuseSettings,
       BETTER_AUTH_URL: text('https://artifactshare.com'),
-      D1_BACKUP_ACCOUNT_ID: text('91ff95bcb91fbfa1b1c5c356262b1fe4'),
-      D1_BACKUP_DATABASE_ID: text('918da770-3045-43d2-ac95-6198407ab396'),
       STRIPE_PRICE_PLUS_MONTHLY: text('price_1Tq4JrDsKCyIYuVDGMqxm4aD'),
       STRIPE_PRICE_PLUS_YEARLY: text('price_1Tq4OgDsKCyIYuVDmoc97jnj'),
       STRIPE_PRICE_TEAM_MONTHLY: text('price_1Tq4PyDsKCyIYuVDoz2iN0Xo'),
@@ -140,11 +137,6 @@ const production = {
       OG_IMAGE_WORKER: bindings.worker({ worker: 'artifactshare-og-image' }),
       SKILL_RUNNER: bindings.worker({ worker: 'artifactshare-skill-runner' }),
       ...selfBindings('artifactshare'),
-      D1_BACKUP_WORKFLOW: bindings.workflow({
-        name: 'artifactshare-d1-backup',
-        worker: 'artifactshare',
-        exportName: 'D1BackupWorkflow',
-      }),
       FILE_BACKUP_WORKFLOW: bindings.workflow({
         name: 'artifactshare-file-backup',
         worker: 'artifactshare',
@@ -165,10 +157,6 @@ const production = {
       }),
       ArtifactLiveRoom: exports.durableObject({ storage: 'sqlite' }),
       WorkspaceSearchIndex: exports.durableObject({ storage: 'sqlite' }),
-      D1BackupWorkflow: exports.workflow({
-        name: 'artifactshare-d1-backup',
-        schedules: ['30 18 * * *'],
-      }),
       FileBackupWorkflow: exports.workflow({
         name: 'artifactshare-file-backup',
         schedules: ['0 19 * * *'],
@@ -199,8 +187,6 @@ const publicPreview = {
       DEFAULT_LOCALE: text('en'),
       ...linkAbuseSettings,
       BETTER_AUTH_URL: text('https://localhost:5173'),
-      D1_BACKUP_ACCOUNT_ID: text('public-local-account'),
-      D1_BACKUP_DATABASE_ID: text('public-local-database'),
       STRIPE_PRICE_PLUS_MONTHLY: text('price_public_local_plus_monthly'),
       STRIPE_PRICE_PLUS_YEARLY: text('price_public_local_plus_yearly'),
       STRIPE_PRICE_TEAM_MONTHLY: text('price_public_local_team_monthly'),
@@ -225,11 +211,6 @@ const publicPreview = {
         worker: 'artifactshare-skill-runner-public-preview',
       }),
       ...selfBindings('artifactshare-public-preview'),
-      D1_BACKUP_WORKFLOW: bindings.workflow({
-        name: 'artifactshare-public-d1-backup',
-        worker: 'artifactshare-public-preview',
-        exportName: 'D1BackupWorkflow',
-      }),
       FILE_BACKUP_WORKFLOW: bindings.workflow({
         name: 'artifactshare-public-file-backup',
         worker: 'artifactshare-public-preview',
@@ -246,9 +227,6 @@ const publicPreview = {
     exports: {
       ArtifactLiveRoom: exports.durableObject({ storage: 'sqlite' }),
       WorkspaceSearchIndex: exports.durableObject({ storage: 'sqlite' }),
-      D1BackupWorkflow: exports.workflow({
-        name: 'artifactshare-public-d1-backup',
-      }),
       FileBackupWorkflow: exports.workflow({
         name: 'artifactshare-public-file-backup',
       }),

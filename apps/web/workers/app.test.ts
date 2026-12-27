@@ -541,49 +541,6 @@ describe('app worker viewer rate limit', () => {
   })
 })
 
-describe('app worker D1 backup workflow route', () => {
-  test('hides the D1 backup workflow route in production', async () => {
-    const response = await app.fetch(
-      workerRequest('https://artifactshare.com/__workflows/d1-backup', {
-        method: 'POST',
-      }),
-      productionEnv({ maintenance: false }),
-      executionContext(),
-    )
-    expect(response.status).toBe(404)
-  })
-
-  test('creates a D1 backup workflow instance in development', async () => {
-    const workflow = {
-      create: vi.fn(async () => ({
-        id: 'backup-instance-1',
-        status: async () => ({ status: 'queued' }),
-      })),
-    }
-    const response = await app.fetch(
-      workerRequest('https://localhost:5173/__workflows/d1-backup', {
-        method: 'POST',
-        body: JSON.stringify({ reason: 'integration-test' }),
-      }),
-      {
-        APP_ENV: 'development',
-        INTEGRATION_TEST: 'true',
-        D1_BACKUP_WORKFLOW: workflow,
-      } as unknown as Cloudflare.Env,
-      executionContext(),
-    )
-    expect(response.status).toBe(202)
-    await expect(response.json()).resolves.toMatchObject({
-      id: 'backup-instance-1',
-      status: { status: 'queued' },
-    })
-    expect(workflow.create).toHaveBeenCalledWith({
-      id: expect.any(String),
-      params: { reason: 'integration-test' },
-    })
-  })
-})
-
 describe('app worker development-only routes', () => {
   test('production discovery excludes dev and PoC modules without removing maintenance-public routes', () => {
     const pending = [...discoverRoutes(false)]
@@ -611,17 +568,7 @@ describe('app worker development-only routes', () => {
   test('hides integration routes without the test-only flag', async () => {
     const env = {
       APP_ENV: 'development',
-      D1_BACKUP_WORKFLOW: { create: vi.fn() },
     } as unknown as Cloudflare.Env
-    await expect(
-      app.fetch(
-        workerRequest('https://localhost/__workflows/d1-backup', {
-          method: 'POST',
-        }),
-        env,
-        executionContext(),
-      ),
-    ).resolves.toMatchObject({ status: 404 })
     await expect(
       app.fetch(
         workerRequest('https://localhost/__integration/outbound'),
