@@ -26,7 +26,6 @@ import {
   type SearchEnvironment,
 } from '../app/services/search-index/schedule.server'
 import { cleanupExpiredSandboxTokenUses } from '../app/services/sandbox/sandbox-jti.server'
-import { copyMeetingsToR2 } from '../app/services/meeting/meetings.server'
 import { drainDeceptionSignals } from '../app/services/security/security-deception.server'
 import { followSkillSources } from '../app/services/skill/skill-source.server'
 import { purgeDecidedNotes } from '../app/services/skill-early-access/requests.server'
@@ -79,10 +78,6 @@ const EVERY_CRON_CLEANUPS: ReadonlyArray<{
   {
     failure: 'create_request_cleanup_failed',
     run: ({ db, at }) => cleanupExpiredCreateRequests(db, at.toISOString()),
-  },
-  {
-    failure: 'meeting_copy_failed',
-    run: ({ db }) => copyMeetingsToR2(db),
   },
 ]
 

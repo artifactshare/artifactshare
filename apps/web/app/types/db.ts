@@ -174,11 +174,11 @@ export interface DB {
     recorder_user_id: string
     started_at: string
     seconds: number
-    transcript: string
-    notes: string
+    transcript: string | null
+    notes: string | null
     updated_at: string
     app_data: string | null
-    r2_key: string | null
+    r2_key: string
   }
   skill_versions: SkillVersionsTable
   skill_sources: SkillSourcesTable

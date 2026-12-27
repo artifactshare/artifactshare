@@ -144,8 +144,6 @@ async function seedMeeting(db: Kysely<DB>, r2Key: string) {
       recorder_user_id: 'owner-1',
       started_at: '2026-05-22T00:00:00.000Z',
       seconds: 60,
-      transcript: '[]',
-      notes: '',
       updated_at: '2026-05-22T00:00:00.000Z',
       r2_key: r2Key,
     })

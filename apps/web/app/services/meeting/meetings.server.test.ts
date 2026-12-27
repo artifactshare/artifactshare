@@ -7,16 +7,25 @@ const env = vi.hoisted(() => ({
   BUCKET: null as unknown as R2Bucket,
 }))
 vi.mock('cloudflare:workers', () => ({ env }))
-import { copyMeetingsToR2, loadRecordedMeeting } from './meetings.server'
+import { loadRecordedMeeting } from './meetings.server'
 
 const ID = 'abc123def4'
+const KEY = `meetings/${ID}/a.json`
 const recorder = { id: 'u1', workspaceId: 'ws1' }
 const colleague = { id: 'u2', workspaceId: 'ws1' }
 let fixture: ReturnType<typeof createMigratedInMemoryDb>
 
-beforeEach(() => {
+beforeEach(async () => {
   env.DEV_FLAGS = 'meetings'
   env.BUCKET = r2OnMemory()
+  await env.BUCKET.put(
+    KEY,
+    JSON.stringify({
+      transcript: [{ start: 0, speaker: 'Me', text: 'Hello' }],
+      notes: 'Next: Tuesday',
+      app_data: { version: 1 },
+    }),
+  )
   fixture = createMigratedInMemoryDb()
   fixture.sqlite.exec(`
     INSERT INTO workspaces (id, name, created_at) VALUES ('ws1', 'Workspace', '2026-09-01');
@@ -27,11 +36,12 @@ beforeEach(() => {
       VALUES ('c1', 'ws1', 'inbox', 'u1', 'u1', 'Home', '2026-09-01', '2026-09-01');
     INSERT INTO shareables (id, workspace_id, owner_user_id, name, artifact_kind, visibility, created_at, updated_at, container_id)
       VALUES ('${ID}', 'ws1', 'u1', 'minutes.md', 'markdown_page', 'workspace', '2026-09-01', '2026-09-01', 'c1');
-    INSERT INTO meetings (shareable_id, recorder_user_id, started_at, seconds, transcript, notes, updated_at)
-      VALUES ('${ID}', 'u1', '2026-09-01T01:00:00.000Z', 60, '[{"start":0,"speaker":"Me","text":"Hello"}]', 'Next: Tuesday', '2026-09-01');
+    INSERT INTO meetings (shareable_id, recorder_user_id, started_at, seconds, r2_key, updated_at)
+      VALUES ('${ID}', 'u1', '2026-09-01T01:00:00.000Z', 60, '${KEY}', '2026-09-01');
   `)
 })
 afterEach(async () => {
+  vi.restoreAllMocks()
   await fixture.db.destroy()
 })
 
@@ -54,36 +64,8 @@ test('nobody reads it in a workspace without the feature', async () => {
   expect(await loadRecordedMeeting(fixture.db, recorder, ID)).toBeNull()
 })
 
-test('the copy to R2 reads the same and runs only once', async () => {
-  fixture.sqlite.exec(`UPDATE meetings SET app_data = '{"version":1}'`)
-  const before = await loadRecordedMeeting(fixture.db, recorder, ID)
-  await copyMeetingsToR2(fixture.db)
-  await copyMeetingsToR2(fixture.db)
-
-  const { objects } = await env.BUCKET.list()
-  expect(objects).toHaveLength(1)
-  const stored = await env.BUCKET.get(objects[0]!.key)
-  expect(JSON.parse(await stored!.text())).toEqual({
-    ...before,
-    app_data: { version: 1 },
-  })
-
-  fixture.sqlite.exec("UPDATE meetings SET transcript = '[]', notes = ''")
-  expect(await loadRecordedMeeting(fixture.db, recorder, ID)).toEqual(before)
-  expect(await loadRecordedMeeting(fixture.db, colleague, ID)).toBeNull()
-})
-
-test('a save during the copy wins', async () => {
-  const put = env.BUCKET.put.bind(env.BUCKET)
-  env.BUCKET.put = (async (...args: Parameters<typeof put>) => {
-    fixture.sqlite.exec(
-      "UPDATE meetings SET r2_key = 'meetings/newer', updated_at = '2026-09-02'",
-    )
-    return put(...args)
-  }) as typeof put
-  await copyMeetingsToR2(fixture.db)
-  expect(fixture.sqlite.prepare('SELECT r2_key FROM meetings').all()).toEqual([
-    { r2_key: 'meetings/newer' },
-  ])
-  expect((await env.BUCKET.list()).objects).toEqual([])
+test('the page opens without the transcript when its text is missing', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  await env.BUCKET.delete(KEY)
+  expect(await loadRecordedMeeting(fixture.db, recorder, ID)).toBeNull()
 })

@@ -208,6 +208,7 @@ const allowedLegacyDrops = new Map([
     ],
   ],
   ['0158_skill_scripts_run_first.sql', ['skill_scripts', 'skill_runs']],
+  ['0180_meetings_text_only_in_r2.sql', ['meetings']],
 ])
 
 const identifierPattern =

@@ -99,8 +99,6 @@ test('the app that made the minutes attaches the meeting and replaces it later',
       recorder_user_id: 'u1',
       started_at: meeting.started_at,
       seconds: 1800,
-      transcript: '[]',
-      notes: '',
     },
   ])
   const { transcript, notes } = meeting

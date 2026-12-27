@@ -174,8 +174,8 @@ async function seedMeeting(workspaceId: string, shareableId: string) {
   sqlite
     .prepare(
       `INSERT INTO meetings
-         (shareable_id, recorder_user_id, started_at, seconds, transcript, notes, updated_at, r2_key)
-       VALUES (?, ?, '2026-05-26', 60, '[]', '', '2026-05-26', ?)`,
+         (shareable_id, recorder_user_id, started_at, seconds, updated_at, r2_key)
+       VALUES (?, ?, '2026-05-26', 60, '2026-05-26', ?)`,
     )
     .run(shareableId, `user-${workspaceId}`, key)
   await bucket.put(key, `text of ${shareableId}`)
