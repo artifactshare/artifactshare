@@ -1,4 +1,4 @@
-import { act, useState } from 'react'
+import { act, useState, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -12,7 +12,11 @@ type Responder = (signal: AbortSignal | undefined) => Promise<Response>
 
 const network = vi.hoisted(() => {
   const state = {
-    calls: [] as Array<{ url: string; signal: AbortSignal | undefined }>,
+    calls: [] as Array<{
+      url: string
+      signal: AbortSignal | undefined
+      body: BodyInit | null | undefined
+    }>,
     respond: (() => Promise.reject(new Error('unset'))) as (
       signal: AbortSignal | undefined,
     ) => Promise<Response>,
@@ -20,7 +24,7 @@ const network = vi.hoisted(() => {
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     if ((init?.method ?? 'GET') === 'GET') return Response.json({})
     const signal = init?.signal ?? undefined
-    state.calls.push({ url: String(input), signal })
+    state.calls.push({ url: String(input), signal, body: init?.body })
     return state.respond(signal)
   }) as typeof fetch
   return state
@@ -53,7 +57,9 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-function Home() {
+type DialogProps = ComponentProps<typeof UploadArtifactDialog>
+
+function Home(props: Partial<DialogProps>) {
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -67,7 +73,6 @@ function Home() {
         open={open}
         onOpenChange={setOpen}
         defaultVisibility="workspace"
-        workspaceHd="example.com"
         availableVisibilities={['private', 'workspace', 'link']}
         linkSharingAvailable={false}
         user={{
@@ -77,15 +82,16 @@ function Home() {
           image: null,
           initial: 'O',
         }}
+        {...props}
       />
     </>
   )
 }
 
-async function mount() {
+async function mount(props: Partial<DialogProps> = {}) {
   router = createMemoryRouter(
     [
-      { path: '/', element: <Home /> },
+      { path: '/', element: <Home {...props} /> },
       { path: '/a/:id', element: <p>Opened artifact</p> },
     ],
     { initialEntries: ['/'] },
@@ -105,16 +111,22 @@ async function mount() {
 
 const opener = () => page.getByRole('button', { name: 'Upload', exact: true })
 const dialog = () => page.getByRole('dialog')
-const dropzone = () =>
-  dialog().getByRole('button', { name: en['upload.drop.label'] })
-const busyDropzone = (name: string) =>
-  dialog().getByRole('button', { name: `Uploading ${name}…` })
 const audience = () =>
-  dialog().getByRole('button', { name: en['upload.visibility.label'] })
-const cancel = () => dialog().getByRole('button', { name: en['upload.cancel'] })
-const retry = () => dialog().getByRole('button', { name: en['upload.retry'] })
+  dialog().getByRole('button', {
+    name: startingWith(en['upload.visibility.label']),
+  })
+const audienceOption = (name: string) =>
+  page.getByRole('radio', { name: startingWith(name) })
+const cancel = () =>
+  dialog().getByRole('button', { name: en['upload.dialog.stop'], exact: true })
+const remove = () =>
+  dialog().getByRole('button', { name: en['upload.dialog.clear'], exact: true })
 const status = (text: string) =>
   dialog().getByRole('status').filter({ hasText: text })
+const markdown = () =>
+  dialog().getByRole('textbox', { name: en['upload.paste.label'] })
+const submit = () =>
+  dialog().getByRole('button', { name: en['upload.paste.submit'], exact: true })
 const lateReply = () => {
   const reply: { finish?: () => void; response?: Response } = {}
   network.respond = () =>
@@ -129,7 +141,50 @@ const lateReply = () => {
 
 async function openDialog() {
   await opener().click()
-  await expect.element(dropzone()).toBeVisible()
+  await expect.element(markdown()).toBeVisible()
+}
+
+async function pick(file: File) {
+  await userEvent.upload(fileInput(), file)
+  await expect
+    .element(dialog().getByText(file.name, { exact: true }).first())
+    .toBeVisible()
+}
+
+async function uploadFile(file: File) {
+  await pick(file)
+  await submit().click()
+}
+
+function paste(data: Record<string, string>, files: File[] = []) {
+  const transfer = new DataTransfer()
+  for (const [type, value] of Object.entries(data))
+    transfer.setData(type, value)
+  for (const file of files) transfer.items.add(file)
+  const field = markdown().element() as HTMLTextAreaElement
+  field.focus()
+  return field.dispatchEvent(
+    new ClipboardEvent('paste', {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: transfer,
+    }),
+  )
+}
+
+const dialogHeight = () => (dialog().element() as HTMLElement).offsetHeight
+
+async function sentUpload(call: number) {
+  const body = network.calls[call]?.body
+  if (!(body instanceof FormData)) throw new Error('No form was sent')
+  const file = body.get('file')
+  if (!(file instanceof File)) throw new Error('No file was sent')
+  return {
+    name: file.name,
+    type: file.type,
+    text: await file.text(),
+    visibility: body.get('visibility'),
+  }
 }
 
 function fileInput() {
@@ -149,121 +204,232 @@ function html(name: string, body = '<p>hi</p>') {
 }
 
 function drop(target: Element, files: File[]) {
-  const event = new Event('drop', { bubbles: true, cancelable: true })
-  Object.defineProperty(event, 'dataTransfer', {
-    value: {
-      files,
-      items: files.map((file) => ({ getAsFile: () => file })),
-    },
-  })
-  target.dispatchEvent(event)
+  const transfer = new DataTransfer()
+  for (const file of files) transfer.items.add(file)
+  target.dispatchEvent(
+    new DragEvent('drop', {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer: transfer,
+    }),
+  )
 }
 
-test('audience comes before the dropzone, link sharing says why it is unavailable, and the limits describe the dropzone', async () => {
+const refuseStorage: Responder = () =>
+  Promise.resolve(
+    Response.json(
+      { error: { code: 'storage-failed', message: 'R2 down' } },
+      { status: 500 },
+    ),
+  )
+
+test('a chosen file waits for the Upload button, can be removed, and gives the pasted text back', async () => {
   await mount()
   await openDialog()
-  const order = [audience().element(), dropzone().element()]
-  expect(
-    order[0]!.compareDocumentPosition(order[1]!) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy()
-  await expect
-    .element(dropzone())
-    .toHaveAccessibleDescription(
-      new RegExp(
-        'Up to 25 MB\\. For a React SPA or static export, choose the built folder \\(up to 50 files, 10 MB each\\)\\.',
-      ),
-    )
-  await audience().click()
-  await expect
-    .element(
-      page
-        .getByRole('menuitemradio')
-        .filter({ hasText: en['upload.visibility.link.unavailable'] }),
-    )
-    .toHaveAttribute('aria-disabled', 'true')
+  await markdown().fill('# Kept')
+  await pick(html('report.html'))
+  await expect.element(markdown()).not.toBeInTheDocument()
+  await expect.element(submit()).toHaveFocus()
+  await expect.element(submit()).toHaveAccessibleDescription('report.html')
+  expect(network.calls).toHaveLength(0)
+
+  await remove().click()
+  await expect.element(markdown()).toHaveFocus()
+  await expect.element(markdown()).toHaveValue('# Kept')
+
+  await uploadFile(html('report.html'))
+  await expect.element(page.getByText('Opened artifact')).toBeInTheDocument()
+  expect(await sentUpload(0)).toMatchObject({
+    name: 'report.html',
+    visibility: 'workspace',
+  })
 })
 
-test('an upload in flight locks the dialog and refuses a second upload from a drop or the picker', async () => {
+test('a file dropped anywhere in the dialog is chosen', async () => {
+  await mount()
+  await openDialog()
+  drop(dialog().getByRole('heading').element(), [html('dropped.html')])
+  await expect.element(dialog().getByText('dropped.html')).toBeVisible()
+  await expect.element(submit()).toHaveFocus()
+  expect(network.calls).toHaveLength(0)
+})
+
+test('the dialog keeps its height through every state', async () => {
+  await page.viewport(1280, 800)
+  await mount()
+  await openDialog()
+  const height = dialogHeight()
+  await submit().click()
+  await expect
+    .element(dialog().getByText(en['upload.error.nothingToUpload']).first())
+    .toBeVisible()
+  expect(dialogHeight()).toBe(height)
+  await markdown().fill('# Long\n'.repeat(400))
+  expect(dialogHeight()).toBe(height)
+  await pick(html(`${'long-name-'.repeat(30)}.html`))
+  expect(dialogHeight()).toBe(height)
+  network.respond = hangUntilAborted
+  await submit().click()
+  await expect.element(cancel()).toBeVisible()
+  expect(dialogHeight()).toBe(height)
+})
+
+test('link sharing says why it is unavailable', async () => {
+  await mount()
+  await openDialog()
+  await audience().click()
+  await expect
+    .element(page.getByText(en['upload.visibility.link.unavailable']))
+    .toBeVisible()
+  await expect
+    .element(audienceOption(en['upload.visibility.link']))
+    .toBeDisabled()
+})
+
+test('people added to a private file are counted on the button and sent, including an address left in the field', async () => {
+  await mount({ defaultVisibility: 'private' })
+  await openDialog()
+  await markdown().fill('# Private')
+  await expect
+    .element(audience())
+    .toHaveAccessibleName(
+      startingWith(`Who can view: ${en['upload.audience.onlyMe']}`),
+    )
+  await audience().click()
+  const people = page.getByRole('combobox')
+  await people.fill('first@example.com')
+  await userEvent.keyboard('{Enter}')
+  await expect
+    .element(page.getByText('first@example.com', { exact: true }))
+    .toBeVisible()
+  await people.fill('second@example.com')
+  await audience().click({ force: true })
+  await expect
+    .element(audience())
+    .toHaveAccessibleName('Who can view: Me and 2 more')
+  await submit().click()
+  await expect.element(page.getByText('Opened artifact')).toBeInTheDocument()
+  const body = network.calls[0]?.body as FormData
+  expect(JSON.stringify(Array.from(body.entries()))).toContain(
+    'second@example.com',
+  )
+})
+
+const projectProps = (
+  baseVisibility: 'workspace' | 'private',
+): Partial<DialogProps> => ({
+  defaultVisibility: 'project',
+  availableVisibilities: ['private', 'project'],
+  destination: {
+    containerId: 'c-1',
+    label: 'Launch',
+    baseVisibility,
+    shareDefaults: [
+      {
+        id: 'bot-1',
+        email: 'digest-bot@example.com',
+        isExternal: false,
+        user: { name: 'Nightly digest', kind: 'bot' },
+      },
+      {
+        id: 'p-1',
+        email: 'guest@other.example',
+        isExternal: true,
+        user: { name: null, kind: 'human' },
+      },
+    ],
+  },
+})
+
+test('a project open to the workspace is never described as members only', async () => {
+  await mount(projectProps('workspace'))
+  await openDialog()
+  await expect.element(dialog()).toHaveAccessibleName('Add to Launch')
+  await expect
+    .element(audience())
+    .toHaveAccessibleName(`Who can view: ${en['upload.visibility.workspace']}`)
+})
+
+test('a members-only project lists its people and bots, and counts one outsider in the singular', async () => {
+  await mount(projectProps('private'))
+  await openDialog()
+  await expect
+    .element(audience())
+    .toHaveAccessibleName(`Who can view: ${en['upload.audience.project']}`)
+  await audience().click()
+  await expect.element(page.getByText('1 person · 1 bot')).toBeVisible()
+  await expect.element(page.getByText('Nightly digest')).toBeVisible()
+  await expect.element(page.getByText('guest@other.example')).toBeVisible()
+  await expect
+    .element(page.getByText(/^1 person is outside your company\./))
+    .toBeVisible()
+  await expect
+    .element(page.getByText('digest-bot@example.com'))
+    .not.toBeInTheDocument()
+})
+
+test('an upload in flight locks the dialog and refuses a second upload', async () => {
   network.respond = hangUntilAborted
   await mount()
   await openDialog()
-  await userEvent.upload(fileInput(), html('report.html'))
-  await expect.element(busyDropzone('report.html')).toBeVisible()
-  await expect
-    .element(busyDropzone('report.html'))
-    .toHaveAttribute('aria-disabled', 'true')
+  await uploadFile(html('report.html'))
+  await expect.element(cancel()).toBeVisible()
   await expect.element(dialog()).toHaveAttribute('aria-busy', 'true')
-  await expect.element(audience()).toHaveAttribute('aria-disabled', 'true')
+  await expect.element(audience()).toBeDisabled()
+  await expect.element(remove()).toHaveAttribute('aria-disabled', 'true')
   await expect.element(status('Uploading report.html…')).toBeInTheDocument()
 
-  drop(busyDropzone('report.html').element(), [html('second.html')])
-  await userEvent.upload(fileInput(), html('third.html'))
-  await busyDropzone('report.html').click({ force: true })
+  drop(dialog().element(), [html('second.html')])
   await userEvent.keyboard('{Escape}')
   await expect.element(dialog()).toHaveAttribute('data-state', 'open')
+  await expect
+    .element(dialog().getByText('second.html'))
+    .not.toBeInTheDocument()
   expect(network.calls).toHaveLength(1)
 })
 
-test('Cancel aborts the request, stays on the page, and says so under the dropzone until the next action', async () => {
+test('Cancel aborts the request, keeps the file, and says so until the next action', async () => {
   network.respond = hangUntilAborted
   await mount()
   await openDialog()
-  await userEvent.upload(fileInput(), html('report.html'))
+  await uploadFile(html('report.html'))
   await cancel().click()
   expect(network.calls[0]?.signal?.aborted).toBe(true)
-  await expect.element(dropzone()).not.toHaveAttribute('aria-disabled')
-  await expect.element(dropzone()).toHaveFocus()
+  await expect.element(submit()).toHaveFocus()
   await expect.element(status(en['upload.canceled'])).toBeInTheDocument()
   await expect
-    .element(dropzone())
+    .element(submit())
     .toHaveAccessibleDescription(startingWith(en['upload.canceled']))
-  const notice = document.getElementById(
-    dropzone().element().getAttribute('aria-describedby')!.split(' ')[0]!,
-  )
-  expect(notice?.textContent).toBe(en['upload.canceled'])
-  expect(notice?.closest('.sr-only')).toBeNull()
-  await expect.element(cancel()).not.toBeInTheDocument()
-  await expect.element(dropzone()).not.toHaveAttribute('aria-invalid')
   await expect.element(dialog()).toHaveAttribute('data-state', 'open')
 
-  network.respond = () => new Promise(() => {})
-  await userEvent.upload(fileInput(), html('again.html'))
-  await expect.element(busyDropzone('again.html')).toBeVisible()
-  expect(document.getElementById(notice!.id)).toBeNull()
+  await pick(html('again.html'))
+  await expect.element(status('again.html')).toBeInTheDocument()
+  await expect.element(remove()).toHaveAccessibleDescription('again.html')
 })
 
 test('a reply that lands after Cancel does not open the file, and says the file was saved', async () => {
   const reply = lateReply()
   await mount()
   await openDialog()
-  await userEvent.upload(fileInput(), html('report.html'))
+  await uploadFile(html('report.html'))
   await cancel().click()
-  expect(network.calls[0]?.signal?.aborted).toBe(true)
-  expect(reply.finish).toBeDefined()
   reply.finish!()
   await expect
     .element(status(en['upload.savedBeforeCancel']))
     .toBeInTheDocument()
   await expect
-    .element(dropzone())
-    .toHaveAccessibleDescription(startingWith(en['upload.savedBeforeCancel']))
-  await expect
     .element(dialog().getByRole('link', { name: en['upload.openFile'] }))
     .toHaveAttribute('href', '/a/art1234567')
   await expect.element(dialog()).toHaveAttribute('data-state', 'open')
   expect(router?.state.location.pathname).toBe('/')
-  await expect
-    .element(page.getByText('Opened artifact'))
-    .not.toBeInTheDocument()
 })
 
 test('closing the dialog from its parent mid-upload aborts the request and opens nothing', async () => {
   const reply = lateReply()
   await mount()
   await openDialog()
-  await userEvent.upload(fileInput(), html('report.html'))
-  await expect.element(busyDropzone('report.html')).toBeVisible()
+  await uploadFile(html('report.html'))
+  await expect.element(cancel()).toBeVisible()
   const closeFromParent = page
     .getByRole('button', { name: 'Close from parent', includeHidden: true })
     .element() as HTMLButtonElement
@@ -274,29 +440,19 @@ test('closing the dialog from its parent mid-upload aborts the request and opens
   await vi.waitFor(() => expect(reply.response?.bodyUsed).toBe(true))
   await expect.poll(() => router?.state.navigation.state).toBe('idle')
   expect(router?.state.location.pathname).toBe('/')
-  await expect
-    .element(page.getByText('Opened artifact'))
-    .not.toBeInTheDocument()
 })
 
-test('a refused upload is explained under the dropzone, takes focus there, and offers Retry', async () => {
-  network.respond = () =>
-    Promise.resolve(
-      Response.json(
-        { error: { code: 'storage-failed', message: 'R2 down' } },
-        { status: 500 },
-      ),
-    )
+test('a refused upload keeps the file, explains itself, and the Upload button sends it again', async () => {
+  network.respond = refuseStorage
   await mount()
   await openDialog()
-  await userEvent.upload(fileInput(), html('report.html'))
-  await expect.element(dropzone()).toHaveFocus()
-  await expect.element(dropzone()).toHaveAttribute('aria-invalid', 'true')
+  await uploadFile(html('report.html'))
+  await expect.element(submit()).toHaveFocus()
   await expect
-    .element(dropzone())
+    .element(submit())
     .toHaveAccessibleDescription(startingWith(en['upload.error.storageFailed']))
   network.respond = () => Promise.resolve(uploaded())
-  await retry().click()
+  await submit().click()
   await expect.element(page.getByText('Opened artifact')).toBeInTheDocument()
   expect(network.calls).toHaveLength(2)
 })
@@ -305,45 +461,235 @@ test('a lost connection says so in words, never the browser error', async () => 
   network.respond = () => Promise.reject(new TypeError('Failed to fetch'))
   await mount()
   await openDialog()
-  await userEvent.upload(fileInput(), html('report.html'))
+  await uploadFile(html('report.html'))
   await expect
-    .element(dialog().getByText(en['upload.error.offline']))
+    .element(dialog().getByText(en['upload.error.offline']).first())
     .toBeVisible()
-  await expect.element(dropzone()).toHaveFocus()
-  await expect.element(retry()).toBeVisible()
-  const folder = dialog().getByRole('button', {
-    name: en['upload.pick.folder'],
-  })
-  expect(retry().element().parentElement).toBe(folder.element().parentElement)
   expect(document.body.textContent).not.toContain('Failed to fetch')
 })
 
-test('an unreadable success reply is not offered as a Retry, and an empty file is refused before sending', async () => {
+test('a signed-out reply keeps the text and opens sign-in in another tab', async () => {
+  network.respond = () =>
+    Promise.resolve(
+      Response.json(
+        { error: { code: 'unauthenticated', message: 'Sign in' } },
+        { status: 401 },
+      ),
+    )
+  await mount()
+  await openDialog()
+  await markdown().fill('# Kept')
+  await submit().click()
+  await expect
+    .element(
+      dialog().getByRole('link', { name: startingWith(en['reauth.cta']) }),
+    )
+    .toHaveAttribute('target', '_blank')
+  await expect.element(markdown()).toHaveValue('# Kept')
+})
+
+test('an unreadable success reply points at My files, and an empty file is refused before sending', async () => {
   network.respond = () => Promise.resolve(Response.json({ ok: true }))
   await mount()
   await openDialog()
-  await userEvent.upload(fileInput(), html('report.html'))
-  await expect
-    .element(dialog().getByText(en['upload.error.unconfirmed']))
-    .toBeVisible()
-  await expect.element(retry()).not.toBeInTheDocument()
+  await uploadFile(html('report.html'))
   await expect
     .element(dialog().getByRole('link', { name: en['home.myFiles'] }))
     .toHaveAttribute('href', '/files')
-  expect(router?.state.location.pathname).toBe('/')
-
+  await remove().click()
   await userEvent.upload(fileInput(), html('empty.html', ''))
   await expect
-    .element(dropzone())
+    .element(markdown())
     .toHaveAccessibleDescription(startingWith(en['upload.error.emptyFile']))
-  await expect.element(status(en['upload.error.emptyFile'])).toBeInTheDocument()
   expect(network.calls).toHaveLength(1)
 })
 
-test('closing the dialog returns focus to the button that opened it', async () => {
+test('closing the dialog returns focus to the button that opened it, and reopening keeps the text', async () => {
   await mount()
   await openDialog()
+  await markdown().fill('# Unsent')
   await userEvent.keyboard('{Escape}')
   await expect.element(dialog()).not.toBeInTheDocument()
   await expect.element(opener()).toHaveFocus()
+  await openDialog()
+  await expect.element(markdown()).toHaveValue('# Unsent')
+})
+
+test('pasted Markdown is sent as a named .md file with the chosen audience, and opens', async () => {
+  await mount()
+  await openDialog()
+  await audience().click()
+  await audienceOption(en['upload.audience.private']).click()
+  await userEvent.keyboard('{Escape}')
+  const text = '# Plan / Q3\n\n- first\n- second\n'
+  await markdown().fill(text)
+  await submit().click()
+  await expect.element(page.getByText('Opened artifact')).toBeInTheDocument()
+  expect(network.calls[0]?.url).toBe('/api/shareables/uploads')
+  expect(await sentUpload(0)).toEqual({
+    name: 'Plan Q3.md',
+    type: 'text/markdown',
+    text,
+    visibility: 'private',
+  })
+})
+
+test('Control+Enter in the Markdown field uploads, and Enter alone does not', async () => {
+  await mount()
+  await openDialog()
+  await markdown().fill('# Shortcut')
+  await userEvent.keyboard('{Enter}')
+  expect(network.calls).toHaveLength(0)
+  await userEvent.keyboard('{Control>}{Enter}{/Control}')
+  await expect.element(page.getByText('Opened artifact')).toBeInTheDocument()
+  expect(network.calls).toHaveLength(1)
+})
+
+test('nothing to upload is refused on the field, and typing clears the refusal', async () => {
+  await mount()
+  await openDialog()
+  await markdown().fill(' \n ')
+  await submit().click()
+  await expect.element(markdown()).toHaveFocus()
+  await expect.element(markdown()).toHaveAttribute('aria-invalid', 'true')
+  await expect
+    .element(markdown())
+    .toHaveAccessibleDescription(
+      startingWith(en['upload.error.nothingToUpload']),
+    )
+  expect(network.calls).toHaveLength(0)
+  await userEvent.keyboard('a')
+  await expect.element(markdown()).not.toHaveAttribute('aria-invalid')
+})
+
+test('formatted text is pasted as Markdown where the caret is, and one undo takes it back', async () => {
+  await mount()
+  await openDialog()
+  await markdown().fill('Before ')
+  paste({
+    'text/plain': 'Plan\nfirst',
+    'text/html': '<h2>Plan</h2><ul><li>first</li></ul>',
+  })
+  await expect.element(markdown()).toHaveValue('Before ## Plan\n\n- first')
+  document.execCommand('undo')
+  await expect
+    .poll(() => (markdown().element() as HTMLTextAreaElement).value)
+    .not.toContain('Plan')
+})
+
+test('text that is already Markdown is left to the browser, and a picture beside formatted text is not taken as a file', async () => {
+  await mount()
+  await openDialog()
+  expect(
+    paste({
+      'text/plain': '# Plan\n\n- first',
+      'text/html': '<h1>Plan</h1><ul><li>first</li></ul>',
+    }),
+  ).toBe(true)
+  paste(
+    {
+      'text/plain': 'A\tB',
+      'text/html': '<table><tr><td>A</td><td>B</td></tr></table>',
+    },
+    [new File(['x'], 'image.png', { type: 'image/png' })],
+  )
+  await expect.element(markdown()).toHaveValue('| A | B |\n| --- | --- |')
+})
+
+test('a copied file is chosen on paste', async () => {
+  await mount()
+  await openDialog()
+  paste({}, [html('copied.html')])
+  await expect.element(dialog().getByText('copied.html')).toBeVisible()
+})
+
+test('on a phone the controls are 44px tall and long text scrolls inside a full-screen dialog', async () => {
+  await page.viewport(375, 667)
+  await mount()
+  await openDialog()
+  await markdown().fill('# Long\n'.repeat(400))
+  for (const control of [
+    dialog().getByRole('button', {
+      name: en['upload.dialog.pickFile'],
+      exact: true,
+    }),
+    dialog().getByRole('button', {
+      name: en['upload.dialog.pickFolder'],
+      exact: true,
+    }),
+    audience(),
+    submit(),
+  ])
+    await expect
+      .poll(() => control.element().getBoundingClientRect().height)
+      .toBeGreaterThanOrEqual(44)
+  const field = markdown().element()
+  expect(field.scrollHeight).toBeGreaterThan(field.clientHeight)
+  expect(dialogHeight()).toBe(667)
+})
+
+test('the way to connect an AI stays in view with the text, without leaving the dialog or taking its first focus', async () => {
+  await mount()
+  await openDialog()
+  await expect.element(markdown()).toHaveFocus()
+  const connect = () =>
+    dialog().getByRole('link', {
+      name: startingWith(en['home.ai.connect']),
+    })
+  await expect.element(connect()).toHaveAttribute('href', '/connect')
+  await expect.element(connect()).toHaveAttribute('target', '_blank')
+  await markdown().fill('# Copied from an AI')
+  await expect.element(connect()).toBeVisible()
+  await pick(html('report.html'))
+  await expect.element(connect()).toBeVisible()
+})
+
+test('added people survive a look at another audience, and are not sent with it', async () => {
+  await mount({ defaultVisibility: 'private' })
+  await openDialog()
+  await markdown().fill('# Shared')
+  await audience().click()
+  await page.getByRole('combobox').fill('first@example.com')
+  await userEvent.keyboard('{Enter}')
+  await audienceOption(en['upload.visibility.workspace']).click()
+  await expect
+    .element(page.getByText('first@example.com', { exact: true }))
+    .not.toBeInTheDocument()
+  await audienceOption(en['upload.audience.private']).click()
+  await expect
+    .element(page.getByText('first@example.com', { exact: true }))
+    .toBeVisible()
+  await audienceOption(en['upload.visibility.workspace']).click()
+  await userEvent.keyboard('{Escape}')
+  await submit().click()
+  await expect.element(page.getByText('Opened artifact')).toBeInTheDocument()
+  const body = network.calls[0]?.body as FormData
+  expect(JSON.stringify(Array.from(body.entries()))).not.toContain(
+    'first@example.com',
+  )
+})
+
+test('a name that was never chosen from the suggestions stops the upload', async () => {
+  await mount({ defaultVisibility: 'private' })
+  await openDialog()
+  await markdown().fill('# Shared')
+  await audience().click()
+  await page.getByRole('combobox').fill('Sato')
+  await audience().click({ force: true })
+  await submit().click()
+  await expect.element(audience()).toHaveFocus()
+  await expect
+    .element(audience())
+    .toHaveAccessibleDescription(startingWith('Choose “Sato”'))
+  expect(network.calls).toHaveLength(0)
+})
+
+test('Control+Enter uploads a chosen file', async () => {
+  await mount()
+  await openDialog()
+  drop(dialog().element(), [html('report.html')])
+  await expect.element(submit()).toHaveFocus()
+  await userEvent.keyboard('{Control>}{Enter}{/Control}')
+  await expect.element(page.getByText('Opened artifact')).toBeInTheDocument()
+  expect(network.calls).toHaveLength(1)
 })

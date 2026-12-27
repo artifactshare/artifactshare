@@ -6,7 +6,7 @@ You can post HTML, Markdown, PDF, MP4 video, and static sites to Artifact Share.
 
 There are three ways to post. All of them give you the same kind of share link.
 
-- **Browser**: choose a file on your computer and upload it.
+- **Browser**: paste Markdown, or choose a file on your computer, and upload it.
 - **AI**: tell Claude, ChatGPT, or another AI to "share this on Artifact Share".
 - **CLI**: post with a command from a terminal or an automated job.
 
@@ -41,10 +41,13 @@ You can embed YouTube videos in HTML, Markdown, and static sites.
 
 1. Sign in with a Google or Microsoft account.
 2. On Home, select **Add a file**.
-3. Choose who can view the file.
-4. Drop the file into the box. For a folder, select **Upload site folder**.
+3. Paste your Markdown, or drop a file. You can also select **File** or **Folder**.
+4. Choose who can view it with the button to the left of **Upload**.
+5. Select **Upload**.
 
-![The upload dialog. It has fields for the destination and the audience, a drop area for a file, and an Upload site folder button.](/guides/images/upload.en.webp)
+![The upload dialog. A large field for pasting Markdown sits above a row with File, Folder, the audience, and Upload.](/guides/images/upload.en.webp)
+
+Text you copy from an AI answer, Google Docs, or a similar page keeps its headings, lists, tables, and links, because it is turned into Markdown as you paste. Pasted text becomes a new file, titled by its first heading. To update it later, use an AI or the CLI.
 
 The shared page opens when the upload finishes. Select **Copy link** and send the link.
 
@@ -76,7 +79,7 @@ npx --yes @artifactshare/cli preview ./report.html
 
 ## What you cannot do
 
-- Write text in the browser
+- Rewrite a posted file in the browser
 - Post a Word, Excel, PowerPoint, CSV, or ZIP file on its own
 - Show a PDF that has a password
 - Load outside data, such as your own API, from HTML. Include the data in the file instead

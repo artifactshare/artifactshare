@@ -4,6 +4,8 @@ import { MAX_GRANT_EMAILS, parseGrantEmails } from '~/lib/grant-emails'
 import { assertNever } from '~/lib/assert-never'
 
 export interface UploadDialogState {
+  files: File[] | null
+  markdown: string
   dragOver: boolean
   visibility: EditableVisibility
   grantInput: string
@@ -23,7 +25,10 @@ export type UploadDialogAction =
   | { type: 'grant-input-changed'; value: string }
   | { type: 'grant-input-committed'; user: UserInfo; value?: string }
   | { type: 'grant-email-removed'; email: string }
-  | { type: 'grants-cleared' }
+  | { type: 'files-picked'; files: File[] }
+  | { type: 'files-cleared' }
+  | { type: 'markdown-changed'; markdown: string }
+  | { type: 'uploaded' }
 
 export function createUploadDialogState({
   defaultVisibility,
@@ -33,6 +38,8 @@ export function createUploadDialogState({
   open: boolean
 }): UploadDialogState {
   return {
+    files: null,
+    markdown: '',
     dragOver: false,
     visibility: defaultVisibility,
     grantInput: '',
@@ -52,12 +59,7 @@ export function uploadDialogReducer(
     case 'drag-over-changed':
       return { ...state, dragOver: action.dragOver }
     case 'visibility-selected':
-      return {
-        ...state,
-        visibility: action.visibility,
-        grantInput: action.visibility === 'private' ? state.grantInput : '',
-        grantEmails: action.visibility === 'private' ? state.grantEmails : [],
-      }
+      return { ...state, visibility: action.visibility }
     case 'grant-input-changed':
       return { ...state, grantInput: action.value }
     case 'grant-input-committed': {
@@ -79,9 +81,17 @@ export function uploadDialogReducer(
         ...state,
         grantEmails: state.grantEmails.filter((item) => item !== action.email),
       }
-    case 'grants-cleared':
+    case 'files-picked':
+      return { ...state, files: action.files }
+    case 'files-cleared':
+      return { ...state, files: null }
+    case 'markdown-changed':
+      return { ...state, markdown: action.markdown }
+    case 'uploaded':
       return {
         ...state,
+        files: null,
+        markdown: '',
         grantInput: '',
         grantEmails: [],
       }

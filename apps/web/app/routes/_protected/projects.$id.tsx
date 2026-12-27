@@ -791,7 +791,6 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
           open={openDialog === 'upload'}
           onOpenChange={(v) => setOpenDialog(v ? 'upload' : null)}
           defaultVisibility={loaderData.defaultVisibility}
-          workspaceHd={loaderData.workspaceHd}
           availableVisibilities={loaderData.availableVisibilities}
           linkSharingAvailable={loaderData.linkSharingAvailable}
           user={loaderData.user}

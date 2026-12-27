@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Journey: a signed-in user chooses `Add a file` on Home, picks an HTML file in
-// the file chooser, lands on the new file's viewer with its content rendered in
-// the sandbox frame, and finds the file on Home. Then the same with
-// `Upload site folder` and a folder whose heading is written by its own
-// assets/app.js, so the frame proves the folder's other files load too.
+// the file chooser, clicks `Upload`, lands on the new file's viewer with its
+// content rendered in the sandbox frame, and finds the file on Home. Then the
+// same with `Folder` and a folder whose heading is written by its own
+// assets/app.js, so the frame proves the folder's other files load too. Last,
+// Markdown: blank text is refused, and pasted text becomes a file titled by its
+// first heading.
 //
 //   node .claude/skills/verify-artifactshare/scripts/journeys/home-upload.mjs [--run <id>]
 //
@@ -17,6 +19,7 @@ const runIndex = process.argv.indexOf('--run')
 const run = openRun(runIndex > 0 ? process.argv[runIndex + 1] : undefined)
 const marker = `Verify upload ${Date.now()}`
 const siteMarker = `Verify site ${Date.now()}`
+const pasteMarker = `Verify paste ${Date.now()}`
 const steps = []
 const step = (name, detail) => {
   steps.push({ name, ...detail })
@@ -46,16 +49,22 @@ const { browser, page } = await signIn(run, { persona: 'Free owner', next: '/' }
 try {
   await page.getByRole('heading', { name: 'Home', exact: true }).waitFor()
   await page.getByRole('button', { name: 'Add a file' }).click()
-  const dialog = page.getByRole('dialog', {
-    name: 'Turn AI-generated files into shareable links',
-  })
+  const dialog = page.getByRole('dialog', { name: 'Add a file' })
+  const markdown = dialog.getByRole('textbox', { name: 'Markdown' })
+  const submit = dialog.getByRole('button', { name: 'Upload', exact: true })
   await dialog.waitFor()
   await capture(run, FEATURE, '01-dialog', page, dialog)
   step('Add a file opens the upload dialog')
 
   const chooser = page.waitForEvent('filechooser')
-  await dialog.getByRole('button', { name: /^Drop an HTML/ }).click()
+  await dialog.getByRole('button', { name: 'File', exact: true }).click()
   await (await chooser).setFiles(file)
+  await dialog.getByText('upload.html', { exact: true }).first().waitFor()
+  if (new URL(page.url()).pathname !== '/')
+    throw new Error('Choosing a file uploaded it before Upload was clicked')
+  await capture(run, FEATURE, '01-file-chosen', page, dialog)
+  step('a chosen file waits for Upload')
+  await submit.click()
   await page.waitForURL(/\/a\/[^/]+$/u, { timeout: 30_000 })
   const url = page.url()
   await page
@@ -80,8 +89,10 @@ try {
   await page.getByRole('button', { name: 'Add a file' }).click()
   await dialog.waitFor()
   const folderChooser = page.waitForEvent('filechooser')
-  await dialog.getByRole('button', { name: 'Upload site folder' }).click()
+  await dialog.getByRole('button', { name: 'Folder', exact: true }).click()
   await (await folderChooser).setFiles(siteDir)
+  await dialog.getByText('2 files').waitFor()
+  await submit.click()
   await page.waitForURL(/\/a\/[^/]+$/u, { timeout: 30_000 })
   const siteUrl = page.url()
   await page
@@ -95,6 +106,39 @@ try {
     .waitFor()
   await capture(run, FEATURE, '04-site-viewer', page)
   step('folder upload opens the site with its assets loaded', { url: siteUrl })
+
+  await page.goto(run.appOrigin)
+  await page.getByRole('button', { name: 'Add a file' }).click()
+  await dialog.waitFor()
+  await submit.click()
+  await dialog
+    .getByText('Paste some Markdown or choose a file.')
+    .filter({ visible: true })
+    .first()
+    .waitFor()
+  await capture(run, FEATURE, '05-paste-refused', page, dialog)
+  step('blank Markdown is refused in the dialog')
+
+  await markdown.fill(
+    `# ${pasteMarker}\n\nPasted by the verify-artifactshare journey.\n`,
+  )
+  await capture(run, FEATURE, '06-paste-filled', page, dialog)
+  await submit.click()
+  await page.waitForURL(/\/a\/[^/]+$/u, { timeout: 30_000 })
+  const pasteUrl = page.url()
+  await page
+    .frameLocator('iframe')
+    .first()
+    .getByRole('heading', { name: pasteMarker })
+    .waitFor({ timeout: 30_000 })
+  await page
+    .getByRole('heading', { level: 1, name: pasteMarker, exact: true })
+    .getByRole('button', { name: pasteMarker, exact: true })
+    .waitFor()
+  await capture(run, FEATURE, '07-paste-viewer', page)
+  step('pasted Markdown opens as a file titled by its heading', {
+    url: pasteUrl,
+  })
 } finally {
   await browser.close()
   writeFileSync(

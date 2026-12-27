@@ -45,7 +45,6 @@ vi.mock('react-router', async (importOriginal) => {
               image: null,
             },
             defaultVisibility: 'workspace',
-            workspaceHd: 'example.com',
             availableVisibilities: ['private', 'workspace'],
             selfUploadEnabled: true,
             openUploadDialog: () => {},

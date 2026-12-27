@@ -45,7 +45,6 @@ import {
   CommentStatusBadge,
   CommentThreadActionsMenu,
   CommentThreadDeleteDialog,
-  submitOnModEnter,
 } from './comment-thread-parts'
 import { useCommentMutations } from './use-comment-mutations'
 import {
@@ -60,6 +59,7 @@ import { compareCommentThreads } from './comment-order'
 import type { NewCommentMessage } from '~/lib/viewer-revisit'
 import { NewCommentBadge } from './new-comment-badge'
 import { lockedClassName } from '~/lib/locked-class-name'
+import { submitOnModEnter } from '~/lib/submit-on-mod-enter'
 
 type CommentFilter = 'open' | 'all' | 'resolved'
 type TargetThreadScroll = 'center' | 'start'

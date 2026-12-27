@@ -130,6 +130,11 @@ export function ProjectScopeChip({
   )
 }
 
+export function VisibilityIcon({ visibility }: { visibility: Visibility }) {
+  const Icon = VISIBILITY_META[visibility].icon
+  return <Icon aria-hidden="true" />
+}
+
 interface VisibilityGlyphProps {
   visibility: unknown
 }

@@ -9,7 +9,6 @@ import { UploadArtifactDialog } from './upload-artifact-dialog'
 export type HomeUploadData = {
   workspaceId: string
   defaultVisibility: EditableVisibility
-  workspaceHd: string | null
   availableVisibilities: ReadonlyArray<EditableVisibility>
   linkSharingAvailable: boolean
   selfUploadEnabled: boolean
@@ -53,7 +52,6 @@ export function HomeMain({ data }: { data: SignedInHomeData }) {
           }
         }}
         defaultVisibility={data.defaultVisibility}
-        workspaceHd={data.workspaceHd}
         availableVisibilities={data.availableVisibilities}
         linkSharingAvailable={data.linkSharingAvailable}
         user={data.user}
