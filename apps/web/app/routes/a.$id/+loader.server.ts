@@ -555,7 +555,8 @@ export async function loader({
         })
       : null,
     isStaticSite ? loadBundlePaths(db, displayedVersion.id) : null,
-    ownerManagementAccess && detectedRenderType === 'md'
+    ownerManagementAccess &&
+    (detectedRenderType === 'md' || detectedRenderType === 'html')
       ? loadRecordedMeeting(db, user, shareable.id)
       : null,
   ])

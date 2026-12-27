@@ -4,9 +4,11 @@ import {
   linkDomainContext,
   userContext,
 } from '~/middleware/context'
+import type { MeetingRecord } from '~/lib/meeting'
 import { loader } from '~/routes/a.$id/+loader.server'
 
 const db = vi.hoisted(() => ({ selectFrom: vi.fn() }))
+const flags = vi.hoisted(() => ({ on: new Set<string>() }))
 const testAuthSecret = vi.hoisted(
   () => 'test-secret-with-enough-entropy-for-hmac',
 )
@@ -18,6 +20,9 @@ vi.mock('cloudflare:workers', async () => ({
     BETTER_AUTH_URL: 'https://artifactshare.com',
     VIEW_DEDUP: {},
     ARTIFACT_LIVE: {},
+    FLAGS: {
+      getBooleanValue: (key: string) => Promise.resolve(flags.on.has(key)),
+    },
     BUCKET: (await import('~/test/r2-on-memory')).r2OnMemory(),
   },
 }))
@@ -115,14 +120,17 @@ export async function loadPublishedViewer({
   persona,
   historical,
   locale,
+  meeting,
 }: {
   scheduled: boolean
   persona: 'owner' | 'member' | 'anonymous'
   historical: boolean
   locale: 'en' | 'ja'
+  meeting?: MeetingRecord
 }): Promise<Extract<Awaited<ReturnType<typeof loader>>, { kind: 'ok' }>> {
   const publishedAt = '2026-06-02T10:30:00.000Z'
   const previousPublishedAt = '2026-06-01T10:30:00.000Z'
+  flags.on = new Set(meeting ? ['meetings'] : [])
   const publisherClientId = scheduled ? 'client1' : null
   const shareable = {
     id: 'abc123def4',
@@ -145,6 +153,8 @@ export async function loadPublishedViewer({
     r2_key: 'artifacts/abc123def4/v1/index.html',
     entrypoint_path: '/index.html',
     version_artifact_kind: 'html_page',
+    transcript: JSON.stringify(meeting?.transcript),
+    notes: meeting?.notes,
   }
   db.selectFrom.mockImplementation((table: string) => {
     if (table === 'shareables') return query(shareable)
