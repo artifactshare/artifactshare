@@ -15,7 +15,7 @@ import {
 } from '~/services/meeting/meetings.server'
 import type { Route } from './+types/api.meetings.$id'
 
-const MAX_BYTES_WITHIN_D1_ROW = 1_500_000
+const MAX_MEETING_BYTES = 1_500_000
 
 export const middleware = [requireUserApiWithBearerMiddleware]
 
@@ -29,7 +29,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   if (!(await isFlagOn('meetings', { workspaceId: user.workspaceId })))
     return cliScopeDeniedResponse()
   const body = await request.blob()
-  if (body.size > MAX_BYTES_WITHIN_D1_ROW)
+  if (body.size > MAX_MEETING_BYTES)
     return errorResponse('file-too-large', 'The meeting is too long.', 413)
   const meeting = MeetingInputSchema.safeParse(
     await new Response(body).json().catch(() => null),

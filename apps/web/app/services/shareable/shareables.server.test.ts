@@ -8172,6 +8172,29 @@ describe('deleteShareable', () => {
     sqliteRef.beforeNextBatch = null
   })
 
+  test('deletes the text of the meeting with the file', async () => {
+    await db
+      .insertInto('meetings')
+      .values({
+        shareable_id: 'share1',
+        recorder_user_id: OWNER.id,
+        started_at: '2026-05-22T00:00:00.000Z',
+        seconds: 60,
+        transcript: '[]',
+        notes: '',
+        updated_at: '2026-05-22T00:00:00.000Z',
+        r2_key: 'meetings/share1/a.json',
+      })
+      .execute()
+
+    expect(await deleteShareable(db, OWNER, 'share1')).toEqual({ kind: 'ok' })
+
+    expect(storageMock.deleteArtifactsByPrefix).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      'meetings/share1/',
+    )
+  })
+
   test('commits the D1 batch first, then deletes R2 objects, and decrements storage_used_bytes', async () => {
     let rowGoneAtR2Delete: boolean | null = null
     storageMock.deleteArtifacts.mockImplementation(async () => {

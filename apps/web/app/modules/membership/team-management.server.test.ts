@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createD1BatchDbMock, createD1BatchFixture } from '~/test/d1-batch-mock'
+import { r2OnMemory } from '~/test/r2-on-memory'
 import type { DB } from '~/types/db'
 import {
   createApiToken,
@@ -27,10 +28,14 @@ const sqliteRef = vi.hoisted(() => ({
 const batchHookRef = vi.hoisted(() => ({
   current: null as ((batchIndex: number) => void) | null,
 }))
+const r2 = vi.hoisted(() => ({ current: null as unknown as R2Bucket }))
 const batchCountRef = vi.hoisted(() => ({ current: 0 }))
 
 vi.mock('cloudflare:workers', () => ({
   env: {
+    get BUCKET() {
+      return r2.current
+    },
     DB: createD1BatchDbMock({
       sqlite: sqliteRef,
       beforeBatch: batchHookRef,
@@ -2142,17 +2147,24 @@ describe('team-management service', () => {
     `)
     const meetings = () =>
       sqlite.prepare('SELECT shareable_id AS id FROM meetings').all()
+    r2.current = r2OnMemory()
+    await r2.current.put('meetings/a-removed/1.json', '{}')
+    await r2.current.put('meetings/a-member/1.json', '{}')
+    const texts = async () =>
+      (await r2.current.list()).objects.map(({ key }) => key)
 
     await expect(workspaceHasMeetings(db, 'ws1')).resolves.toBe(true)
     await expect(workspaceHasMeetings(db, 'ws2')).resolves.toBe(false)
     await transferRemovedMemberAssets(db, user('u1'), 'u2', 'nobody')
     expect(meetings()).toHaveLength(2)
+    expect(await texts()).toHaveLength(2)
 
     await expect(
       transferRemovedMemberAssets(db, user('u1'), 'u2', 'u1'),
     ).resolves.toEqual({ kind: 'ok' })
     expect(readArtifactOwner(sqlite, 'a-removed')).toBe('u1')
     expect(meetings()).toEqual([{ id: 'a-member' }])
+    expect(await texts()).toEqual(['meetings/a-member/1.json'])
   })
 
   test('returns ok without an audit when the removed member owns no artifacts', async () => {

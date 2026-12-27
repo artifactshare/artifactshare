@@ -168,6 +168,20 @@ function deleteFile(shareableId: string) {
   sqlite.prepare('DELETE FROM shareables WHERE id = ?').run(shareableId)
 }
 
+async function seedMeeting(workspaceId: string, shareableId: string) {
+  await seedFile(workspaceId, shareableId)
+  const key = `meetings/${shareableId}/a.json`
+  sqlite
+    .prepare(
+      `INSERT INTO meetings
+         (shareable_id, recorder_user_id, started_at, seconds, transcript, notes, updated_at, r2_key)
+       VALUES (?, ?, '2026-05-26', 60, '[]', '', '2026-05-26', ?)`,
+    )
+    .run(shareableId, `user-${workspaceId}`, key)
+  await bucket.put(key, `text of ${shareableId}`)
+  return key
+}
+
 async function keysOf(target: R2Bucket) {
   return (await target.list()).objects.map((object) => object.key)
 }
@@ -215,6 +229,24 @@ describe('file backup', () => {
       httpMetadata: { contentType: 'text/markdown; charset=utf-8' },
     })
     expect(slack).toEqual([])
+  })
+
+  test('copies the text of the meetings of paid workspaces, and restores it', async () => {
+    seedWorkspace('free', 'free')
+    seedWorkspace('team', 'team')
+    await seedMeeting('free', 'a')
+    const key = await seedMeeting('team', 'b')
+    await run({ day: 0 })
+    expect(await keysOf(backupBucket)).toEqual([`files/${key}`, 'files/v-b'])
+
+    await bucket.delete(key)
+    await run({ day: 1, params: { mode: 'restore' } })
+    expect(await textOf(bucket, key)).toBe('text of b')
+
+    deleteFile('b')
+    await run({ day: 2 })
+    await run({ day: 32 })
+    expect(await keysOf(backupBucket)).toEqual([])
   })
 
   test('copies nothing again on the next run', async () => {
