@@ -53,11 +53,13 @@ export type MemberTarget = {
 export function MemberConfirmation({
   target,
   currentUser,
+  hasMeetings,
   close,
   fetcher,
 }: {
   target: MemberTarget
   currentUser: TeamMember
+  hasMeetings: boolean
   close: () => void
   fetcher: ReturnType<typeof useFetcher<typeof action>>
 }) {
@@ -98,6 +100,7 @@ export function MemberConfirmation({
         {...props}
         member={member}
         currentUser={currentUser}
+        hasMeetings={hasMeetings}
         intent={intent}
         committed={committed}
         interrupted={result?.code === 'submission-interrupted'}

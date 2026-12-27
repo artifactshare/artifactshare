@@ -49,7 +49,7 @@ export async function saveMeeting(
     .expression(
       publisherArtifacts(db, userId, authority)
         .where('shareables.id', '=', artifactId)
-        .where('shareables.artifact_kind', '=', 'markdown_page')
+        .where('shareables.artifact_kind', 'in', ['markdown_page', 'html_page'])
         .select([
           'shareables.id',
           sql.val(userId).as('recorder_user_id'),

@@ -210,6 +210,7 @@ function members(
   return {
     membersPage: { members: rows, total: rows.length, page: 1 },
     removedMembers,
+    hasMeetings: removedMembers.length > 0,
     filters: { query: '', role: 'all', activity: 'all', page: 1 },
   }
 }

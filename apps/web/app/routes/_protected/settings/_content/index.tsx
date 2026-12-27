@@ -24,6 +24,7 @@ import {
   revokeWorkspaceMemberCliSessions,
   transferRemovedMemberAssets,
   transferWorkspaceOwner,
+  workspaceHasMeetings,
 } from '~/modules/membership'
 import TeamMembersPage, {
   type MembersLoaderData,
@@ -44,10 +45,13 @@ export async function loader({
     loadWorkspaceMembersPage(db, user.workspaceId, filters),
     settingsActiveAdmin(context, request),
   ])
-  const removedMembers = admin
-    ? await loadRemovedWorkspaceMembers(db, user.workspaceId)
-    : []
-  return { membersPage, removedMembers, filters }
+  const [removedMembers, hasMeetings] = admin
+    ? await Promise.all([
+        loadRemovedWorkspaceMembers(db, user.workspaceId),
+        workspaceHasMeetings(db, user.workspaceId),
+      ])
+    : [[], false]
+  return { membersPage, removedMembers, hasMeetings, filters }
 }
 
 const MemberIdSchema = z.string().min(1)

@@ -352,6 +352,7 @@
   "team.members.removeConfirm.action": "Remove",
   "team.members.assetTransfer.recipient": "Transfer files to",
   "team.members.assetTransfer.none": "Do not transfer",
+  "team.members.assetTransfer.transcripts": "Any transcripts and notes of meetings this person recorded are not transferred. They are deleted and cannot be recovered.",
   "team.members.assetTransfer.searchPlaceholder": "Search by name or email",
   "team.members.assetTransfer.self": "Yourself ({name})",
   "team.members.assetTransfer.loading": "Searching…",

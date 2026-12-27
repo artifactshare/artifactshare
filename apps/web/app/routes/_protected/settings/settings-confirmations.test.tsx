@@ -226,6 +226,7 @@ function screenFor(type: keyof typeof pages, intent: string) {
                 },
               ],
             },
+            hasMeetings: false,
             removedMembers: [
               { ...target, id: 'removed', ownedArtifactCount: 1 },
             ],

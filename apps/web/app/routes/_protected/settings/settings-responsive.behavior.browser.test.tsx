@@ -47,6 +47,7 @@ const services = vi.hoisted(() => ({
   revokeWorkspaceMemberCliSessions: vi.fn(),
   loadWorkspaceMembersPage: vi.fn(),
   loadRemovedWorkspaceMembers: vi.fn(),
+  workspaceHasMeetings: vi.fn(async () => false),
   parseMembersPageFilters: () => ({
     query: '',
     role: 'all',
@@ -449,6 +450,7 @@ for (const width of [600, 979, 980])
                   <MembersPage
                     loaderData={{
                       ...memberRows,
+                      hasMeetings: false,
                       removedMembers:
                         width === 979 ? memberRows.removedMembers : [],
                       filters: {
@@ -1113,6 +1115,7 @@ const memberRows = {
     total: 2,
     page: 1,
   },
+  hasMeetings: false,
   removedMembers: [
     {
       id: 'long-removed-member',

@@ -502,6 +502,21 @@ export async function transferRemovedMemberAssets(
         exists(eligibleAssetRecipient(db, actor.workspaceId, recipientUserId)),
       ),
     db
+      .deleteFrom('meetings')
+      .where(
+        'shareable_id',
+        'in',
+        db
+          .selectFrom('shareables')
+          .select('id')
+          .where('workspace_id', '=', actor.workspaceId)
+          .where('owner_user_id', '=', targetUserId),
+      )
+      .where(({ exists }) => exists(commonGuard()))
+      .where(({ exists }) =>
+        exists(eligibleAssetRecipient(db, actor.workspaceId, recipientUserId)),
+      ),
+    db
       .updateTable('shareables')
       .set({ owner_user_id: recipientUserId, updated_at: now })
       .where('workspace_id', '=', actor.workspaceId)
@@ -1236,6 +1251,24 @@ async function loadUser(db: Kysely<DB>, userId: string): Promise<TeamMember> {
     .where('id', '=', userId)
     .executeTakeFirstOrThrow()
   return row
+}
+
+export async function workspaceHasMeetings(
+  db: Kysely<DB>,
+  workspaceId: string,
+): Promise<boolean> {
+  const row = await db
+    .selectFrom('meetings')
+    .innerJoin(
+      'workspace_members',
+      'workspace_members.user_id',
+      'meetings.recorder_user_id',
+    )
+    .select('meetings.shareable_id')
+    .where('workspace_members.workspace_id', '=', workspaceId)
+    .limit(1)
+    .executeTakeFirst()
+  return row !== undefined
 }
 
 export async function loadRemovedWorkspaceMembers(

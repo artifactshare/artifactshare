@@ -94,11 +94,18 @@ test('the app that made the minutes attaches the meeting and replaces it later',
 test.each([
   ['made by another app', "created_by_publisher_client_id = 'client-2'"],
   ['handed to a colleague', "owner_user_id = 'u2'"],
-  ['not Markdown', "artifact_kind = 'html_page'"],
+  ['not a page', "artifact_kind = 'static_site'"],
 ])('refuses a file that was %s', async (_, change) => {
   sqlite.exec(`UPDATE shareables SET ${change}`)
   expect((await put(meeting)).status).toBe(404)
   expect(rows()).toEqual([])
+})
+
+test('takes the meeting after the minutes became HTML', async () => {
+  await put(meeting)
+  sqlite.exec("UPDATE shareables SET artifact_kind = 'html_page'")
+  expect((await put({ ...meeting, notes: '次回は水曜' })).status).toBe(200)
+  expect(rows()).toMatchObject([{ notes: '次回は水曜' }])
 })
 
 test('refuses every other credential', async () => {

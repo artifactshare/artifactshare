@@ -352,6 +352,7 @@
   "team.members.removeConfirm.action": "削除",
   "team.members.assetTransfer.recipient": "ファイルの引き継ぎ先",
   "team.members.assetTransfer.none": "引き継がない",
+  "team.members.assetTransfer.transcripts": "この人が録音した会議があれば、その文字起こしとメモは引き継がれずに削除され、元に戻せません。",
   "team.members.assetTransfer.searchPlaceholder": "名前またはメールアドレスで検索",
   "team.members.assetTransfer.self": "自分（{name}）",
   "team.members.assetTransfer.loading": "検索中…",

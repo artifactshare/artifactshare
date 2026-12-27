@@ -164,6 +164,7 @@ function renderPage({
   }
   const loaderData = {
     membersPage: { members, total: members.length, page: 1 },
+    hasMeetings: false,
     removedMembers: [],
     filters: { query: '', role: 'all', activity: 'all', page: 1 },
   } satisfies Parameters<typeof TeamMembersPage>[0]['loaderData']
@@ -457,6 +458,7 @@ describe('ownership transfer confirmation', () => {
                       triggerId: 'transfer',
                     }}
                     currentUser={member('owner', 'owner')}
+                    hasMeetings={false}
                     close={() => {}}
                     fetcher={fetcher}
                   />
@@ -470,6 +472,48 @@ describe('ownership transfer confirmation', () => {
 
     expect(html).toContain(copy)
   })
+})
+
+describe('file handover confirmation', () => {
+  test.each([
+    ['remove-member', true],
+    ['transfer-removed-assets', true],
+    ['remove-member', false],
+    ['transfer-removed-assets', false],
+  ] as const)(
+    '%s says that transcripts are deleted: %s',
+    (intent, hasMeetings) => {
+      const html = renderToStaticMarkup(
+        <LocaleProvider locale="en">
+          <RouterProvider
+            router={createMemoryRouter([
+              {
+                path: '/',
+                Component: function Confirmation() {
+                  const fetcher = useFetcher<typeof action>()
+                  return (
+                    <MemberConfirmation
+                      target={{
+                        intent,
+                        member: member('target', 'member'),
+                        triggerId: 'transfer',
+                      }}
+                      currentUser={member('owner', 'owner')}
+                      hasMeetings={hasMeetings}
+                      close={() => {}}
+                      fetcher={fetcher}
+                    />
+                  )
+                },
+              },
+            ])}
+          />
+        </LocaleProvider>,
+      )
+
+      expect(html.includes('deleted and cannot be recovered')).toBe(hasMeetings)
+    },
+  )
 })
 
 describe('/settings/bots page', () => {

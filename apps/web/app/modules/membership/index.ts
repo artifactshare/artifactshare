@@ -30,6 +30,7 @@ export {
   transferRemovedMemberAssets,
   transferWorkspaceOwner,
   updateWorkspaceName,
+  workspaceHasMeetings,
 } from './team-management.server'
 export { loadAuditEventsPage } from './workspace-audit-events.server'
 export {
