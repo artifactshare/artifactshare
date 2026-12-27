@@ -3239,6 +3239,10 @@ describe('handleArtifactSandboxRequest', () => {
           .set({ artifact_kind: artifactKind })
           .where('id', '=', 'v-bundle')
           .execute()
+        await db
+          .deleteFrom('version_files')
+          .where('version_id', '=', 'v-bundle')
+          .execute()
         const token = await signSandboxToken(
           {
             uid: null,
@@ -4975,6 +4979,106 @@ describe('handleArtifactSandboxRequest', () => {
 
     expect(response.status).toBe(401)
     await expect(response.text()).resolves.toBe('Invalid token')
+  })
+})
+
+describe('Markdown images', () => {
+  const id = 'mdimg12345'
+  const versionId = 'v-md'
+  const documentKey = `artifacts/${id}/${versionId}/index.md`
+  const imageKey = `artifacts/${id}/${versionId}/images/a`
+
+  beforeEach(async () => {
+    envMock.APP_ENV = 'development'
+    startWorkerDatabase()
+    await seedStaticSite()
+    await seedSingleFile({
+      id,
+      versionId,
+      artifactKind: 'markdown_page',
+      entrypointPath: '/note.md',
+      r2Key: documentKey,
+    })
+    await db
+      .insertInto('version_files')
+      .values({
+        id: 'image-a',
+        version_id: versionId,
+        path: '/images/a.png',
+        r2_key: imageKey,
+        mime_type: 'image/png',
+        size_bytes: 5,
+        sha256: 'sha-a',
+        created_at: '2026-05-22T00:00:00.000Z',
+      })
+      .execute()
+    await storeArtifact(documentKey, '![a](images/a.png)', 'text/markdown')
+    await storeArtifact(imageKey, 'image', 'image/png')
+  })
+
+  async function open(uid: string | null) {
+    const origin = uid
+      ? sandboxOrigin(versionId, id)
+      : linkOrigin(versionId, id)
+    const token = await singleFileToken({
+      id,
+      versionId,
+      r2Key: documentKey,
+      renderType: 'md',
+      uid,
+    })
+    const document = await handleArtifactSandboxRequest(
+      new Request(`${origin}/note.md?__as_token=${token}`),
+    )
+    const cookie = document.headers.get('Set-Cookie')?.split(';')[0]
+    const image = () =>
+      handleArtifactSandboxRequest(
+        new Request(`${origin}/images/a.png`, {
+          headers: cookie ? { Cookie: cookie } : {},
+        }),
+      )
+    return { origin, cookie, document, image }
+  }
+
+  test('shows an image to a viewer until that viewer loses access', async () => {
+    const { origin, cookie, document, image } = await open('owner-1')
+    await expect(document.text()).resolves.toContain('src="images/a.png"')
+
+    const response = await image()
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Content-Type')).toBe('image/png')
+    await expect(response.text()).resolves.toBe('image')
+
+    const withoutCookie = await handleArtifactSandboxRequest(
+      new Request(`${origin}/images/a.png`),
+    )
+    expect(withoutCookie.status).toBe(401)
+
+    const reopened = await handleArtifactSandboxRequest(
+      new Request(`${origin}/note.md`, { headers: { Cookie: cookie! } }),
+    )
+    expect(reopened.status).toBe(401)
+
+    await db.deleteFrom('shareables').where('id', '=', id).execute()
+    expect((await image()).status).not.toBe(200)
+  })
+
+  test('shows an image on a shared link until the link closes', async () => {
+    await db
+      .updateTable('shareables')
+      .set({ visibility: 'link' })
+      .where('id', '=', id)
+      .execute()
+    const { document, image } = await open(null)
+    expect(document.status).toBe(200)
+    expect((await image()).status).toBe(200)
+
+    await db
+      .updateTable('shareables')
+      .set({ visibility: 'private' })
+      .where('id', '=', id)
+      .execute()
+    expect((await image()).status).toBe(401)
   })
 })
 

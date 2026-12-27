@@ -458,8 +458,7 @@ async function handleEntrypointRequest(
       }
     }
     const response = await serveEntrypoint(entrypoint, false, identity)
-    if (!response.ok || !usesBundleCookie(entrypoint.renderType))
-      return response
+    if (!response.ok || !entrypoint.hasBundle) return response
     response.headers.append('Set-Cookie', await bundleCookieFor(payload))
     return response
   }
@@ -511,14 +510,11 @@ async function handleEntrypointRequest(
     })
   }
 
-  if (entrypoint.renderType === 'pdf' || entrypoint.renderType === 'video') {
-    const response = await serveEntrypoint(entrypoint, payload.emb === true)
-    if (!response.ok) return response
-    response.headers.append('Set-Cookie', await bundleCookieFor(payload))
-    return response
-  }
   if (entrypoint.renderType !== 'static_site') {
-    return await serveEntrypoint(entrypoint, payload.emb === true)
+    const response = await serveEntrypoint(entrypoint, payload.emb === true)
+    if (response.ok && entrypoint.hasBundle)
+      response.headers.append('Set-Cookie', await bundleCookieFor(payload))
+    return response
   }
 
   const cookie = await bundleCookieFor(payload)
@@ -600,14 +596,7 @@ interface Entrypoint {
   r2Key: string
   contentType: string | null
   entrypointPath: string | null
-}
-
-function usesBundleCookie(renderType: ArtifactType): boolean {
-  return (
-    renderType === 'static_site' ||
-    renderType === 'pdf' ||
-    renderType === 'video'
-  )
+  hasBundle: boolean
 }
 
 async function publishedEntrypoint(
@@ -627,6 +616,15 @@ async function publishedEntrypoint(
       'versions.published_at',
       'versions.entrypoint_path',
       'versions.r2_key',
+      (eb) =>
+        eb
+          .exists(
+            eb
+              .selectFrom('version_files')
+              .select('version_files.id')
+              .whereRef('version_files.version_id', '=', 'versions.id'),
+          )
+          .as('has_files'),
     ])
     .where('versions.shareable_id', '=', payload.aid)
     .where('versions.id', '=', payload.vid)
@@ -645,6 +643,10 @@ async function publishedEntrypoint(
       r2Key: version.r2_key,
       contentType: 'text/html; charset=utf-8',
       entrypointPath: version.entrypoint_path,
+      hasBundle:
+        payload.t === 'pdf' ||
+        payload.t === 'video' ||
+        (payload.t === 'md' && Boolean(version.has_files)),
     }
   }
 
@@ -661,6 +663,7 @@ async function publishedEntrypoint(
     r2Key: file.r2_key,
     contentType: file.mime_type,
     entrypointPath: version.entrypoint_path,
+    hasBundle: true,
   }
 }
 
@@ -772,6 +775,8 @@ async function serveBundleAsset(
           .on('version_files.path', 'in', candidatePaths),
       )
       .select([
+        'versions.artifact_kind',
+        'versions.entrypoint_path',
         'versions.fallback_to_index',
         'version_files.path',
         'version_files.r2_key',
@@ -782,7 +787,7 @@ async function serveBundleAsset(
       .where('versions.id', '=', bundle.vid)
       .where('versions.status', '=', 'published')
       .where('versions.published_at', 'is not', null)
-      .where('versions.artifact_kind', '=', 'static_site')
+      .where('versions.artifact_kind', 'in', ['static_site', 'markdown_page'])
       .execute(),
   ])
   const shareable = sandboxShareable(opened, bundle.wid)
@@ -842,6 +847,18 @@ async function serveBundleAsset(
   }
   if (requested)
     return await serveBundleFile(requested, request, responseDomain)
+
+  if (
+    files[0]?.artifact_kind === 'markdown_page' &&
+    files[0].entrypoint_path === path
+  )
+    return deniedResponse(
+      'markdown_token_required',
+      'Invalid token',
+      401,
+      { aid: bundle.aid, vid: bundle.vid, path },
+      responseDomain,
+    )
 
   const fallbackFile = stored(fallback)
   if (!fallbackFile || Number(fallbackFile.fallback_to_index) !== 1) {
@@ -1061,7 +1078,12 @@ async function serveAnonymousLinkBundleAsset(
       .where('versions.id', '=', identity.versionId)
       .where('versions.status', '=', 'published')
       .where('versions.published_at', 'is not', null)
-      .where('versions.artifact_kind', 'in', ['static_site', 'pdf', 'video'])
+      .where('versions.artifact_kind', 'in', [
+        'static_site',
+        'pdf',
+        'video',
+        'markdown_page',
+      ])
       .executeTakeFirst(),
   ])
   if (

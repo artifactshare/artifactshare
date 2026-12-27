@@ -7,7 +7,6 @@ import {
 import { pruneVersionsAfterPublish } from '~/services/version-retention.server'
 import type { Compilable, Kysely } from 'kysely'
 import { sql } from 'kysely'
-import { env } from 'cloudflare:workers'
 import { nanoid } from 'nanoid'
 import { nowIso } from '~/lib/datetime'
 import { MAX_GRANT_EMAILS, normalizeGrantEmail } from '~/lib/grant-emails'
@@ -47,7 +46,6 @@ import {
   placementAssertionQueries,
 } from '~/modules/organize'
 import { slackNotificationEnqueueQuery } from '~/services/slack/slack-notifications.server'
-import { deleteArtifact, putArtifact } from '~/services/storage.server'
 import {
   generateUniqueShareableId,
   notifyArtifactVersionChanged,
@@ -61,6 +59,13 @@ import {
   reserveQuota,
 } from '~/services/upload/upload-quota.server'
 import { chunkArray } from '~/lib/chunk-array'
+import {
+  deleteVersionObjects,
+  planVersionImages,
+  putVersionObjects,
+  versionImageQueries,
+  type InvalidImage,
+} from './markdown-images.server'
 
 const MAX_SHAREABLE_ID_ATTEMPTS = 5
 const CONTRIBUTOR_GUARDRAIL_LIMIT = 10_000
@@ -70,6 +75,7 @@ function asciiLowerByte(bytes: Uint8Array, index: number): number {
 }
 
 type UploadOptions = {
+  images?: ReadonlyArray<File>
   authority?: CliAuthority | null
   agentProfileId?: string | null
   contributorGuardrailLimit?: number
@@ -109,6 +115,7 @@ export type UploadShareableResult =
   | { kind: 'unsupported-type' }
   | { kind: 'invalid-path' }
   | { kind: 'too-large' }
+  | InvalidImage
   | { kind: 'workspace-access-revoked' }
   | { kind: 'contributor-limit-exceeded' }
   | { kind: 'quota-exceeded' }
@@ -132,6 +139,7 @@ export type CreateVersionResult =
   | { kind: 'not-found' }
   | { kind: 'copy-forbidden' }
   | { kind: 'too-large' }
+  | InvalidImage
   | { kind: 'unsupported-type' }
   | { kind: 'invalid-path' }
   | { kind: 'workspace-access-revoked' }
@@ -288,6 +296,7 @@ type CreateVersionArgs = {
   }
   shareableId: string
   file: File
+  images?: ReadonlyArray<File>
   touchArtifactKeyId?: string
   waitUntil?: (promise: Promise<unknown>) => void
   preserveName?: boolean
@@ -374,11 +383,20 @@ export async function createVersion(
     file,
   )
   if (prepared.kind !== 'ok') return prepared
+  const planned = await planVersionImages(
+    db,
+    { ...prepared, shareableId },
+    args.images ?? [],
+    'existing-artifact',
+  )
+  if (planned.kind !== 'ok') return planned
+  const { images } = planned
+  const reservedBytes = prepared.sizeBytes + images.sentBytes
 
   const reserved = await reserveQuota(
     db,
     accounting.workspaceId,
-    prepared.sizeBytes,
+    reservedBytes,
     prepared.now,
   )
   if (reserved === 'over-quota') return { kind: 'quota-exceeded' }
@@ -391,16 +409,9 @@ export async function createVersion(
   }
 
   try {
-    await putArtifact(env.BUCKET, prepared.r2Key, prepared.body, {
-      contentType: prepared.contentType,
-    })
+    await putVersionObjects(prepared, images)
   } catch {
-    await releaseQuota(
-      db,
-      accounting.workspaceId,
-      prepared.sizeBytes,
-      prepared.now,
-    )
+    await releaseQuota(db, accounting.workspaceId, reservedBytes, prepared.now)
     return { kind: 'storage-failed' }
   }
 
@@ -479,6 +490,9 @@ export async function createVersion(
         q.where('current_version_id', '=', commitExpectedVersionId!),
       ),
   )
+  versionQueries.push(
+    ...versionImageQueries(db, { ...prepared, shareableId }, images),
+  )
   if (touchArtifactKeyId !== undefined && touchArtifactKeyId !== null) {
     versionQueries.push(
       artifactKeyTouchQuery(db, touchArtifactKeyId, prepared.now),
@@ -530,18 +544,13 @@ export async function createVersion(
     // A guarded insert can be empty; that path returns a conflict below.
     number = batchRows<{ number: number }>(results.at(-1))[0]?.number
   } catch (err) {
-    await deleteArtifact(env.BUCKET, prepared.r2Key).catch((deleteError) => {
+    await deleteVersionObjects(prepared, images).catch((deleteError) => {
       logErrorDiagnostic('r2_compensation_failed', deleteError, {
         shareable_id: shareableId,
         r2_key: prepared.r2Key,
       })
     })
-    await releaseQuota(
-      db,
-      accounting.workspaceId,
-      prepared.sizeBytes,
-      prepared.now,
-    )
+    await releaseQuota(db, accounting.workspaceId, reservedBytes, prepared.now)
     if (isLinkPublicationError(err, 'link publication mutation missing')) {
       const writable = await findWritableShareable(
         db,
@@ -567,13 +576,8 @@ export async function createVersion(
   if (commitExpectedVersionId !== undefined) {
     if (batchMutationCount(versionInsertResult) === 0) {
       const [, , writable, latest] = await Promise.all([
-        deleteArtifact(env.BUCKET, prepared.r2Key).catch(() => undefined),
-        releaseQuota(
-          db,
-          accounting.workspaceId,
-          prepared.sizeBytes,
-          prepared.now,
-        ),
+        deleteVersionObjects(prepared, images).catch(() => undefined),
+        releaseQuota(db, accounting.workspaceId, reservedBytes, prepared.now),
         findWritableShareable(db, user, shareableId, authority, 'version'),
         db
           .selectFrom('shareables')
@@ -697,6 +701,15 @@ async function createNewShareableFromFile(
       now,
     )
     if (prepared.kind !== 'ok') return prepared
+    const planned = await planVersionImages(
+      db,
+      { ...prepared, shareableId },
+      options?.images ?? [],
+      'new-artifact',
+    )
+    if (planned.kind !== 'ok') return planned
+    const { images } = planned
+    const reservedBytes = prepared.sizeBytes + images.sentBytes
 
     const contributorReserved = await reserveContributorSlot(db, {
       workspaceId: accounting.workspaceId,
@@ -722,7 +735,7 @@ async function createNewShareableFromFile(
     const reserved = await reserveQuota(
       db,
       accounting.workspaceId,
-      prepared.sizeBytes,
+      reservedBytes,
       prepared.now,
     )
     if (reserved === 'over-quota') {
@@ -739,15 +752,13 @@ async function createNewShareableFromFile(
     }
 
     try {
-      await putArtifact(env.BUCKET, prepared.r2Key, prepared.body, {
-        contentType: prepared.contentType,
-      })
+      await putVersionObjects(prepared, images)
     } catch {
       await releaseContributorSlot(db, contributorSlot)
       await releaseQuota(
         db,
         accounting.workspaceId,
-        prepared.sizeBytes,
+        reservedBytes,
         prepared.now,
       )
       return { kind: 'storage-failed' }
@@ -856,6 +867,7 @@ async function createNewShareableFromFile(
         created_at: prepared.now,
         published_at: prepared.now,
       }),
+      ...versionImageQueries(db, { ...prepared, shareableId }, images),
     )
     if (grantEmails.length > 0) {
       queries.push(
@@ -914,19 +926,14 @@ async function createNewShareableFromFile(
       await runD1Batch(db, ...queries)
     } catch (err) {
       await Promise.all([
-        deleteArtifact(env.BUCKET, prepared.r2Key).catch((deleteErr) => {
+        deleteVersionObjects(prepared, images).catch((deleteErr) => {
           logErrorDiagnostic('r2_compensation_failed', deleteErr, {
             shareable_id: shareableId,
             r2_key: prepared.r2Key,
           })
         }),
         releaseContributorSlot(db, contributorSlot),
-        releaseQuota(
-          db,
-          accounting.workspaceId,
-          prepared.sizeBytes,
-          prepared.now,
-        ),
+        releaseQuota(db, accounting.workspaceId, reservedBytes, prepared.now),
       ])
       if (isLinkPublicationError(err, 'link publication mutation missing'))
         return { kind: 'invalid-container' }

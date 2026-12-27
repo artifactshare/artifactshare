@@ -86,7 +86,10 @@ export async function getExportAsset(
 ): Promise<ExportAssetResult> {
   const access = await loadCommentAccess(db, user, args.id)
   if (!access?.currentVersionId) return { kind: 'not-found' }
-  if (access.artifactKind !== 'static_site') {
+  if (
+    access.artifactKind !== 'static_site' &&
+    access.artifactKind !== 'markdown_page'
+  ) {
     return { kind: 'unsupported-kind', artifactKind: access.artifactKind }
   }
 

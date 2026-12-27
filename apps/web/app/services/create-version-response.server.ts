@@ -39,6 +39,8 @@ export function createVersionFailureResponse(
       return workspaceAccessRevokedResponse()
     case 'too-large':
       return errorResponse('too-large', 'File is larger than 25 MB.', 413)
+    case 'invalid-image':
+      return errorResponse(result.code, result.message, 400)
     case 'quota-exceeded':
       return quotaExceededResponse()
     case 'storage-failed':

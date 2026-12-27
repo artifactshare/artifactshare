@@ -1,3 +1,4 @@
+import { imageParts } from '~/lib/image-parts'
 import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import {
@@ -229,6 +230,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
       path: file.name,
       bytes: file,
       mediaType: file.type,
+      images: imageParts(form),
     },
     waitUntil,
   })
@@ -243,7 +245,10 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     const skillCheck = await recordSkillCheck(
       db,
       cliSkillWriter(user, authority, request),
-      { artifactId: id, versionId: result.versionId },
+      {
+        artifactId: id,
+        versionId: result.versionId,
+      },
     )
     return Response.json(
       ArtifactVersionUpdateResponseSchema.parse({

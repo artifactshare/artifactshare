@@ -1,4 +1,5 @@
 import { loadRecordedMeeting } from '~/services/meeting/meetings.server'
+import { versionLogicalBytesSql } from '~/services/physical-storage.server'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { hasExtraProtectedCurrentVersion } from '~/services/version-retention.server'
 import {
@@ -1338,7 +1339,7 @@ async function loadHistoryVersionRows(
       'versions.number',
       'versions.created_at as createdAt',
       'versions.created_by_publisher_client_id as publisherClientId',
-      'versions.size_bytes as sizeBytes',
+      versionLogicalBytesSql('versions').as('sizeBytes'),
       'users.email as createdByEmail',
       'users.name as createdByName',
       'versions.created_by_agent_profile_id as createdByAgentProfileId',
@@ -1380,7 +1381,7 @@ async function loadHistoryVersionRows(
       'versions.label',
       'versions.created_at as createdAt',
       'versions.created_by_publisher_client_id as publisherClientId',
-      'versions.size_bytes as sizeBytes',
+      versionLogicalBytesSql('versions').as('sizeBytes'),
       'users.email as createdByEmail',
       'users.name as createdByName',
       'versions.created_by_agent_profile_id as createdByAgentProfileId',

@@ -553,7 +553,7 @@ describe('getExportAsset', () => {
     await db.destroy()
   })
 
-  test('returns unsupported-kind outside static sites', async () => {
+  test('returns unsupported-kind for a kind without export assets', async () => {
     const { db, sqlite } = seedWorld()
     seedArtifact(sqlite, {
       id: 'html123abc',

@@ -337,7 +337,7 @@ describe('/api/shareables/uploads', () => {
       STATIC_SITE_UPLOAD_LIMITS.fileBytes,
     )
     expect(LEGACY_MULTIPART_UPLOAD_ENVELOPE.maxFiles).toBe(
-      STATIC_SITE_UPLOAD_LIMITS.files,
+      STATIC_SITE_UPLOAD_LIMITS.files + 1,
     )
     expect(LEGACY_MULTIPART_UPLOAD_ENVELOPE.maxParts).toBe(
       LEGACY_MULTIPART_UPLOAD_ENVELOPE.maxFiles + 3 + MAX_GRANT_EMAILS * 2,
