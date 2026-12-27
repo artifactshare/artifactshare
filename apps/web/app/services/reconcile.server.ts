@@ -79,7 +79,7 @@ export async function reconcileQuota(
         SELECT DISTINCT s.workspace_id, f.r2_key, f.size_bytes
         FROM version_files f JOIN versions v ON v.id = f.version_id
         JOIN shareables s ON s.id = v.shareable_id
-        WHERE v.status = 'published' AND v.artifact_kind = 'static_site'
+        WHERE v.status = 'published'
         UNION ALL
         SELECT s.workspace_id, v.r2_key, v.size_bytes
         FROM versions v JOIN shareables s ON s.id = v.shareable_id

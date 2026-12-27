@@ -4,6 +4,7 @@ import {
   INVENTORY_PAGE_SIZE,
   type InventoryArtifactEntry,
 } from '~/lib/team-management'
+import { versionLogicalBytesSql } from '~/services/physical-storage.server'
 import { isVisibility } from '~/lib/shareable-types'
 import { parsePageParam } from '~/lib/pagination'
 import { type Kysely, sql } from 'kysely'
@@ -53,7 +54,7 @@ export async function loadWorkspaceInventoryProjectsPage(
       ),
       sql<
         number | null
-      >`(SELECT SUM(v.size_bytes) FROM shareables s JOIN versions v ON v.shareable_id = s.id AND v.status = 'published' WHERE s.container_id = c.id AND s.workspace_id = c.workspace_id)`.as(
+      >`(SELECT SUM(${versionLogicalBytesSql('v')}) FROM shareables s JOIN versions v ON v.shareable_id = s.id AND v.status = 'published' WHERE s.container_id = c.id AND s.workspace_id = c.workspace_id)`.as(
         'size_bytes',
       ),
     ])
@@ -119,7 +120,7 @@ export async function loadWorkspaceInventoryArtifactsPage(
       's.activity_at as updated_at',
       sql<
         number | null
-      >`(SELECT SUM(v.size_bytes) FROM versions v WHERE v.shareable_id = s.id AND v.status = 'published')`.as(
+      >`(SELECT SUM(${versionLogicalBytesSql('v')}) FROM versions v WHERE v.shareable_id = s.id AND v.status = 'published')`.as(
         'size_bytes',
       ),
     ])

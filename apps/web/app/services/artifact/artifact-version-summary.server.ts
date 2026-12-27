@@ -1,5 +1,6 @@
 import { sql, type Kysely } from 'kysely'
 import type { ArtifactVersionSummary } from '@artifactshare/contract'
+import { versionLogicalBytesSql } from '~/services/physical-storage.server'
 import type { DB } from '~/types/db'
 
 export type VersionSummaryArtifact = {
@@ -24,7 +25,9 @@ export async function loadArtifactVersionSummaries(
     .select([
       'v.shareable_id',
       sql<number>`count(v.id)`.as('version_count'),
-      sql<number>`coalesce(sum(v.size_bytes), 0)`.as('total_size_bytes'),
+      sql<number>`coalesce(sum(${versionLogicalBytesSql('v')}), 0)`.as(
+        'total_size_bytes',
+      ),
     ])
     .where((eb) =>
       eb.or([

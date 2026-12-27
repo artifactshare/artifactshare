@@ -53,6 +53,7 @@ type PublishContent =
       path: string
       bytes: FileEntry['bytes']
       mediaType?: string
+      images?: ReadonlyArray<File>
     }
   | StaticSiteContent
   | {
@@ -239,6 +240,7 @@ async function publishWithDb(
         ? { label: intent.target.label }
         : {}),
       file: fileFromEntry(intent.content),
+      ...(intent.content.images ? { images: intent.content.images } : {}),
       ...(intent.touchArtifactKeyId
         ? { touchArtifactKeyId: intent.touchArtifactKeyId }
         : {}),
@@ -302,6 +304,9 @@ async function publishWithDb(
   return await uploadShareable(db, normalizedUser, {
     createdVia: actor.channel.via,
     file: fileFromEntry(createIntent.content),
+    ...(createIntent.content.images
+      ? { images: createIntent.content.images }
+      : {}),
     visibility: visibility,
     grantEmails: createIntent.grantEmails ?? [],
     containerId: containerId,

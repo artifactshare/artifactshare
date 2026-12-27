@@ -291,7 +291,7 @@ test('MCP list defaults omit summaries and their query', async () => {
       expect(row).not.toHaveProperty('total_size_bytes')
     }
     expect(
-      prepare.mock.calls.filter(([sql]) => sql.includes('sum(v.size_bytes)')),
+      prepare.mock.calls.filter(([sql]) => sql.includes('coalesce(sum(')),
     ).toHaveLength(0)
   } finally {
     prepare.mockRestore()
@@ -318,7 +318,7 @@ test('list summaries add one bounded query for both one and fifty rows', async (
     expect(one.kind === 'ok' && one.data.artifacts.length).toBe(1)
     const oneCalls = prepare.mock.calls.length
     expect(
-      prepare.mock.calls.filter(([sql]) => sql.includes('sum(v.size_bytes)')),
+      prepare.mock.calls.filter(([sql]) => sql.includes('coalesce(sum(')),
     ).toHaveLength(1)
     prepare.mockClear()
     const fifty = await listCliArtifacts(fixture.db, user, {
@@ -328,7 +328,7 @@ test('list summaries add one bounded query for both one and fifty rows', async (
     expect(fifty.kind === 'ok' && fifty.data.artifacts.length).toBe(50)
     expect(prepare.mock.calls.length).toBe(oneCalls)
     expect(
-      prepare.mock.calls.filter(([sql]) => sql.includes('sum(v.size_bytes)')),
+      prepare.mock.calls.filter(([sql]) => sql.includes('coalesce(sum(')),
     ).toHaveLength(1)
   } finally {
     prepare.mockRestore()

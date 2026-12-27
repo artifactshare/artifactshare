@@ -33,6 +33,15 @@ export async function unreferencedObjectKeys(db: Kysely<DB>, keys: string[]) {
   return keys.filter((key) => !referenced.has(key))
 }
 
+export function versionLogicalBytesSql(versions: string) {
+  const column = (name: string) => sql.ref(`${versions}.${name}`)
+  return sql<number>`(${column('size_bytes')} + CASE ${column('artifact_kind')}
+    WHEN 'markdown_page' THEN (
+      SELECT COALESCE(SUM(f.size_bytes), 0) FROM version_files f
+      WHERE f.version_id = ${column('id')}
+    ) ELSE 0 END)`
+}
+
 export function physicalVersionBytes(
   versions: SelectQueryBuilder<DB, 'versions', { id: string }>,
 ) {
@@ -40,7 +49,7 @@ export function physicalVersionBytes(
     SELECT COALESCE(SUM(size_bytes), 0) FROM (
       SELECT DISTINCT f.r2_key, f.size_bytes FROM version_files f
       JOIN versions v ON v.id = f.version_id
-      WHERE v.id IN (SELECT id FROM selected) AND v.artifact_kind = 'static_site'
+      WHERE v.id IN (SELECT id FROM selected)
       UNION ALL
       SELECT v.r2_key, v.size_bytes FROM versions v
       WHERE v.id IN (SELECT id FROM selected) AND v.artifact_kind != 'static_site'

@@ -1,4 +1,5 @@
 import { sql, type Kysely } from 'kysely'
+import { versionLogicalBytesSql } from '~/services/physical-storage.server'
 import { z } from 'zod'
 import type { ArtifactVersionsResponse } from '@artifactshare/contract'
 import type { SessionUser } from '~/lib/user'
@@ -131,7 +132,7 @@ export async function listArtifactVersions(
       'versions.id',
       'versions.label',
       'versions.status',
-      'versions.size_bytes',
+      versionLogicalBytesSql('versions').as('size_bytes'),
       'versions.created_at',
       'versions.published_at',
       'versions.created_by_agent_profile_id',

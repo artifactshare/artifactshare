@@ -56,6 +56,20 @@ export function renderMarkdownBody(
   ) as TrustedHtml
 }
 
+export function markdownImageSources(source: string): string[] {
+  const parsed = parseMarkdown(source, {
+    allowHtml: true,
+    extensions: markdownExtensions,
+  })
+  const html = renderHtml(parsed, {
+    allowHtml: false,
+    extensions: markdownExtensions,
+  })
+  return Array.from(html.matchAll(/<img\b([^>]*)>/g), ([, attributes]) =>
+    readAttribute(attributes ?? '', 'src'),
+  ).filter((src) => src !== null)
+}
+
 function uniqueHeadingId(documentUnique: boolean) {
   const counts = new Map<string, number>()
   const used = new Set<string>()

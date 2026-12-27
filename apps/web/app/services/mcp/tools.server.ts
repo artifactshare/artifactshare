@@ -1390,6 +1390,12 @@ async function uploadError(
         recoverable_by: 'agent',
         hint: 'Pass HTML or Markdown content (set format to "html" or "markdown").',
       })
+    case 'invalid-image':
+      return toolError({
+        code: result.code,
+        message: result.message,
+        recoverable_by: 'agent',
+      })
     case 'too-large':
       return toolError({
         code: 'too-large',
@@ -1544,6 +1550,12 @@ function versionError(
         message:
           'This artifact is a multi-file site and cannot be updated this way.',
         recoverable_by: 'human',
+      })
+    case 'invalid-image':
+      return toolError({
+        code: result.code,
+        message: result.message,
+        recoverable_by: 'agent',
       })
     case 'too-large':
       return toolError({

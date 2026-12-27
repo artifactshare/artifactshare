@@ -1,3 +1,4 @@
+import { imageParts } from '~/lib/image-parts'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import {
   allowsHumanCliMutation,
@@ -69,6 +70,7 @@ import { DEFAULT_LOCALE, isSupportedLocale } from '~/i18n/messages'
 import {
   ARTIFACT_KEY_MAX_LENGTH,
   ARTIFACT_UPLOAD_LIMITS,
+  STATIC_SITE_UPLOAD_LIMITS,
 } from '~/lib/product-contracts'
 import type { Route } from './+types/api.shareables.uploads'
 import { assertNever } from '~/lib/assert-never'
@@ -87,7 +89,7 @@ import type { SkillReader } from '~/services/skill/skill-read.server'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
 
-const LEGACY_MULTIPART_MAX_FILES = 50
+const LEGACY_MULTIPART_MAX_FILES = STATIC_SITE_UPLOAD_LIMITS.files + 1
 export const LEGACY_MULTIPART_UPLOAD_ENVELOPE = {
   maxFiles: LEGACY_MULTIPART_MAX_FILES,
   maxFileBytes: ARTIFACT_UPLOAD_LIMITS.totalBytes,
@@ -137,6 +139,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (upload.kind === 'refused') return upload.response
   const {
     file,
+    images,
     visibility,
     grantEmails: initialGrantEmails,
     containerId,
@@ -240,6 +243,7 @@ export async function action({ request, context }: Route.ActionArgs) {
           path: file.name,
           bytes: file,
           mediaType: file.type,
+          images,
         },
         touchArtifactKeyId: resolution.keyId,
         waitUntil,
@@ -271,7 +275,10 @@ export async function action({ request, context }: Route.ActionArgs) {
       const skillCheck = await recordSkillCheck(
         db,
         cliSkillWriter(user, authority, request),
-        { artifactId: resolution.shareableId, versionId: updated.versionId },
+        {
+          artifactId: resolution.shareableId,
+          versionId: updated.versionId,
+        },
       )
       return Response.json(
         ArtifactUploadResponseSchema.parse({
@@ -310,6 +317,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       path: file.name,
       bytes: file,
       mediaType: file.type,
+      images,
     },
     visibility,
     grantEmails: initialGrantEmails,
@@ -340,7 +348,10 @@ export async function action({ request, context }: Route.ActionArgs) {
       const skillCheck = await recordSkillCheck(
         db,
         cliSkillWriter(user, authority, request),
-        { artifactId: result.id, versionId: result.versionId },
+        {
+          artifactId: result.id,
+          versionId: result.versionId,
+        },
       )
       return Response.json(
         ArtifactUploadResponseSchema.parse({
@@ -393,6 +404,8 @@ export async function action({ request, context }: Route.ActionArgs) {
         'Could not save the file. Try again.',
         502,
       )
+    case 'invalid-image':
+      return errorResponse(result.code, result.message, 400)
     case 'quota-exceeded':
       return storageQuotaExceededResponse(
         db,
@@ -722,7 +735,10 @@ async function contractUploadResponse(
   })
   return new Response(
     JSON.stringify(skillCheck ? { ...body, skill_check: skillCheck } : body),
-    { status: response.status, headers: response.headers },
+    {
+      status: response.status,
+      headers: response.headers,
+    },
   )
 }
 
@@ -940,6 +956,7 @@ function parseUploadForm(
   return {
     kind: 'ok' as const,
     file,
+    images: imageParts(form),
     visibility,
     grantEmails: parsedForm.data.grant_email ?? [],
     containerId: parseUploadContainerId(parsedForm.data.container_id),
