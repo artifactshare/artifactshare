@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type RefObject,
 } from 'react'
 // react-doctor-disable-next-line react-doctor/no-flush-sync -- an upload problem renders its text before focus moves to the dropzone it describes
 import { flushSync } from 'react-dom'
@@ -15,6 +14,7 @@ import { toast } from 'sonner'
 import { FormProblem } from '~/components/form/form-problem'
 import { Alert, AlertDescription } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
+import type { MarkdownField } from '~/components/markdown-editor/markdown-editor'
 import { Dialog, DialogContent, DialogTitle } from '~/components/ui/dialog'
 import { UserKindBadge } from '~/components/app/user-kind-badge'
 import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
@@ -31,13 +31,11 @@ import {
   UPLOAD_SHAREABLE_ERROR_I18N,
 } from '~/lib/api-errors'
 import type { Translator } from '~/lib/i18n'
+import { useMediaQuery } from '~/hooks/use-media-query'
 import { useVisibleArea } from '~/hooks/use-visible-area'
 import { lockedClassName } from '~/lib/locked-class-name'
 import {
   areImages,
-  imageDescriptionRange,
-  imageMarkdown,
-  imageName,
   imagesInMarkdown,
   namePastedImages,
   pastedImagesProblem,
@@ -55,9 +53,8 @@ import type { UserInfo } from '~/lib/user'
 import { UploadAudience } from './upload-audience'
 import {
   describeFiles,
-  insertText,
+  markdownFieldReady,
   UploadDropCue,
-  UploadImages,
   UploadMarkdownField,
   UploadPickedFiles,
   UploadPickers,
@@ -234,10 +231,7 @@ function useSlackNotifyOptOut(open: boolean) {
   return [disabled, setDisabled] as const
 }
 
-function useUploadRun(
-  open: boolean,
-  targetRef: RefObject<HTMLButtonElement | HTMLTextAreaElement | null>,
-) {
+function useUploadRun(open: boolean, target: () => HTMLElement | null) {
   const { t } = useT()
   const id = useId()
   const [failure, setFailure] = useState<UploadFailure | null>(null)
@@ -268,13 +262,13 @@ function useUploadRun(
   const showFailure = (
     next: UploadFailure,
     settleFirst: () => void,
-    target?: ProblemTarget,
+    problemTarget?: ProblemTarget,
   ) => {
     flushSync(() => {
       settleFirst()
       setFailure(next)
     })
-    problem.show(target ?? targetRef.current, next.message)
+    problem.show(problemTarget ?? target(), next.message)
   }
 
   const start = async (
@@ -303,12 +297,15 @@ function useUploadRun(
     if (outcome.kind !== 'refused' && outcome.kind !== 'signed-out')
       void revalidator.revalidate()
     if (outcome.kind === 'uploaded' || outcome.kind === 'aborted') {
-      settle()
-      setNotice(
-        outcome.kind === 'uploaded'
-          ? { kind: 'saved', id: outcome.id }
-          : { kind: 'canceled' },
-      )
+      flushSync(() => {
+        settle()
+        setNotice(
+          outcome.kind === 'uploaded'
+            ? { kind: 'saved', id: outcome.id }
+            : { kind: 'canceled' },
+        )
+      })
+      target()?.focus()
       return
     }
     showFailure(uploadFailure(outcome, t), settle)
@@ -339,17 +336,14 @@ function useUploadRun(
       ? inFlight?.label
       : (problem.announcement ?? noticeText),
     start,
-    refuse: (message: string, target?: ProblemTarget) =>
+    refuse: (message: string, problemTarget?: ProblemTarget) =>
       showFailure(
         { ...settledFailure, message },
         () => setNotice(null),
-        target,
+        problemTarget,
       ),
     announce: problem.say,
-    cancel: () => {
-      controllerRef.current?.abort()
-      targetRef.current?.focus()
-    },
+    cancel: () => controllerRef.current?.abort(),
     clearFailure,
     clear: () => {
       clearFailure()
@@ -374,7 +368,7 @@ function useUploadComposer({
   const submitRef = useRef<HTMLButtonElement>(null)
   const audienceRef = useRef<HTMLButtonElement>(null)
   const fileNameId = useId()
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const fieldRef = useRef<MarkdownField>(null)
   const [state, dispatch] = useReducer(
     uploadDialogReducer,
     { defaultVisibility, open },
@@ -387,7 +381,9 @@ function useUploadComposer({
     open,
   })
   const { files } = currentState
-  const run = useUploadRun(open, files ? submitRef : textareaRef)
+  const run = useUploadRun(open, () =>
+    files ? submitRef.current : (fieldRef.current?.element ?? null),
+  )
   const { uploading, failure, notice } = run
   const problemId = failure ? run.problemId : notice ? run.noticeId : undefined
   if (currentState !== state) {
@@ -432,28 +428,10 @@ function useUploadComposer({
       run.refuse(t(problem))
       return
     }
+    await markdownFieldReady()
     flushSync(() => dispatch({ type: 'images-added', images: added.images }))
-    const field = textareaRef.current
-    if (!field) return
-    insertText(
-      field,
-      imageMarkdown(
-        added.images,
-        field.value.slice(0, field.selectionStart),
-        field.value.slice(field.selectionEnd),
-      ),
-    )
+    fieldRef.current?.insertImages(added.images.map(({ path }) => path))
     run.announce(t('upload.image.added', { n: added.images.length }))
-  }
-
-  const describeImage = (path: string) => {
-    const field = textareaRef.current
-    const range = imageDescriptionRange(currentState.markdown, path)
-    if (!field || !range) return
-    field.setSelectionRange(range.start, range.end)
-    if (range.start === range.end) insertText(field, imageName(path))
-    field.setSelectionRange(range.start, field.value.indexOf(']', range.start))
-    field.focus()
   }
 
   const pickFiles = (picked: FileList | File[]) => {
@@ -479,7 +457,7 @@ function useUploadComposer({
     if (uploading) return
     run.clear()
     flushSync(() => dispatch({ type: 'files-cleared' }))
-    textareaRef.current?.focus()
+    fieldRef.current?.element?.focus()
   }
 
   const submit = () => {
@@ -526,13 +504,12 @@ function useUploadComposer({
     fileNameId,
     submitRef,
     audienceRef,
-    textareaRef,
+    fieldRef,
     slackNotifyDisabled,
     setSlackNotifyDisabled,
     drop,
     images,
     pickFiles,
-    describeImage,
     clearFiles,
     submit,
     changeMarkdown: (markdown: string) => {
@@ -563,9 +540,11 @@ export function UploadArtifactDialog({
     user,
     destination,
   })
-  const { state, run, problemId, fileNameId, submitRef, textareaRef } = composer
+  const { state, run, problemId, fileNameId, submitRef, fieldRef } = composer
   const { files } = state
   const { uploading } = run
+  const { t } = useT()
+  const touch = useMediaQuery('(pointer: coarse)')
   const openerRef = useRef<HTMLElement | null>(null)
   const visibleArea = useVisibleArea()
   const showSlackNotification = shouldShowSlackNotification(
@@ -587,13 +566,19 @@ export function UploadArtifactDialog({
         closeDisabled={uploading}
         aria-busy={uploading || undefined}
         aria-describedby={undefined}
+        onEscapeKeyDown={(event) => {
+          if (fieldRef.current?.leaveInnerField()) event.preventDefault()
+        }}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           openerRef.current =
             document.activeElement instanceof HTMLElement
               ? document.activeElement
               : null
-          ;(textareaRef.current ?? submitRef.current)?.focus()
+          const content = event.currentTarget
+          const first = files ? submitRef.current : fieldRef.current?.element
+          if (first) first.focus()
+          else if (content instanceof HTMLElement) content.focus()
         }}
         onCloseAutoFocus={(event) => {
           const opener = openerRef.current
@@ -626,22 +611,21 @@ export function UploadArtifactDialog({
               onClear={composer.clearFiles}
             />
           ) : (
-            <>
-              <UploadMarkdownField
-                ref={textareaRef}
-                markdown={state.markdown}
-                busy={uploading}
-                invalid={run.failure !== null}
-                describedBy={problemId}
-                onMarkdownChange={composer.changeMarkdown}
-                onFiles={composer.pickFiles}
-              />
-              <UploadImages
-                images={composer.images}
-                busy={uploading}
-                onDescribe={composer.describeImage}
-              />
-            </>
+            <UploadMarkdownField
+              ref={fieldRef}
+              markdown={state.markdown}
+              images={state.images}
+              busy={uploading}
+              invalid={run.failure !== null}
+              describedBy={problemId}
+              placeholder={t(
+                touch
+                  ? 'upload.dialog.placeholderTouch'
+                  : 'upload.dialog.placeholder',
+              )}
+              onMarkdownChange={composer.changeMarkdown}
+              onFiles={composer.pickFiles}
+            />
           )}
           <UploadMessage run={run} />
           {showSlackNotification ? (

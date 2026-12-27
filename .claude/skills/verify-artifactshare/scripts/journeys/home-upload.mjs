@@ -119,10 +119,11 @@ try {
   await capture(run, FEATURE, '05-paste-refused', page, dialog)
   step('blank Markdown is refused in the dialog')
 
-  await markdown.fill(
-    `# ${pasteMarker}\n\nPasted by the verify-artifactshare journey.\n`,
-  )
-  await markdown.press('ControlOrMeta+End')
+  await markdown.click()
+  await page.keyboard.type(`# ${pasteMarker}`)
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Written by the verify-artifactshare journey.')
+  await page.keyboard.press('Enter')
   await markdown.evaluate(async (field) => {
     const canvas = Object.assign(document.createElement('canvas'), {
       width: 320,
@@ -144,8 +145,9 @@ try {
       }),
     )
   })
-  await dialog.getByRole('button', { name: 'Describe image.png' }).click()
-  await page.keyboard.type('Green chart')
+  await markdown
+    .getByRole('textbox', { name: 'Describe image.png' })
+    .fill('Green chart')
   await capture(run, FEATURE, '06-paste-filled', page, dialog)
   await submit.click()
   await page.waitForURL(/\/a\/[^/]+$/u, { timeout: 30_000 })

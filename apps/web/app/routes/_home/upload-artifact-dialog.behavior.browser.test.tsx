@@ -164,7 +164,7 @@ function paste(data: Record<string, string>, files: File[] = []) {
   for (const [type, value] of Object.entries(data))
     transfer.setData(type, value)
   for (const file of files) transfer.items.add(file)
-  const field = markdown().element() as HTMLTextAreaElement
+  const field = markdown().element() as HTMLElement
   field.focus()
   return field.dispatchEvent(
     new ClipboardEvent('paste', {
@@ -173,6 +173,12 @@ function paste(data: Record<string, string>, files: File[] = []) {
       clipboardData: transfer,
     }),
   )
+}
+
+async function write(text: string) {
+  await markdown().click()
+  await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}{Backspace}')
+  paste({ 'text/plain': text })
 }
 
 const dialogHeight = () => (dialog().element() as HTMLElement).offsetHeight
@@ -220,11 +226,21 @@ function translated(key: keyof typeof en, values: Record<string, unknown>) {
   return en[key].replace(/\{(\w+)\}/g, (_, name) => String(values[name]))
 }
 
-const imageButton = (name: string) =>
-  dialog().getByRole('button', {
+const imageDescription = (name: string) =>
+  dialog().getByRole('textbox', {
     name: translated('upload.image.describe', { name }),
     exact: true,
   })
+const heading = (name: string) =>
+  markdown().getByRole('heading', { name, exact: true })
+const pickBlock = (name: string) =>
+  page.getByRole('option', { name: startingWith(name) })
+
+async function sentText() {
+  await submit().click()
+  await expect.element(page.getByText('Opened artifact')).toBeInTheDocument()
+  return (await sentUpload(0)).text
+}
 
 function drop(target: Element, files: File[]) {
   const transfer = new DataTransfer()
@@ -249,7 +265,7 @@ const refuseStorage: Responder = () =>
 test('a chosen file waits for the Upload button, can be removed, and gives the pasted text back', async () => {
   await mount()
   await openDialog()
-  await markdown().fill('# Kept')
+  await write('# Kept')
   await pick(html('report.html'))
   await expect.element(markdown()).not.toBeInTheDocument()
   await expect.element(submit()).toHaveFocus()
@@ -258,7 +274,7 @@ test('a chosen file waits for the Upload button, can be removed, and gives the p
 
   await remove().click()
   await expect.element(markdown()).toHaveFocus()
-  await expect.element(markdown()).toHaveValue('# Kept')
+  await expect.element(heading('Kept')).toBeVisible()
 
   await uploadFile(html('report.html'))
   await expect.element(page.getByText('Opened artifact')).toBeInTheDocument()
@@ -287,7 +303,7 @@ test('the dialog keeps its height through every state', async () => {
     .element(dialog().getByText(en['upload.error.nothingToUpload']).first())
     .toBeVisible()
   expect(dialogHeight()).toBe(height)
-  await markdown().fill('# Long\n'.repeat(400))
+  await write('# Long\n'.repeat(400))
   expect(dialogHeight()).toBe(height)
   await pick(html(`${'long-name-'.repeat(30)}.html`))
   expect(dialogHeight()).toBe(height)
@@ -312,7 +328,7 @@ test('link sharing says why it is unavailable', async () => {
 test('people added to a private file are counted on the button and sent, including an address left in the field', async () => {
   await mount({ defaultVisibility: 'private' })
   await openDialog()
-  await markdown().fill('# Private')
+  await write('# Private')
   await expect
     .element(audience())
     .toHaveAccessibleName(
@@ -501,14 +517,14 @@ test('a signed-out reply keeps the text and opens sign-in in another tab', async
     )
   await mount()
   await openDialog()
-  await markdown().fill('# Kept')
+  await write('# Kept')
   await submit().click()
   await expect
     .element(
       dialog().getByRole('link', { name: startingWith(en['reauth.cta']) }),
     )
     .toHaveAttribute('target', '_blank')
-  await expect.element(markdown()).toHaveValue('# Kept')
+  await expect.element(heading('Kept')).toBeVisible()
 })
 
 test('an unreadable success reply points at My files, and an empty file is refused before sending', async () => {
@@ -530,12 +546,12 @@ test('an unreadable success reply points at My files, and an empty file is refus
 test('closing the dialog returns focus to the button that opened it, and reopening keeps the text', async () => {
   await mount()
   await openDialog()
-  await markdown().fill('# Unsent')
+  await write('# Unsent')
   await userEvent.keyboard('{Escape}')
   await expect.element(dialog()).not.toBeInTheDocument()
   await expect.element(opener()).toHaveFocus()
   await openDialog()
-  await expect.element(markdown()).toHaveValue('# Unsent')
+  await expect.element(heading('Unsent')).toBeVisible()
 })
 
 test('pasted Markdown is sent as a named .md file with the chosen audience, and opens', async () => {
@@ -545,7 +561,7 @@ test('pasted Markdown is sent as a named .md file with the chosen audience, and 
   await audienceOption(en['upload.audience.private']).click()
   await userEvent.keyboard('{Escape}')
   const text = '# Plan / Q3\n\n- first\n- second\n'
-  await markdown().fill(text)
+  await write(text)
   await submit().click()
   await expect.element(page.getByText('Opened artifact')).toBeInTheDocument()
   expect(network.calls[0]?.url).toBe('/api/shareables/uploads')
@@ -560,7 +576,7 @@ test('pasted Markdown is sent as a named .md file with the chosen audience, and 
 test('Control+Enter in the Markdown field uploads, and Enter alone does not', async () => {
   await mount()
   await openDialog()
-  await markdown().fill('# Shortcut')
+  await write('# Shortcut')
   await userEvent.keyboard('{Enter}')
   expect(network.calls).toHaveLength(0)
   await userEvent.keyboard('{Control>}{Enter}{/Control}')
@@ -571,7 +587,7 @@ test('Control+Enter in the Markdown field uploads, and Enter alone does not', as
 test('nothing to upload is refused on the field, and typing clears the refusal', async () => {
   await mount()
   await openDialog()
-  await markdown().fill(' \n ')
+  await write(' \n ')
   await submit().click()
   await expect.element(markdown()).toHaveFocus()
   await expect.element(markdown()).toHaveAttribute('aria-invalid', 'true')
@@ -585,30 +601,24 @@ test('nothing to upload is refused on the field, and typing clears the refusal',
   await expect.element(markdown()).not.toHaveAttribute('aria-invalid')
 })
 
-test('formatted text is pasted as Markdown where the caret is, and one undo takes it back', async () => {
+test('formatted text is pasted as blocks after the caret, and one undo takes it back', async () => {
   await mount()
   await openDialog()
-  await markdown().fill('Before ')
+  await write('Before')
   paste({
     'text/plain': 'Plan\nfirst',
     'text/html': '<h2>Plan</h2><ul><li>first</li></ul>',
   })
-  await expect.element(markdown()).toHaveValue('Before ## Plan\n\n- first')
-  document.execCommand('undo')
-  await expect
-    .poll(() => (markdown().element() as HTMLTextAreaElement).value)
-    .not.toContain('Plan')
+  await expect.element(heading('Plan')).toBeVisible()
+  await userEvent.keyboard('{ControlOrMeta>}z{/ControlOrMeta}')
+  await expect.element(heading('Plan')).not.toBeInTheDocument()
+  await userEvent.keyboard('{ControlOrMeta>}{Shift>}z{/Shift}{/ControlOrMeta}')
+  expect(await sentText()).toBe('Before\n\n## Plan\n\n- first\n')
 })
 
-test('text that is already Markdown is left to the browser, and a picture beside formatted text is not taken as a file', async () => {
+test('a table copied with a picture of itself is pasted as a table', async () => {
   await mount()
   await openDialog()
-  expect(
-    paste({
-      'text/plain': '# Plan\n\n- first',
-      'text/html': '<h1>Plan</h1><ul><li>first</li></ul>',
-    }),
-  ).toBe(true)
   paste(
     {
       'text/plain': 'A\tB',
@@ -616,62 +626,150 @@ test('text that is already Markdown is left to the browser, and a picture beside
     },
     [new File(['x'], 'image.png', { type: 'image/png' })],
   )
-  await expect.element(markdown()).toHaveValue('| A | B |\n| --- | --- |')
+  await expect.element(markdown().getByRole('table')).toBeVisible()
+  expect(await sentText()).toBe('| A | B |\n| --- | --- |')
 })
 
-test('a pasted picture goes into the text at the caret, can be described, and is sent with it', async () => {
+test('typed Markdown and the block menu both make blocks', async () => {
   await mount()
   await openDialog()
-  await markdown().fill('# Plan')
-  await userEvent.keyboard('{End}{Enter}')
+  await markdown().click()
+  await userEvent.keyboard('## Plan{Enter}/bul')
+  await expect
+    .element(pickBlock(en['editor.kind.bullet']))
+    .toHaveAttribute('aria-selected', 'true')
+  await userEvent.keyboard(
+    '{Enter}first{Enter}second{Tab}{Enter}{Enter}{Enter}',
+  )
+  await userEvent.keyboard('Ask **now**, a/b')
+  await expect.element(heading('Plan')).toBeVisible()
+  expect(network.calls).toHaveLength(0)
+  expect(await sentText()).toBe(
+    '## Plan\n\n- first\n  - second\n\nAsk **now**, a/b\n',
+  )
+})
+
+test('a table is edited from the clicked cell, and Escape or Tab returns to the text', async () => {
+  await mount()
+  await openDialog()
+  await write('| Region | Sales |\n| --- | --- |\n| East | 12 |\n\nAfter')
+  const source = () =>
+    markdown().getByRole('textbox', { name: en['editor.editMarkdown'] })
+  await markdown().getByRole('cell', { name: '12' }).click()
+  await expect.element(source()).toHaveFocus()
+  await userEvent.keyboard('0')
+  await userEvent.keyboard('{Escape}')
+  await expect.element(markdown()).toHaveFocus()
+  await userEvent.keyboard('x{Backspace}')
+  await expect
+    .element(markdown().getByRole('cell', { name: '120' }))
+    .toBeVisible()
+  await markdown().getByRole('cell', { name: '120' }).click()
+  await expect.element(source()).toHaveFocus()
+  await userEvent.keyboard('{Tab}Next, ')
+  expect(await sentText()).toBe(
+    '| Region | Sales |\n| --- | --- |\n| East | 120 |\n\nNext, After',
+  )
+})
+
+test('the menu names its choice, and canceling the + button leaves nothing behind', async () => {
+  await mount()
+  await openDialog()
+  await write('# Plan')
+  await dialog().getByRole('button', { name: en['editor.addBlock'] }).click()
+  await expect.element(pickBlock(en['editor.kind.text'])).toBeVisible()
+  await userEvent.keyboard('{ArrowDown}')
+  const active = markdown().element().getAttribute('aria-activedescendant')
+  expect(document.getElementById(active!)?.textContent).toContain(
+    en['editor.kind.heading1'],
+  )
+  await userEvent.keyboard('{Escape}')
+  await expect
+    .element(pickBlock(en['editor.kind.text']))
+    .not.toBeInTheDocument()
+  await expect.element(markdown()).not.toHaveTextContent('/')
+  const add = dialog().getByRole('button', { name: en['editor.addBlock'] })
+  await add.click()
+  await add.click()
+  await markdown().getByRole('heading', { name: 'Plan' }).click()
+  await expect.element(markdown()).not.toHaveTextContent('/')
+  await expect.element(dialog()).toBeVisible()
+})
+
+test('a link is added from the keyboard, and leaving its field keeps it', async () => {
+  await mount()
+  await openDialog()
+  await write('Plan')
+  await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}')
+  await userEvent.keyboard('{ControlOrMeta>}k{/ControlOrMeta}')
+  const address = page.getByRole('textbox', {
+    name: en['editor.linkAddress'],
+  })
+  await expect.element(address).toHaveFocus()
+  await address.fill('not a url')
+  await userEvent.keyboard('{Enter}')
+  await expect.element(page.getByText(en['editor.linkInvalid'])).toBeVisible()
+  await address.fill('example.com')
+  await dialog().getByText(en['upload.dialog.title']).click()
+  await expect
+    .element(markdown().getByRole('link', { name: 'Plan' }))
+    .toHaveAttribute('href', 'https://example.com')
+})
+
+test('nothing in the text can change while it is being sent', async () => {
+  network.respond = hangUntilAborted
+  await mount()
+  await openDialog()
+  await write('```js\n1\n```')
+  await submit().click()
+  await expect.element(markdown()).toHaveAttribute('contenteditable', 'false')
+  await expect
+    .element(markdown().getByRole('textbox'))
+    .toHaveAttribute('readonly')
+  await cancel().click()
+  await expect.element(markdown()).toHaveAttribute('contenteditable', 'true')
+  await expect.element(markdown()).toHaveFocus()
+})
+
+test('a pasted picture shows in the text, is described in place, and is sent with it', async () => {
+  await mount()
+  await openDialog()
+  await write('# Plan')
   const height = dialogHeight()
   paste({}, [picture('image.png')])
-  await expect.element(markdown()).toHaveValue('# Plan\n![](images/image.png)')
   await expect
     .element(status(translated('upload.image.added', { n: 1 })))
     .toBeInTheDocument()
+  await expect.element(imageDescription('image.png')).toBeVisible()
   paste({ 'text/html': '<a href="https://example.com"><img></a>' }, [
     picture('image.png'),
   ])
-  await expect.element(imageButton('image-2.png')).toBeVisible()
+  await expect.element(imageDescription('image-2.png')).toBeVisible()
   expect(dialogHeight()).toBe(height)
 
-  await imageButton('image.png').click()
-  await expect
-    .poll(() => {
-      const field = markdown().element() as HTMLTextAreaElement
-      return field.value.slice(field.selectionStart, field.selectionEnd)
-    })
-    .toBe('image')
-  await userEvent.keyboard('Sales chart')
-  await expect
-    .element(markdown())
-    .toHaveValue(
-      '# Plan\n![Sales chart](images/image.png)\n\n![](images/image-2.png)',
-    )
+  await imageDescription('image.png').fill('Sales [2026]')
+  await imageDescription('image.png').click()
+  await userEvent.keyboard('{Enter}')
+  await expect.element(markdown()).toHaveFocus()
+  await userEvent.keyboard('{Backspace}{Delete}{Delete}')
 
-  await markdown().fill('# Plan\n![Sales chart](images/image.png)')
-  await expect.element(imageButton('image-2.png')).not.toBeInTheDocument()
   await submit().click()
   await expect.element(page.getByText('Opened artifact')).toBeVisible()
   const form = network.calls[0]?.body as FormData
   const sent = form.getAll('image') as File[]
-  expect(sent.map(({ name, type }) => [name, type])).toEqual([
-    ['images/image.png', 'image/png'],
-  ])
-  expect((await sentUpload(0)).name).toBe('Plan.md')
+  const { name, text } = await sentUpload(0)
+  expect(name).toBe('Plan.md')
+  expect(text).toContain('![Sales \\[2026\\]](images/image.png)')
+  expect(sent.map((file) => file.name)).toContain('images/image.png')
 })
 
 test('dropped or chosen pictures go into the text, one undo takes them back, and other image types are refused', async () => {
   await mount()
   await openDialog()
   drop(dialog().element(), [picture('one.png'), picture('two.png')])
-  await expect
-    .element(markdown())
-    .toHaveValue('![](images/one.png)\n\n![](images/two.png)')
+  await expect.element(imageDescription('two.png')).toBeVisible()
   await userEvent.keyboard('{ControlOrMeta>}z{/ControlOrMeta}')
-  await expect.element(markdown()).toHaveValue('')
-  await expect.element(imageButton('one.png')).not.toBeInTheDocument()
+  await expect.element(imageDescription('one.png')).not.toBeInTheDocument()
 
   drop(dialog().element(), [
     new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' }),
@@ -688,8 +786,8 @@ test('dropped or chosen pictures go into the text, one undo takes them back, and
 
   await pick(html('report.html'))
   await userEvent.upload(fileInput(), picture('three.png'))
-  await expect.element(markdown()).toHaveValue('![](images/three.png)')
-  await expect.element(imageButton('three.png')).toBeVisible()
+  await expect.element(imageDescription('three.png')).toBeVisible()
+  expect(await sentText()).toBe('![](images/three.png)\n')
 })
 
 test('a copied file is chosen on paste', async () => {
@@ -703,7 +801,7 @@ test('on a phone the controls are 44px tall and long text scrolls inside a full-
   await page.viewport(375, 667)
   await mount()
   await openDialog()
-  await markdown().fill('# Long\n'.repeat(400))
+  await write('# Long\n'.repeat(400))
   for (const control of [
     dialog().getByRole('button', {
       name: en['upload.dialog.pickFile'],
@@ -719,7 +817,7 @@ test('on a phone the controls are 44px tall and long text scrolls inside a full-
     await expect
       .poll(() => control.element().getBoundingClientRect().height)
       .toBeGreaterThanOrEqual(44)
-  const field = markdown().element()
+  const field = markdown().element().parentElement!
   expect(field.scrollHeight).toBeGreaterThan(field.clientHeight)
   expect(dialogHeight()).toBe(667)
 })
@@ -734,7 +832,7 @@ test('the way to connect an AI stays in view with the text, without leaving the 
     })
   await expect.element(connect()).toHaveAttribute('href', '/connect')
   await expect.element(connect()).toHaveAttribute('target', '_blank')
-  await markdown().fill('# Copied from an AI')
+  await write('# Copied from an AI')
   await expect.element(connect()).toBeVisible()
   await pick(html('report.html'))
   await expect.element(connect()).toBeVisible()
@@ -743,7 +841,7 @@ test('the way to connect an AI stays in view with the text, without leaving the 
 test('added people survive a look at another audience, and are not sent with it', async () => {
   await mount({ defaultVisibility: 'private' })
   await openDialog()
-  await markdown().fill('# Shared')
+  await write('# Shared')
   await audience().click()
   await page.getByRole('combobox').fill('first@example.com')
   await userEvent.keyboard('{Enter}')
@@ -768,7 +866,7 @@ test('added people survive a look at another audience, and are not sent with it'
 test('a name that was never chosen from the suggestions stops the upload', async () => {
   await mount({ defaultVisibility: 'private' })
   await openDialog()
-  await markdown().fill('# Shared')
+  await write('# Shared')
   await audience().click()
   await page.getByRole('combobox').fill('Sato')
   await audience().click({ force: true })
