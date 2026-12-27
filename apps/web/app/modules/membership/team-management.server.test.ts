@@ -2124,6 +2124,34 @@ describe('team-management service', () => {
     expect(readArtifactAuthorship(sqlite)).toEqual(['u2', 'u2', 'u2'])
   })
 
+  test('deletes the transcripts of the removed member and of nobody else', async () => {
+    seedWorkspace(sqlite, 'team')
+    seedUser(sqlite, 'u1')
+    seedUser(sqlite, 'u2')
+    seedUser(sqlite, 'u3')
+    seedAdmin(sqlite, 'u1')
+    markRemoved(sqlite, 'u2')
+    seedContainer(sqlite, 'project-1', 'project', null)
+    seedArtifact(sqlite, 'a-removed', 'u2', 'project-1')
+    seedArtifact(sqlite, 'a-member', 'u3', 'project-1')
+    sqlite.exec(`
+      INSERT INTO meetings (shareable_id, recorder_user_id, started_at, seconds, transcript, notes, updated_at) VALUES
+        ('a-removed', 'u2', '2026-12-01', 60, '[]', '', '2026-12-01'),
+        ('a-member', 'u3', '2026-12-01', 60, '[]', '', '2026-12-01')
+    `)
+    const meetings = () =>
+      sqlite.prepare('SELECT shareable_id AS id FROM meetings').all()
+
+    await transferRemovedMemberAssets(db, user('u1'), 'u2', 'nobody')
+    expect(meetings()).toHaveLength(2)
+
+    await expect(
+      transferRemovedMemberAssets(db, user('u1'), 'u2', 'u1'),
+    ).resolves.toEqual({ kind: 'ok' })
+    expect(readArtifactOwner(sqlite, 'a-removed')).toBe('u1')
+    expect(meetings()).toEqual([{ id: 'a-member' }])
+  })
+
   test('returns ok without an audit when the removed member owns no artifacts', async () => {
     seedWorkspace(sqlite, 'team')
     seedUser(sqlite, 'u1')
