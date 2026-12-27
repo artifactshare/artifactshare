@@ -4,7 +4,7 @@ description: Share, publish, upload, host, update, open, or read back existing f
 ---
 
 <!-- artifactshare-skill
-version: 84
+version: 85
 managed: true
 -->
 
@@ -117,6 +117,11 @@ npx --yes @artifactshare/cli share ./report.html --json
 npx --yes @artifactshare/cli share ./site-dir --project-id <id> --json
 ```
 
+- `share` and `update` send the images a Markdown file refers to by a relative
+  path (such as `images/chart.png`) from its folder or below, so keep the
+  files beside the Markdown instead of embedding base64. If
+  `data.images.missing` is not empty, the page shows a broken image there: put
+  the file at that path and run `update`, or tell the user.
 - `share` accepts a single `.html` / `.md` / `.pdf` / `.mp4` file or a static-site directory.
   A `.pdf` (any case) must start with `%PDF-`; it is stored as the original
   file, up to 25 MiB. `update` and `share --key` accept PDFs the same way.

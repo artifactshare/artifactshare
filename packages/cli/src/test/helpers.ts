@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 export {
   collectBody,
   collectBodyBuffer,
+  formParts,
   formField,
   withServer,
 } from './server.js'

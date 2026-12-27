@@ -12,6 +12,7 @@ import {
 import type { AddressInfo } from 'node:net'
 import { basename, dirname, relative as relativeTo } from 'node:path'
 import { injectReadyReporter } from '@artifactshare/viewer-kit/inject'
+import { localImagePaths, readLocalImage } from '../markdown-images.js'
 import { renderMarkdownDocument } from '@artifactshare/viewer-kit/markdown-render'
 import {
   PREVIEW_MUTATION_HEADER,
@@ -323,6 +324,26 @@ export async function startPreviewServer(
     sendHtml(response, 200, injectReadyReporter(html))
   }
 
+  async function serveImage(
+    pathname: string,
+    response: ServerResponse,
+  ): Promise<void> {
+    const source = isMarkdown ? currentDocument()?.toString('utf8') : null
+    const path = decodedImagePath(pathname)
+    const image =
+      source && path && localImagePaths(source, fileName).includes(path)
+        ? await readLocalImage(filePath, path)
+        : null
+    if (!image || typeof image === 'string')
+      return sendJson(response, 404, { error: 'not_found' })
+    response.writeHead(200, {
+      'content-type': image.type,
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+    })
+    response.end(Buffer.from(await image.blob.arrayBuffer()))
+  }
+
   function serveEvents(response: ServerResponse): void {
     response.writeHead(200, {
       'content-type': 'text/event-stream',
@@ -482,7 +503,7 @@ export async function startPreviewServer(
           quarantined: store.quarantinedPath !== null,
         })
       }
-      return sendJson(response, 404, { error: 'not_found' })
+      return await serveImage(path, response)
     }
 
     if (method === 'POST' && path === '/api/annotations') {
@@ -808,5 +829,13 @@ export async function startPreviewServer(
     },
     closed,
     close,
+  }
+}
+
+function decodedImagePath(pathname: string): string | null {
+  try {
+    return decodeURIComponent(pathname.slice(1))
+  } catch {
+    return null
   }
 }

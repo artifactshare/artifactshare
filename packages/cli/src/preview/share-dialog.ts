@@ -24,6 +24,8 @@ import {
   verifyProfileTokenAccount,
 } from '../command-runners/login.js'
 import { refreshAuthenticatedCredential } from '../command-runners/auto-login.js'
+import { appendImages } from '../files.js'
+import { isMarkdownFileName, readMarkdownImages } from '../markdown-images.js'
 import { postShareUpload } from '../share-upload.js'
 import type {
   ApiErrorOptions,
@@ -407,6 +409,16 @@ export function createShareDialogHandler(
       }),
       options.fileName,
     )
+
+    if (isMarkdownFileName(options.fileName))
+      appendImages(
+        form,
+        await readMarkdownImages(
+          options.filePath,
+          options.fileName,
+          new Blob([new Uint8Array(snapshot.bytes)]),
+        ),
+      )
 
     const baseUrl = baseUrlOf(cliOptions)
     const uploadUrl = apiUrl('/api/shareables/uploads', baseUrl)

@@ -9,6 +9,7 @@
     "./markdown-renderer": "./src/markdown-renderer.ts",
     "./tanstack-highlight": "./src/tanstack-highlight.ts",
     "./trusted-html": "./src/trusted-html.ts",
+    "./image-type": "./src/image-type.ts",
     "./markdown-autolink": "./src/markdown-autolink.ts",
     "./markdown-disclosure": "./src/markdown-disclosure.ts",
     "./csp-reporter": "./src/csp-reporter.ts",

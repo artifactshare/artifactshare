@@ -1,11 +1,20 @@
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { ServerResponse } from 'node:http'
-import { rm, mkdtemp, symlink, writeFile, readFile } from 'node:fs/promises'
+import {
+  mkdir,
+  rm,
+  mkdtemp,
+  symlink,
+  writeFile,
+  readFile,
+} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { test, vi } from 'vitest'
 import { runUpdate } from './command-runners/update.js'
 import {
+  collectBody,
+  formParts,
   expectFailure,
   expectSuccess,
   run,
@@ -118,6 +127,86 @@ test('update --json reuses pending device auth before approval', async (t) => {
       assert.equal(deviceCodeRequests, 1)
     },
   )
+})
+
+test('share and update send the images a Markdown file refers to and report the rest', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'markdown-images-'))
+  t.onTestFinished(() => rm(root, { recursive: true, force: true }))
+  const png = Buffer.from('89504e470d0a1a0a00', 'hex')
+  await mkdir(join(root, 'docs/images'), { recursive: true })
+  await mkdir(join(root, 'docs/.private'))
+  await writeFile(join(root, 'secret.png'), png)
+  await writeFile(join(root, 'docs/images/図 1.png'), png)
+  await writeFile(join(root, 'docs/images/unused.png'), png)
+  await writeFile(join(root, 'docs/images/fake.png'), 'not an image')
+  await writeFile(join(root, 'docs/.private/key.png'), png)
+  await writeFile(
+    join(root, 'docs/images/huge.png'),
+    Buffer.concat([png, Buffer.alloc(10 * 1024 * 1024)]),
+  )
+  await symlink(join(root, 'secret.png'), join(root, 'docs/images/link.png'))
+  const references = [
+    'images/%E5%9B%B3%201.png',
+    'images/fake.png',
+    '.private/key.png',
+    'images/huge.png',
+    'images/link.png',
+    'images/gone.png',
+    '../secret.png',
+    'images/kept.png',
+    'https://example.com/web.png',
+  ]
+  const uploadPath = join(root, 'docs/note.md')
+  await writeFile(
+    uploadPath,
+    references.map((path) => `![](${path})`).join('\n\n'),
+  )
+  const missing = [
+    ['images/fake.png', 'unsupported_type'],
+    ['.private/key.png', 'not_allowed'],
+    ['images/huge.png', 'too_large'],
+    ['images/link.png', 'not_allowed'],
+    ['images/gone.png', 'not_found'],
+    ['secret.png', 'not_found'],
+  ].map(([path, reason]) => ({ path, reason }))
+  const bodies: string[] = []
+  await withServer(
+    async (request, response) => {
+      bodies.push(await collectBody(request))
+      writeJson(response, {
+        id: 'abc123def4',
+        versionId: 'ver1234567',
+        artifactKind: 'markdown_page',
+        visibility: 'private',
+        shareUrl: 'https://artifactshare.test/a/abc123def4',
+        missing_images: missing.map(({ path }) => path),
+      })
+    },
+    async (baseUrl) => {
+      const env = { ARTIFACTSHARE_TOKEN: 'token' }
+      const common = ['--base-url', baseUrl, '--json']
+      for (const [command, args] of [
+        ['share', ['share', uploadPath, '--home', '--visibility', 'private']],
+        ['update', ['update', 'abc123def4', uploadPath]],
+      ] as const) {
+        const result = await runAsync([...args, ...common], env)
+        const payload = expectSuccess(result, command)
+        assert.deepEqual(payload.data.images, {
+          sent: ['images/図 1.png'],
+          missing,
+        })
+        assert.match(result.stderr, /"code":"images_missing"/)
+      }
+    },
+  )
+  assert.equal(bodies.length, 2)
+  for (const body of bodies)
+    assert.deepEqual(
+      formParts(body)
+        .filter((part) => part.name === 'image')
+        .map((part) => Buffer.from(part.filename ?? '').toString()),
+      ['images/図 1.png'],
+    )
 })
 
 test('update --json clears denied pending device auth', async (t) => {

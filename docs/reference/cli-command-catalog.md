@@ -304,6 +304,12 @@ it reports the current version and uses `recovery.kind: ask_human` with
 - 既存 command の契約と実装済の `data` 形に矛盾していない。
 - 大きな成果物の継続読みとダウンロードの使い分けが分かる。
 
+### Markdown の画像
+
+`share` と `update` は、Markdown が相対パスで参照する PNG、JPEG、GIF、WebP のうち、Markdown と同じフォルダかその下にあるものを一緒に送る。シンボリックリンク、隠しファイル、フォルダの外は読まない。上限は 50 枚、1 枚 10 MiB、本文と合わせて 25 MiB。更新では、本文が同じパスで参照し続ける画像を引き継ぐ。
+
+成功 JSON の `data.images.sent` は送ったパス、`data.images.missing` は Artifact Share にない参照先のパスと `reason`（`not_found` / `not_allowed` / `unsupported_type` / `too_large` / `too_many` / `unreadable` / `not_sent`）を返す。足りない画像があってもコマンドは成功し、stderr に `images_missing` の警告を出す。`append` は画像を送らない。`download` は Markdown を画像と一緒に保存し、`preview` は手元の画像を表示する。
+
 ### Version labels
 
 Successful update API responses include `number`, a positive integer matching the

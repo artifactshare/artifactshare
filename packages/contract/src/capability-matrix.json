@@ -2309,6 +2309,7 @@
               "link_expires_at",
               "visibility_label",
               "warnings",
+              "missing_images",
               "skill_check"
             ],
             "mcp_recovery": ["MCP cannot read the user’s filesystem"]
@@ -3235,6 +3236,7 @@
               "link_expires_at",
               "visibility_label",
               "version_id",
+              "missing_images",
               "skill_check"
             ],
             "mcp_recovery": [
@@ -3322,6 +3324,7 @@
               "link_expires_at",
               "visibility_label",
               "version_id",
+              "missing_images",
               "skill_check"
             ],
             "mcp_recovery": ["Retry the same append_artifact call"]

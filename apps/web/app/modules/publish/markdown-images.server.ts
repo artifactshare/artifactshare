@@ -1,8 +1,8 @@
 import { env } from 'cloudflare:workers'
-import { markdownImageSources } from '@artifactshare/viewer-kit/markdown-renderer'
+import { markdownImagePaths } from '@artifactshare/viewer-kit/markdown-renderer'
 import { sql, type Compilable, type Kysely } from 'kysely'
 import { nanoid } from 'nanoid'
-import { sniffImageType } from '~/lib/image-type'
+import { sniffImageType } from '@artifactshare/viewer-kit/image-type'
 import { STATIC_SITE_UPLOAD_LIMITS } from '~/lib/product-contracts'
 import { computeFileSha256 } from '~/lib/sha256'
 import {
@@ -36,6 +36,7 @@ type VersionImages = {
   sent: Array<{ row: StoredImage; bytes: ArrayBuffer }>
   inherited: Array<{ id: string; path: string }>
   sentBytes: number
+  missing: string[]
 }
 
 type InvalidImageCode =
@@ -50,22 +51,19 @@ export type InvalidImage = {
   message: string
 }
 
-const NO_IMAGES: VersionImages = { sent: [], inherited: [], sentBytes: 0 }
+const NO_IMAGES: VersionImages = {
+  sent: [],
+  inherited: [],
+  sentBytes: 0,
+  missing: [],
+}
 const LIMITS = STATIC_SITE_UPLOAD_LIMITS
 
-function referencedImagePaths(
-  source: string,
-  entrypointPath: string,
-): Set<string> {
-  const base = new URL(encodeURI(entrypointPath), 'https://document.invalid')
-  const paths = new Set<string>()
-  for (const src of markdownImageSources(source)) {
-    const url = URL.parse(src, base)
-    if (url?.origin !== base.origin) continue
-    const path = decodedPath(url.pathname)
-    if (path) paths.add(normalizeBundlePath(path))
-  }
-  return paths
+function referencedImagePaths(version: MarkdownVersion): Set<string> {
+  const source = new TextDecoder().decode(version.body)
+  return new Set(
+    markdownImagePaths(source, version.entrypointPath).map(normalizeBundlePath),
+  )
 }
 
 export async function planVersionImages(
@@ -85,8 +83,6 @@ export async function planVersionImages(
     history === 'new-artifact'
       ? []
       : await storedImages(db, version.shareableId)
-  if (sentFiles.length === 0 && stored.length === 0)
-    return { kind: 'ok', images: NO_IMAGES }
   if (sentFiles.length > LIMITS.files) return tooManyImages()
 
   const files = new Map<string, File>()
@@ -111,10 +107,7 @@ export async function planVersionImages(
     files.set(path, file)
   }
 
-  const referenced = referencedImagePaths(
-    new TextDecoder().decode(version.body),
-    version.entrypointPath,
-  )
+  const referenced = referencedImagePaths(version)
   const inherited = stored.filter(
     (image) => referenced.has(image.path) && !files.has(image.path),
   )
@@ -165,6 +158,13 @@ export async function planVersionImages(
         path: image.path,
       })),
       sentBytes,
+      missing: Array.from(referenced)
+        .filter(
+          (path) =>
+            !files.has(path) && !stored.some((image) => image.path === path),
+        )
+        .slice(0, LIMITS.files)
+        .map((path) => path.slice(1)),
     },
   }
 }
@@ -285,14 +285,6 @@ async function storedImages(db: Kysely<DB>, shareableId: string) {
   const newest = new Map<string, (typeof rows)[number]>()
   for (const row of rows) if (!newest.has(row.path)) newest.set(row.path, row)
   return Array.from(newest.values())
-}
-
-function decodedPath(pathname: string): string | null {
-  try {
-    return decodeURIComponent(pathname)
-  } catch {
-    return null
-  }
 }
 
 function tooManyImages(): InvalidImage {

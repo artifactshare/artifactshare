@@ -13,6 +13,7 @@ import {
   invalidExpectedVersion,
 } from '../errors.js'
 import { prepareUploadPayload } from '../files.js'
+import { uploadedImages } from '../markdown-images.js'
 import { withAuthenticatedClient } from './authenticated-client.js'
 import { updateSuccessFields, writeFailure, writeSuccess } from '../output.js'
 import {
@@ -171,6 +172,7 @@ export async function runUpdate(
           : (label.data ?? null),
     },
     result: { updated: true },
+    ...uploadedImages(responseBody?.missing_images, upload.payload.images),
     ...(responseBody?.skill_check
       ? { skill_check: responseBody.skill_check }
       : {}),

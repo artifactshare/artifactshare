@@ -3,6 +3,12 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.38.0 - 2026-12-27
+
+- `share` and `update` send the PNG, JPEG, GIF, and WebP files that a Markdown file refers to by a relative path, such as `![Chart](images/chart.png)`, when they sit in its folder or below: up to 50 images, 10 MiB each, and 25 MiB together with the text. Before, only the Markdown was sent and those images were broken. The file stays Markdown. An update keeps images the artifact already has when the new Markdown still refers to them by the same path.
+- `data.images.sent` lists the images that were sent, and `data.images.missing` lists the referenced images Artifact Share does not have, each with a `reason`. The command still succeeds and prints an `images_missing` warning on stderr.
+- `download` saves a Markdown artifact together with its images, and `preview` shows local images and sends them from its share dialog. The bundled skill tells agents to keep image files beside the Markdown; it is now version 85.
+
 ## 0.37.1 - 2026-12-25
 
 - Updated dependencies, including `undici` 8.14.1. Commands behave as before.

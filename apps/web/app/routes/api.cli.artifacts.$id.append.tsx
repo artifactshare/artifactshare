@@ -1,3 +1,4 @@
+import { missingImagesField } from '~/lib/image-parts'
 import {
   ArtifactAppendRequestSchema,
   ArtifactAppendResponseSchema,
@@ -88,6 +89,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
           devAppPort(env),
         ),
         artifactKind: result.artifactKind,
+        ...missingImagesField(result.missingImages),
         ...(skillCheck ? { skill_check: skillCheck } : {}),
       }),
     )

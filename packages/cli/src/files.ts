@@ -18,6 +18,11 @@ import {
   WriteFileSystemError,
 } from './write-boundary.js'
 import { cliError, validationError } from './errors.js'
+import {
+  isMarkdownFileName,
+  readMarkdownImages,
+  type LocalImages,
+} from './markdown-images.js'
 import type { FormData } from 'undici'
 
 export class DownloadManifestError extends Error {
@@ -86,10 +91,23 @@ export async function prepareUploadPayload(
         file.name,
       )
     }
-    return { payload: { form, kind } }
+    if (!single || !isMarkdownFileName(single.name))
+      return { payload: { form, kind } }
+    const images = await readMarkdownImages(
+      targetPath,
+      single.name,
+      single.blob,
+      dependencies,
+    )
+    appendImages(form, images)
+    return { payload: { form, kind, images } }
   } catch (error) {
     return { error: uploadReadError(error, targetPath) }
   }
+}
+
+export function appendImages(form: FormData, images: LocalImages): void {
+  for (const { path, blob } of images.files) form.append('image', blob, path)
 }
 
 type DownloadPlan = {
