@@ -4,29 +4,18 @@ import {
   useReducer,
   useRef,
   useState,
-  type ChangeEvent,
   type ReactNode,
-  type Ref,
   type RefObject,
 } from 'react'
 // react-doctor-disable-next-line react-doctor/no-flush-sync -- an upload problem renders its text before focus moves to the dropzone it describes
 import { flushSync } from 'react-dom'
 import { Link, useLocation, useNavigate, useRevalidator } from 'react-router'
-import { FolderOpenIcon, StackIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { FormProblem } from '~/components/form/form-problem'
 import { Alert, AlertDescription } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '~/components/ui/dialog'
+import { Dialog, DialogContent, DialogTitle } from '~/components/ui/dialog'
 import { UserKindBadge } from '~/components/app/user-kind-badge'
-import { AppMoreLink } from '~/components/app/app-more-link'
 import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
 import { useProblemFocus } from '~/hooks/use-problem-focus'
 import { useClientSubmitLock } from '~/hooks/use-submit-lock'
@@ -46,13 +35,11 @@ import { useVisibleArea } from '~/hooks/use-visible-area'
 import { lockedClassName } from '~/lib/locked-class-name'
 import { pastedMarkdownFile } from '~/lib/pasted-markdown'
 import { signInReturnHref } from '~/lib/session-expired'
-import { withLang } from '~/lib/connect-link'
 import type {
   EditableVisibility,
   ProjectBaseVisibility,
 } from '~/lib/shareable-types'
 import type { UserInfo } from '~/lib/user'
-import { configureDirectoryInput } from '~/lib/directory-input'
 import { UploadAudience } from './upload-audience'
 import {
   UploadDropCue,
@@ -72,12 +59,8 @@ import {
   type UploadOutcome,
   type UploadRequest,
 } from './upload-request'
-import { UploadVisibilitySelector } from './upload-visibility-selector'
 import {
-  ACCEPTED_FILE_UPLOAD_TYPES,
-  ACCEPTED_SITE_UPLOAD_TYPES,
   filterUploadFiles,
-  UPLOAD_LIMITS_IN_MEGABYTES,
   uploadPathsForFiles,
   validateFiles,
 } from '~/lib/upload-artifact-validation'
@@ -102,28 +85,6 @@ const uploadDialogContentClassName = cn(
   '[&>[data-slot=dialog-close]]:max-nav:right-1 [&>[data-slot=dialog-close]]:max-nav:size-11 [&>[data-slot=dialog-close]]:max-nav:top-1.5 [&>[data-slot=dialog-close]]:top-2.5 [&>[data-slot=dialog-close]]:right-2.5',
 )
 
-const uploadDestinationClassName =
-  'text-muted-foreground grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-[var(--spacing-2)] border-0 bg-transparent p-0 text-xs'
-
-const uploadDestinationLabelClassName = 'whitespace-nowrap'
-
-const uploadDestinationBadgeClassName =
-  'inline-flex min-h-6 max-w-full min-w-0 items-center justify-self-start gap-1.25 overflow-hidden rounded-full border border-border bg-muted px-2 py-0.5 font-semibold text-ellipsis whitespace-nowrap text-foreground'
-
-const uploadDestinationIconClassName = 'shrink-0 text-link'
-
-const uploadDestinationNameClassName = 'min-w-0 overflow-hidden text-ellipsis'
-
-const uploadTabsListClassName =
-  'w-full max-sm:group-data-horizontal/tabs:h-auto'
-
-const uploadTabClassName = cn(lockedClassName, 'max-sm:min-h-11')
-
-const uploadTabPanelClassName = 'grid gap-4'
-
-const uploadPickersClassName =
-  'flex flex-wrap justify-center gap-[var(--spacing-2)]'
-
 const uploadActionButtonClassName = 'max-sm:min-h-11'
 
 const uploadNoticeClassName = 'text-muted-foreground text-xs text-pretty'
@@ -132,13 +93,6 @@ const uploadNoticeLinkClassName =
   'text-link font-medium underline-offset-4 hover:underline'
 
 const uploadProjectDefaultsClassName = 'flex flex-col gap-1'
-
-const uploadProjectDefaultsHeadClassName =
-  'flex items-baseline justify-between gap-3'
-
-const uploadProjectDefaultsTitleClassName = 'text-xs'
-
-const uploadProjectDefaultsMetaClassName = 'text-muted-foreground text-xs'
 
 const uploadProjectDefaultsCopyClassName = 'text-muted-foreground m-0 text-xs'
 
@@ -443,9 +397,9 @@ export function UploadArtifactDialog({
     dispatch({ type: 'props-changed', defaultVisibility, open })
   }
 
-  const startUpload = (files: File[]) =>
+  const startUpload = (chosen: File[]) =>
     run.start(
-      files,
+      chosen,
       {
         visibility: currentState.visibility,
         grantEmails:

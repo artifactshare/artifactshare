@@ -33,7 +33,7 @@ export function SubmitButton({
   )
 }
 
-export function PendingLabel({
+function PendingLabel({
   label,
   pendingLabel,
   pending,

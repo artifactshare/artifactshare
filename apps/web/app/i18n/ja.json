@@ -765,7 +765,7 @@
   "upload.dialog.placeholderTouch": "Markdown を貼り付け",
   "upload.dialog.pickFile": "ファイル",
   "upload.dialog.pickFolder": "フォルダー",
-  "upload.dialog.clear": "外す",
+  "upload.dialog.clear": "選択を解除",
   "upload.dialog.fileCount": "{n} ファイル",
   "upload.dialog.drop": "ドロップして追加",
   "upload.dialog.stop": "中止",
