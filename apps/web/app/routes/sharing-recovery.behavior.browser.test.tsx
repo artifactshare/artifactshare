@@ -2,8 +2,8 @@
 // contains `$`, so this behavior test lives one level above the components.
 import { LocaleProvider } from '~/hooks/use-t'
 import { createRoot, type Root } from 'react-dom/client'
-import { StrictMode } from 'react'
-import { MemoryRouter } from 'react-router'
+import { createContext, StrictMode, use, type ReactNode } from 'react'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cdp, page } from 'vitest/browser'
@@ -85,7 +85,14 @@ const owner = {
   initial: 'O',
 }
 
+const RoutedView = createContext<ReactNode>(null)
+
+function RoutedViewSlot() {
+  return use(RoutedView)
+}
+
 describe('sharing recovery browser behavior', () => {
+  let router: ReturnType<typeof createMemoryRouter>
   let root: Root
   let host: HTMLDivElement
   let clipboardDescriptor: PropertyDescriptor | undefined
@@ -96,6 +103,9 @@ describe('sharing recovery browser behavior', () => {
     host = document.createElement('div')
     document.body.appendChild(host)
     root = createRoot(host)
+    router = createMemoryRouter([{ path: '*', Component: RoutedViewSlot }], {
+      initialEntries: ['/a/abc123def4?version=v1'],
+    })
     originalUrl = window.location.href
     clipboardDescriptor = Object.getOwnPropertyDescriptor(
       navigator,
@@ -140,19 +150,23 @@ describe('sharing recovery browser behavior', () => {
     root.render(
       <LocaleProvider locale="en">
         <StrictMode>
-          <MemoryRouter initialEntries={['/a/abc123def4?version=v1']}>
-            <TooltipProvider>
-              {showViewer ? (
-                <ViewerChrome
-                  artifact={nextArtifact}
-                  user={user}
-                  renderType="html"
-                  collapsible={false}
-                />
-              ) : null}
-              <Toaster position="bottom-center" />
-            </TooltipProvider>
-          </MemoryRouter>
+          <RoutedView
+            value={
+              <TooltipProvider>
+                {showViewer ? (
+                  <ViewerChrome
+                    artifact={nextArtifact}
+                    user={user}
+                    renderType="html"
+                    collapsible={false}
+                  />
+                ) : null}
+                <Toaster position="bottom-center" />
+              </TooltipProvider>
+            }
+          >
+            <RouterProvider router={router} />
+          </RoutedView>
         </StrictMode>
       </LocaleProvider>,
     )

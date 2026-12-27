@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router'
 import { useHydrated } from '~/hooks/use-hydrated'
 import { useT } from '~/hooks/use-t'
 import { BrandMark } from '~/components/app/brand-mark'
+import { ViewerMenu } from '~/components/app/viewer-menu'
 import { guideFocusRingClassName } from '~/components/app/guide-styles'
 import { cn } from '~/lib/utils'
 import { withLang } from '~/lib/connect-link'
@@ -65,24 +66,29 @@ export function ViewerNav({
     )
   }
 
+  const brand = (
+    <>
+      <BrandMark size={markSize} className={markClassName} aria-hidden="true" />
+      {hasReturnContext ? null : (
+        <span className={homeNameClassName}>Artifact Share</span>
+      )}
+    </>
+  )
+  const home = (
+    <Link
+      to="/"
+      className={homeClassName}
+      data-solo={hasReturnContext ? true : undefined}
+      viewTransition
+      aria-label={t('vw.homeLink')}
+    >
+      {brand}
+    </Link>
+  )
+
   return (
     <div className={navClassName}>
-      <Link
-        to="/"
-        className={homeClassName}
-        data-solo={hasReturnContext ? true : undefined}
-        viewTransition
-        aria-label={t('vw.homeLink')}
-      >
-        <BrandMark
-          size={markSize}
-          className={markClassName}
-          aria-hidden="true"
-        />
-        {hasReturnContext ? null : (
-          <span className={homeNameClassName}>Artifact Share</span>
-        )}
-      </Link>
+      <ViewerMenu brand={brand} home={home} />
       {hasReturnContext ? (
         <Link
           to={returnTo}

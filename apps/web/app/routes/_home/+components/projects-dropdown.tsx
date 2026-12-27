@@ -22,8 +22,8 @@ import {
   topbarNavIconClassName,
   topbarNavItemClassName,
   topbarNavLabelClassName,
-  type JoinedProjectNav,
 } from './primary-nav'
+import type { JoinedProjectNav } from '~/components/app/menu-items'
 
 export function ProjectsDropdown({
   joinedProjects,

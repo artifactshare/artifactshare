@@ -8,10 +8,10 @@ import {
   isNavItemCurrent,
   primaryNav,
   projectsNavItem,
+  type JoinedProjectNav,
   type NavItem,
   type OptionalPages,
 } from './menu-items'
-import type { JoinedProjectNav } from './primary-nav'
 
 export interface NavMenuData extends OptionalPages {
   joinedProjects?: JoinedProjectNav[]

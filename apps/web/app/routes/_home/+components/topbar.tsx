@@ -18,8 +18,8 @@ import {
   topbarNavIconClassName,
   topbarNavItemClassName,
   topbarNavLabelClassName,
-  type JoinedProjectNav,
 } from './primary-nav'
+import type { JoinedProjectNav } from '~/components/app/menu-items'
 
 interface TopbarProps {
   searchResults?: boolean

@@ -1,7 +1,7 @@
 import { LocaleProvider } from '~/hooks/use-t'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, test, vi } from 'vitest'
-import { MemoryRouter } from 'react-router'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { ViewerNav } from './viewer-nav'
 
 let mockedLocale = 'en' as 'en' | 'ja'
@@ -17,9 +17,12 @@ describe('ViewerNav', () => {
       mockedLocale = locale
       const html = renderToStaticMarkup(
         <LocaleProvider locale={mockedLocale}>
-          <MemoryRouter initialEntries={['/a/demo']}>
-            <ViewerNav anonymous />
-          </MemoryRouter>
+          <RouterProvider
+            router={createMemoryRouter(
+              [{ path: '*', element: <ViewerNav anonymous /> }],
+              { initialEntries: ['/a/demo'] },
+            )}
+          />
         </LocaleProvider>,
       )
       expect(html).toContain(`aria-label="${home}"`)
@@ -36,16 +39,16 @@ describe('ViewerNav', () => {
     mockedLocale = 'en'
     const html = renderToStaticMarkup(
       <LocaleProvider locale={mockedLocale}>
-        <MemoryRouter
-          initialEntries={[
-            {
-              pathname: '/a/demo',
-              state: { galleryReturnTo: '/projects/demo' },
-            },
-          ]}
-        >
-          <ViewerNav />
-        </MemoryRouter>
+        <RouterProvider
+          router={createMemoryRouter([{ path: '*', element: <ViewerNav /> }], {
+            initialEntries: [
+              {
+                pathname: '/a/demo',
+                state: { galleryReturnTo: '/projects/demo' },
+              },
+            ],
+          })}
+        />
       </LocaleProvider>,
     )
     expect(html).toContain('href="/projects/demo"')
@@ -59,9 +62,19 @@ describe('ViewerNav', () => {
     mockedLocale = 'ja'
     const html = renderToStaticMarkup(
       <LocaleProvider locale={mockedLocale}>
-        <MemoryRouter initialEntries={['/a/demo']}>
-          <ViewerNav anonymous appOrigin="https://artifactshare.com" />
-        </MemoryRouter>
+        <RouterProvider
+          router={createMemoryRouter(
+            [
+              {
+                path: '*',
+                element: (
+                  <ViewerNav anonymous appOrigin="https://artifactshare.com" />
+                ),
+              },
+            ],
+            { initialEntries: ['/a/demo'] },
+          )}
+        />
       </LocaleProvider>,
     )
 
@@ -74,9 +87,12 @@ describe('ViewerNav', () => {
       mockedLocale = locale
       const html = renderToStaticMarkup(
         <LocaleProvider locale={mockedLocale}>
-          <MemoryRouter initialEntries={['/a/demo']}>
-            <ViewerNav />
-          </MemoryRouter>
+          <RouterProvider
+            router={createMemoryRouter(
+              [{ path: '*', element: <ViewerNav /> }],
+              { initialEntries: ['/a/demo'] },
+            )}
+          />
         </LocaleProvider>,
       )
       expect(html).toContain('href="/"')
@@ -90,9 +106,12 @@ describe('ViewerNav', () => {
     mockedLocale = 'en'
     const html = renderToStaticMarkup(
       <LocaleProvider locale={mockedLocale}>
-        <MemoryRouter initialEntries={['/a/demo']}>
-          <ViewerNav variant="error" />
-        </MemoryRouter>
+        <RouterProvider
+          router={createMemoryRouter(
+            [{ path: '*', element: <ViewerNav variant="error" /> }],
+            { initialEntries: ['/a/demo'] },
+          )}
+        />
       </LocaleProvider>,
     )
     expect(html).not.toContain('>About</a>')

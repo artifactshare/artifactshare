@@ -3,12 +3,20 @@ import {
   ClockCounterClockwiseIcon,
   GearIcon,
   HouseIcon,
+  MagnifyingGlassIcon,
   MicrophoneIcon,
   PuzzlePieceIcon,
   StackIcon,
   type Icon,
 } from '@phosphor-icons/react'
 import type { TKey } from '~/i18n/messages'
+
+export type JoinedProjectNav = {
+  id: string
+  name: string
+  newCount: number
+  workspaceName?: string
+}
 
 export type NavItem = {
   to: string
@@ -44,6 +52,12 @@ export const projectsNavItem: NavItem = {
   to: '/projects',
   label: 'tb.projects',
   icon: StackIcon,
+}
+
+export const searchNavItem: NavItem = {
+  to: '/search',
+  label: 'pal.search',
+  icon: MagnifyingGlassIcon,
 }
 
 export const settingsNavItem: NavItem = {

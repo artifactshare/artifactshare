@@ -40,6 +40,7 @@ let mockLocationSearch = ''
 const mockNavigate = vi.fn()
 
 vi.mock('react-router', () => ({
+  useRouteLoaderData: () => undefined,
   Link: ({
     children,
     to,

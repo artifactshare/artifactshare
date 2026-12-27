@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, test } from 'vitest'
 import { MenuTabBar } from './menu-tab-bar'
-import { tabBarNav } from './menu-items'
+import { tabBarNav } from '~/components/app/menu-items'
 import { iconGlyph } from '~/test/icon-glyph'
 
 function renderAt(pathname: string) {

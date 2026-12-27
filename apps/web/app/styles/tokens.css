@@ -81,6 +81,7 @@
   --z-base: 0;
   --z-topbar: 10;
   --z-topbar-raised: calc(var(--z-topbar) + 1);
+  --z-under-topbar: calc(var(--z-topbar) - 1);
   --z-consent-banner: 40;
   --z-dropdown: 50;
   --z-toast: 100;

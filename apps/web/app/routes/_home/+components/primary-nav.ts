@@ -23,10 +23,3 @@ export const topbarNavLabelClassName = 'max-wide:hidden'
 export function primaryNav(skills: boolean | undefined) {
   return skills ? [...primaryNavItems, skillsNavItem] : primaryNavItems
 }
-
-export type JoinedProjectNav = {
-  id: string
-  name: string
-  newCount: number
-  workspaceName?: string
-}

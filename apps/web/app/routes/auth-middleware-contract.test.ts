@@ -14,6 +14,7 @@ const expectedMiddleware: Record<string, AuthMiddleware> = {
   '_protected/settings/recipients.tsx': 'requireUserApiMiddleware',
   'api.access-requests.$id.tsx': 'requireUserApiMiddleware',
   'api.access-requests.count.tsx': 'requireUserApiMiddleware',
+  'api.nav-menu.tsx': 'requireUserApiMiddleware',
   'api.access-requests.tsx': 'requireUserApiMiddleware',
   'api.artifacts.$id.sharing-context.tsx': 'requireUserApiMiddleware',
   'api.cli.artifacts.$id.append.tsx': 'requireUserApiWithBearerMiddleware',

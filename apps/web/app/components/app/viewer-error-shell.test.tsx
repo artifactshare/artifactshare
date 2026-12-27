@@ -10,6 +10,7 @@ vi.mock('~/hooks/use-hydrated', () => ({
 let mockLocationState: unknown = null
 
 vi.mock('react-router', () => ({
+  useRouteLoaderData: () => undefined,
   Link: ({
     children,
     to,

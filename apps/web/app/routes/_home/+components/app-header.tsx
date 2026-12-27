@@ -9,8 +9,12 @@ import { useT } from '~/hooks/use-t'
 import type { UserInfo } from '~/lib/user'
 import { cn } from '~/lib/utils'
 import { NavDrawer } from './nav-drawer'
-import { NavMenu, NavMenuLink, type NavMenuData } from './nav-menu'
-import { settingsNavItem } from './menu-items'
+import {
+  NavMenu,
+  NavMenuLink,
+  type NavMenuData,
+} from '~/components/app/nav-menu'
+import { settingsNavItem } from '~/components/app/menu-items'
 
 export interface AppHeaderProps extends NavMenuData {
   workspaceName: string
