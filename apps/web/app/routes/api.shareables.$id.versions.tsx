@@ -195,7 +195,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   const form = await request.formData()
   if (
     publisher &&
-    (Array.from(form.keys()).some((key) => key !== 'file') ||
+    (Array.from(form.keys()).some((key) => !['file', 'image'].includes(key)) ||
       form.getAll('file').length !== 1)
   )
     return cliScopeDeniedResponse()

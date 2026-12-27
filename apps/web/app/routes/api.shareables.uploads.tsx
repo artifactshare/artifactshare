@@ -892,7 +892,7 @@ function parseUploadForm(
   if (
     publisher &&
     (Array.from(form.keys()).some(
-      (key) => !['file', 'visibility', 'slack_notify'].includes(key),
+      (key) => !['file', 'image', 'visibility', 'slack_notify'].includes(key),
     ) ||
       form.getAll('file').length !== 1 ||
       form.getAll('visibility').some((value) => value !== 'private') ||
