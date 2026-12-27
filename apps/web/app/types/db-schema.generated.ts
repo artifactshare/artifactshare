@@ -353,14 +353,11 @@ export interface SchemaColumns {
     user_id: 'notnull'
   }
   meetings: {
-    app_data: 'nullable'
-    notes: 'nullable'
     r2_key: 'notnull'
     recorder_user_id: 'notnull'
     seconds: 'notnull'
     shareable_id: 'notnull'
     started_at: 'notnull'
-    transcript: 'nullable'
     updated_at: 'notnull'
   }
   oauthAccessToken: {
