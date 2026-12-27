@@ -25,6 +25,7 @@ import {
   dispatchWorkspaceSearch,
   type SearchEnvironment,
 } from '../app/services/search-index/schedule.server'
+import { cleanupExpiredSandboxTokenUses } from '../app/services/sandbox/sandbox-jti.server'
 import { drainDeceptionSignals } from '../app/services/security/security-deception.server'
 import { followSkillSources } from '../app/services/skill/skill-source.server'
 import { purgeDecidedNotes } from '../app/services/skill-early-access/requests.server'
@@ -159,6 +160,13 @@ async function runDailyReconciliation(run: ScheduledRun): Promise<void> {
     {
       failure: 'sign_in_event_cleanup_failed',
       run: ({ db, at }) => cleanupExpiredSignInEvents(db, at),
+    },
+    run,
+  )
+  await logFailure(
+    {
+      failure: 'sandbox_token_cleanup_failed',
+      run: ({ db, at }) => cleanupExpiredSandboxTokenUses(db, at),
     },
     run,
   )

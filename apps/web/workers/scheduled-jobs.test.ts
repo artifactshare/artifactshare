@@ -256,6 +256,30 @@ describe('daily reconciliation cron', () => {
     expect(rows('SELECT * FROM activities')).toEqual([])
   })
 
+  test('the daily cron deletes every sandbox token use a day past its expiry and keeps the rest', async () => {
+    run(
+      `INSERT INTO sandbox_token_uses (jti, expires_at)
+       WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2500)
+       SELECT 'old-' || i, ? FROM n`,
+      new Date(SCHEDULED_AT - 86_400_000).toISOString(),
+    )
+    run(
+      'INSERT INTO sandbox_token_uses (jti, expires_at) VALUES (?, ?), (?, ?)',
+      'just-expired',
+      new Date(SCHEDULED_AT - 1000).toISOString(),
+      'live',
+      new Date(SCHEDULED_AT + 1000).toISOString(),
+    )
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    await runScheduled(DAILY_CRON, scheduledEnv(), SCHEDULED_AT)
+
+    expect(rows('SELECT jti FROM sandbox_token_uses ORDER BY jti')).toEqual([
+      { jti: 'just-expired' },
+      { jti: 'live' },
+    ])
+  })
+
   test('deletes expired sign-in events only in the daily branch', async () => {
     run(
       `INSERT INTO sign_in_events (id, kind, method, reason, created_at)
