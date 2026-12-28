@@ -41,6 +41,7 @@ import type { TKey } from '~/i18n/messages'
 import { relativeNow } from '~/lib/datetime'
 import { shownSkillTitle, type SkillStarterId } from '~/lib/skill-starters'
 import { cn } from '~/lib/utils'
+import { withLang } from '~/lib/connect-link'
 import { showcaseUrl } from '../+lib/skill-starters'
 import type {
   SkillAudience,
@@ -322,7 +323,7 @@ const EXAMPLES = [
 ] as const
 
 export function SkillExplainer() {
-  const { t } = useT()
+  const { t, locale } = useT()
   const sectionTitle = 'text-foreground m-0 text-base font-semibold'
   return (
     <Stack gap="8">
@@ -348,11 +349,27 @@ export function SkillExplainer() {
                     <p className="text-muted-foreground m-0 text-sm text-pretty">
                       {t(body)}
                     </p>
-                    {number === '1' ? <SkillPublishCommand /> : null}
+                    {number === '1' ? (
+                      <Link
+                        to={withLang('/connect', locale)}
+                        className={cn(skillLinkClassName, 'self-start text-sm')}
+                      >
+                        {t('home.ai.allSteps')}
+                      </Link>
+                    ) : null}
                   </Stack>
                 </li>
               ))}
             </ol>
+            <Stack gap="2">
+              <h3 className="text-foreground m-0 text-sm font-semibold">
+                {t('skills.about.own.title')}
+              </h3>
+              <p className="text-muted-foreground m-0 text-sm text-pretty">
+                {t('skills.about.own.body')}
+              </p>
+              <SkillPublishCommand />
+            </Stack>
           </section>
         </Stack>
         <Stack gap="3" asChild>

@@ -12,6 +12,7 @@ import {
   readSkillPostedCookie,
   skillPostedCookie,
 } from '~/lib/skill-posted-notice.server'
+import type { SkillAiSetup } from '~/lib/skill-ai-setup'
 import {
   isSkillSourceProblem,
   SKILL_PUBLISH_INTENT,
@@ -38,6 +39,7 @@ import {
   type SkillCatalogEntry,
   type SkillMadeArtifact,
 } from '~/services/skill/skill-catalog.server'
+import { skillAiSetup } from '~/services/skill/skill-ai-setup.server'
 import type { SkillDefaultChain } from '~/services/skill/skill-default-chain.server'
 import { skillsAtPlaces } from '~/services/skill/skill-existing.server'
 import { skillSourceName } from '~/services/skill/github-folder.server'
@@ -63,6 +65,7 @@ import {
 import { starterOfId, type SkillStarterId } from '~/lib/skill-starters'
 
 export type SkillsPageData = {
+  setup: SkillAiSetup
   catalog: SkillCatalog
   officials: OfficialSkill[]
 }
@@ -88,9 +91,16 @@ export async function loadSkillsPage(
   context: Readonly<RouterContextProvider>,
 ): Promise<SkillsPageData> {
   const user = await requireSkills(context)
-  const catalog = await skillCatalog(createDb(), { user, agent: null })
+  const db = createDb()
+  const [catalog, setup] = await Promise.all([
+    skillCatalog(db, { user, agent: null }),
+    checkUploadAccess(user).kind === 'allowed'
+      ? skillAiSetup(db, user.id)
+      : ('done' as const),
+  ])
   const { officials, others } = officialSkillsOf(catalog)
   return {
+    setup,
     catalog: {
       skills: others,
       chain: markChainOfficial(catalog.chain, officialIdsOf(catalog.skills)),
