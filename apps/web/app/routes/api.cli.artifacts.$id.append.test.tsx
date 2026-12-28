@@ -52,6 +52,33 @@ describe('/api/cli/artifacts/:id/append', () => {
     expect(middleware).toEqual([requireUserApiWithBearerMiddlewareMock])
   })
 
+  test('answers with the unclosed part when appended content would not show', async () => {
+    publishMock.mockResolvedValue({
+      kind: 'append-hidden',
+      message: 'Nothing was appended: <script on line 2 is never closed.',
+    })
+    const response = await action({
+      context: routeContext({
+        user: viewer,
+        cliAuthority: authority,
+        ctx: { waitUntil: vi.fn() },
+      }),
+      params: { id: 'abc123def4' },
+      request: new Request(
+        'https://artifactshare.test/api/cli/artifacts/abc123def4/append',
+        { method: 'POST', body: JSON.stringify({ content: '<p>a</p>' }) },
+      ),
+    } as never)
+
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({
+      error: {
+        code: 'validation_failed',
+        message: expect.stringMatching(/<script on line 2.*with update/),
+      },
+    })
+  })
+
   test('action forwards an append intent to the publish boundary', async () => {
     const waitUntil = vi.fn()
     const response = await action({

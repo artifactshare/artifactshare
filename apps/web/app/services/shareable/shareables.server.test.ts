@@ -6397,6 +6397,19 @@ describe('createVersion', () => {
     },
   )
 
+  test('append stores nothing when an unclosed script would hide the content', async () => {
+    const source = '<body><script>go()<\\/script></body>'
+    storageMock.getArtifact.mockReset().mockResolvedValue({
+      size: source.length,
+      body: new Blob([source]).stream(),
+    })
+
+    const result = await appendAs(db, OWNER, 'share1', '<p>new</p>')
+
+    expect(result).toMatchObject({ kind: 'append-hidden' })
+    expect(storageMock.putArtifact).not.toHaveBeenCalled()
+  })
+
   test('append denies a non-owner without version permission before reading source', async () => {
     await seedUser(db, 'collaborator')
     await seedContributor(db, 'collaborator')

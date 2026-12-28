@@ -10,6 +10,7 @@ import {
   type UploadShareableResult,
 } from './operations.server'
 export { appendShareable, createVersion, uploadShareable }
+import type { HiddenAppendPoint } from './html-append-point'
 export type { CreateVersionResult, UploadShareableResult }
 export {
   staticSitePublishResponse,
@@ -100,6 +101,7 @@ export type PublishIntent =
 
 export type PublishAppendResult =
   | { kind: 'invalid-append-content' }
+  | HiddenAppendPoint
   | (Extract<CreateVersionResult, { kind: 'ok' }> & {
       visibility: Visibility
     })

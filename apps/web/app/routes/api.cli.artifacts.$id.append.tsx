@@ -66,6 +66,12 @@ export async function action({ request, context, params }: Route.ActionArgs) {
       'Non-empty UTF-8 content is required.',
       400,
     )
+  if (result.kind === 'append-hidden')
+    return errorResponse(
+      'validation_failed',
+      `${result.message} Fix the source and replace it with update, then append.`,
+      400,
+    )
   if (result.kind === 'ok') {
     const skillCheck = await withDb((db) =>
       recordSkillCheck(

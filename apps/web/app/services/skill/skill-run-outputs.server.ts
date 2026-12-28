@@ -32,7 +32,7 @@ export async function putSkillRunOutput(
 }
 
 export type SkillRunOutputRead =
-  | { kind: 'ok'; name: string; bytes: ArrayBuffer }
+  | { kind: 'ok'; runId: string; name: string; bytes: ArrayBuffer }
   | { kind: 'not-found' }
   | { kind: 'expired' }
 
@@ -50,6 +50,7 @@ export async function readSkillRunOutput(
   if (!isLive(metadata, now)) return { kind: 'expired' }
   return {
     kind: 'ok',
+    runId: match[1]!,
     name: metadata.name ?? '',
     bytes: await object.arrayBuffer(),
   }

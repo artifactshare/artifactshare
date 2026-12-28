@@ -162,7 +162,7 @@ const FOLLOWED_SKILL_INPUT = z
   .min(1)
   .optional()
   .describe(
-    'The skill_id of the skill this version was written with, from get_skill. Pass it whenever you followed a skill: when it is omitted, the version is tied to the skill read last, which is wrong if you read others in between.',
+    'The skill_id of the skill this version was written with, from get_skill. Pass it whenever you followed a skill: when it is omitted, the version is tied to the skill read last, which is wrong if you read others in between. A file shared by output_ref is always tied to the skill whose script wrote it.',
   )
 
 function followedSkillInput(ctx: McpRequestContext): {
@@ -652,6 +652,7 @@ export function registerArtifactTools(
           artifactId: result.id,
           versionId: result.versionId,
           withoutSkill: args.without_skill === true,
+          runId: source.runId,
         },
       )
       return jsonResult({
@@ -769,6 +770,7 @@ export function registerArtifactTools(
           artifactId: args.id,
           versionId: result.versionId,
           withoutSkill: args.without_skill === true,
+          runId: source.runId,
         },
       )
       return jsonResult({
@@ -796,7 +798,7 @@ export function registerArtifactTools(
     {
       title: 'Append to artifact',
       description: toolDescription(
-        'Append content exactly as provided to an existing single-file artifact and create a version at the same share link. Version retention may prune older versions. No newline or separator is inserted. Markdown content is added at the end; HTML content is inserted immediately before a closing body tag, or at the end when no closing body tag exists. Static sites are not supported. After a transport error, read the artifact with get_artifact before retrying because the append may already have succeeded.',
+        'Append content exactly as provided to an existing single-file artifact and create a version at the same share link. Version retention may prune older versions. No newline or separator is inserted. Markdown content is added at the end; HTML content is inserted immediately before a closing body tag, or at the end when no closing body tag exists. When an unclosed script or comment in the artifact would hide the content, nothing is appended and the error names it. Static sites are not supported. After a transport error, read the artifact with get_artifact before retrying because the append may already have succeeded.',
       ),
       outputSchema: z.object(UPDATE_OUTPUT_SCHEMA),
       annotations: PUBLIC_DESTRUCTIVE_ANNOTATIONS,
@@ -838,6 +840,13 @@ export function registerArtifactTools(
           recoverable_by: 'agent',
         })
       }
+      if (result.kind === 'append-hidden')
+        return toolError({
+          code: 'append-hidden',
+          message: result.message,
+          recoverable_by: 'agent',
+          hint: 'Read the source with get_artifact, close that part (a common cause is <\\/script> written as the closing tag), and replace the whole document with update_artifact, including the content you wanted to append.',
+        })
       if (result.kind === 'version-conflict')
         return toolError({
           code: 'version_conflict',
@@ -1721,7 +1730,12 @@ async function artifactSource(
   user: McpUser,
   args: { content?: string | undefined; output_ref?: string | undefined },
 ): Promise<
-  | { kind: 'ok'; content: string; format: Format | undefined }
+  | {
+      kind: 'ok'
+      content: string
+      format: Format | undefined
+      runId: string | undefined
+    }
   | { kind: 'error'; error: ToolTextResult }
 > {
   const invalid = (message: string, hint: string) =>
@@ -1740,7 +1754,12 @@ async function artifactSource(
         'Pass the document as content, or an output_ref from run_skill_script.',
         'Pass content with the full source.',
       )
-    return { kind: 'ok', content: args.content, format: undefined }
+    return {
+      kind: 'ok',
+      content: args.content,
+      format: undefined,
+      runId: undefined,
+    }
   }
   if (args.content !== undefined)
     return invalid(
@@ -1783,7 +1802,12 @@ async function artifactSource(
       `${read.name} is empty.`,
       'Share an output that has content.',
     )
-  return { kind: 'ok', content, format: formatOfName(read.name) }
+  return {
+    kind: 'ok',
+    content,
+    format: formatOfName(read.name),
+    runId: read.runId,
+  }
 }
 
 function formatOfName(name: string): Format | undefined {
