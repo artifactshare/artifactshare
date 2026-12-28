@@ -331,6 +331,8 @@ try {
     name: uiText('en', 'visibilityDialog.link.openAsRecipient'),
   })
   await recipientLink.waitFor()
+  // The link can render before the footer leaves its saving state.
+  await footer.getByRole('button', { name: closeLabel }).waitFor()
   const saved = await footerLabels()
   if (!onlyCloses(saved))
     throw new Error(`footer after save shows ${JSON.stringify(saved)}`)

@@ -15,7 +15,7 @@ An owner moves a private file into a project from the viewer or the CLI. Moving 
 
 - Viewer (`/a/<id>`) › `More` › `Move to another place`. A dialog named `Choose a destination` lists the projects as radios.
 - Viewer › the location button beside the title, named `<project, or No project> · Move to another place`, opens the same dialog.
-- `My files` › tick `Select <title>` on your own rows › `Move to another place` in the bar at the bottom. This is a separate `Choose a destination` dialog for several files, and a toast reads `Moved <ok> of <total> files`. Private files moved into a project with people from outside the workspace stay private.
+- `My files` › tick `Select <title>` on your own rows › `Move to another place` in the bar at the bottom. This is a separate `Choose a destination` dialog for several files, and a toast reads `Moved <ok> of <total> files`. When a private file is selected and the project could adopt it, the dialog has `Also share with project members`, checked, as the single-file dialog does. Private files moved into a project with people from outside the workspace stay private.
 - `My files` (`/files`) › a file row's `More` › `Move` opens the same dialog.
 - CLI: `artifactshare move <id> --project-id <project id> [--keep-visibility]`. `edit <id> --project-id <id> --visibility private` moves it and keeps it private.
 
@@ -33,6 +33,8 @@ The journey is `scripts/journeys/move-project-audience.mjs`. It signs in as `Tea
 
 ## Gotchas
 
+- For a project with outside people, the dialog for several files warns `The <n> selected files will also be shared with <m> people outside your organization`, yet a private file stays private. That is a product gap, not a sign that the move shared it.
+- The checkbox `Select <title>` shows on hover, at desktop width only.
 - Only a private file adopts the audience, and only when it moves into a different project. A file that is already in the project, or is not private, reports `unchanged`.
 - The `Move` button fades in from its disabled state. Capture it once it settles.
 - Build the dialog's names from the catalog with `uiText(locale, …)` (`move.title`, `move.shareWithProject`, `vw.more`, `vw.move`), because the journey drives Japanese too.

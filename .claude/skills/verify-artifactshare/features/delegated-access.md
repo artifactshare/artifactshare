@@ -11,15 +11,16 @@ A person can let a program act for them: a personal API token, a CLI sign-in, an
 ## How to get to it (user POV)
 
 - API token: Settings › MCP and CLI › Create token.
-- CLI sign-in, agent key, and publisher app: the program opens `/device?user_code=<code>`, and the person approves.
-- MCP connection: the AI service opens the `Allow MCP connection` page, where the person picks `Read and write` or `Read only`. `Settings > MCP and CLI` switches or disconnects it later.
-- Bot: a workspace admin opens Settings › Bots › Add bot.
+- CLI sign-in, agent key, and publisher app: the program opens `/device?user_code=<code>`, and the person approves. `Settings > MCP and CLI` lists all three under `Devices signed in with the CLI`, each with `Revoke`, and offers `Revoke all CLI sessions`.
+- MCP connection: the AI service opens the `Allow MCP connection` page, where the person picks `Read and write` or `Read only`. `Settings > MCP and CLI` switches or disconnects it later, and offers `Disconnect all` with two or more connections.
+- Bot: a workspace admin opens Settings › Bots › `Create a bot`.
 
 ## Driving it with Playwright and the CLI
 
 - `scripts/journeys/delegated-access.mjs` approves every credential in the browser, then calls the REST API and the MCP endpoint with each one. The credential is the subject here, so direct calls are the proof, unlike in the other features.
 - Every difference from the table is one line, such as `publisher read own-private: the table says refused, the app answered 200`.
 - After a deliberate change to what a credential may do, change the table in the same commit.
+- **End everything at once.** No journey drives it. `Revoke all CLI sessions` › `Revoke all` makes the next call with a publisher's token answer 401. `Disconnect all` › `Disconnect all` empties the list of connections.
 
 ## Gotchas
 
