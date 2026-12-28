@@ -223,12 +223,18 @@ function BulkMoveDialog({
     (project) => project.containerId === selected,
   )
   const externalCount = selectedProject?.externalCount ?? 0
+  const selectedIds = new Set(bulk.selected)
+  const moving = files.filter(
+    (file) => selectedIds.has(file.id) && file.projectId !== selected,
+  )
+  const movesPrivateFile = moving.some((file) => file.visibility === 'private')
+  const sharedOutside = moving.filter(
+    (file) => file.visibility === 'project',
+  ).length
   const offersProjectShare =
     selectedProject !== undefined &&
     projectAudienceBlocker(selectedProject) === null &&
-    bulk.selected.some(
-      (id) => files.find((f) => f.id === id)?.visibility === 'private',
-    )
+    movesPrivateFile
   const submit = async () => {
     if (!selected) return
     const result = await bulk.run(bulk.selected, (id) =>
@@ -292,13 +298,17 @@ function BulkMoveDialog({
             onCheckedChange={setShareWithProject}
           />
         ) : null}
-        {externalCount > 0 ? (
+        {externalCount > 0 && sharedOutside > 0 ? (
           <p className={dialogNoteWarnClassName}>
             {t('bulk.audienceWarn', {
-              n: String(bulk.selected.length),
-              external: String(externalCount),
+              n: sharedOutside,
+              total: bulk.selected.length,
+              external: externalCount,
             })}
           </p>
+        ) : null}
+        {externalCount > 0 && movesPrivateFile ? (
+          <p className="text-muted-foreground">{t('bulk.audienceKept')}</p>
         ) : null}
         <DialogFooter>
           <Button
