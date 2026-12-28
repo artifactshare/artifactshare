@@ -33,7 +33,7 @@ The journey is `scripts/journeys/move-project-audience.mjs`. It signs in as `Tea
 
 ## Gotchas
 
-- For a project with outside people, the dialog for several files warns `The <n> selected files will also be shared with <m> people outside your organization`, yet a private file stays private. That is a product gap, not a sign that the move shared it.
+- For a project with outside people, the dialog for several files counts only the files that follow the project (visibility `project`): `<n> of <total> files will become visible to people outside your organization (<m>).` With a private file selected it also says `Files set to Specific people keep the same viewers.`
 - The checkbox `Select <title>` shows on hover, at desktop width only.
 - Only a private file adopts the audience, and only when it moves into a different project. A file that is already in the project, or is not private, reports `unchanged`.
 - The `Move` button fades in from its disabled state. Capture it once it settles.
