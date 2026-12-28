@@ -6,6 +6,13 @@
   animation-duration: var(--duration-base);
   animation-timing-function: var(--ease-out);
 }
+/* Opening a file: the row grows into the whole screen, so --ease-out would
+ * cover the list within two frames. Going back leaves the viewer and keeps the
+ * timing above. */
+:root:has([data-sandbox-state])::view-transition-group(*) {
+  animation-duration: var(--duration-open);
+  animation-timing-function: var(--ease-in-out);
+}
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),

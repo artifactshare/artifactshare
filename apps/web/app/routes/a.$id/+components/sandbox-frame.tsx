@@ -197,7 +197,7 @@ export function ViewerBodySurface(props: ComponentProps<'main'>) {
   return (
     <main
       data-gap-audit-allow-touch
-      className="bg-surface-warm relative min-h-0 flex-auto overflow-hidden overscroll-none"
+      className="bg-surface-warm relative min-h-0 flex-auto overflow-hidden overscroll-none [:root:active-view-transition_&]:bg-transparent"
       {...props}
     />
   )
