@@ -56,7 +56,7 @@ This table is for people who use Notion. It lists common tasks and the matching 
 | What you do in Notion    | Artifact Share feature                                                      | What it cannot do, or does differently |
 | ------------------------ | --------------------------------------------------------------------------- | -------------------------------------- |
 | Let an AI read and write | [Post, update, and search](/guides/ai) from the AI you use                  | No writing AI is built in              |
-| Start from a template    | Have your AI read company rules from a [skill](/guides/ai)                  | You need to apply for early access     |
+| Start from a template    | Have your AI read company rules from a [skill](/guides/ai)                  | No blank page templates                |
 | Update on a schedule     | [Update](/guides/update-files) from an outside system with a bot or the CLI | There is no built-in scheduler         |
 
 ### Manage

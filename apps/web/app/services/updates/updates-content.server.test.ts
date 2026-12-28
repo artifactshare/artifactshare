@@ -56,6 +56,7 @@ describe('getAllUpdates', () => {
 
   test('keeps only the cli entries when filtered', () => {
     expect(getAllUpdates('en', 'cli').map((item) => item.slug)).toEqual([
+      '2026-12-29-skills',
       '2026-12-27-cli-images',
       '2026-12-22-antigravity',
       '2026-12-09-project-audience-on-move',
@@ -96,7 +97,7 @@ describe('getAllUpdates', () => {
       '2026-07-14-workspace-owner-admins',
       '2026-07-13-member-removal-transfer-restore',
     ])
-    expect(web.size).toBe(45)
+    expect(web.size).toBe(46)
   })
 
   test('falls back to English when Japanese entry is missing', () => {

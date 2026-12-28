@@ -6,6 +6,7 @@ import { applicantPageModel } from './+page-model.server'
 import { t } from '~/lib/i18n'
 import { methodNotAllowed } from '~/lib/api-errors'
 import { withLang } from '~/lib/connect-link'
+import { isFlagKeyOn } from '~/lib/feature-flags.server'
 import { stringValue } from '~/lib/form'
 import { validateForm } from '~/lib/forms'
 import {
@@ -47,6 +48,7 @@ export async function loader({
   context,
 }: Route.LoaderArgs) {
   const locale = resolvePublicRouteLocale(params.locale)
+  if (await isFlagKeyOn(env, 'skills', {})) throw redirect('/skills')
   const pagePath = withLang(EARLY_ACCESS_PATH, locale)
   const source = parseSource(url.searchParams.get('from'))
   const returnPath = source ? `${pagePath}?from=${source}` : pagePath
