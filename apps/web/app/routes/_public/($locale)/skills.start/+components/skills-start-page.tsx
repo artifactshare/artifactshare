@@ -38,7 +38,7 @@ export function SkillsStartPage() {
               {t('skillsStart.title')}
             </h1>
             <p className={leadClassName}>{t('skillsStart.lede')}</p>
-            <Stack gap="2" className="items-start">
+            <Stack gap="2" align="start">
               <Button asChild size="lg" className="max-tablet:min-h-11">
                 <Link to={SIGN_IN_HREF}>{t('skillsStart.cta')}</Link>
               </Button>
