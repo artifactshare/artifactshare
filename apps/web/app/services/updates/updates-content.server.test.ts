@@ -56,7 +56,7 @@ describe('getAllUpdates', () => {
 
   test('keeps only the cli entries when filtered', () => {
     expect(getAllUpdates('en', 'cli').map((item) => item.slug)).toEqual([
-      '2026-12-29-skills',
+      '2026-12-28-skills',
       '2026-12-27-cli-images',
       '2026-12-22-antigravity',
       '2026-12-09-project-audience-on-move',
