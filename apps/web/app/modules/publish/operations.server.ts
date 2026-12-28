@@ -66,13 +66,10 @@ import {
   versionImageQueries,
   type InvalidImage,
 } from './markdown-images.server'
+import { htmlAppendPoint, type HiddenAppendPoint } from './html-append-point'
 
 const MAX_SHAREABLE_ID_ATTEMPTS = 5
 const CONTRIBUTOR_GUARDRAIL_LIMIT = 10_000
-
-function asciiLowerByte(bytes: Uint8Array, index: number): number {
-  return (bytes[index] ?? 0) | 0x20
-}
 
 type UploadOptions = {
   images?: ReadonlyArray<File>
@@ -203,7 +200,7 @@ export async function appendShareable(
     waitUntil?: (promise: Promise<unknown>) => void
     authority: CliAuthority | null
   },
-): Promise<AppendVersionResult> {
+): Promise<AppendVersionResult | HiddenAppendPoint> {
   if (options.authority?.kind === 'publisher') return { kind: 'not-found' }
   const shareableId = shareable.id
   if (shareable.workspace_id !== user.workspaceId) {
@@ -231,33 +228,11 @@ export async function appendShareable(
     return { kind: 'not-found' }
   const source = await fetchArtifactSourceBytes(current.r2_key)
   if (source.kind !== 'ok') return { kind: 'storage-failed' }
-  const sourceBytes = new Uint8Array(source.body)
-  let insertAt = sourceBytes.byteLength
+  let insertAt = source.body.byteLength
   if (current.artifact_kind === 'html_page') {
-    for (let index = 0; index + 5 < sourceBytes.byteLength; index += 1) {
-      if (
-        sourceBytes[index] !== 0x3c ||
-        sourceBytes[index + 1] !== 0x2f ||
-        asciiLowerByte(sourceBytes, index + 2) !== 0x62 ||
-        asciiLowerByte(sourceBytes, index + 3) !== 0x6f ||
-        asciiLowerByte(sourceBytes, index + 4) !== 0x64 ||
-        asciiLowerByte(sourceBytes, index + 5) !== 0x79
-      ) {
-        continue
-      }
-      let cursor = index + 6
-      while (
-        cursor < sourceBytes.byteLength &&
-        (sourceBytes[cursor] === 0x09 ||
-          sourceBytes[cursor] === 0x0a ||
-          sourceBytes[cursor] === 0x0c ||
-          sourceBytes[cursor] === 0x0d ||
-          sourceBytes[cursor] === 0x20)
-      ) {
-        cursor += 1
-      }
-      if (sourceBytes[cursor] === 0x3e) insertAt = index
-    }
+    const point = htmlAppendPoint(source.body)
+    if (point.kind === 'append-hidden') return point
+    insertAt = point.at
   }
   const file = new File(
     [source.body.slice(0, insertAt), content, source.body.slice(insertAt)],

@@ -723,6 +723,46 @@ test('shares and updates an artifact from an output_ref of your own run', async 
   expect(await stored()).toBe(REPORT)
 })
 
+test('ties a file shared by output_ref to the skill whose script wrote it, not to the skill read last', async () => {
+  const skill = await sharedSkill()
+  const memo = await publishSkillFolder(owner, {
+    'SKILL.md':
+      '---\nname: memo\ndescription: Writes a one-page memo.\n---\n\n# Memo\n',
+  })
+  shareSkill(sqliteRef.current!, memo.id)
+  const run = await callTool('u2', 'run_skill_script', {
+    skill_id: skill.id,
+    script: 'scripts/count_words.py',
+  })
+  const [output] = run.structuredContent!.outputs as Array<{
+    output_ref: string
+  }>
+  const recorded = () =>
+    sqliteRef
+      .current!.prepare(
+        'SELECT skill_shareable_id AS skill, matched_read_id IS NOT NULL AS read FROM version_skills ORDER BY rowid DESC LIMIT 1',
+      )
+      .get()
+
+  await callTool('u2', 'get_skill', { skill_id: memo.id })
+  const unread = await callTool('u2', 'share_artifact', {
+    output_ref: output!.output_ref,
+  })
+  expect(unread.structuredContent?.skill_check).toMatchObject({
+    used: { skill_id: skill.id, version: 1 },
+  })
+  expect(recorded()).toEqual({ skill: skill.id, read: 0 })
+
+  await callTool('u2', 'get_skill', { skill_id: skill.id })
+  await callTool('u2', 'get_skill', { skill_id: memo.id })
+  await callTool('u2', 'update_artifact', {
+    id: unread.structuredContent?.id,
+    output_ref: output!.output_ref,
+    skill_id: memo.id,
+  })
+  expect(recorded()).toEqual({ skill: skill.id, read: 1 })
+})
+
 test("refuses another user's output_ref, an expired one, and content with output_ref", async () => {
   const theirs = await putSkillRunOutput(state.bucket!, {
     runId: RUN_ID,

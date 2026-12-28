@@ -37,7 +37,8 @@ export async function recordSkillCheck(
     artifactId: string
     versionId: string
     withoutSkill?: boolean
-    followed?: string
+    followed?: string | undefined
+    runId?: string | undefined
   },
 ): Promise<SkillCheck | null> {
   if (writer === null || shared.withoutSkill) return null
@@ -45,17 +46,22 @@ export async function recordSkillCheck(
     if (!(await isFlagOn('skills', { workspaceId: writer.user.workspaceId })))
       return null
     const sharedAt = nowIso()
+    const ran = shared.runId
+      ? await skillOfRun(db, writer.user.id, shared.runId)
+      : null
+    const followed = ran?.skillId ?? shared.followed ?? null
     const [decisions, toFollow] = await Promise.all([
-      skillDecisions(db, writer.user.id, shared.followed ?? null),
+      skillDecisions(db, writer.user.id, followed),
       skillToFollow(db, writer, {
         artifactId: shared.artifactId,
         beforeVersionId: shared.versionId,
       }),
     ])
-    const { read, check } = checkSkill({
+    const { used, check } = checkSkill({
       sharedAt,
       agentProfileId: writer.agent?.agentProfileId ?? null,
-      followed: shared.followed ?? null,
+      followed,
+      ran,
       decisions,
       expected:
         toFollow.kind === 'ok'
@@ -76,15 +82,15 @@ export async function recordSkillCheck(
         versionId: shared.versionId,
       },
     })
-    if (read)
+    if (used)
       await db
         .insertInto('version_skills')
         .values({
           version_id: shared.versionId,
-          skill_shareable_id: read.skill.skillId,
-          skill_version_id: read.skill.versionId,
+          skill_shareable_id: used.skill.skillId,
+          skill_version_id: used.skill.versionId,
           source: 'read',
-          matched_read_id: read.id,
+          matched_read_id: used.readId,
         })
         .onConflict((conflict) => conflict.column('version_id').doNothing())
         .execute()
@@ -95,6 +101,34 @@ export async function recordSkillCheck(
     })
     return null
   }
+}
+
+async function skillOfRun(db: Kysely<DB>, userId: string, runId: string) {
+  const run = await db
+    .selectFrom('skill_runs')
+    .innerJoin('versions', 'versions.id', 'skill_runs.version_id')
+    .innerJoin(
+      'skill_versions',
+      'skill_versions.version_id',
+      'skill_runs.version_id',
+    )
+    .select([
+      'skill_runs.skill_shareable_id',
+      'skill_runs.version_id',
+      'versions.number',
+      'skill_versions.name',
+    ])
+    .where('skill_runs.id', '=', runId)
+    .where('skill_runs.user_id', '=', userId)
+    .executeTakeFirst()
+  return run && run.number !== null
+    ? {
+        skillId: run.skill_shareable_id,
+        name: run.name,
+        versionId: run.version_id,
+        version: run.number,
+      }
+    : null
 }
 
 async function skillDecisions(

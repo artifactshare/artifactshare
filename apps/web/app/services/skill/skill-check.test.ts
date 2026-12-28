@@ -60,6 +60,7 @@ function check(
     sharedAt: SHARED_AT,
     agentProfileId: options.agentProfileId ?? null,
     followed: null,
+    ran: null,
     decisions,
     expected: expected && { skill: expected, from: options.from ?? 'default' },
     shared: {
@@ -76,7 +77,7 @@ describe('checkSkill', () => {
       [readAt('old', 90, memo), readAt('new', 5, report)],
       report,
     )
-    expect(result.read?.id).toBe('new')
+    expect(result.used?.readId).toBe('new')
     expect(result.check).toMatchObject({
       status: 'match',
       used: { skill_id: 'skillReport1', name: 'weekly-report', version: 2 },
@@ -86,7 +87,7 @@ describe('checkSkill', () => {
 
   test('tells a CLI agent to re-read the default skill and update the same URL when it read another skill', () => {
     const result = check([readAt('r1', 10, memo)], report)
-    expect(result.read?.id).toBe('r1')
+    expect(result.used?.readId).toBe('r1')
     expect(result.check?.status).toBe('different_skill')
     expect(result.check?.used?.skill_id).toBe('skillMemo001')
     expect(result.check?.expected?.skill_id).toBe('skillReport1')
@@ -118,7 +119,7 @@ describe('checkSkill', () => {
 
   test('ignores reads older than two hours and reports the default as not read', () => {
     const result = check([readAt('stale', 121, report)], report)
-    expect(result.read).toBeNull()
+    expect(result.used).toBeNull()
     expect(result.check).toMatchObject({
       status: 'not_read',
       expected: { skill_id: 'skillReport1', version: 2 },
@@ -133,12 +134,12 @@ describe('checkSkill', () => {
   })
 
   test('ignores a read recorded after the share', () => {
-    expect(check([readAt('later', -1, report)], report).read).toBeNull()
+    expect(check([readAt('later', -1, report)], report).used).toBeNull()
   })
 
   test('records the read without a comparison when the destination has no default', () => {
     const result = check([readAt('r1', 10, memo)], null)
-    expect(result.read?.id).toBe('r1')
+    expect(result.used?.readId).toBe('r1')
     expect(result.check).toMatchObject({
       status: 'no_default',
       used: { skill_id: 'skillMemo001' },
@@ -147,7 +148,7 @@ describe('checkSkill', () => {
   })
 
   test('has nothing to say with no default and no read', () => {
-    expect(check([], null)).toEqual({ read: null, check: null })
+    expect(check([], null)).toEqual({ used: null, check: null })
   })
 
   test("prefers the sharing agent's own read over a later read by someone else", () => {
@@ -155,18 +156,18 @@ describe('checkSkill', () => {
       readAt('mine', 30, report, 'agent-a'),
       readAt('theirs', 5, memo, 'agent-b'),
     ]
-    expect(check(reads, report, { agentProfileId: 'agent-a' }).read?.id).toBe(
-      'mine',
-    )
-    expect(check(reads, report, { agentProfileId: 'agent-c' }).read?.id).toBe(
-      'theirs',
-    )
-    expect(check(reads, report).read?.id).toBe('theirs')
+    expect(
+      check(reads, report, { agentProfileId: 'agent-a' }).used?.readId,
+    ).toBe('mine')
+    expect(
+      check(reads, report, { agentProfileId: 'agent-c' }).used?.readId,
+    ).toBe('theirs')
+    expect(check(reads, report).used?.readId).toBe('theirs')
   })
 
   test('takes a skill that was asked for as it is, without asking to rewrite', () => {
     const result = check([readAt('r1', 10, memo, null, 'chosen')], report)
-    expect(result.read?.id).toBe('r1')
+    expect(result.used?.readId).toBe('r1')
     expect(result.check).toMatchObject({
       status: 'chosen',
       used: { skill_id: 'skillMemo001' },
@@ -178,7 +179,7 @@ describe('checkSkill', () => {
   test('records nothing and says nothing after the user asked for no skill', () => {
     expect(
       check([readAt('r1', 30, report), declinedAt('d1', 10)], report),
-    ).toEqual({ read: null, check: null })
+    ).toEqual({ used: null, check: null })
   })
 
   test('a read after the instruction for no skill is followed again', () => {
@@ -201,6 +202,6 @@ describe('checkSkill', () => {
   test('an instruction for no skill given in the same millisecond as a read wins', () => {
     expect(
       check([readAt('r1', 10, report), declinedAt('d1', 10)], report),
-    ).toEqual({ read: null, check: null })
+    ).toEqual({ used: null, check: null })
   })
 })

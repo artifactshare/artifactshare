@@ -21,6 +21,11 @@ export type SkillDecision = {
 )
 
 type SkillRead = Extract<SkillDecision, { kind: 'read' }>
+type FollowedSkill = {
+  readId: string | null
+  choice: SkillChoice
+  skill: SkillVersionRef
+}
 
 export type ExpectedSkill = {
   skill: SkillVersionRef
@@ -47,18 +52,25 @@ export function checkSkill(input: {
   sharedAt: string
   agentProfileId: string | null
   followed: string | null
+  ran: SkillVersionRef | null
   decisions: ReadonlyArray<SkillDecision>
   expected: ExpectedSkill | null
   shared: SharedVersion
-}): { read: SkillRead | null; check: SkillCheck | null } {
+}): { used: FollowedSkill | null; check: SkillCheck | null } {
   const decision =
     input.followed === null
       ? latestDecision(input.decisions, input.sharedAt, input.agentProfileId)
       : latestReadOf(input.decisions, input.followed)
-  if (decision?.kind === 'declined') return { read: null, check: null }
-  const comparison = compare(decision, input.expected)
+  if (input.ran === null && decision?.kind === 'declined')
+    return { used: null, check: null }
+  const used = input.ran
+    ? followedByRun(input.decisions, input.ran)
+    : decision?.kind === 'read'
+      ? { readId: decision.id, choice: decision.choice, skill: decision.skill }
+      : null
+  const comparison = compare(used, input.expected)
   return {
-    read: decision,
+    used,
     check: comparison && {
       status: comparison.status,
       ...('used' in comparison ? { used: wire(comparison.used) } : {}),
@@ -67,6 +79,24 @@ export function checkSkill(input: {
         : {}),
       message: message(comparison, input.shared),
     },
+  }
+}
+
+function followedByRun(
+  decisions: ReadonlyArray<SkillDecision>,
+  ran: SkillVersionRef,
+): FollowedSkill {
+  const read = latestReadOf(
+    decisions.filter(
+      (decision) =>
+        decision.kind === 'read' && decision.skill.versionId === ran.versionId,
+    ),
+    ran.skillId,
+  )
+  return {
+    readId: read?.id ?? null,
+    choice: read?.choice ?? 'default',
+    skill: ran,
   }
 }
 
@@ -111,7 +141,7 @@ function latestDecision(
 }
 
 function compare(
-  read: SkillRead | null,
+  read: FollowedSkill | null,
   expected: ExpectedSkill | null,
 ): Comparison | null {
   if (read === null)

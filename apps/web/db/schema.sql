@@ -1043,7 +1043,9 @@ CREATE INDEX skill_declines_user_id_declined_at ON skill_declines(user_id, decli
 -- version_skills
 -- The skill version an agent followed to write a version of a file: the
 -- sharer's skill read shortly before a CLI or MCP share (source 'read',
--- kept in matched_read_id). A version without a matching read has no row.
+-- kept in matched_read_id), or the skill whose script wrote the shared file,
+-- where matched_read_id is null if the sharer never read that version. Other
+-- versions without a matching read have no row.
 -- ────────────────────────────────────────────────
 
 CREATE TABLE version_skills (
