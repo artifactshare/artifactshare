@@ -1,5 +1,4 @@
-import { memo, useEffect, useRef } from 'react'
-import { Link, useLocation, useViewTransitionState } from 'react-router'
+import { memo } from 'react'
 import {
   EyeIcon,
   ChatTextIcon,
@@ -16,7 +15,8 @@ import type { FileRowData } from '~/lib/file-row-data'
 import { FileTypeIcon } from '~/components/app/file-type-icon'
 import { VisibilityChip } from '~/components/app/visibility-chip'
 import { displayTitle } from '~/lib/display-title'
-import { currentGalleryReturnTo } from '~/lib/viewer-return'
+import { ArtifactLink } from '~/components/app/artifact-link'
+import { useArtifactRowTransition } from '~/hooks/use-artifact-row-transition'
 import { versionBadgeLabel } from '~/lib/version-badge'
 import { useT } from '~/hooks/use-t'
 import { cn } from '~/lib/utils'
@@ -187,11 +187,7 @@ function FileRowView({
 }: FileRowViewProps) {
   const translator = useT()
   const { t } = translator
-  const to = `/a/${data.id}`
-  const linkRef = useRef<HTMLAnchorElement | null>(null)
-  const wasTransitioningRef = useRef(false)
-  const location = useLocation()
-  const isTransitioning = useViewTransitionState(to)
+  const { linkRef, surfaceStyle } = useArtifactRowTransition(data.id)
   const sharingRecoverySignal = useSharingRecoverySignal(
     data.isOwner && onAction ? data.id : null,
   )
@@ -218,23 +214,12 @@ function FileRowView({
     selected,
   })
 
-  useEffect(() => {
-    if (wasTransitioningRef.current && !isTransitioning) {
-      linkRef.current?.focus()
-    }
-    wasTransitioningRef.current = isTransitioning
-  }, [isTransitioning])
-
   return (
     <div
       data-slot="file-row"
       data-gap-audit-allow-touch
       className={layout.row}
-      style={{
-        viewTransitionName: isTransitioning
-          ? `artifact-${data.id}-surface`
-          : 'none',
-      }}
+      style={surfaceStyle}
     >
       {variant === 'project' ? (
         <ProjectFileRowSurface
@@ -260,11 +245,9 @@ function FileRowView({
           dateRail={dateRail}
         />
       )}
-      <Link
+      <ArtifactLink
         ref={linkRef}
-        to={to}
-        state={{ galleryReturnTo: currentGalleryReturnTo(location) }}
-        viewTransition
+        artifactId={data.id}
         className={layout.link}
         aria-label={rowLinkLabel}
       />

@@ -90,6 +90,7 @@ export default function SkillFilePage({ loaderData }: Route.ComponentProps) {
                 <li key={entry.path} className="min-w-0">
                   <Link
                     to={skillFileHref(skill.id, entry.path, linkedVersion)}
+                    viewTransition
                     className={`${skillLinkClassName} block py-1 wrap-break-word`}
                   >
                     {shownPath(entry.path)}

@@ -8,6 +8,10 @@ import {
 const VALID_PATHS = [
   '/?tab=recent#top',
   '/projects/codex_check_project_20260601',
+  '/projects/a/files',
+  '/projects/a/activity',
+  '/meetings?page=2',
+  '/skills/s1',
   '/recent?q=notes#top',
   '/files?page=2',
   '/search?q=alpha&owner=a&period=7#search-file-a',
@@ -17,7 +21,10 @@ const REJECTED_PATHS = [
   '/\\\\evil.com',
   '/\t//evil.com',
   '/api/auth/signout',
-  '/projects/a/files',
+  '/projects/a/slack/install',
+  '/skills',
+  '/skills/s1/files/SKILL.md',
+  '/meetings/m1',
   '/unknown',
   '//evil.com',
 ]

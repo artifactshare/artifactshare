@@ -447,7 +447,7 @@ export function SkillExplainer() {
 export function SkillsAboutLink() {
   const { t } = useT()
   return (
-    <Link to="/skills/about" className={skillLinkClassName}>
+    <Link to="/skills/about" viewTransition className={skillLinkClassName}>
       {t('skills.aboutLink')}
     </Link>
   )
@@ -533,7 +533,9 @@ export function SkillsBreadcrumb({
       <BreadcrumbList>
         <BreadcrumbItem>
           <BreadcrumbLink asChild>
-            <Link to="/skills">{t('skills.title')}</Link>
+            <Link to="/skills" viewTransition>
+              {t('skills.title')}
+            </Link>
           </BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator />
@@ -541,7 +543,11 @@ export function SkillsBreadcrumb({
           <>
             <BreadcrumbItem className="min-w-0">
               <BreadcrumbLink asChild>
-                <Link to={`/skills/${skill.id}`} className="truncate">
+                <Link
+                  to={`/skills/${skill.id}`}
+                  viewTransition
+                  className="truncate"
+                >
                   {skill.title}
                 </Link>
               </BreadcrumbLink>

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { PublicationTime } from '~/components/app/publication-time'
-import { Link, useFetcher } from 'react-router'
+import { useFetcher } from 'react-router'
 import { DotsThreeIcon, PlusIcon, StackIcon } from '@phosphor-icons/react'
 import type { FeedEventRow } from '~/services/events.server'
 import type { listProjectPins } from '~/modules/organize'
@@ -22,6 +22,7 @@ import { Button } from '~/components/ui/button'
 import { AppEmptyState } from '~/components/app/app-empty-state'
 import { AppSectionHeader } from '~/components/app/app-section-header'
 import { AppDividerList } from '~/components/app/app-divider-list'
+import { ArtifactLink } from '~/components/app/artifact-link'
 import { AppMoreLink } from '~/components/app/app-more-link'
 import {
   DropdownMenu,
@@ -155,12 +156,12 @@ export function ProjectRedesignBody({
                   className={redesignPinCardClassName}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <Link
+                    <ArtifactLink
                       className="text-foreground line-clamp-2 min-w-0 font-medium hover:underline"
-                      to={`/a/${pinned.shareableId}`}
+                      artifactId={pinned.shareableId}
                     >
                       {title}
-                    </Link>
+                    </ArtifactLink>
                     {showPinActions ? (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -270,6 +271,7 @@ export function ProjectRedesignBody({
             <AppMoreLink
               className="mt-3 inline-block"
               to={`/projects/${projectId}/files`}
+              viewTransition
             >
               {t('project.moreFiles', { count: remaining })}
             </AppMoreLink>
@@ -289,6 +291,7 @@ export function ProjectRedesignBody({
                   <AppMoreLink
                     className="mt-3 inline-block"
                     to={`/projects/${projectId}/activity`}
+                    viewTransition
                   >
                     {t('project.activityHistoryLink')}
                   </AppMoreLink>
@@ -308,10 +311,10 @@ export function ProjectRedesignBody({
                 meta={t('project.last30Days')}
               />
               {ranking.map((row) => (
-                <Link
+                <ArtifactLink
                   key={row.shareableId}
                   className={redesignRankRowClassName}
-                  to={`/a/${row.shareableId}`}
+                  artifactId={row.shareableId}
                 >
                   <FileTypeIcon kind={row.artifactKind} size="sm" />
                   <span className="min-w-0 flex-1 truncate">
@@ -324,7 +327,7 @@ export function ProjectRedesignBody({
                   <span className="text-muted-foreground shrink-0 text-xs">
                     {t('project.viewCountTimes', { count: row.viewCount })}
                   </span>
-                </Link>
+                </ArtifactLink>
               ))}
             </section>
           ) : null}
