@@ -28,6 +28,7 @@ export {
   suggestProjects,
   touchProjectSeen,
 } from './project-membership.server'
+export { previewMoveAudience } from './move-audience-preview.server'
 export { listProjectPins, setProjectPin } from './project-pins.server'
 export {
   canPlaceIntoProject,

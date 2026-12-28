@@ -10,6 +10,8 @@ export {
   hasShareableOwnerAuthority,
   heldShareable,
   isBotOwnedArtifactAdmin,
+  movableShareables,
+  movableShareableSql,
   ownedShareables,
   shareableOwnerId,
   skillMaintainerManagerSql,

@@ -9,7 +9,7 @@ import { workspaceAccessRevokedSql } from './revocation'
 import { isPublisherArtifact, publisherArtifactSql } from './publisher'
 import { isAgentPublishableDestination, uploadPlacementSql } from './placement'
 import { projectActionAllowedSql } from './roles'
-import { workspaceAdminQuery } from './workspace-admin'
+import { activeWorkspaceAdminSql, workspaceAdminQuery } from './workspace-admin'
 
 type Writer = {
   id: string
@@ -343,4 +343,21 @@ export function writableShareables(
   return db
     .selectFrom('shareables')
     .where(writableShareableSql(user, authority, access))
+}
+
+export function movableShareableSql(user: Writer): RawBuilder<boolean> {
+  return sql<boolean>`(
+    ${writableShareableSql(user, null)}
+    OR ${activeWorkspaceAdminSql({
+      workspaceId: sql.ref('shareables.workspace_id'),
+      userId: user.id,
+    })}
+  )`
+}
+
+export function movableShareables(db: Kysely<DB>, user: Writer) {
+  return db
+    .selectFrom('shareables')
+    .where('shareables.workspace_id', '=', user.workspaceId)
+    .where(movableShareableSql(user))
 }
