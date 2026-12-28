@@ -1438,7 +1438,6 @@ function ViewerDialogs({
           onOpenChange={onMoveChange}
           shareableId={artifact.id}
           shareableTitle={title}
-          isProjectAudience={currentVisibility === 'project'}
           onReviewVisibility={
             canChangeVisibility ? () => onVisibilityChange(true) : undefined
           }

@@ -4,6 +4,12 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { LocaleProvider } from '~/hooks/use-t'
 import type { FileRowData } from '~/lib/file-row-data'
 import type { MoveDestinations } from '../a.$id/+components/move-shareable-dialog-state'
+import type {
+  AudienceChange,
+  AudiencePerson,
+  MoveAudiencePreview,
+} from '~/lib/move-audience-delta'
+import { runBulkActions } from './+hooks/use-bulk-actions'
 import { BulkBar } from './+components/bulk-bar'
 import '~/app.css'
 
@@ -13,6 +19,7 @@ afterEach(() => {
   root?.unmount()
   root = undefined
   document.body.replaceChildren()
+  vi.unstubAllGlobals()
 })
 
 const file = (
@@ -42,33 +49,85 @@ const file = (
 
 const destinations: MoveDestinations = {
   kind: 'ok',
-  shareable: { id: 'a', title: 'a', adoptsProjectAudience: true },
+  shareable: { id: 'a', title: 'a' },
   inbox: { isCurrent: true },
-  projects: [
-    {
-      containerId: 'partners',
-      name: 'Partners',
-      baseVisibility: 'private',
-      externalCount: 2,
-      fileCount: 0,
-      isCurrent: false,
-    },
-  ],
+  projects: ['Partners', 'Design'].map((name) => ({
+    containerId: name.toLowerCase(),
+    name,
+    fileCount: 0,
+    isCurrent: false,
+  })),
 }
 
-const clickNamed = async (role: string, name: string) => {
-  const element = await vi.waitFor(() => {
-    const found = [...document.querySelectorAll<HTMLElement>(role)].find(
-      (candidate) => candidate.textContent?.trim() === name,
+const person = (name: string, external = false): AudiencePerson => ({
+  email: `${name.toLowerCase()}@example.com`,
+  name,
+  isYou: false,
+  external,
+})
+const change = (
+  people: AudiencePerson[],
+  extra: Partial<AudienceChange> = {},
+): AudienceChange => ({
+  count: people.length,
+  externalCount: people.filter(({ external }) => external).length,
+  workspaceCount: 0,
+  people,
+  ...extra,
+})
+const preview = (
+  overrides: Partial<MoveAudiencePreview> = {},
+): MoveAudiencePreview => ({
+  alreadyThere: 0,
+  keep: {
+    changedFiles: 0,
+    opensToLaterMembers: false,
+    gained: change([]),
+    lost: change([]),
+  },
+  share: null,
+  keptPrivate: null,
+  ...overrides,
+})
+
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!
+const find = (selector: string, name: string) =>
+  vi.waitFor(() => {
+    const found = [...document.querySelectorAll<HTMLElement>(selector)].find(
+      (candidate) => candidate.textContent?.includes(name),
     )
-    expect(found).toBeDefined()
-    return found!
+    if (!found) throw new Error(`no ${selector} named ${name}`)
+    return found
   })
-  element.click()
-  return element
-}
+const says = (text: string) =>
+  vi.waitFor(() => expect(dialog().textContent).toContain(text))
+const moveButton = () =>
+  [...dialog().querySelectorAll('button')].find((button) =>
+    button.textContent?.startsWith('Move'),
+  )!
 
-async function chooseSharedProject(files: FileRowData[]) {
+let moved: { url: string; body: unknown }[] = []
+let audienceRequests: string[] = []
+
+async function openDialog(
+  files: FileRowData[],
+  audience: () => Response | Promise<Response>,
+  destinationsResponse: () => Response = () => Response.json(destinations),
+) {
+  moved = []
+  audienceRequests = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/shareables/move-audience')) {
+        audienceRequests.push(url)
+        return audience()
+      }
+      if (!init) return destinationsResponse()
+      moved.push({ url, body: JSON.parse(String(init.body)) })
+      return Response.json({ kind: 'ok' })
+    }),
+  )
   const host = document.createElement('div')
   document.body.appendChild(host)
   const bulk = {
@@ -77,11 +136,10 @@ async function chooseSharedProject(files: FileRowData[]) {
     progress: null,
     toggle: () => {},
     clear: () => {},
-    run: async () => ({ succeeded: [], failed: [] }),
+    run: runBulkActions,
   }
   const router = createMemoryRouter([
     { path: '/', element: <BulkBar bulk={bulk} files={files} /> },
-    { path: '/api/shareables/:id/move', loader: () => destinations },
   ])
   root = createRoot(host)
   root.render(
@@ -89,38 +147,156 @@ async function chooseSharedProject(files: FileRowData[]) {
       <RouterProvider router={router} />
     </LocaleProvider>,
   )
-  await clickNamed('button', 'Move to another place')
-  const option = await clickNamed('[role="radio"]', 'Partners')
-  await vi.waitFor(() =>
-    expect(option.getAttribute('aria-checked')).toBe('true'),
-  )
-  return document.querySelector('[role="dialog"]')?.textContent ?? ''
+  ;(await find('button', 'Move to another place')).click()
 }
 
-const SHARED = 'files will become visible to people outside your organization'
-const KEPT = 'Files set to Specific people keep the same viewers.'
-
-describe('moving several files into a project with outside members', () => {
-  test('says that private files keep their viewers, and warns of no sharing', async () => {
-    const dialog = await chooseSharedProject([file('a', 'private')])
-    expect(dialog).not.toContain(SHARED)
-    expect(dialog).toContain(KEPT)
-  })
-
-  test('counts only the files that follow the project they are in', async () => {
-    const dialog = await chooseSharedProject([
-      file('a', 'private'),
-      file('b', 'project', 'team'),
-      file('c', 'link'),
-      file('d', 'project', 'partners'),
+describe('moving several files', () => {
+  test('names who gains and who loses access, and warns about outsiders', async () => {
+    await openDialog([file('a', 'project', 'team'), file('b', 'private')], () =>
+      Response.json(
+        preview({
+          keep: {
+            changedFiles: 1,
+            opensToLaterMembers: false,
+            gained: change([person('Guest', true)]),
+            lost: change([person('Ann'), person('Bob')]),
+          },
+          keptPrivate: 'external-members',
+        }),
+      ),
+    )
+    await says('2 files')
+    ;(await find('[role="radio"]', 'Partners')).click()
+    await says('Who can view changes for 1 of 2 files.')
+    const [gained, lost] = dialog().querySelectorAll('dl > div')
+    expect(gained!.textContent).toMatch(
+      /^Will be able to view1 personGuestguest@example\.comExternal$/,
+    )
+    expect(lost!.textContent).toMatch(
+      /^Will no longer be able to view2 peopleAnnBob$/,
+    )
+    await says('This gives access to 1 person outside your organization.')
+    await says('Files set to Only me or Specific people keep the same viewers.')
+    expect(audienceRequests).toEqual([
+      '/api/shareables/move-audience?id=a&id=b&project=partners',
     ])
-    expect(dialog).toContain(`1 of 4 ${SHARED} (2).`)
-    expect(dialog).toContain(KEPT)
   })
 
-  test('stays silent when no selected file changes or could change', async () => {
-    const dialog = await chooseSharedProject([file('c', 'link')])
-    expect(dialog).not.toContain(SHARED)
-    expect(dialog).not.toContain(KEPT)
+  test('shows the effect of sharing private files, and sends that choice', async () => {
+    await openDialog([file('a', 'private')], () =>
+      Response.json(
+        preview({
+          share: {
+            changedFiles: 1,
+            opensToLaterMembers: false,
+            gained: change([person('Carol')]),
+            lost: change([]),
+          },
+        }),
+      ),
+    )
+    ;(await find('[role="radio"]', 'Design')).click()
+    await says('Carol')
+    dialog().querySelector<HTMLElement>('[role="checkbox"]')!.click()
+    await says('Who can view stays the same.')
+    expect(dialog().textContent).not.toContain('Carol')
+    moveButton().click()
+    await vi.waitFor(() =>
+      expect(moved).toEqual([
+        {
+          url: '/api/shareables/a/move',
+          body: {
+            destination: { project_id: 'design' },
+            keep_visibility: true,
+          },
+        },
+      ]),
+    )
+  })
+
+  test('waits for the check before it can move, and can check again', async () => {
+    let respond!: (response: Response) => void
+    await openDialog(
+      [file('a', 'private')],
+      () => new Promise<Response>((resolve) => (respond = resolve)),
+    )
+    ;(await find('[role="radio"]', 'Partners')).click()
+    await says('Checking who can view after the move…')
+    expect(moveButton().disabled).toBe(true)
+    respond(new Response(null, { status: 500 }))
+    await says('Could not check who can view after the move.')
+    expect(moveButton().disabled).toBe(true)
+    ;(await find('[role="dialog"] button', 'Try again')).click()
+    await vi.waitFor(() =>
+      expect(document.querySelector('[aria-busy="true"]')).not.toBeNull(),
+    )
+    respond(Response.json(preview()))
+    await says('Who can view stays the same.')
+    expect(moveButton().disabled).toBe(false)
+  })
+
+  test('counts long lists, people without names, and everyone in the workspace', async () => {
+    const people = Array.from({ length: 7 }, (_, i) => person(`P${i}`))
+    await openDialog([file('a', 'project', 'team')], () =>
+      Response.json(
+        preview({
+          keep: {
+            changedFiles: 1,
+            opensToLaterMembers: false,
+            gained: change([], { count: 40, workspaceCount: 40 }),
+            lost: change([{ ...person('Me'), isYou: true }, ...people], {
+              count: 11,
+            }),
+          },
+        }),
+      ),
+    )
+    ;(await find('[role="radio"]', 'Partners')).click()
+    await says('Everyone in this workspace (40 newly added)')
+    await says(
+      'You will no longer be able to view, and cannot undo the move yourself.',
+    )
+    await says("3 people whose names you can't see")
+    expect(dialog().textContent).not.toContain('P6')
+    ;(await find('[role="dialog"] button', 'Show 3 more')).click()
+    await says('P6')
+    ;(await find('[role="dialog"] button', 'Show fewer')).click()
+    await vi.waitFor(() => expect(dialog().textContent).not.toContain('P6'))
+  })
+
+  test('offers every place when the files are in different ones, and arrow keys choose', async () => {
+    await openDialog(
+      [file('a', 'private'), file('b', 'project', 'design')],
+      () => Response.json(preview({ alreadyThere: 1 })),
+    )
+    await says('Several places')
+    const home = await find('[role="radio"]', 'No project')
+    expect((home as HTMLButtonElement).disabled).toBe(false)
+    home.click()
+    await says('1 file is already there and will not move.')
+    home.focus()
+    home.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    )
+    await vi.waitFor(() =>
+      expect(document.activeElement?.textContent).toContain('Partners'),
+    )
+    expect(document.activeElement?.getAttribute('aria-checked')).toBe('true')
+  })
+
+  test('can load the places again after a failure', async () => {
+    let failing = true
+    await openDialog(
+      [file('a', 'private')],
+      () => Response.json(preview()),
+      () =>
+        failing
+          ? new Response(null, { status: 500 })
+          : Response.json(destinations),
+    )
+    await says('Could not load the places you can move this to.')
+    failing = false
+    ;(await find('[role="dialog"] button', 'Try again')).click()
+    await find('[role="radio"]', 'Partners')
   })
 })

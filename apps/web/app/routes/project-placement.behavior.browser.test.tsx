@@ -6,7 +6,27 @@ import { commands } from 'vitest/browser'
 import '~/app.css'
 import { LocaleProvider } from '~/hooks/use-t'
 import { ProjectCandidatePicker } from '~/components/app/project-candidate-picker'
+import type { MoveAudiencePreview } from '~/lib/move-audience-delta'
 import { MoveShareableDialog } from './a.$id/+components/move-shareable-dialog'
+
+const nobody = { count: 0, externalCount: 0, workspaceCount: 0, people: [] }
+
+function preview(
+  overrides: Partial<MoveAudiencePreview> = {},
+): MoveAudiencePreview {
+  return {
+    alreadyThere: 0,
+    keep: {
+      changedFiles: 0,
+      opensToLaterMembers: false,
+      gained: nobody,
+      lost: nobody,
+    },
+    share: null,
+    keptPrivate: null,
+    ...overrides,
+  }
+}
 
 // Authorization cases use real server queries; the empty-state case below
 // separately checks the picker response interaction.
@@ -33,6 +53,14 @@ describe('authorized destination responses', () => {
       const response = new Promise<Response>((resolve) => {
         respond = resolve
       })
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string) =>
+          url.includes('move-audience')
+            ? Promise.resolve(Response.json(preview()))
+            : response,
+        ),
+      )
       router = createMemoryRouter([
         {
           path: '/',
@@ -43,12 +71,10 @@ describe('authorized destination responses', () => {
                 onOpenChange={() => {}}
                 shareableId="artifact"
                 shareableTitle="Example"
-                isProjectAudience={false}
               />
             </LocaleProvider>
           ),
         },
-        { path: '/api/shareables/artifact/move', loader: () => response },
       ])
       await act(async () => root.render(<RouterProvider router={router} />))
       await act(async () => {
@@ -58,7 +84,6 @@ describe('authorized destination responses', () => {
             shareable: {
               id: 'artifact',
               title: 'Example',
-              adoptsProjectAudience: false,
             },
             inbox: { isCurrent: true },
             projects: [0, 1, 2].map((fileCount) => ({
@@ -66,8 +91,6 @@ describe('authorized destination responses', () => {
               name: `Destination ${fileCount}`,
               fileCount,
               isCurrent: false,
-              baseVisibility: 'private',
-              externalCount: 0,
             })),
           }),
         )
@@ -91,7 +114,7 @@ describe('authorized destination responses', () => {
   )
 
   test.each(['en', 'ja'] as const)(
-    'move offers the retained destination and its audience warning (%s)',
+    'move offers the retained destination and says who will be able to view (%s)',
     async (locale) => {
       const destinations = await commands.projectPlacementDestinations(false)
       const control = await commands.projectPlacementDestinations(true)
@@ -105,6 +128,14 @@ describe('authorized destination responses', () => {
       const response = new Promise<Response>((resolve) => {
         respond = resolve
       })
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string) =>
+          url.includes('move-audience')
+            ? Promise.resolve(Response.json(preview()))
+            : response,
+        ),
+      )
       router = createMemoryRouter([
         {
           path: '/',
@@ -115,14 +146,9 @@ describe('authorized destination responses', () => {
                 onOpenChange={() => {}}
                 shareableId="artifact"
                 shareableTitle="Example"
-                isProjectAudience
               />
             </LocaleProvider>
           ),
-        },
-        {
-          path: '/api/shareables/artifact/move',
-          loader: () => response,
         },
       ])
       await act(async () => root.render(<RouterProvider router={router} />))
@@ -140,10 +166,12 @@ describe('authorized destination responses', () => {
       if (!option) throw new Error('missing retained destination')
       await act(async () => option!.click())
       expect(option.getAttribute('aria-checked')).toBe('true')
-      expect(document.body.textContent).toContain(
-        locale === 'en'
-          ? "The destination project's members will be able to view this, and the current project's members will lose access."
-          : '移動先プロジェクトのメンバーが閲覧できるようになり、今のプロジェクトのメンバーは閲覧できなくなります。',
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain(
+          locale === 'en'
+            ? 'Who can view stays the same.'
+            : '閲覧できる人は変わりません。',
+        ),
       )
     },
   )
@@ -157,7 +185,31 @@ describe('authorized destination responses', () => {
       const posted: unknown[] = []
       vi.stubGlobal(
         'fetch',
-        vi.fn(async (_url: string, init: RequestInit) => {
+        vi.fn(async (url: string, init?: RequestInit) => {
+          if (!init && !url.includes('move-audience'))
+            return Response.json({
+              kind: 'ok',
+              shareable: {
+                id: 'artifact',
+                title: 'Example',
+              },
+              inbox: { isCurrent: true },
+              projects: [
+                ['members', 'Members only'],
+                ['everyone', 'Everyone project'],
+              ].map(([containerId, name]) => ({
+                containerId,
+                name,
+                fileCount: 0,
+                isCurrent: false,
+              })),
+            })
+          if (!init)
+            return Response.json(
+              url.includes('project=members')
+                ? preview({ share: preview().keep })
+                : preview({ keptPrivate: 'workspace-project' }),
+            )
           posted.push(JSON.parse(String(init.body)))
           return Response.json({
             kind: 'ok',
@@ -180,35 +232,10 @@ describe('authorized destination responses', () => {
                 onOpenChange={() => {}}
                 shareableId="artifact"
                 shareableTitle="Example"
-                isProjectAudience={false}
                 onMoved={moved}
               />
             </LocaleProvider>
           ),
-        },
-        {
-          path: '/api/shareables/artifact/move',
-          loader: () =>
-            Response.json({
-              kind: 'ok',
-              shareable: {
-                id: 'artifact',
-                title: 'Example',
-                adoptsProjectAudience: true,
-              },
-              inbox: { isCurrent: true },
-              projects: [
-                ['members', 'Members only', 'private'],
-                ['everyone', 'Everyone project', 'workspace'],
-              ].map(([containerId, name, baseVisibility]) => ({
-                containerId,
-                name,
-                fileCount: 0,
-                isCurrent: false,
-                baseVisibility,
-                externalCount: 0,
-              })),
-            }),
         },
       ])
       await act(async () => root.render(<RouterProvider router={router} />))
@@ -226,20 +253,24 @@ describe('authorized destination responses', () => {
         document.querySelector<HTMLButtonElement>('[role="checkbox"]')
 
       await radio('Everyone project')
-      expect(checkbox()).toBeNull()
-      expect(document.body.textContent).toContain(
-        'The destination is an Everyone in this workspace project, so who can view this file stays the same.',
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain(
+          'Everyone in this workspace can view the destination project, but moving this file there does not share it with them.',
+        ),
       )
+      expect(checkbox()).toBeNull()
 
       await radio('Members only')
-      expect(checkbox()?.getAttribute('aria-checked')).toBe('true')
+      await vi.waitFor(() =>
+        expect(checkbox()?.getAttribute('aria-checked')).toBe('true'),
+      )
       expect(
         document.querySelector('label[for="move-share-with-project"]')
           ?.textContent,
       ).toContain('Also share with project members')
       if (!share) await act(async () => checkbox()!.click())
-      const move = [...document.querySelectorAll('button')].find(
-        (node) => node.textContent === 'Move',
+      const move = [...document.querySelectorAll('button')].find((node) =>
+        node.textContent?.startsWith('Move'),
       )
       await act(async () => move!.click())
       await vi.waitFor(() => expect(moved).toHaveBeenCalled())
