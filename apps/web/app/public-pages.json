@@ -61,6 +61,10 @@
   "privacy": { "en": "/privacy", "ja": "/ja/privacy" },
   "tokushoho": { "en": "/tokushoho", "ja": "/ja/tokushoho" },
   "updates": { "en": "/updates", "ja": "/ja/updates" },
+  "skills-start": {
+    "en": "/skills/start",
+    "ja": "/ja/skills/start"
+  },
   "skills-early-access": {
     "en": "/skills/early-access",
     "ja": "/ja/skills/early-access"

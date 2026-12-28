@@ -116,13 +116,13 @@ function statusOf(response: unknown): number {
 }
 
 describe('skills early access page', () => {
-  test('sends visitors to the skills page once skills are on for everyone', async () => {
+  test('sends visitors to the skills introduction once skills are on for everyone', async () => {
     runtime.env.DEV_FLAGS = 'skills'
     const response = (await load('?from=release-note', null, 'ja').catch(
       (thrown: unknown) => thrown,
     )) as Response
     expect(response.status).toBe(302)
-    expect(response.headers.get('location')).toBe('/skills')
+    expect(response.headers.get('location')).toBe('/ja/skills/start')
   })
 
   test('a signed-out visitor sees the explanation and a sign-in link back here', async () => {

@@ -90,6 +90,7 @@ const NOT_ADDED: OfficialSkill[] = SKILL_STARTERS.map((starter) => ({
 }))
 
 const withSkills: SkillsPageData = {
+  setup: 'done',
   officials: NOT_ADDED,
   catalog: {
     skills: SKILLS,
@@ -103,6 +104,7 @@ const withSkills: SkillsPageData = {
 }
 
 const empty: SkillsPageData = {
+  setup: 'done',
   officials: NOT_ADDED,
   catalog: {
     skills: [],
@@ -111,6 +113,24 @@ const empty: SkillsPageData = {
 }
 
 describe('/skills', () => {
+  test('shows how to connect an AI first, then a request to paste that names the default skill', () => {
+    const connect = render('/skills', { ...withSkills, setup: 'connect' })
+    expect(connect).toContain(en['skills.setup.connect.title'])
+    expect(connect.indexOf(en['skills.setup.connect.title'])).toBeLessThan(
+      connect.indexOf(en['skills.official.title']),
+    )
+    expect(connect).toContain(en['home.ai.addToClaude'])
+    const ready = render('/skills', { ...withSkills, setup: 'try' })
+    expect(ready).toContain('Read the “House HTML” skill')
+    expect(ready).not.toContain(en['home.ai.addToClaude'])
+    expect(render('/skills', { ...empty, setup: 'try' })).toContain(
+      'Read the “Fluent 2 Design System” skill',
+    )
+    expect(render('/skills', withSkills)).not.toContain(
+      en['skills.setup.try.title'],
+    )
+  })
+
   test('marks the default the AI uses in the order, next to the link to change yours', () => {
     const html = render('/skills', withSkills)
     expect(html).toMatch(

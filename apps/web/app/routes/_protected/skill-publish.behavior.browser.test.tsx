@@ -42,6 +42,7 @@ const FOUND: Extract<SkillSourceCheck, { ok: true }> = {
   existing: {},
 }
 const EMPTY: SkillsPageData = {
+  setup: 'done',
   catalog: {
     skills: [],
     chain: { project: null, user: null, workspace: null, effective: null },

@@ -19,6 +19,7 @@ import { resolvePublicRouteLocale } from '~/lib/public-route-locale'
 import {
   EARLY_ACCESS_PATH,
   earlyAccessFormSchema,
+  SKILLS_START_PATH,
 } from '~/lib/skill-early-access'
 import { getViewerTimezone } from '~/lib/viewer-timezone.server'
 import { userContext } from '~/middleware/context'
@@ -48,7 +49,8 @@ export async function loader({
   context,
 }: Route.LoaderArgs) {
   const locale = resolvePublicRouteLocale(params.locale)
-  if (await isFlagKeyOn(env, 'skills', {})) throw redirect('/skills')
+  if (await isFlagKeyOn(env, 'skills', {}))
+    throw redirect(withLang(SKILLS_START_PATH, locale))
   const pagePath = withLang(EARLY_ACCESS_PATH, locale)
   const source = parseSource(url.searchParams.get('from'))
   const returnPath = source ? `${pagePath}?from=${source}` : pagePath
