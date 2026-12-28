@@ -56,7 +56,7 @@ function FirstRequest({ chain }: { chain: SkillDefaultChain }) {
   const prompt = t('skills.setup.try.prompt', {
     title: chosen
       ? shownSkillTitle(t, chosen)
-      : t(skillStarter('fluent').title),
+      : t(skillStarter(locale === 'ja' ? 'dads' : 'fluent').title),
   })
   const { state, copy } = useCopyState(prompt)
   const label = {

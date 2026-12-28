@@ -38,6 +38,8 @@ test('a signed-out visitor reads about skills and their samples before signing i
   const html = renderLocaleMarkup(<SkillsStartRoute />, { locale: 'ja' })
   expect(html).toContain('href="/sign-in?next=%2Fskills"')
   expect(html.match(/artifactshare\.link/g)).toHaveLength(3)
+  expect(html.indexOf('/dads.webp')).toBeLessThan(html.indexOf('/fluent.webp'))
+  expect(html).toContain('承認したものではありません')
 })
 
 test('a signed-in visitor goes straight to the skills page', async () => {

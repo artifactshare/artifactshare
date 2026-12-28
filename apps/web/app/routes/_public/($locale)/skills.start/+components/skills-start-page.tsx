@@ -23,6 +23,8 @@ const leadClassName =
 
 export function SkillsStartPage() {
   const { t, locale } = useT()
+  const starters =
+    locale === 'ja' ? SKILL_STARTERS.toReversed() : SKILL_STARTERS
   return (
     <>
       <PublicHeader />
@@ -32,7 +34,7 @@ export function SkillsStartPage() {
       >
         <Stack gap="12">
           <Stack gap="4">
-            <h1 className="m-0 text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
+            <h1 className="m-0 text-2xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
               {t('skillsStart.title')}
             </h1>
             <p className={leadClassName}>{t('skillsStart.lede')}</p>
@@ -42,6 +44,9 @@ export function SkillsStartPage() {
               </Button>
               <p className="text-muted-foreground m-0 text-sm">
                 {t('skillsStart.ctaNote')}
+              </p>
+              <p className="text-muted-foreground m-0 max-w-prose text-sm text-pretty">
+                {t('skillsStart.credit')}
               </p>
             </Stack>
           </Stack>
@@ -55,7 +60,7 @@ export function SkillsStartPage() {
                 <p className={leadClassName}>{t('skillsStart.samples.lead')}</p>
               </Stack>
               <ul className="m-0 grid list-none grid-cols-1 gap-6 p-0 md:grid-cols-3">
-                {SKILL_STARTERS.map((starter) => (
+                {starters.map((starter) => (
                   <li key={starter.id}>
                     <a
                       href={showcaseUrl(starter.id, locale)}
@@ -88,9 +93,6 @@ export function SkillsStartPage() {
                   </li>
                 ))}
               </ul>
-              <p className="text-muted-foreground m-0 max-w-prose text-sm text-pretty">
-                {t('skillsStart.samples.credit')}
-              </p>
               <p className="m-0 max-w-prose text-base text-pretty">
                 {t('skillsStart.samples.own')}
               </p>
