@@ -101,7 +101,19 @@ async function openPage(options = {}) {
     if (!start) return
     document.startViewTransition = (...args) => {
       window.__transitions += 1
-      return start(...args)
+      const transition = start(...args)
+      window.__covers = transition.ready.then(
+        () => {
+          const covers = []
+          let element = document.querySelector('[data-sandbox-state]')
+          while ((element = element?.parentElement) && element !== document.body)
+            if (getComputedStyle(element).backgroundColor !== 'rgba(0, 0, 0, 0)')
+              covers.push(element.tagName)
+          return covers
+        },
+        (error) => [String(error)],
+      )
+      return transition
     }
   })
   return await context2.newPage()
@@ -142,6 +154,14 @@ async function hop(page, name, link, toPath) {
 async function fileAndBack(page, name, link, id) {
   const { pathname, search } = new URL(page.url())
   await hop(page, `${name} > file`, link, `/a/${id}`)
+  // The page is drawn above the document while it opens, so an opaque
+  // background there blanks the document until the end.
+  const covers = await page.evaluate(() => window.__covers)
+  hops.push({
+    hop: `${name} > file keeps the document in sight`,
+    ok: covers?.length === 0,
+    covers,
+  })
   const backLink = page.getByRole('link', { name: back, exact: true })
   const offered = await backLink
     .waitFor({ timeout: 8_000 })

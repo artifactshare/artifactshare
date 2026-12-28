@@ -669,7 +669,7 @@ function ViewerShellView(controller: ViewerShellController) {
       role="region"
       aria-label={frameTitle}
       tabIndex={-1}
-      className="bg-surface-warm fixed inset-x-0 top-0 bottom-[var(--consent-banner-height)] flex flex-col overflow-hidden overscroll-none"
+      className="bg-surface-warm fixed inset-x-0 top-0 bottom-[var(--consent-banner-height)] flex flex-col overflow-hidden overscroll-none [:root:active-view-transition_&]:bg-transparent"
     >
       <ViewerChrome
         bodyHref={bodyHref}

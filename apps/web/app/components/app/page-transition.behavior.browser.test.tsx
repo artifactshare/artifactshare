@@ -6,9 +6,12 @@ import {
   Outlet,
   RouterProvider,
   useLocation,
+  useNavigation,
 } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import { PreviousPathProvider, useReturnFocus } from '~/hooks/use-return-focus'
+import '~/styles/tokens.css'
+import '~/styles/view-transitions.css'
 import { ArtifactLink } from './artifact-link'
 import {
   ArtifactRowSurface,
@@ -16,8 +19,17 @@ import {
   PageTransition,
 } from './page-transition'
 
-const loader = () =>
+const loadList = () =>
   new Promise((resolve) => queueMicrotask(() => resolve(null)))
+
+// The pending navigation names the row that grows into the document, so the
+// file arrives after the list has rendered it.
+const loadFile = () =>
+  vi.waitFor(() => {
+    if (!document.querySelector('[aria-busy="true"]'))
+      throw new Error('the list has not rendered the pending navigation')
+    return null
+  })
 
 function Layout() {
   const { pathname } = useLocation()
@@ -32,8 +44,9 @@ function Layout() {
 
 function List() {
   const { search } = useLocation()
+  const pending = useNavigation().state !== 'idle'
   return (
-    <main key={search}>
+    <main key={search} aria-busy={pending}>
       <Link to="?show=mine">filter</Link>
       <Row />
     </main>
@@ -58,7 +71,7 @@ function File() {
     <main>
       <Link to="/meetings">back</Link>
       <ArtifactSurface artifactId="a1">
-        <p>file</p>
+        <p data-sandbox-state="ready">file</p>
       </ArtifactSurface>
     </main>
   )
@@ -69,6 +82,14 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
+async function surfaceDuration(transition: ViewTransition | undefined) {
+  await transition?.ready
+  return getComputedStyle(
+    document.documentElement,
+    '::view-transition-group(artifact-a1-surface)',
+  ).animationDuration
+}
+
 test('moving between pages animates and returns focus, filtering a list does not', async () => {
   const start = vi.spyOn(document, 'startViewTransition')
   const router = createMemoryRouter(
@@ -76,8 +97,8 @@ test('moving between pages animates and returns focus, filtering a list does not
       {
         element: <Layout />,
         children: [
-          { path: '/meetings', element: <List />, loader },
-          { path: '/a/:id', element: <File />, loader },
+          { path: '/meetings', element: <List />, loader: loadList },
+          { path: '/a/:id', element: <File />, loader: loadFile },
         ],
       },
     ],
@@ -107,11 +128,13 @@ test('moving between pages animates and returns focus, filtering a list does not
   open.click()
   const back = await link('back')
   expect(start).toHaveBeenCalledTimes(1)
+  expect(await surfaceDuration(start.mock.results[0]?.value)).toBe('0.3s')
 
   back.click()
   const row = await link('open')
   await vi.waitFor(() => expect(document.activeElement).toBe(row))
   expect(start).toHaveBeenCalledTimes(2)
+  expect(await surfaceDuration(start.mock.results[1]?.value)).toBe('0.2s')
 
   const focused = vi.fn()
   container.addEventListener('focusin', focused)
