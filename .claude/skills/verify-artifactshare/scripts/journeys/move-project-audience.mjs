@@ -2,8 +2,8 @@
 // Journey: an owner moves a private file into a project from the viewer's
 // Move dialog. Into a members-only project the dialog offers "Also share with
 // project members" (checked), and the move makes the file visible to the
-// project; unchecked, it stays private. Into an "Everyone in this workspace"
-// project the dialog says sharing stays as is. A project member who is not a
+// project; unchecked, it stays private. The dialog names who gains access.
+// Into an "Everyone in this workspace" project the dialog says sharing stays as is. A project member who is not a
 // grantee opens the adopted file. The CLI `move` reports the same outcome.
 //
 //   node .claude/skills/verify-artifactshare/scripts/journeys/move-project-audience.mjs [--run <id>] [--captures-only]
@@ -82,6 +82,14 @@ try {
   ])
   const membersId = members.project?.id ?? members.id
   const everyoneId = everyone.project?.id ?? everyone.id
+  const memberEmail = ['dev-team-member', 'artifactshare.local'].join('@')
+  cli('03-add-member', [
+    'projects',
+    'edit',
+    membersId,
+    '--add-email',
+    memberEmail,
+  ])
   step('projects created', { membersId, everyoneId })
 
   const share = (name, title) =>
@@ -155,11 +163,15 @@ try {
         })
         if (state === 'members-only') {
           assert(await checkbox.isChecked(), 'checkbox should start checked')
+          await dialog
+            .getByRole('definition')
+            .getByText('Team member', { exact: true })
+            .waitFor()
         } else {
-          assert((await checkbox.count()) === 0, 'no checkbox for everyone')
           await dialog
             .getByText(uiText(locale, 'move.audienceKeptWorkspaceProject'))
             .waitFor()
+          assert((await checkbox.count()) === 0, 'no checkbox for everyone')
         }
       }
       // The Move button fades in from its disabled state; capture it settled.
@@ -275,14 +287,6 @@ try {
     step('cli move and edit report the audience outcome')
 
     // A project member who holds no grant opens the adopted file.
-    const memberEmail = ['dev-team-member', 'artifactshare.local'].join('@')
-    cli('17-add-member', [
-      'projects',
-      'edit',
-      membersId,
-      '--add-email',
-      memberEmail,
-    ])
     const member = await signIn(run, {
       persona: 'Team member',
       next: `/a/${dialogFile}`,

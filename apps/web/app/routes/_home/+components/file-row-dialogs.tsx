@@ -328,7 +328,6 @@ function ListMoveDialog({
         derivedTitle: file.derivedTitle,
         titleOverride: file.titleOverride,
       })}
-      isProjectAudience={file.visibility === 'project'}
       onMoved={() => revalidator.revalidate()}
     />
   )

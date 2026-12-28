@@ -506,21 +506,6 @@ describe('moving a private file into a project', () => {
       })
     },
   )
-
-  test('the destinations list tells the dialog whether a move can adopt', async () => {
-    const owner = await listMoveDestinations(db, OWNER, 's1')
-    expect(owner).toMatchObject({
-      shareable: { adoptsProjectAudience: true },
-    })
-    await db
-      .updateTable('shareables')
-      .set({ visibility: 'workspace' })
-      .where('id', '=', 's1')
-      .execute()
-    expect(await listMoveDestinations(db, OWNER, 's1')).toMatchObject({
-      shareable: { adoptsProjectAudience: false },
-    })
-  })
 })
 
 describe('listMoveDestinations', () => {

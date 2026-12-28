@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
-import { BULK_ACTION_LIMIT, runBulkActions } from './use-bulk-actions'
+import { BULK_ACTION_LIMIT } from '~/lib/bulk-action-limit'
+import { runBulkActions } from './use-bulk-actions'
 
 const response = (status: number) =>
   Promise.resolve(new Response(null, { status }))

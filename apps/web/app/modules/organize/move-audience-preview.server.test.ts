@@ -1,0 +1,387 @@
+import type { Kysely } from 'kysely'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import type { Visibility } from '~/lib/shareable-types'
+import { openShareable } from '~/modules/access'
+import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
+import type { DB } from '~/types/db'
+
+vi.mock('cloudflare:workers', () => ({ env: {} }))
+
+import { previewMoveAudience } from './move-audience-preview.server'
+import {
+  type MoveDestination,
+  moveShareableContainer,
+} from './shareable-move.server'
+
+const TS = '2026-06-03T00:00:00.000Z'
+const person = (id: string, email = `${id}@example.com`) => ({
+  id,
+  workspaceId: 'ws',
+  email,
+  emailVerified: true,
+})
+const OWNER = person('owner')
+const EVERYONE = [
+  'owner',
+  'admin',
+  'creator',
+  'ann',
+  'bob',
+  'carol',
+  'removed',
+  'guest',
+]
+const HOME = { type: 'inbox' } as const
+const into = (projectId: string) => ({ type: 'project', projectId }) as const
+
+let db: Kysely<DB>
+
+beforeEach(async () => {
+  ;({ db } = createMigratedInMemoryDb())
+  await db
+    .insertInto('workspaces')
+    .values(
+      [
+        ['ws', 'example.com'],
+        ['partner', 'partner.test'],
+      ].map(([id, hd]) => ({
+        id: id!,
+        hd: hd!,
+        name: id!,
+        plan: 'team' as const,
+        created_at: TS,
+        storage_updated_at: TS,
+      })),
+    )
+    .execute()
+  await db
+    .insertInto('users')
+    .values(
+      EVERYONE.map((id) => ({
+        id,
+        email: id === 'guest' ? 'guest@partner.test' : `${id}@example.com`,
+        email_verified: 1,
+        name: id,
+        workspace_id: id === 'guest' ? 'partner' : 'ws',
+        created_at: TS,
+        updated_at: TS,
+      })),
+    )
+    .execute()
+  await db
+    .insertInto('workspace_members')
+    .values(
+      EVERYONE.filter((id) => id !== 'guest').map((id) => ({
+        workspace_id: 'ws',
+        user_id: id,
+        role: id === 'admin' ? ('admin' as const) : ('member' as const),
+        status: id === 'removed' ? ('removed' as const) : ('active' as const),
+        created_at: TS,
+        updated_at: TS,
+      })),
+    )
+    .execute()
+  await db
+    .insertInto('artifact_containers')
+    .values([
+      {
+        id: 'home',
+        workspace_id: 'ws',
+        kind: 'inbox',
+        base_visibility: 'private',
+        name: 'Home',
+        owner_user_id: 'owner',
+        created_by_id: 'owner',
+        created_at: TS,
+        updated_at: TS,
+      },
+      ...(
+        [
+          ['team', 'private'],
+          ['design', 'private'],
+          ['partners', 'private'],
+          ['company', 'workspace'],
+          ['company-partners', 'workspace'],
+        ] as const
+      ).map(([id, base_visibility]) => ({
+        id,
+        workspace_id: 'ws',
+        kind: 'project' as const,
+        base_visibility,
+        name: id,
+        created_by_id: 'creator',
+        created_at: TS,
+        updated_at: TS,
+      })),
+    ])
+    .execute()
+  await addMembers('team', 'owner', 'ann', 'bob', 'removed')
+  await addMembers('design', 'owner', 'bob', 'carol')
+  await addMembers('partners', 'owner', 'ann', 'guest')
+  await addMembers('company', 'owner')
+  await addMembers('company-partners', 'owner', 'guest')
+})
+
+afterEach(() => db.destroy())
+
+async function addMembers(projectId: string, ...ids: string[]) {
+  await db
+    .insertInto('project_share_defaults')
+    .values(
+      ids.map((id) => ({
+        id: `${projectId}-${id}`,
+        project_container_id: projectId,
+        email: id.includes('@')
+          ? id
+          : id === 'guest'
+            ? 'Guest@partner.test'
+            : `${id}@example.com`,
+        role: id === 'owner' ? ('contributor' as const) : ('viewer' as const),
+        created_by_id: 'creator',
+        created_at: TS,
+        updated_at: TS,
+      })),
+    )
+    .execute()
+}
+
+async function addFile(
+  id: string,
+  containerId: string,
+  visibility: Visibility,
+  grants: string[] = [],
+  ownerId = 'owner',
+) {
+  await db
+    .insertInto('shareables')
+    .values({
+      id,
+      workspace_id: 'ws',
+      owner_user_id: ownerId,
+      container_id: containerId,
+      name: id,
+      artifact_kind: 'html_page',
+      visibility,
+      created_at: TS,
+      updated_at: TS,
+    })
+    .execute()
+  if (grants.length > 0)
+    await db
+      .insertInto('shareable_grants')
+      .values(
+        grants.map((email) => ({
+          shareable_id: id,
+          granted_email: email,
+          granted_at: TS,
+          granted_by: ownerId,
+        })),
+      )
+      .execute()
+}
+
+async function preview(
+  ids: string[],
+  destination: MoveDestination,
+  user = OWNER,
+) {
+  const result = await previewMoveAudience(db, user, ids, destination)
+  if (result.kind !== 'ok') throw new Error(result.kind)
+  return result
+}
+
+const names = (change: { people: { name: string | null }[] }) =>
+  change.people.map(({ name }) => name).sort()
+
+async function viewersOf(id: string) {
+  const viewers: string[] = []
+  for (const viewerUserId of EVERYONE) {
+    const opened = await openShareable(db, {
+      shareableId: id,
+      viewerUserId,
+      now: TS,
+    })
+    if (opened.kind === 'open') viewers.push(viewerUserId)
+  }
+  return viewers
+}
+
+describe('the preview matches who can open the file before and after', () => {
+  const sources = [
+    ['private in Home', 'home', 'private'],
+    ['private in a project', 'team', 'private'],
+    ['project file in a members-only project', 'team', 'project'],
+    ['project file in a project with outsiders', 'partners', 'project'],
+    ['project file in an everyone project', 'company', 'project'],
+    [
+      'project file in an everyone project with outsiders',
+      'company-partners',
+      'project',
+    ],
+    ['workspace file', 'team', 'workspace'],
+  ] as const
+  const destinations = [
+    'home',
+    'team',
+    'design',
+    'partners',
+    'company',
+    'company-partners',
+  ]
+
+  test.each(
+    sources.flatMap(([name, from, visibility]) =>
+      destinations.flatMap((to) =>
+        [true, false].map(
+          (share) => [name, from, visibility, to, share] as const,
+        ),
+      ),
+    ),
+  )('%s: %s (%s) to %s, share=%s', async (_n, from, visibility, to, share) => {
+    await addFile('f', from, visibility, ['carol@example.com'])
+    const destination = to === 'home' ? HOME : into(to)
+    const predicted = await preview(['f'], destination)
+    const before = await viewersOf('f')
+    const moved = await moveShareableContainer(
+      db,
+      OWNER,
+      'f',
+      destination,
+      null,
+      {
+        keepVisibility: !share,
+      },
+    )
+    expect(moved.kind).toBe('ok')
+    const after = await viewersOf('f')
+
+    const changes = (share && predicted.share) || predicted.keep
+    const gained = after.filter((id) => !before.includes(id))
+    const lost = before.filter((id) => !after.includes(id))
+    for (const [change, actual] of [
+      [changes.gained, gained],
+      [changes.lost, lost],
+    ] as const) {
+      expect(change.count).toBe(actual.length)
+      expect(change.people.length + change.workspaceCount).toBe(change.count)
+      expect(actual).toEqual(expect.arrayContaining(names(change)))
+      expect(change.externalCount).toBe(actual.includes('guest') ? 1 : 0)
+    }
+    const opens =
+      visibility === 'project' &&
+      to.startsWith('company') &&
+      !from.startsWith('company')
+    expect(changes.opensToLaterMembers).toBe(opens)
+    expect(changes.changedFiles).toBe(
+      opens || gained.length + lost.length > 0 ? 1 : 0,
+    )
+  })
+})
+
+describe('previewMoveAudience', () => {
+  test('people with their own share keep access and are not listed as losing it', async () => {
+    await addFile('f', 'team', 'project', ['ann@example.com'])
+    expect(names((await preview(['f'], HOME)).keep.lost)).toEqual([
+      'admin',
+      'bob',
+      'creator',
+    ])
+  })
+
+  test('marks outsiders, and invited people who have not signed in', async () => {
+    await addMembers('partners', 'new@partner.test')
+    await addFile('f', 'team', 'project')
+    const { keep } = await preview(['f'], into('partners'))
+    expect(keep.gained).toMatchObject({
+      workspaceCount: 0,
+      count: 2,
+      externalCount: 2,
+      people: [
+        { email: 'guest@partner.test', name: 'guest', external: true },
+        { email: 'new@partner.test', name: null, external: true },
+      ],
+    })
+    expect(names(keep.lost)).toEqual(['bob'])
+  })
+
+  test('combines files from different places and counts the ones that change', async () => {
+    await addFile('a', 'team', 'project')
+    await addFile('b', 'design', 'project')
+    await addFile('c', 'home', 'private')
+    await addFile('d', 'partners', 'project')
+    const result = await preview(['a', 'b', 'c', 'd'], into('partners'))
+    expect(result).toMatchObject({
+      alreadyThere: 1,
+      share: null,
+      keptPrivate: 'external-members',
+      keep: { changedFiles: 2 },
+    })
+    expect(names(result.keep.gained)).toEqual(['ann', 'guest'])
+    expect(names(result.keep.lost)).toEqual(['bob', 'carol'])
+  })
+
+  test('offers to share private files only where they can follow the project', async () => {
+    await addFile('f', 'home', 'private')
+    const members = await preview(['f'], into('design'))
+    expect(members.keep.changedFiles).toBe(0)
+    expect(names(members.share!.gained)).toEqual([
+      'admin',
+      'bob',
+      'carol',
+      'creator',
+    ])
+    expect(await preview(['f'], into('company'))).toMatchObject({
+      share: null,
+      keptPrivate: 'workspace-project',
+    })
+    expect(await preview(['f'], HOME)).toMatchObject({ alreadyThere: 1 })
+  })
+
+  test('tells a collaborator that they lose access themselves', async () => {
+    await db
+      .updateTable('project_share_defaults')
+      .set({ role: 'contributor' })
+      .where('id', '=', 'team-ann')
+      .execute()
+    await addFile('f', 'team', 'project')
+    const { lost } = (await preview(['f'], HOME, person('ann'))).keep
+    expect(lost.people[0]).toMatchObject({ name: 'ann', isYou: true })
+  })
+
+  test('tells the mover even when everyone in the workspace loses access', async () => {
+    await db
+      .updateTable('artifact_containers')
+      .set({ workspace_default_role: 'contributor' })
+      .where('id', '=', 'company')
+      .execute()
+    await addFile('f', 'company', 'project')
+    const { lost } = (await preview(['f'], HOME, person('ann'))).keep
+    expect(lost.workspaceCount).toBeGreaterThan(0)
+    expect(lost.people).toEqual([
+      expect.objectContaining({ name: 'ann', isYou: true }),
+    ])
+  })
+
+  test('counts, but does not name, members of a project the mover cannot view', async () => {
+    await db
+      .deleteFrom('project_share_defaults')
+      .where('id', '=', 'team-owner')
+      .execute()
+    await addFile('f', 'team', 'project')
+    const { lost } = (await preview(['f'], HOME)).keep
+    expect(lost).toMatchObject({ count: 4, people: [] })
+  })
+
+  test('says nothing about files the caller cannot move, or a destination they cannot use', async () => {
+    await addFile('f', 'team', 'project')
+    expect(await preview(['f'], HOME, person('carol'))).toMatchObject({
+      alreadyThere: 0,
+      keep: { changedFiles: 0 },
+    })
+    expect(
+      await previewMoveAudience(db, person('carol'), ['f'], into('partners')),
+    ).toEqual({
+      kind: 'invalid-destination',
+    })
+  })
+})

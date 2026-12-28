@@ -1,7 +1,5 @@
 import { useCallback, useState } from 'react'
 
-export const BULK_ACTION_LIMIT = 50
-
 export type BulkResult = {
   succeeded: string[]
   failed: string[]

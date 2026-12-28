@@ -1,5 +1,5 @@
 import type { CliDestination } from '@artifactshare/contract'
-import type { Visibility, ProjectBaseVisibility } from '~/lib/shareable-types'
+import type { Visibility } from '~/lib/shareable-types'
 import { type Kysely, type RawBuilder, sql } from 'kysely'
 import type { DB } from '~/types/db'
 import {
@@ -11,7 +11,7 @@ import {
   isHomeWorkspaceAdmin,
   hasShareableOwnerAuthority,
   findWritableShareable,
-  writableShareableSql,
+  movableShareableSql,
   projectPlacementSql,
 } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
@@ -65,15 +65,13 @@ type MoveDestinationOption = {
   name: string
   fileCount: number
   isCurrent: boolean
-  baseVisibility: ProjectBaseVisibility
-  externalCount: number
 }
 
 export type MoveDestinationsResult =
   | { kind: 'not-found' }
   | {
       kind: 'ok'
-      shareable: { id: string; title: string; adoptsProjectAudience: boolean }
+      shareable: { id: string; title: string }
       inbox: { isCurrent: boolean } | null
       projects: MoveDestinationOption[]
     }
@@ -196,15 +194,8 @@ export async function moveShareableContainer(
   }
 
   const moved = shareable.container_id !== destContainerId
-  const sourceAuthority = sql<boolean>`(
-    ${writableShareableSql(user, null)}
-    OR ${activeWorkspaceAdminSql({
-      workspaceId: sql.ref('shareables.workspace_id'),
-      userId: user.id,
-    })}
-  )`
   const sourcePredicate = sql<boolean>`shareables.id = ${shareableId}
-    AND shareables.workspace_id = ${user.workspaceId} AND ${sourceAuthority}`
+    AND shareables.workspace_id = ${user.workspaceId} AND ${movableShareableSql(user)}`
   const destinationPredicate =
     destination.type === 'project'
       ? projectPlacementSql(user, destContainerId)
@@ -361,27 +352,11 @@ export async function listMoveDestinations(
   )
     return { kind: 'not-found' }
 
-  const [projects, externalRows] = await Promise.all([
-    listPlacementProjects(db, user.workspaceId, {
-      id: user.id,
-      email: user.email,
-      emailVerified: user.emailVerified,
-    }),
-    db
-      .selectFrom('project_share_defaults as d')
-      .innerJoin('artifact_containers as c', 'c.id', 'd.project_container_id')
-      .select((eb) => [
-        'd.project_container_id as containerId',
-        eb.fn.count<number>('d.id').as('externalCount'),
-      ])
-      .where('c.workspace_id', '=', user.workspaceId)
-      .where(externalAudienceSql(sql.ref('d.email'), sql.ref('c.workspace_id')))
-      .groupBy('d.project_container_id')
-      .execute(),
-  ])
-  const externalCounts = new Map(
-    externalRows.map((r) => [r.containerId, Number(r.externalCount)]),
-  )
+  const projects = await listPlacementProjects(db, user.workspaceId, {
+    id: user.id,
+    email: user.email,
+    emailVerified: user.emailVerified,
+  })
 
   return {
     kind: 'ok',
@@ -392,7 +367,6 @@ export async function listMoveDestinations(
         derivedTitle: shareable.derived_title,
         titleOverride: shareable.title_override,
       }),
-      adoptsProjectAudience: privileged && shareable.visibility === 'private',
     },
     inbox:
       (await db
@@ -408,8 +382,6 @@ export async function listMoveDestinations(
       name: p.name,
       fileCount: p.fileCount,
       isCurrent: p.id === shareable.container_id,
-      baseVisibility: p.baseVisibility,
-      externalCount: externalCounts.get(p.id) ?? 0,
     })),
   }
 }

@@ -1,16 +1,21 @@
 import type { MoveDestinationsResult } from '~/modules/organize'
-import { projectAudienceBlocker } from '~/lib/move-audience'
+import type { MoveAudiencePreview } from '~/lib/move-audience-delta'
 
 export type MoveDestinations = Extract<MoveDestinationsResult, { kind: 'ok' }>
+
+export type MoveAudience =
+  | MoveAudiencePreview
+  | 'checking'
+  | 'failed'
+  | 'retrying'
 
 export interface MoveShareableDialogState {
   destinations: MoveDestinations | null
   query: string
   selected: string | null
-  loading: boolean
   loadFailed: boolean
-  submitting: boolean
   shareWithProject: boolean
+  audiences: Record<string, MoveAudience>
 }
 
 export type MoveShareableDialogAction =
@@ -19,8 +24,12 @@ export type MoveShareableDialogAction =
   | { type: 'load-failed' }
   | { type: 'select'; value: string }
   | { type: 'set-query'; value: string }
-  | { type: 'set-submitting'; submitting: boolean }
   | { type: 'set-share-with-project'; value: boolean }
+  | {
+      type: 'set-audience'
+      destination: string
+      audience: MoveAudience
+    }
 
 export const INBOX_VALUE = 'inbox'
 
@@ -42,10 +51,9 @@ export function createMoveShareableDialogState(): MoveShareableDialogState {
     destinations: null,
     query: '',
     selected: null,
-    loading: false,
     loadFailed: false,
-    submitting: false,
     shareWithProject: true,
+    audiences: {},
   }
 }
 
@@ -55,33 +63,29 @@ export function moveShareableDialogReducer(
 ): MoveShareableDialogState {
   switch (action.type) {
     case 'opened':
-      return {
-        ...state,
-        destinations: null,
-        query: '',
-        selected: null,
-        loading: true,
-        loadFailed: false,
-        submitting: false,
-        shareWithProject: true,
-      }
+      return createMoveShareableDialogState()
     case 'loaded':
       return {
         ...state,
         destinations: action.destinations,
-        loading: false,
         loadFailed: false,
       }
     case 'load-failed':
-      return { ...state, destinations: null, loading: false, loadFailed: true }
+      return { ...state, destinations: null, loadFailed: true }
     case 'select':
       return { ...state, selected: action.value }
     case 'set-query':
       return { ...state, query: action.value }
-    case 'set-submitting':
-      return { ...state, submitting: action.submitting }
     case 'set-share-with-project':
       return { ...state, shareWithProject: action.value }
+    case 'set-audience':
+      return {
+        ...state,
+        audiences: {
+          ...state.audiences,
+          [action.destination]: action.audience,
+        },
+      }
   }
 }
 
@@ -139,41 +143,27 @@ export function getEffectiveMoveSelection(
     : null
 }
 
-export type MoveAudienceNote =
-  | 'unchanged'
-  | 'shareWithProject'
-  | 'keptWorkspaceProject'
-  | 'keptExternalMembers'
-  | 'projectPrivateWarning'
-  | 'projectWorkspaceWarning'
-  | 'projectInboxWarning'
-
-export function getMoveAudienceNote(
-  effectiveSelected: string | null,
-  filteredProjects: MoveDestinations['projects'],
-  isProjectAudience: boolean,
-  adoptsProjectAudience: boolean,
-): MoveAudienceNote | null {
-  if (!effectiveSelected) return null
-  const selectedProject = filteredProjects.find(
-    (project) => project.containerId === effectiveSelected,
-  )
-
-  if (!isProjectAudience) {
-    if (!selectedProject || !adoptsProjectAudience) return 'unchanged'
-    switch (projectAudienceBlocker(selectedProject)) {
-      case null:
-        return 'shareWithProject'
-      case 'workspace-project':
-        return 'keptWorkspaceProject'
-      case 'external-members':
-        return 'keptExternalMembers'
-    }
+export function withoutCurrentPlace(
+  destinations: MoveDestinations,
+): MoveDestinations {
+  return {
+    ...destinations,
+    inbox: destinations.inbox && { isCurrent: false },
+    projects: destinations.projects.map((project) => ({
+      ...project,
+      isCurrent: false,
+    })),
   }
+}
 
-  if (effectiveSelected === INBOX_VALUE) return 'projectInboxWarning'
-  if (!selectedProject) return null
-  return selectedProject.baseVisibility === 'workspace'
-    ? 'projectWorkspaceWarning'
-    : 'projectPrivateWarning'
+export function moveAudienceUrl(ids: readonly string[], selected: string) {
+  const query = new URLSearchParams(ids.map((id) => ['id', id]))
+  if (selected !== INBOX_VALUE) query.set('project', selected)
+  return `/api/shareables/move-audience?${query}`
+}
+
+export function isMoveAudiencePreview(
+  audience: MoveAudience | undefined,
+): audience is MoveAudiencePreview {
+  return typeof audience === 'object'
 }

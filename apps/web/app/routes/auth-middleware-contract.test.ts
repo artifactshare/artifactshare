@@ -71,6 +71,7 @@ const expectedMiddleware: Record<string, AuthMiddleware> = {
   'api.shareables.$id.tsx': 'requireUserApiMiddleware',
   'api.shareables.$id.versions.tsx': 'requireUserApiWithBearerMiddleware',
   'api.shareables.$id.viewers.tsx': 'requireUserApiMiddleware',
+  'api.shareables.move-audience.tsx': 'requireUserApiMiddleware',
   'api.shareables.uploads.tsx': 'requireUserApiWithBearerMiddleware',
   'api.skills.source-check.tsx': 'requireUserApiMiddleware',
   'api.skills.github-repositories.tsx': 'requireUserApiMiddleware',
