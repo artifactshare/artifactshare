@@ -286,6 +286,27 @@ function madeVersions(db: Kysely<DB>, viewer: SkillCatalogViewer, now: string) {
     .innerJoin('version_skills', 'version_skills.version_id', 'versions.id')
     .where('versions.status', '=', 'published')
     .where('shareables.artifact_kind', '!=', 'skill')
+    .where(({ not, exists, selectFrom }) =>
+      not(
+        exists(
+          selectFrom('versions as later')
+            .innerJoin(
+              'version_skills as later_skill',
+              'later_skill.version_id',
+              'later.id',
+            )
+            .select('later.id')
+            .whereRef('later.shareable_id', '=', 'shareables.id')
+            .where('later.status', '=', 'published')
+            .whereRef('later.number', '>', 'versions.number')
+            .whereRef(
+              'later_skill.skill_shareable_id',
+              '!=',
+              'version_skills.skill_shareable_id',
+            ),
+        ),
+      ),
+    )
 }
 
 async function madeCounts(

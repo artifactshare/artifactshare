@@ -155,6 +155,22 @@ const WITHOUT_SKILL_INPUT = z
     'true when the user asked for this version to be written without any skill. The version is then not tied to a skill read earlier.',
   )
 
+const FOLLOWED_SKILL_INPUT = z
+  .string()
+  .min(1)
+  .optional()
+  .describe(
+    'The skill_id of the skill this version was written with, from get_skill. Pass it whenever you followed a skill: when it is omitted, the version is tied to the skill read last, which is wrong if you read others in between.',
+  )
+
+function followedSkillInput(ctx: McpRequestContext): {
+  skill_id: typeof FOLLOWED_SKILL_INPUT
+} {
+  return (ctx.skillsEnabled ? { skill_id: FOLLOWED_SKILL_INPUT } : {}) as {
+    skill_id: typeof FOLLOWED_SKILL_INPUT
+  }
+}
+
 function withoutSkillInput(ctx: McpRequestContext): {
   without_skill: typeof WITHOUT_SKILL_INPUT
 } {
@@ -466,6 +482,7 @@ export function registerArtifactTools(
           'The full HTML or Markdown source to share. Do not pass a local file path; MCP cannot read the user’s filesystem.',
         ),
         ...outputRefInput(ctx),
+        ...followedSkillInput(ctx),
         ...withoutSkillInput(ctx),
         title: titleOverrideInput.describe(
           'Display title. Defaults to the title found in the content.',
@@ -630,6 +647,7 @@ export function registerArtifactTools(
         artifactId: result.id,
         versionId: result.versionId,
         withoutSkill: args.without_skill === true,
+        followed: args.skill_id,
       })
       return jsonResult({
         id: result.id,
@@ -673,6 +691,7 @@ export function registerArtifactTools(
           'The new HTML or Markdown source for this artifact. Do not pass a local file path; MCP cannot read the user’s filesystem.',
         ),
         ...outputRefInput(ctx),
+        ...followedSkillInput(ctx),
         ...withoutSkillInput(ctx),
         format: z
           .enum(['html', 'markdown'])
@@ -742,6 +761,7 @@ export function registerArtifactTools(
         artifactId: args.id,
         versionId: result.versionId,
         withoutSkill: args.without_skill === true,
+        followed: args.skill_id,
       })
       return jsonResult({
         id: args.id,
@@ -779,6 +799,7 @@ export function registerArtifactTools(
         content: ArtifactAppendRequestSchema.shape.content.describe(
           'Non-empty content to insert without adding a separator. Markdown places it at the end of the current source. HTML places it immediately before an ASCII case-insensitive </body> closing tag, or at the end when that tag is absent.',
         ),
+        ...followedSkillInput(ctx),
       }),
     },
     async (args) => {
@@ -842,6 +863,7 @@ export function registerArtifactTools(
       const skillCheck = await recordSkillCheck(ctx.db, skillWriter(user), {
         artifactId: args.id,
         versionId: result.versionId,
+        followed: args.skill_id,
       })
       return jsonResult({
         id: args.id,

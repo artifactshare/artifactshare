@@ -564,6 +564,46 @@ describe('MCP shares', () => {
     expect(versionSkills()).toHaveLength(2)
   })
 
+  test('tie each version to the skill it names, whichever skill was read last', async () => {
+    const report = await publishSkillFolder(owner)
+    const memo = await publishSkillFolder(owner, MEMO_FOLDER)
+    await callTool('get_skill', { skill_id: report.id })
+    await callTool('get_skill', { skill_id: memo.id })
+    sqliteRef.current!.exec(
+      `UPDATE skill_reads SET read_at = '2026-01-01T00:00:00.000Z'
+        WHERE skill_shareable_id = '${report.id}'`,
+    )
+
+    const first = await callTool('share_artifact', {
+      content: '# Weekly\n\nAll done.\n',
+      skill_id: report.id,
+    })
+    const second = await callTool('update_artifact', {
+      id: first.id,
+      content: '# Memo\n\nShort.\n',
+      skill_id: 'memo',
+    })
+    const third = await callTool('append_artifact', {
+      id: first.id,
+      content: '\nMore.\n',
+      skill_id: report.id,
+    })
+    const unread = await callTool('share_artifact', {
+      content: '# Other\n\nText.\n',
+      skill_id: 'never-read',
+    })
+
+    expect(first.skill_check).toMatchObject({ used: { skill_id: report.id } })
+    expect(second.skill_check).toMatchObject({ used: { skill_id: memo.id } })
+    expect(third.skill_check).toMatchObject({ used: { skill_id: report.id } })
+    expect(unread).not.toHaveProperty('skill_check')
+    expect(versionSkills().map((row) => row.skill_shareable_id)).toEqual([
+      report.id,
+      memo.id,
+      report.id,
+    ])
+  })
+
   test('a version the user asked for without any skill is not tied to the skill read before it', async () => {
     const report = await publishSkillFolder(owner)
     setProjectDefault(report.id)

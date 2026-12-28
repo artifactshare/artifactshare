@@ -59,6 +59,7 @@ function check(
   return checkSkill({
     sharedAt: SHARED_AT,
     agentProfileId: options.agentProfileId ?? null,
+    followed: null,
     decisions,
     expected: expected && { skill: expected, from: options.from ?? 'default' },
     shared: {
