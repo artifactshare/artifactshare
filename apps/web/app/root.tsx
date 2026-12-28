@@ -17,6 +17,8 @@ import type { Route } from './+types/root'
 import { useEffect } from 'react'
 import './app.css'
 import { useErrorDocument } from '~/lib/error-document'
+import { PreviousPathProvider } from '~/hooks/use-return-focus'
+import { PageTransition } from '~/components/app/page-transition'
 import { BrandMark } from '~/components/app/brand-mark'
 import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
 import { Button } from '~/components/ui/button'
@@ -229,10 +231,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
 export default function App() {
   const matches = useMatches()
   return (
-    <>
-      <Outlet />
+    <PreviousPathProvider>
+      <PageTransition page={matches[1]?.id ?? 'root'}>
+        <Outlet />
+      </PageTransition>
       {isProjectTimezoneRoute(matches) ? <ViewerTimezone /> : null}
-    </>
+    </PreviousPathProvider>
   )
 }
 

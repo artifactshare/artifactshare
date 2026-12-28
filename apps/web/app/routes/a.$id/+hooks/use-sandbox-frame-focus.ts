@@ -5,7 +5,6 @@ import { type SandboxLoadState } from '~/lib/sandbox-frame-state'
 export type SandboxFrameFocusInput = {
   frameRef: { current: HTMLIFrameElement | null }
   loadState: SandboxLoadState
-  isTransitioning: boolean
   startsWithCommentTarget: boolean
 }
 
@@ -22,7 +21,6 @@ export type SandboxFrameFocus = {
 export function useSandboxFrameFocus({
   frameRef,
   loadState,
-  isTransitioning,
   startsWithCommentTarget,
 }: SandboxFrameFocusInput): SandboxFrameFocus {
   const primaryActionRef = useRef<HTMLButtonElement>(null)
@@ -32,7 +30,6 @@ export function useSandboxFrameFocus({
   const readerActedRef = useRef(false)
   const frameAnsweredRef = useRef(false)
   const focusAfterRetryRef = useRef(false)
-  const wasTransitioningRef = useRef(false)
 
   const focusFrame = useCallback(() => {
     requestAnimationFrame(() => {
@@ -80,13 +77,6 @@ export function useSandboxFrameFocus({
       primaryActionRef.current?.focus({ preventScroll: true })
     })
   }, [loadState])
-
-  useEffect(() => {
-    if (wasTransitioningRef.current && !isTransitioning) {
-      focusFrame()
-    }
-    wasTransitioningRef.current = isTransitioning
-  }, [focusFrame, isTransitioning])
 
   const noteFrameAnswered = useCallback((answered: boolean) => {
     frameAnsweredRef.current = answered

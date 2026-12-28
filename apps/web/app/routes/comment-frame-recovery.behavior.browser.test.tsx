@@ -19,7 +19,6 @@ import { useViewerComments } from './a.$id/+hooks/use-viewer-comments'
 // context and transport are supplied by the fixture.
 vi.mock('react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router')>()),
-  useViewTransitionState: () => false,
   useRevalidator: () => ({ revalidate: vi.fn() }),
 }))
 

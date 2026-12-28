@@ -12,10 +12,6 @@ import { AnonymousViewerSignInControl } from './+components/anonymous-viewer-sig
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 vi.mock('sonner', () => ({ toast: vi.fn() }))
-vi.mock('react-router', async (original) => ({
-  ...(await original<typeof import('react-router')>()),
-  useViewTransitionState: () => false,
-}))
 const originalUrl = window.location.href
 const originalState = window.history.state
 let root: Root | undefined

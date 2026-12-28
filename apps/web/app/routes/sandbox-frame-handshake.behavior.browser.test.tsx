@@ -8,11 +8,6 @@ import { SandboxFrame } from './a.$id/+components/sandbox-frame'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
-vi.mock('react-router', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('react-router')>()),
-  useViewTransitionState: () => false,
-}))
-
 type RecordingWindow = Window & { received?: string[] }
 
 const reportingDocument = (

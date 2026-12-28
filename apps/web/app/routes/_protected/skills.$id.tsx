@@ -27,7 +27,8 @@ import { Stack } from '~/components/layout/stack'
 import { Alert, AlertTitle } from '~/components/ui/alert'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
-import { useArtifactRowTransition } from '~/hooks/use-artifact-row-transition'
+import { ArtifactRowSurface } from '~/components/app/page-transition'
+import { useReturnFocus } from '~/hooks/use-return-focus'
 import { useT } from '~/hooks/use-t'
 import { catalogPageTitle, pageTitle } from '~/lib/page-title'
 import { saveDefaultSkill } from '~/lib/skill-default'
@@ -482,31 +483,32 @@ function MadeRow({
 }) {
   const { t, locale } = useT()
   const formatRelative = useRelativeTime()
-  const { linkRef, surfaceStyle } = useArtifactRowTransition(file.id)
+  const linkRef = useReturnFocus(file.id)
   return (
-    <li
-      className="border-divider flex flex-col gap-0.5 border-b px-1 py-3"
-      style={surfaceStyle}
-    >
-      <ArtifactLink
-        ref={linkRef}
-        artifactId={file.id}
-        className="text-foreground focus-visible:outline-ring text-sm font-medium [overflow-wrap:anywhere] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-      >
-        {file.title}
-      </ArtifactLink>
-      <span className="text-muted-foreground text-xs">
-        {[
-          file.skillVersion !== currentVersion
-            ? t('skills.detail.made.version', { n: String(file.skillVersion) })
-            : null,
-          file.madeBy,
-          formatRelative(file.madeAt, locale),
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-      </span>
-    </li>
+    <ArtifactRowSurface artifactId={file.id}>
+      <li className="border-divider flex flex-col gap-0.5 border-b px-1 py-3">
+        <ArtifactLink
+          ref={linkRef}
+          artifactId={file.id}
+          className="text-foreground focus-visible:outline-ring text-sm font-medium [overflow-wrap:anywhere] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          {file.title}
+        </ArtifactLink>
+        <span className="text-muted-foreground text-xs">
+          {[
+            file.skillVersion !== currentVersion
+              ? t('skills.detail.made.version', {
+                  n: String(file.skillVersion),
+                })
+              : null,
+            file.madeBy,
+            formatRelative(file.madeAt, locale),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+      </li>
+    </ArtifactRowSurface>
   )
 }
 
@@ -560,7 +562,7 @@ function InstructionsSection({ data }: { data: SkillDetailPageData }) {
           </pre>
           <div>
             <Button asChild variant="outline" size="sm">
-              <Link to={skillFileHref(skill.id, 'SKILL.md')} viewTransition>
+              <Link to={skillFileHref(skill.id, 'SKILL.md')}>
                 <FileTextIcon weight="bold" aria-hidden="true" />
                 {t('skills.detail.openSkillMd')}
               </Link>
@@ -585,7 +587,6 @@ function InstructionsSection({ data }: { data: SkillDetailPageData }) {
             >
               <Link
                 to={skillFileHref(skill.id, file.path)}
-                viewTransition
                 className={`${skillLinkClassName} min-w-0 font-mono text-xs wrap-break-word`}
               >
                 {file.path.replace(/^\//u, '')}

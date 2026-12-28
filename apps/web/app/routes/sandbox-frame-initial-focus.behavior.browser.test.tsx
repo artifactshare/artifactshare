@@ -8,11 +8,6 @@ import { completeSandboxHandshake } from '~/test/sandbox-handshake'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
-vi.mock('react-router', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('react-router')>()),
-  useViewTransitionState: () => false,
-}))
-
 // A deck whose own key handler moves between slides.
 const DECK = `<!doctype html><title>Deck</title><h1 id="slide">Slide 1</h1>
 <script>

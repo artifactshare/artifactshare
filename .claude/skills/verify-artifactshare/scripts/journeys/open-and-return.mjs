@@ -73,7 +73,7 @@ const d1 = join(run.runDir, 'state/v3/d1/miniflare-D1DatabaseObject')
 const file = readdirSync(d1).find(
   (name) => name.endsWith('.sqlite') && name !== 'metadata.sqlite',
 )
-const db = new DatabaseSync(join(d1, file))
+const db = new DatabaseSync(join(d1, file), { timeout: 10_000 })
 db.prepare(
   `INSERT INTO meetings (shareable_id, recorder_user_id, started_at, seconds, r2_key, updated_at)
    SELECT id, owner_user_id, ?, 600, ?, ? FROM shareables WHERE id = ?`,
@@ -110,15 +110,14 @@ async function openPage(options = {}) {
 async function hop(page, name, link, toPath) {
   const arrived = (url) => `${url.pathname}${url.search}` === toPath
   await link.waitFor({ timeout: 20_000 })
-  await page.waitForLoadState('networkidle')
   // Before React owns the link, a click is a full page load with no state.
   await page.waitForFunction(
     (path) =>
-      [...document.querySelectorAll('main a')].some(
+      [...document.querySelectorAll('a')].some(
         (a) =>
           a.getAttribute('href') === path &&
           Object.keys(a).some((key) => key.startsWith('__reactProps')),
-      ) || !document.querySelector(`main a[href="${path}"]`),
+      ) || !document.querySelector(`a[href="${path}"]`),
     await link.getAttribute('href'),
   )
   const before = await page.evaluate(() => window.__transitions)
@@ -150,8 +149,20 @@ async function fileAndBack(page, name, link, id) {
     .catch(() => false)
   hops.push({ hop: `${name} > file offers Back`, ok: offered })
   await capture(run, FEATURE, `${name.replace(/\W+/gu, '-')}-file`, page)
-  if (offered)
-    await hop(page, `file > Back to ${name}`, backLink, `${pathname}${search}`)
+  if (!offered) return
+  await hop(page, `file > Back to ${name}`, backLink, `${pathname}${search}`)
+  await link.waitFor()
+  await hop(page, `${name} > file again`, link, `/a/${id}`)
+  const before = await page.evaluate(() => window.__transitions)
+  await page.goBack({ waitUntil: 'commit' })
+  await link.waitFor()
+  const animated = await page
+    .waitForFunction((count) => window.__transitions > count, before, {
+      timeout: 3_000,
+    })
+    .then(() => true)
+    .catch(() => false)
+  hops.push({ hop: `file > browser back to ${name}`, ok: animated })
 }
 
 const to = (page, path) =>
@@ -167,7 +178,18 @@ const chain = (...paths) => async (page, label) => {
     await hop(page, `${label} ${new URL(page.url()).pathname} > ${path}`, to(page, path), path)
 }
 
+const menu = (...paths) => async (page, label) => {
+  // The phone keeps the menu in a sheet, so only the desktop walks it.
+  if (label === 'phone') return
+  for (const path of paths) {
+    const from = new URL(page.url()).pathname
+    const link = page.locator(`nav a[href="${path}"]:visible`).first()
+    await hop(page, `${label} menu ${from} > ${path}`, link, path)
+  }
+}
+
 const walks = [
+  ['/', menu('/recent', '/files', '/meetings', '/skills', '/projects', '/')],
   ['/meetings', listing('/meetings', minutesId)],
   ['/skills?show=mine', chain(skill, skillFile, skill, '/skills')],
   [skill, listing('/skills/<id>', madeId)],

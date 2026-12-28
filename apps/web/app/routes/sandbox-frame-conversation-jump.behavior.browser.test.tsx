@@ -8,11 +8,6 @@ import { completeSandboxHandshake } from '~/test/sandbox-handshake'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
-vi.mock('react-router', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('react-router')>()),
-  useViewTransitionState: () => false,
-}))
-
 const BUNDLE_PATHS = ['/index.html', '/second.html']
 const START = '/index.html'
 

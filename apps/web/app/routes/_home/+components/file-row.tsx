@@ -16,8 +16,9 @@ import { FileTypeIcon } from '~/components/app/file-type-icon'
 import { VisibilityChip } from '~/components/app/visibility-chip'
 import { displayTitle } from '~/lib/display-title'
 import { ArtifactLink } from '~/components/app/artifact-link'
-import { useArtifactRowTransition } from '~/hooks/use-artifact-row-transition'
+import { ArtifactRowSurface } from '~/components/app/page-transition'
 import { versionBadgeLabel } from '~/lib/version-badge'
+import { useReturnFocus } from '~/hooks/use-return-focus'
 import { useT } from '~/hooks/use-t'
 import { cn } from '~/lib/utils'
 import { FileRowMenu } from './file-row-menu'
@@ -187,7 +188,7 @@ function FileRowView({
 }: FileRowViewProps) {
   const translator = useT()
   const { t } = translator
-  const { linkRef, surfaceStyle } = useArtifactRowTransition(data.id)
+  const linkRef = useReturnFocus(data.id)
   const sharingRecoverySignal = useSharingRecoverySignal(
     data.isOwner && onAction ? data.id : null,
   )
@@ -215,73 +216,74 @@ function FileRowView({
   })
 
   return (
-    <div
-      data-slot="file-row"
-      data-gap-audit-allow-touch
-      className={layout.row}
-      style={surfaceStyle}
-    >
-      {variant === 'project' ? (
-        <ProjectFileRowSurface
-          data={data}
-          title={title}
-          versionBadge={versionBadge}
-        />
-      ) : (
-        <FileRowSurface
-          data={data}
-          title={title}
-          showOwner={showOwner}
-          hideMobileOwner={hideMobileOwner}
-          inlineOwner={inlineOwner}
-          hideMobileVisibility={hideMobileVisibility}
-          richStats={richStats}
-          unreadBadges={unreadBadges}
-          versionDisplay={versionDisplay}
-          recencyPresentation={recencyPresentation}
-          now={now}
-          homeCompact={homeCompact}
-          singleLineTitle={singleLineTitle}
-          dateRail={dateRail}
-        />
-      )}
-      <ArtifactLink
-        ref={linkRef}
-        artifactId={data.id}
-        className={layout.link}
-        aria-label={rowLinkLabel}
-      />
-      {selectable && !data.lostAccess && data.isOwner ? (
-        <label
-          className={cn(
-            'bg-accent content-narrow:hidden absolute top-1/2 left-3 z-2 flex -translate-y-1/2 items-center justify-center rounded-[var(--r-sm)] p-1',
-            selected
-              ? 'opacity-100'
-              : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100',
-          )}
-        >
-          <Checkbox
-            checked={selected}
-            onCheckedChange={() => onToggleSelect?.()}
-            className="cursor-pointer"
-            aria-label={t('bulk.selectRow', { title })}
+    <ArtifactRowSurface artifactId={data.id}>
+      <div
+        data-slot="file-row"
+        data-gap-audit-allow-touch
+        className={layout.row}
+      >
+        {variant === 'project' ? (
+          <ProjectFileRowSurface
+            data={data}
+            title={title}
+            versionBadge={versionBadge}
           />
-        </label>
-      ) : null}
-      <FileRowActions
-        data={data}
-        variant={variant}
-        menu={menu}
-        menuEnabled={menuEnabled}
-        onAction={onAction}
-        onPinToggle={onPinToggle}
-        pinned={pinned}
-        homeCompact={homeCompact}
-        dateRail={dateRail}
-        onOpenSharing={onOpenSharing}
-        sharingRecoverySignal={sharingRecoverySignal}
-      />
-    </div>
+        ) : (
+          <FileRowSurface
+            data={data}
+            title={title}
+            showOwner={showOwner}
+            hideMobileOwner={hideMobileOwner}
+            inlineOwner={inlineOwner}
+            hideMobileVisibility={hideMobileVisibility}
+            richStats={richStats}
+            unreadBadges={unreadBadges}
+            versionDisplay={versionDisplay}
+            recencyPresentation={recencyPresentation}
+            now={now}
+            homeCompact={homeCompact}
+            singleLineTitle={singleLineTitle}
+            dateRail={dateRail}
+          />
+        )}
+        <ArtifactLink
+          ref={linkRef}
+          artifactId={data.id}
+          className={layout.link}
+          aria-label={rowLinkLabel}
+        />
+        {selectable && !data.lostAccess && data.isOwner ? (
+          <label
+            className={cn(
+              'bg-accent content-narrow:hidden absolute top-1/2 left-3 z-2 flex -translate-y-1/2 items-center justify-center rounded-[var(--r-sm)] p-1',
+              selected
+                ? 'opacity-100'
+                : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100',
+            )}
+          >
+            <Checkbox
+              checked={selected}
+              onCheckedChange={() => onToggleSelect?.()}
+              className="cursor-pointer"
+              aria-label={t('bulk.selectRow', { title })}
+            />
+          </label>
+        ) : null}
+        <FileRowActions
+          data={data}
+          variant={variant}
+          menu={menu}
+          menuEnabled={menuEnabled}
+          onAction={onAction}
+          onPinToggle={onPinToggle}
+          pinned={pinned}
+          homeCompact={homeCompact}
+          dateRail={dateRail}
+          onOpenSharing={onOpenSharing}
+          sharingRecoverySignal={sharingRecoverySignal}
+        />
+      </div>
+    </ArtifactRowSurface>
   )
 }
 

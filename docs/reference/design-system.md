@@ -228,6 +228,7 @@ shadcn/ui の new-york style を**ベースに採用**しつつ、color/spacing/
 
 - **Easing**: すべて単一の ease-out (`--ease-out`)。
 - **Duration**: `--duration-fast` (hover / focus 反応) / `--duration-base` (enter / exit: toast slide, viewer transition) / `--duration-slow` (data viz: bar chart / line draw)。値は `tokens.css`。
+- **ページ間の遷移**: React の `<ViewTransition>` を `PageTransition`（`components/app/page-transition.tsx`）で使う。リンクには何も指定しない。React Router の `viewTransition` と `useViewTransitionState` は非推奨なので使わない。ファイルを開くリンクは `ArtifactLink` で戻り先を持たせる。一覧の行は `ArtifactRowSurface` と `useReturnFocus` も使い、行から文書への動きとフォーカスの復帰をそろえる。
 - **Reduced motion**: `@media (prefers-reduced-motion: reduce)` で全 transition / animation を実質無効化する (アクセシビリティ上の必須要件)。
 
 ---

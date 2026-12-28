@@ -43,7 +43,7 @@ vi.mock('react-router', async (importOriginal) => {
     ),
     useFetcher: () => ({ submit: () => {} }),
     useLocation: () => ({ state: null }),
-    useViewTransitionState: () => false,
+    useNavigation: () => ({ state: 'idle' }),
   }
 })
 vi.mock('~/hooks/use-hydrated', () => ({ useHydrated: () => hydration.value }))

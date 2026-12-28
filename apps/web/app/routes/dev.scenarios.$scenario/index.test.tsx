@@ -49,7 +49,6 @@ vi.mock('~/routes/a.$id/+components/move-shareable-dialog', () => ({
 vi.mock('react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router')>()),
   useRouteLoaderData: () => ({ maintenance: false }),
-  useViewTransitionState: () => false,
 }))
 
 import {

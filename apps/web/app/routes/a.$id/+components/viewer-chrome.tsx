@@ -1130,7 +1130,6 @@ function ViewerFilingLocation({
           to={artifact.projectId ? `/projects/${artifact.projectId}` : returnTo}
           className={cn(projectClassName, 'max-phone:order-first')}
           title={artifact.projectName}
-          viewTransition
         >
           {locationContent}
         </Link>

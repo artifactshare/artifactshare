@@ -25,11 +25,6 @@ vi.mock('./a.$id/+components/reload-viewer-page', () => ({ reloadViewerPage }))
 
 const i18n = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ja' }))
 
-vi.mock('react-router', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('react-router')>()),
-  useViewTransitionState: () => false,
-}))
-
 type Deferred<T> = {
   promise: Promise<T>
   resolve: (value: T) => void

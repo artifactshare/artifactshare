@@ -79,7 +79,6 @@ export function ViewerNav({
       to="/"
       className={homeClassName}
       data-solo={hasReturnContext ? true : undefined}
-      viewTransition
       aria-label={t('vw.homeLink')}
     >
       {brand}
@@ -94,7 +93,6 @@ export function ViewerNav({
           to={returnTo}
           replace
           state={viewerReturnState()}
-          viewTransition
           className={backClassName}
           aria-label={t('vw.back')}
         >

@@ -116,11 +116,7 @@ export function SkillOrigin({ origin }: { origin: SkillPageOrigin }) {
     <span>
       {before}
       {origin.id ? (
-        <Link
-          to={`/skills/${origin.id}`}
-          viewTransition
-          className={skillLinkClassName}
-        >
+        <Link to={`/skills/${origin.id}`} className={skillLinkClassName}>
           {origin.name}
         </Link>
       ) : (

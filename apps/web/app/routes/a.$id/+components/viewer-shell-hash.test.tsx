@@ -18,7 +18,6 @@ const navigation = vi.hoisted(() => ({
 vi.mock('react-router', async (original) => ({
   ...(await original<typeof import('react-router')>()),
   useLocation: () => navigation.location,
-  useViewTransitionState: () => false,
   useNavigate: () => navigation.navigate,
   useRevalidator: () => ({ revalidate: vi.fn() }),
 }))
