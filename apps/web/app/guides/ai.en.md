@@ -55,7 +55,7 @@ To run an automated job for a team instead of using a personal account, use a [b
 
 A **skill** is a set of company rules that an AI follows when it makes a document. It can hold rules for look, structure, and wording, plus sample files. Every AI reads the same skill before it makes a document.
 
-Open [Skills](/skills/start) in the left menu to find three official skills, ready to use. Make one your default on its page, and your AI reads it every time before it makes a document. To add a skill with your own company rules, use “Post a skill”.
+Skills are in early access. You need to [apply](/skills/early-access) to use them.
 
 ## What you cannot do
 
