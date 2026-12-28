@@ -885,6 +885,7 @@ export const CLI_STATIC_METADATA_HEADER = 'X-ArtifactShare-Static-Metadata'
 // they do not know, so the server only reports newer kinds to clients that
 // name them here.
 export const CLI_ARTIFACT_KINDS_HEADER = 'X-ArtifactShare-Artifact-Kinds'
+export const CLI_FOLLOWED_SKILL_HEADER = 'X-ArtifactShare-Followed-Skill'
 export const CLI_WITHOUT_SKILL_HEADER = 'X-ArtifactShare-Without-Skill'
 
 export const ArtifactVersionSummarySchema = z.object({

@@ -127,6 +127,63 @@ test('the skill page carries the catalog entry, the asks and the default control
   expect(page).not.toHaveProperty('versionId')
 })
 
+const seed = (statement: string, ...values: string[]) =>
+  sqliteRef.current!.prepare(statement).run(...values)
+const AT = '2026-12-01T00:00:00.000Z'
+
+test.each([
+  [
+    'a chat app',
+    () => {
+      seed(
+        "INSERT INTO oauthClient (id, clientId, redirectUris, createdAt) VALUES ('c1', 'chat', '[]', ?)",
+        AT,
+      )
+      seed(
+        "INSERT INTO oauthConsent (id, clientId, userId, scopes, createdAt) VALUES ('g1', 'chat', ?, 'openid', ?)",
+        member.id,
+        AT,
+      )
+    },
+  ],
+  [
+    'the CLI',
+    () =>
+      seed(
+        "INSERT INTO cli_family_authorities (family_id, user_id, preset, approved_at, status, created_at, updated_at) VALUES ('f1', ?, 'unrestricted', ?, 'active', ?, ?)",
+        member.id,
+        AT,
+        AT,
+        AT,
+      ),
+  ],
+])(
+  'the list asks to connect an AI, then to try a skill, until a skill is read (%s)',
+  async (_name, connect) => {
+    const { id } = await publishSkillFolder(owner, folder('minutes'))
+    expect((await list()).setup).toBe('connect')
+    connect()
+    expect((await list()).setup).toBe('try')
+    expect((await list(owner)).setup).toBe('connect')
+    const version = sqliteRef
+      .current!.prepare('SELECT id FROM versions WHERE shareable_id = ?')
+      .get(id) as { id: string }
+    seed(
+      "INSERT INTO skill_reads (id, user_id, skill_shareable_id, version_id, surface, read_at) VALUES ('r1', ?, ?, ?, 'mcp', ?)",
+      member.id,
+      id,
+      version.id,
+      AT,
+    )
+    expect((await list()).setup).toBe('done')
+  },
+)
+
+test('someone who cannot upload is not asked to connect an AI', async () => {
+  const viewer = { ...member, selfUploadEnabled: false }
+  expect((await list(viewer)).setup).toBe('done')
+})
+
 function makeMyDefault(skillId: string, user = member) {
   return defaultAction(
     actionArgs({

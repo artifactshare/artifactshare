@@ -40,6 +40,7 @@ import {
   SkillOwner,
   SkillsAboutLink,
 } from './+components/skill-catalog'
+import { SkillAiSetupPanel } from './+components/skill-ai-setup'
 import { SkillPublishDialog } from './+components/skill-publish-dialog'
 import { loadSkillsPage, publishSkillSource } from './+lib/skills.server'
 import {
@@ -77,7 +78,7 @@ const FILTER_LABELS = {
 
 export default function SkillsPage({ loaderData }: Route.ComponentProps) {
   const { t } = useT()
-  const { catalog, officials } = loaderData
+  const { catalog, officials, setup } = loaderData
   const { skills, chain } = catalog
   const [params] = useSearchParams()
   const filter = readSkillFilter(params.get('show'))
@@ -102,6 +103,7 @@ export default function SkillsPage({ loaderData }: Route.ComponentProps) {
           <Button
             id={PUBLISH_OPENER_ID}
             size="sm"
+            variant={setup === 'done' ? 'default' : 'outline'}
             onClick={() =>
               setDialog((current) => ({
                 open: true,
@@ -123,6 +125,8 @@ export default function SkillsPage({ loaderData }: Route.ComponentProps) {
         initialTab="github"
         returnFocusId={PUBLISH_OPENER_ID}
       />
+
+      <SkillAiSetupPanel setup={setup} chain={chain} />
 
       {chain.effective === null ? null : (
         <SkillDefaultChainBand chain={chain} />

@@ -60,6 +60,7 @@ async function mount(
         path: '/skills',
         Component: List,
         loader: (): SkillsPageData => ({
+          setup: 'done',
           catalog: {
             skills: [],
             chain: {

@@ -28,11 +28,15 @@ import { cn } from '~/lib/utils'
 
 const CLI_INIT_COMMAND = `${CLI_INVOCATION} init`
 
-function AiRoutes({
+export function AiRoutes({
   detailed,
+  primary = false,
+  chatBody,
   onStart,
 }: {
   detailed: boolean
+  primary?: boolean
+  chatBody?: string
   onStart: () => void
 }) {
   const { locale, t } = useT()
@@ -56,9 +60,9 @@ function AiRoutes({
           <h3 className="m-0 text-sm font-semibold">
             {t('home.ai.chatTitle')}
           </h3>
-          <p className={bodyClassName}>{t('home.ai.chatBody')}</p>
+          <p className={bodyClassName}>{chatBody ?? t('home.ai.chatBody')}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="outline" asChild>
+            <Button size="sm" variant={primary ? 'default' : 'outline'} asChild>
               <a
                 href={CLAUDE_INSTALL_URL}
                 target="_blank"
@@ -231,7 +235,7 @@ export function useHomeAiReturnRefresh(entry: HomeAiEntry) {
   return () => setConnectStarted(true)
 }
 
-function useRevalidateOnReturn(enabled: boolean) {
+export function useRevalidateOnReturn(enabled: boolean) {
   const revalidator = useRevalidator()
   const revalidate = () => {
     if (document.visibilityState !== 'visible') return

@@ -100,8 +100,10 @@ import {
 import { slackReauthorizationWarnings } from '~/services/slack/slack-notifications.server'
 import { buildUpgradeRequest } from '~/services/upgrade-request.server'
 import { assertNever } from '~/lib/assert-never'
-import { recordSkillCheck } from '~/services/skill/skill-check.server'
-import type { SkillReader } from '~/services/skill/skill-read.server'
+import {
+  recordSkillCheck,
+  type SkillWriter,
+} from '~/services/skill/skill-check.server'
 import { readSkillRunOutput } from '~/services/skill/skill-run-outputs.server'
 import { env } from 'cloudflare:workers'
 
@@ -643,13 +645,16 @@ export function registerArtifactTools(
           shareable_id: result.id,
         })
       }
-      const skillCheck = await recordSkillCheck(ctx.db, skillWriter(user), {
-        artifactId: result.id,
-        versionId: result.versionId,
-        withoutSkill: args.without_skill === true,
-        followed: args.skill_id,
-        runId: source.runId,
-      })
+      const skillCheck = await recordSkillCheck(
+        ctx.db,
+        skillWriter(user, args.skill_id),
+        {
+          artifactId: result.id,
+          versionId: result.versionId,
+          withoutSkill: args.without_skill === true,
+          runId: source.runId,
+        },
+      )
       return jsonResult({
         id: result.id,
         share_url: shareUrl(ctx.baseUrl, result.id, visibility),
@@ -758,13 +763,16 @@ export function registerArtifactTools(
           shareable_id: args.id,
         })
       }
-      const skillCheck = await recordSkillCheck(ctx.db, skillWriter(user), {
-        artifactId: args.id,
-        versionId: result.versionId,
-        withoutSkill: args.without_skill === true,
-        followed: args.skill_id,
-        runId: source.runId,
-      })
+      const skillCheck = await recordSkillCheck(
+        ctx.db,
+        skillWriter(user, args.skill_id),
+        {
+          artifactId: args.id,
+          versionId: result.versionId,
+          withoutSkill: args.without_skill === true,
+          runId: source.runId,
+        },
+      )
       return jsonResult({
         id: args.id,
         share_url: shareUrl(
@@ -869,11 +877,14 @@ export function registerArtifactTools(
           shareable_id: args.id,
         })
       }
-      const skillCheck = await recordSkillCheck(ctx.db, skillWriter(user), {
-        artifactId: args.id,
-        versionId: result.versionId,
-        followed: args.skill_id,
-      })
+      const skillCheck = await recordSkillCheck(
+        ctx.db,
+        skillWriter(user, args.skill_id),
+        {
+          artifactId: args.id,
+          versionId: result.versionId,
+        },
+      )
       return jsonResult({
         id: args.id,
         share_url: shareUrl(
@@ -1667,8 +1678,13 @@ export function publishContentHash(args: {
   return computeTextSha256(canonical)
 }
 
-function skillWriter(user: McpUser): SkillReader {
-  return { user: mcpUserAsSessionUser(user), surface: 'mcp', agent: null }
+function skillWriter(user: McpUser, followed?: string): SkillWriter {
+  return {
+    user: mcpUserAsSessionUser(user),
+    surface: 'mcp',
+    agent: null,
+    followed,
+  }
 }
 
 function mcpActor(ctx: McpRequestContext, user: McpUser): Actor {
