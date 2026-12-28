@@ -4,7 +4,14 @@ import {
   searchResetTime,
   type SearchLimitResponse,
 } from '~/lib/search-limit'
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react'
 import { pagedSearchReducer } from '~/lib/paged-search'
 import {
   useLocation,
@@ -158,7 +165,7 @@ function ResultBody({
   useEffect(() => {
     if (initial.resume) rememberSearch(location.key, initial.resume, actor)
   }, [initial.resume, location.key, actor])
-  useEffect(() => showSearch(location.key), [location.key])
+  useLayoutEffect(() => showSearch(location.key), [location.key])
   async function restartSearch() {
     const response = await fetch(
       `/api/search?${searchApiParams(new URLSearchParams(location.search))}`,
