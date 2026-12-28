@@ -153,7 +153,7 @@ export function MoveDialog({
       <DialogContent
         aria-modal="true"
         closeDisabled={pending}
-        className="top-4 flex max-h-[calc(100dvh-2rem)] translate-y-0 flex-col sm:top-[6dvh] sm:max-h-[88dvh] sm:max-w-md"
+        className="top-4 flex max-h-(--height-move-dialog) translate-y-0 flex-col sm:top-(--spacing-move-dialog-top) sm:max-h-(--height-move-dialog-wide) sm:max-w-md"
       >
         <DialogHeader>
           <DialogTitle>{t('move.title')}</DialogTitle>
@@ -503,7 +503,7 @@ function MoveDestinationOptions({
       <div
         role="radiogroup"
         aria-label={t('move.destinations')}
-        className="-mx-1 max-h-[min(14rem,26dvh)] overflow-y-auto px-1 sm:max-h-[min(18rem,34dvh)]"
+        className="-mx-1 max-h-(--height-move-list) overflow-y-auto px-1 sm:max-h-(--height-move-list-wide)"
       >
         {destinations.inbox !== null ? (
           <DestinationRow
