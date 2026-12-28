@@ -286,6 +286,37 @@ test('counts and lists only the files made with the skill that the viewer can op
   ).toBe(1)
 })
 
+test('a file moves to the skill its latest version followed, and stays after an edit without a skill', async () => {
+  const wrong = await publishSkillFolder(owner, folder('wrong'))
+  const right = await publishSkillFolder(owner, folder('right'))
+  await readSkill(owner, wrong.id)
+  const file = await shareMade(owner, 'workspace', 'minutes')
+  const addVersion = (id: string, number: number, skillId: string | null) => {
+    const sqlite = sqliteRef.current!
+    sqlite.exec(`
+      INSERT INTO versions (id, shareable_id, artifact_kind, status, entrypoint_path, r2_key, size_bytes, sha256, created_by_id, created_at, published_at, number)
+      SELECT '${id}', shareable_id, artifact_kind, status, entrypoint_path, '${id}', size_bytes, sha256, created_by_id, created_at, published_at, ${number}
+        FROM versions WHERE shareable_id = '${file.id}' AND number = 1;
+      UPDATE shareables SET current_version_id = '${id}' WHERE id = '${file.id}';`)
+    if (skillId !== null)
+      sqlite.exec(`
+        INSERT INTO version_skills (version_id, skill_shareable_id, skill_version_id, source)
+        SELECT '${id}', id, current_version_id, 'read' FROM shareables WHERE id = '${skillId}';`)
+  }
+  const made = async (skillId: string) => {
+    const detail = await skillCatalogDetail(db, viewer(owner), skillId)
+    return [detail?.skill.madeCount, detail?.made.map(({ id }) => id)]
+  }
+  expect(await made(wrong.id)).toEqual([1, [file.id]])
+
+  addVersion('v-right', 2, right.id)
+  expect(await made(wrong.id)).toEqual([0, []])
+  expect(await made(right.id)).toEqual([1, [file.id]])
+
+  addVersion('v-edit', 3, null)
+  expect(await made(right.id)).toEqual([1, [file.id]])
+})
+
 function readDaysAgo(userId: string, skillId: string, days: number) {
   const sqlite = sqliteRef.current!
   const { version } = sqlite
