@@ -70,7 +70,6 @@ export function SkillVersionsSection({
                     'SKILL.md',
                     version.current ? null : version.number,
                   )}
-                  viewTransition
                   className="text-foreground focus-visible:outline-ring text-sm font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   v{version.number}

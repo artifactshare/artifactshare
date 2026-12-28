@@ -33,7 +33,6 @@ vi.mock('react-router', async (importOriginal) => {
     useNavigate: () => vi.fn(),
     useNavigation: () => ({ state: 'idle' }),
     useOutletContext: () => layoutContext,
-    useViewTransitionState: () => false,
   }
 })
 

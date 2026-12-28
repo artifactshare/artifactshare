@@ -2,9 +2,9 @@
  * Cross-route view transitions (document-level global CSS).
  * Keep transitions brief; disable them under reduced-motion.
  */
-::view-transition-group(root) {
-  animation-duration: 180ms;
-  animation-timing-function: ease;
+::view-transition-group(*) {
+  animation-duration: var(--duration-base);
+  animation-timing-function: var(--ease-out);
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),

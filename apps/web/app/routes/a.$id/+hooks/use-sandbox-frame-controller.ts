@@ -10,7 +10,6 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
-import { useViewTransitionState } from 'react-router'
 import { toast } from 'sonner'
 import {
   commentLocationFromUrl,
@@ -131,7 +130,6 @@ export type SandboxFrameController = {
   frameUrl: string
   frameSourceChanged: boolean
   frameInstance: number
-  isTransitioning: boolean
   frameRef: RefObject<HTMLIFrameElement | null>
   primaryActionRef: RefObject<HTMLButtonElement | null>
   handleFrameLoad: () => void
@@ -271,7 +269,6 @@ export function useSandboxFrameController({
     permissions: Exclude<MediaPermissions, 'off'>
   } | null>(null)
   const mediaPermissions = media?.key === mediaKey ? media.permissions : 'off'
-  const isTransitioning = useViewTransitionState(`/a/${shareableId}`)
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   const reportedGenerationRef = useRef<number | null>(null)
   const reportTimerRef = useRef<number | null>(null)
@@ -391,7 +388,6 @@ export function useSandboxFrameController({
   } = useSandboxFrameFocus({
     frameRef,
     loadState,
-    isTransitioning,
     startsWithCommentTarget: targetThreadId !== null,
   })
 
@@ -988,7 +984,6 @@ export function useSandboxFrameController({
     frameUrl,
     frameSourceChanged: frameState.changed,
     frameInstance,
-    isTransitioning,
     frameRef,
     primaryActionRef,
     handleFrameLoad,

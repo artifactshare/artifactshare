@@ -1,3 +1,4 @@
+import { ArtifactSurface } from '~/components/app/page-transition'
 import { useState, type ComponentProps } from 'react'
 import { CheckIcon, FileIcon, PlugsConnectedIcon } from '@phosphor-icons/react'
 import { useHydrated } from '~/hooks/use-hydrated'
@@ -93,55 +94,52 @@ function ActiveSandboxFrame(props: SandboxFrameProps) {
 
   return (
     <ViewerBodySurface>
-      <div
-        data-sandbox-state={controller.loadState}
-        className="bg-background relative block h-full w-full overflow-hidden"
-        style={{
-          viewTransitionName: controller.isTransitioning
-            ? `artifact-${shareableId}-surface`
-            : 'none',
-        }}
-      >
-        {controller.loadState !== 'ready' &&
-        controller.loadState !== 'loading' ? (
-          <div className="absolute inset-0 z-10 overflow-y-auto">
-            <SandboxState controller={controller} />
-          </div>
-        ) : null}
-        <iframe
-          key={controller.frameInstance}
-          ref={controller.frameRef}
-          title={name}
-          data-src={controller.frameUrl.split('#')[0]}
-          src={frameSrc}
-          suppressHydrationWarning
-          allow={
-            controller.mediaPermissions === 'enabled'
-              ? SANDBOX_FRAME_MEDIA_ALLOW
-              : SANDBOX_FRAME_ALLOW
-          }
-          sandbox={sandboxPermissions}
-          referrerPolicy="no-referrer"
-          className={`${sandboxFrameSurfaceClassName(props.followsAppTheme)} ${controller.loadState !== 'ready' && controller.loadState !== 'loading' ? 'hidden' : ''}`}
-          onLoad={controller.handleFrameLoad}
-        />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: VIEWER_FRAME_BOOTSTRAP_SCRIPT,
-          }}
-        />
-        <noscript>
+      <ArtifactSurface artifactId={shareableId}>
+        <div
+          data-sandbox-state={controller.loadState}
+          className="bg-background relative block h-full w-full overflow-hidden"
+        >
+          {controller.loadState !== 'ready' &&
+          controller.loadState !== 'loading' ? (
+            <div className="absolute inset-0 z-10 overflow-y-auto">
+              <SandboxState controller={controller} />
+            </div>
+          ) : null}
           <iframe
+            key={controller.frameInstance}
+            ref={controller.frameRef}
             title={name}
-            src={props.url.split('#')[0]}
-            allow={SANDBOX_FRAME_ALLOW}
+            data-src={controller.frameUrl.split('#')[0]}
+            src={frameSrc}
+            suppressHydrationWarning
+            allow={
+              controller.mediaPermissions === 'enabled'
+                ? SANDBOX_FRAME_MEDIA_ALLOW
+                : SANDBOX_FRAME_ALLOW
+            }
             sandbox={sandboxPermissions}
             referrerPolicy="no-referrer"
-            className={`absolute inset-0 z-10 ${sandboxFrameSurfaceClassName(props.followsAppTheme)}`}
+            className={`${sandboxFrameSurfaceClassName(props.followsAppTheme)} ${controller.loadState !== 'ready' && controller.loadState !== 'loading' ? 'hidden' : ''}`}
+            onLoad={controller.handleFrameLoad}
           />
-        </noscript>
-        {controller.loadState === 'loading' ? <FrameLoading /> : null}
-      </div>
+          <script
+            dangerouslySetInnerHTML={{
+              __html: VIEWER_FRAME_BOOTSTRAP_SCRIPT,
+            }}
+          />
+          <noscript>
+            <iframe
+              title={name}
+              src={props.url.split('#')[0]}
+              allow={SANDBOX_FRAME_ALLOW}
+              sandbox={sandboxPermissions}
+              referrerPolicy="no-referrer"
+              className={`absolute inset-0 z-10 ${sandboxFrameSurfaceClassName(props.followsAppTheme)}`}
+            />
+          </noscript>
+          {controller.loadState === 'loading' ? <FrameLoading /> : null}
+        </div>
+      </ArtifactSurface>
       {children}
       <div className="max-w-sandbox-toast-max bottom-sandbox-banner-bottom pointer-events-none fixed right-4 left-4 z-50 flex flex-col items-stretch gap-2 *:pointer-events-auto sm:left-auto">
         {controller.mediaPermissions === 'requested' &&

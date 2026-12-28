@@ -13,7 +13,8 @@ import {
 import { listMainClassName } from '~/components/app/page-shell-styles'
 import { VisibilityChip } from '~/components/app/visibility-chip'
 import { Button } from '~/components/ui/button'
-import { useArtifactRowTransition } from '~/hooks/use-artifact-row-transition'
+import { ArtifactRowSurface } from '~/components/app/page-transition'
+import { useReturnFocus } from '~/hooks/use-return-focus'
 import { useT } from '~/hooks/use-t'
 import { useViewerCalendar } from '~/hooks/use-viewer-calendar'
 import { formatClockTime, groupByDay } from '~/lib/datetime'
@@ -177,39 +178,38 @@ function MeetingRow({
   time: string | null
 }) {
   const { t, tPlural } = useT()
-  const { linkRef, surfaceStyle } = useArtifactRowTransition(meeting.id)
+  const linkRef = useReturnFocus(meeting.id)
   const length = tPlural(
     'meetings.minutes',
     Math.max(1, Math.round(meeting.seconds / 60)),
   )
   return (
-    <li
-      className="border-divider border-b last:border-b-0"
-      style={surfaceStyle}
-    >
-      <ArtifactLink
-        ref={linkRef}
-        artifactId={meeting.id}
-        className="text-foreground hover:bg-accent focus-visible:ring-ring/50 flex min-h-15.5 items-center gap-4 rounded-[var(--r-sm)] px-3 py-2 text-sm no-underline outline-none focus-visible:ring-3"
-      >
-        <span className="min-w-0 flex-1">
-          <span className="block font-medium [overflow-wrap:anywhere]">
-            {meeting.title}
+    <ArtifactRowSurface artifactId={meeting.id}>
+      <li className="border-divider border-b last:border-b-0">
+        <ArtifactLink
+          ref={linkRef}
+          artifactId={meeting.id}
+          className="text-foreground hover:bg-accent focus-visible:ring-ring/50 flex min-h-15.5 items-center gap-4 rounded-[var(--r-sm)] px-3 py-2 text-sm no-underline outline-none focus-visible:ring-3"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium [overflow-wrap:anywhere]">
+              {meeting.title}
+            </span>
+            <span className="text-muted-foreground block text-xs tabular-nums">
+              {time ? `${time} · ${length}` : length}
+            </span>
           </span>
-          <span className="text-muted-foreground block text-xs tabular-nums">
-            {time ? `${time} · ${length}` : length}
-          </span>
-        </span>
-        <VisibilityChip
-          visibility={meeting.visibility}
-          label={t(
-            shortVisibilityLabelKey(
-              meeting.visibility,
-              meeting.hasDirectGrants,
-            ),
-          )}
-        />
-      </ArtifactLink>
-    </li>
+          <VisibilityChip
+            visibility={meeting.visibility}
+            label={t(
+              shortVisibilityLabelKey(
+                meeting.visibility,
+                meeting.hasDirectGrants,
+              ),
+            )}
+          />
+        </ArtifactLink>
+      </li>
+    </ArtifactRowSurface>
   )
 }

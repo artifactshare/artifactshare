@@ -32,7 +32,7 @@ const sharingSignal = vi.hoisted(() => new AbortController().signal)
 vi.mock('react-router', async () => {
   const actual =
     await vi.importActual<typeof import('react-router')>('react-router')
-  return { ...actual, useViewTransitionState: () => false }
+  return { ...actual, useNavigation: () => ({ state: 'idle' }) }
 })
 
 vi.mock('../+hooks/use-file-labels', () => ({

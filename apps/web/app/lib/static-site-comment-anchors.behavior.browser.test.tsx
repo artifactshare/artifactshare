@@ -15,10 +15,6 @@ import type { PendingTextAnchor } from '~/routes/a.$id/+components/viewer-commen
 // separate origin; the real frame controller scopes comments to locations.
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 vi.mock('sonner', () => ({ toast: vi.fn() }))
-vi.mock('react-router', async (original) => ({
-  ...(await original<typeof import('react-router')>()),
-  useViewTransitionState: () => false,
-}))
 
 type Result = AnchorResolutionMessage['results'][number]
 // Anchors settle after the frame's scripts and the reporter run, which is

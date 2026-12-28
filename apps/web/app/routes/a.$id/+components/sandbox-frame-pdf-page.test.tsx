@@ -9,10 +9,6 @@ import {
 } from './pdf-page-context'
 import { SandboxFrame } from './sandbox-frame'
 
-vi.mock('react-router', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('react-router')>()),
-  useViewTransitionState: () => false,
-}))
 // As on a server-rendered page, the frame keeps no src here, so nothing loads.
 vi.mock('~/hooks/use-hydrated', () => ({ useHydrated: () => false }))
 

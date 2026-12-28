@@ -5,17 +5,13 @@ import { currentGalleryReturnTo } from '~/lib/viewer-return'
 export function ArtifactLink({
   artifactId,
   ...props
-}: { artifactId: string } & Omit<
-  ComponentProps<typeof Link>,
-  'to' | 'state' | 'viewTransition'
->) {
+}: { artifactId: string } & Omit<ComponentProps<typeof Link>, 'to' | 'state'>) {
   const location = useLocation()
   return (
     <Link
       {...props}
       to={`/a/${artifactId}`}
       state={{ galleryReturnTo: currentGalleryReturnTo(location) }}
-      viewTransition
     />
   )
 }

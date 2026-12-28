@@ -271,7 +271,6 @@ export function ProjectRedesignBody({
             <AppMoreLink
               className="mt-3 inline-block"
               to={`/projects/${projectId}/files`}
-              viewTransition
             >
               {t('project.moreFiles', { count: remaining })}
             </AppMoreLink>
@@ -291,7 +290,6 @@ export function ProjectRedesignBody({
                   <AppMoreLink
                     className="mt-3 inline-block"
                     to={`/projects/${projectId}/activity`}
-                    viewTransition
                   >
                     {t('project.activityHistoryLink')}
                   </AppMoreLink>

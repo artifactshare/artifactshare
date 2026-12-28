@@ -19,7 +19,6 @@ vi.mock('react-router', async () => {
     useFetcher: () => ({ submit: submitMock }),
     useNavigation: () => ({ state: 'idle', formData: undefined }),
     useOutletContext: () => ({ signedIn: true, workspaceName: 'Workspace' }),
-    useViewTransitionState: () => false,
   }
 })
 

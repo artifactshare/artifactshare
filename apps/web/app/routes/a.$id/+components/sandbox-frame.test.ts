@@ -9,11 +9,6 @@ import {
 } from './sandbox-frame'
 import { refreshSandboxFrameUrl } from './sandbox-frame-url'
 
-vi.mock('react-router', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('react-router')>()),
-  useViewTransitionState: () => false,
-}))
-
 vi.mock('~/hooks/use-hydrated', () => ({ useHydrated: () => false }))
 
 // A browser reads `allow` as a set of delegated permissions, so compare the

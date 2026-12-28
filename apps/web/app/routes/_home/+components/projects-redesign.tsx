@@ -88,7 +88,6 @@ function RedesignProjectRow({
       </span>
       <Link
         to={row.archivedAt ? '/projects/archived' : `/projects/${row.id}`}
-        viewTransition
         className="absolute inset-0 z-0 rounded-[var(--r-sm)]"
         aria-label={row.name}
       />
