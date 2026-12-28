@@ -11,6 +11,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  ACCOUNT_BUTTON,
   actUntil,
   capture,
   countedLabel,
@@ -271,7 +272,7 @@ try {
   // The analytics banner takes the same bottom edge. It is the one notice a
   // toast really lands on top of, so the toast has to stay readable over it.
   await phonePage
-    .getByRole('button', { name: /@artifactshare\.local$/u })
+    .getByRole('button', { name: ACCOUNT_BUTTON })
     .first()
     .click()
   const consentItem = phonePage.getByRole('menuitem', {

@@ -220,7 +220,12 @@ try {
   step('CLI creates a project and projects list shows both')
 
   await page.goto(`${run.appOrigin}/projects`)
-  await page.getByRole('link', { name: cliProject }).first().waitFor()
+  // Creating a project follows it, so the left menu links to it as well.
+  await page
+    .locator('main')
+    .getByRole('link', { name: cliProject })
+    .first()
+    .waitFor()
   await capture(run, FEATURE, '14-projects-page', page)
   step('the Projects page lists the CLI project')
 

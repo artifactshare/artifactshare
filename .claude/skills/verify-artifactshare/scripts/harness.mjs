@@ -118,6 +118,12 @@ export async function launchBrowser() {
 }
 
 /**
+ * The account button's accessible name holds the persona's email, followed by a
+ * note when there are updates the person has not read, so match it unanchored.
+ */
+export const ACCOUNT_BUTTON = /@artifactshare\.local/u
+
+/**
  * Launch Chromium and sign in through the `/dev/sign-in` persona buttons, the
  * local stand-in for Google sign-in. Returns { browser, context, page }.
  */
@@ -133,7 +139,7 @@ export async function signIn(run, { persona = 'Free owner', next = '/' } = {}) {
   await page.waitForURL((url) => !url.pathname.startsWith('/dev/sign-in'))
   // The account button in the top bar appears once the signed-in page renders.
   await page
-    .getByRole('button', { name: /@artifactshare\.local$/ })
+    .getByRole('button', { name: ACCOUNT_BUTTON })
     .first()
     .waitFor()
   return { browser, context, page }

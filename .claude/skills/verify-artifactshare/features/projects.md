@@ -13,10 +13,10 @@ Users create a project in their workspace as a shared destination for files from
 
 ## How to get to it (user POV)
 
-- Top bar › `Projects` › `/projects` › `Create`. `Projects` is a plain link until the viewer follows a project (creating one follows it); after that it is a menu button with `All projects`. On `/projects`, `Follow` is on each row under `Projects you can follow`.
+- Left menu (the `Menu` navigation) › `Projects` › `/projects` › `Create`. Under `Projects`, a list named `Followed projects` links to the projects the viewer follows (creating one follows it), at most 8, then `All projects` when there are more. At 800px the same menu opens as a drawer from the button `Menu`; at 390px the bottom bar has `Home`, `My files`, `Projects` and `Menu`. On `/projects`, `Follow` is on each row under `Projects you can follow`.
 - Home › `Projects` rail › `See all`.
 - `/projects` › `Show archived (<n>)` (a checkbox shown only when there are archived projects) › an archived row opens `/projects/archived`, where a manager's row has `Restore` and `Delete`.
-- Terminal: `artifactshare projects create <name>`, `artifactshare projects list`, `artifactshare projects edit <id> --archive`, `artifactshare projects edit <id> --workspace-default-role viewer|contributor`, `artifactshare share <path> --project <name>`.
+- Terminal: `artifactshare projects create <name>`, `artifactshare projects list`, `artifactshare projects edit <id> --archive` or `--unarchive`, `artifactshare projects edit <id> --workspace-default-role viewer|contributor`, `artifactshare share <path> --project <name>`.
 - Project page › `Project menu` › `Edit` (`Edit project` dialog). It shows `Edit`, `Archive` and `Delete` to the creator, a workspace owner or admin, and an audience member with Can manage in the project's workspace (`modules/access/roles.ts`), next to `Slack notifications`, `Default skill` and `Unfollow`. A follower who cannot manage the project sees only `Slack notifications` and `Unfollow`. [unobserved] Only the creator was driven; a non-creator manager is expected to see the same items and `Restore` on `/projects/archived`.
 
 ## Driving it with Playwright and the CLI
@@ -35,11 +35,12 @@ Preconditions:
 - **Archive.** On `/projects/<id>`, the `Project menu` button opens a menu with `Archive`; its alert dialog `Archive this project?` confirms with `Archive`, and the browser returns to `/projects`. `/projects/archived` (heading `Archived projects`, level 1) lists the project in a `listitem` whose text is `<file count> · Archived <time>`, and keeps both the `Menu` navigation (`left-nav` in `DEV_FLAGS`) and the bottom tab bar.
 - **Create via CLI.** `runCli(..., ['projects', 'create', name, '--json'], { token })` exits `0`. `projects list --json` includes both projects, and `/projects` lists a link named with the CLI project.
 - **Archive via CLI.** `runCli(..., ['projects', 'edit', id, '--archive', '--json'], { token })` exits `0`, and `/projects/archived` lists the project in a `listitem` that includes the zero file count. The row text also holds the project name and a `Restore` button, so match with `includes`.
-
+- **Delete.** No journey drives it. `Project menu` › `Delete` on a project with files opens an alert dialog `This project can't be deleted` with only `Close`. On an empty project it asks `Delete <name>?`; `Delete` returns to `/projects` with the toast `Deleted <name>`.
 - **Members only view.** As `Team owner`, create a project (it defaults to `Everyone in this workspace`), open `Project menu` › `Edit`. The `Edit project` dialog shows the checkbox `People at your company can only view` only while `Everyone in this workspace` is selected. Check it and click `Save`. As `Team member`, `/projects/<id>` opens with the project heading and no `Add a file` button. `projects edit <id> --workspace-default-role contributor --json` exits `0` with `data.project.workspace_default_role: "contributor"`, and after a reload the member has `Add a file` (two buttons while the project is empty, in the header and in the empty state, so take `.first()`); `viewer` takes it away again. `projects list --json` does not include `workspace_default_role`, so read it from the `edit` response.
 
 ## Gotchas
 
+- The left menu comes from `left-nav` in `DEV_FLAGS` (the `.dev.vars.example` default). It links to followed projects, so scope a project link on `/projects` to `main`.
 - A Free persona can have 5 projects that are not archived (`PLAN_PROJECT_LIMITS`). The projects journey archives both projects it creates, so it leaves the count as it found it; a hand-driven run that does not archive uses up the slots. If `Create` is refused on a busy run, record the message and retry with `Plus owner` or `Team owner` before calling it a bug.
 - A project share defaults to `project` visibility. Pass `--visibility` explicitly when asserting on audience.
 - `/projects/archived` also matches `/projects/<id>`, so exclude it when waiting for the new project's URL.

@@ -7,7 +7,7 @@ description: Launch a private local Artifact Share stack (web app + sandbox Work
 
 Artifact Share's primary surface is the web app (`apps/web`, React Router on the Cloudflare Vite plugin). Users reach it two ways: the browser UI and the `artifactshare` CLI (`packages/cli`). Shared HTML and Markdown render inside a sandbox Worker on a second origin, so a viewer proof needs both processes. This skill starts both on free ports with their own state, so it never touches a developer's `pnpm dev` on 5173/5174 or the checkout's `.wrangler/state`.
 
-All paths below are relative to the repository root (`public/`). The helpers live in `.claude/skills/verify-artifactshare/scripts/`.
+All paths below are relative to the repository root. The helpers live in `.claude/skills/verify-artifactshare/scripts/`.
 
 ## Prerequisites
 
@@ -51,7 +51,7 @@ Two harnesses, both through `scripts/harness.mjs`:
 - **Browser (Playwright, `require('playwright')` from `apps/web`)**: `signIn(run, { persona, next })` opens `/dev/sign-in?next=<path>` and clicks the persona button (`Free owner`, `Plus owner`, `Team owner`, `Team member`). That page is the dev-only stand-in for Google sign-in. Set `HEADED=1` to watch.
   - Locate by role and accessible name, as the feature files list them, e.g. `page.getByRole('button', { name: 'Add a file' })` or `getByRole('button', { name: 'Private · Change who can view' })`.
   - Artifact content lives in an iframe from `a-…usercontent.localhost:<sandbox port>`, so use `page.frameLocator('iframe').first()` to assert on it.
-  - The signed-in top bar shows a button named after the persona email (`dev-<persona>@artifactshare.local`). `signIn` waits for it.
+  - The signed-in page shows an account button whose name holds the persona email (`dev-<persona>@artifactshare.local`). The name also says when there are unread updates (`<email>. New updates are available`) or pending access requests, so match it with the exported `ACCOUNT_BUTTON`, never with a pattern anchored at the end. `signIn` waits for it.
   - `launchBrowser()` opens a context with no cookies, for a signed-out visitor. For a second viewer of the same session (another locale, a phone viewport, scripting off), open a context from `browser.newContext({ storageState: await context.storageState(), … })`.
   - `stableBox(locator)` returns the box once it stops moving, for an assertion about where something sits: panels and toasts slide in, so a box read right after `waitFor` can be a frame of the animation. To ask what a user can see at a point, `page.evaluate` with `document.elementFromPoint` and `element.contains`.
   - `actUntil(page, act, settled)` runs `act` once the network is idle and runs it again if `act` fails or `settled` never appears. Use it for the first interaction after a load: React can discard the server HTML and re-render, and a click in that window is lost, so a longer timeout alone never finds the dialog. When it gives up, it saves `evidence/<journey>/failed-step.png`, `.aria.yml`, and `.input.json` (the last clicks and named keys on the page, with the control each landed on).
@@ -117,7 +117,7 @@ Check that the ports are free afterwards: `lsof -nP -iTCP:<app port>,<sandbox po
 | Script | Invocation |
 | --- | --- |
 | `scripts/stack.mjs` | `node .claude/skills/verify-artifactshare/scripts/stack.mjs up\|doctor\|down [--run <id>]` |
-| `scripts/harness.mjs` | `import { openRun, signIn, launchBrowser, actUntil, capture, chooseProjectCandidate, countedLabel, createApiToken, runCli, evidenceDir, stableBox, uiText } from '../harness.mjs'` |
+| `scripts/harness.mjs` | `import { ACCOUNT_BUTTON, openRun, signIn, launchBrowser, actUntil, capture, chooseProjectCandidate, countedLabel, createApiToken, runCli, evidenceDir, stableBox, uiText } from '../harness.mjs'` |
 | `scripts/journeys/cli-share-view.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/cli-share-view.mjs [--run <id>]` |
 | `scripts/journeys/home-upload.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/home-upload.mjs [--run <id>]` |
 | `scripts/journeys/comments.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/comments.mjs [--run <id>]` |
@@ -132,6 +132,8 @@ Check that the ports are free afterwards: `lsof -nP -iTCP:<app port>,<sandbox po
 | `scripts/journeys/skills-settings.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/skills-settings.mjs [--run <id>] [--phase before\|after]` |
 | `scripts/journeys/skills-official.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/skills-official.mjs [--run <id>]` |
 | `scripts/journeys/skills-create.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/skills-create.mjs [--run <id>]` |
+| `scripts/journeys/media-permissions.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/media-permissions.mjs [--run <id>] [--phase before\|after]` |
+| `scripts/journeys/delegated-access.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/delegated-access.mjs [--run <id>]` |
 
 `delegated-access` holds `apps/web/app/lib/delegated-access.json`, the table of what each kind of credential may do, to the running app. It calls the REST API and the MCP endpoint directly, because the credential is the subject. After a deliberate change to what a credential may do, change the table in the same commit.
 

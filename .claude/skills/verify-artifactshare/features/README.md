@@ -34,7 +34,7 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 
 ## Features
 
-Each feature has a shipped journey in `scripts/journeys/` that proves it end to end. The `Nightly journeys` workflow drives every one of them on one stack each night, so a feature below that stops working shows up overnight and not only on demand.
+Each feature except Meetings has a shipped journey in `scripts/journeys/` that proves it end to end. The `Nightly journeys` workflow drives every journey on one stack each night, so one of those features that stops working shows up overnight and not only on demand. Drive Meetings by hand from its file.
 
 - [Delegated access](./delegated-access.md) covers what a token, a CLI sign-in, an agent key, a publisher app, an MCP connection, and a bot can each reach.
 - [Share with the CLI and view](./cli-share.md) covers token creation, `share`, `update`, the sandboxed viewer, and Home listing.
@@ -47,4 +47,5 @@ Each feature has a shipped journey in `scripts/journeys/` that proves it end to 
 - [Bot project roles](./bot-project-roles.md) covers creating a workspace bot, importing its token, and posting, reading and being refused by its role in each project.
 - [Move into a project](./move-project-audience.md) covers moving a private file into a project from the viewer's Move dialog and the CLI `move`, sharing it with a members-only project's members or keeping it private, and a member opening it.
 - [Bot owner](./bot-owner.md) covers the one responsible person every bot has: creating a bot from the project members dialog as its manager, who owns it, handing it over, and which of the token, stop and change-owner actions each person is offered.
+- [Meetings](./meetings.md) covers the list of recorded meetings and the transcript panel beside a meeting's minutes. No journey drives it.
 - [Skills](./skills.md) covers the Skills page and a skill's page, the official skills every workspace has, posting a skill from GitHub or the CLI, and the project, personal and workspace default skills. Four journeys prove it: `skills-discovery`, `skills-settings`, `skills-official` and `skills-create`.
