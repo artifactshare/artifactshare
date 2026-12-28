@@ -4,6 +4,7 @@ import {
   ArtifactAppendResponseSchema,
   ArtifactUploadResponseSchema,
   ArtifactVersionUpdateResponseSchema,
+  CLI_FOLLOWED_SKILL_HEADER,
   CLI_WITHOUT_SKILL_HEADER,
 } from '@artifactshare/contract'
 import type { Kysely } from 'kysely'
@@ -136,6 +137,7 @@ async function cliShare(
     user?: SessionUser
     authority?: CliAuthority | null
     withoutSkill?: boolean
+    skill?: string
   } = {},
 ) {
   const form = new FormData()
@@ -157,9 +159,14 @@ async function cliShare(
         {
           method: 'POST',
           body: form,
-          headers: options.withoutSkill
-            ? { [CLI_WITHOUT_SKILL_HEADER]: '1' }
-            : {},
+          headers: {
+            ...(options.withoutSkill
+              ? { [CLI_WITHOUT_SKILL_HEADER]: '1' }
+              : {}),
+            ...(options.skill
+              ? { [CLI_FOLLOWED_SKILL_HEADER]: options.skill }
+              : {}),
+          },
         },
       ),
       user: options.user ?? owner,
@@ -307,6 +314,21 @@ describe('CLI shares', () => {
         [updated.versionId, report.id],
       ]),
     )
+  })
+
+  test('record the skill named by the share over the one read last', async () => {
+    const report = await publishSkillFolder(owner)
+    const memo = await publishSkillFolder(owner, MEMO_FOLDER)
+    await cliRead(report.id)
+    await cliRead(memo.id)
+
+    await cliShare({ skill: report.id })
+    await cliShare()
+
+    expect(versionSkills().map((row) => row.skill_shareable_id)).toEqual([
+      report.id,
+      memo.id,
+    ])
   })
 
   test('report the default as not read when nothing was read', async () => {

@@ -3,6 +3,11 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.39.0 - 2026-12-28
+
+- `share`, `update`, and `append` accept `--skill <id>`, the skill the version was written with (`data.skill.id` from `skill get`). The version is tied to your latest read of that skill, however long ago it was. Without `--skill`, it is still tied to the skill read last in the 2 hours before. The bundled skill tells agents to pass it; it is now version 86.
+- `update --without-skill` works. Before, `update` listed the option in its help but refused it.
+
 ## 0.38.0 - 2026-12-27
 
 - `share` and `update` send the PNG, JPEG, GIF, and WebP files that a Markdown file refers to by a relative path, such as `![Chart](images/chart.png)`, when they sit in its folder or below: up to 50 images, 10 MiB each, and 25 MiB together with the text. Before, only the Markdown was sent and those images were broken. The file stays Markdown. An update keeps images the artifact already has when the new Markdown still refers to them by the same path.

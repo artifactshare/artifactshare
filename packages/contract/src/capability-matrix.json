@@ -2348,6 +2348,7 @@
           "--grant-email",
           "--key",
           "--expected-version",
+          "--skill",
           "--without-skill"
         ]
       }
@@ -3269,6 +3270,7 @@
           "--insecure-localhost",
           "--label",
           "--expected-version",
+          "--skill",
           "--without-skill"
         ]
       }
@@ -3353,6 +3355,7 @@
           "--profile",
           "--allow-plaintext-token-store",
           "--insecure-localhost",
+          "--skill",
           "--without-skill"
         ]
       }

@@ -298,6 +298,7 @@ export type Destination =
 export type FetchInit = RequestInit & {
   insecureLocalhost?: boolean
   withoutSkill?: boolean
+  followedSkill?: string
 }
 
 export type RequestConfig =

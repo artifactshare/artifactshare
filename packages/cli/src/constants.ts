@@ -81,7 +81,9 @@ export const UPDATE_OPTION_KEYS = new Set([
   'insecureLocalhost',
   'json',
   'profile',
+  'skill',
   'token',
+  'withoutSkill',
 ])
 
 export function agentDownloadCommand(target: string): string {

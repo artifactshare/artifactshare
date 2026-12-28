@@ -1,5 +1,6 @@
 import {
   CLI_ARTIFACT_KINDS_HEADER,
+  CLI_FOLLOWED_SKILL_HEADER,
   CLI_WITHOUT_SKILL_HEADER,
 } from '@artifactshare/contract'
 import { DEFAULT_BASE_URL } from './constants.js'
@@ -33,7 +34,12 @@ export function baseUrlOf(options: CliOptions): string {
 }
 
 export function requestConfig(options: CliOptions): RequestConfig {
-  const skill = options.withoutSkill === true ? { withoutSkill: true } : {}
+  const skill = {
+    ...(options.withoutSkill === true ? { withoutSkill: true } : {}),
+    ...(typeof options.skill === 'string'
+      ? { followedSkill: options.skill }
+      : {}),
+  }
   if (!insecureLocalhostEnabled(options)) return { init: skill }
   const baseUrl = baseUrlOf(options)
   const url = new URL(baseUrl)
@@ -57,7 +63,7 @@ export async function cliFetch(
   input: string | URL,
   init: FetchInit = {},
 ): Promise<Response | NetworkFailure> {
-  const { insecureLocalhost, withoutSkill, ...requested } = init
+  const { insecureLocalhost, withoutSkill, followedSkill, ...requested } = init
   const { fetch, Agent, EnvHttpProxyAgent } = await loadUndici()
   const given = requested.headers as
     | Record<string, string>
@@ -72,6 +78,9 @@ export async function cliFetch(
         : (given as Record<string, string> | undefined)),
     [CLI_ARTIFACT_KINDS_HEADER]: 'pdf, video, skill',
     ...(withoutSkill ? { [CLI_WITHOUT_SKILL_HEADER]: '1' } : {}),
+    ...(followedSkill
+      ? { [CLI_FOLLOWED_SKILL_HEADER]: encodeURIComponent(followedSkill) }
+      : {}),
   }
   const fetchInit = { ...requested, headers }
   // undici's fetch ignores the proxy environment variables unless it is given

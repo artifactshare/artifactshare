@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "package_version": "0.38.0",
+  "package_version": "0.39.0",
   "commands": [
     {
       "path": "",
@@ -132,6 +132,7 @@
         "--profile",
         "--allow-plaintext-token-store",
         "--insecure-localhost",
+        "--skill",
         "--without-skill"
       ]
     },
@@ -836,6 +837,7 @@
         "--grant-email",
         "--key",
         "--expected-version",
+        "--skill",
         "--without-skill"
       ],
       "option_help": [
@@ -1054,6 +1056,7 @@
         "--insecure-localhost",
         "--label",
         "--expected-version",
+        "--skill",
         "--without-skill"
       ],
       "option_help": [
@@ -1075,5 +1078,5 @@
       ]
     }
   ],
-  "generated_date": "2026-12-27"
+  "generated_date": "2026-12-28"
 }

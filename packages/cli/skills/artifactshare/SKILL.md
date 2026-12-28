@@ -4,7 +4,7 @@ description: Share, publish, upload, host, update, open, or read back existing f
 ---
 
 <!-- artifactshare-skill
-version: 85
+version: 86
 managed: true
 -->
 
@@ -90,6 +90,9 @@ usual.
   the skill the file's latest version followed, so the update stays on it.
 - When the user says to write without a skill, run `skill get --none --json`
   and write without one.
+- When you share, update, or append what you wrote with a skill, pass
+  `--skill <data.skill.id>`. Without it, the file is tied to the skill read
+  last, which is wrong when you read others in between.
 - When the user asks which skills there are or which one their AI uses, run
   `skill list --json`; `data.default_chain` names the skill used when the
   project has no default. `skill show <skill> --json` describes one skill.
