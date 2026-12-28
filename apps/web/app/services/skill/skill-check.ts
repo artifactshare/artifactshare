@@ -46,15 +46,15 @@ type SharedVersion = {
 export function checkSkill(input: {
   sharedAt: string
   agentProfileId: string | null
+  followed: string | null
   decisions: ReadonlyArray<SkillDecision>
   expected: ExpectedSkill | null
   shared: SharedVersion
 }): { read: SkillRead | null; check: SkillCheck | null } {
-  const decision = latestDecision(
-    input.decisions,
-    input.sharedAt,
-    input.agentProfileId,
-  )
+  const decision =
+    input.followed === null
+      ? latestDecision(input.decisions, input.sharedAt, input.agentProfileId)
+      : latestReadOf(input.decisions, input.followed)
   if (decision?.kind === 'declined') return { read: null, check: null }
   const comparison = compare(decision, input.expected)
   return {
@@ -68,6 +68,20 @@ export function checkSkill(input: {
       message: message(comparison, input.shared),
     },
   }
+}
+
+function latestReadOf(
+  decisions: ReadonlyArray<SkillDecision>,
+  followed: string,
+): SkillRead | null {
+  return (
+    decisions
+      .filter((decision) => decision.kind === 'read')
+      .filter(
+        ({ skill }) => skill.skillId === followed || skill.name === followed,
+      )
+      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0] ?? null
+  )
 }
 
 function latestDecision(
@@ -137,7 +151,7 @@ function message(comparison: Comparison, shared: SharedVersion): string {
     case 'older_version':
       return `This version followed ${label(comparison.used)}, but ${whose(comparison.expected)} is now at v${comparison.expected.skill.version}. Ask the user whether to rewrite it with v${comparison.expected.skill.version}. ${redo(comparison.expected.skill, shared)}`
     case 'not_read':
-      return `No skill was read in the 2 hours before this share, but ${whose(comparison.expected)} is ${label(comparison.expected.skill)}. Ask the user whether to rewrite it following that skill. ${redo(comparison.expected.skill, shared)}`
+      return `No skill read was found for this version, but ${whose(comparison.expected)} is ${label(comparison.expected.skill)}. Ask the user whether to rewrite it following that skill. ${redo(comparison.expected.skill, shared)}`
   }
 }
 

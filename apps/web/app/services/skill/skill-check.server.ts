@@ -33,7 +33,12 @@ export function cliSkillWriter(
 export async function recordSkillCheck(
   db: Kysely<DB>,
   writer: SkillReader | null,
-  shared: { artifactId: string; versionId: string; withoutSkill?: boolean },
+  shared: {
+    artifactId: string
+    versionId: string
+    withoutSkill?: boolean
+    followed?: string
+  },
 ): Promise<SkillCheck | null> {
   if (writer === null || shared.withoutSkill) return null
   try {
@@ -41,7 +46,7 @@ export async function recordSkillCheck(
       return null
     const sharedAt = nowIso()
     const [decisions, toFollow] = await Promise.all([
-      recentSkillDecisions(db, writer.user.id),
+      skillDecisions(db, writer.user.id, shared.followed ?? null),
       skillToFollow(db, writer, {
         artifactId: shared.artifactId,
         beforeVersionId: shared.versionId,
@@ -50,6 +55,7 @@ export async function recordSkillCheck(
     const { read, check } = checkSkill({
       sharedAt,
       agentProfileId: writer.agent?.agentProfileId ?? null,
+      followed: shared.followed ?? null,
       decisions,
       expected:
         toFollow.kind === 'ok'
@@ -91,9 +97,10 @@ export async function recordSkillCheck(
   }
 }
 
-async function recentSkillDecisions(
+async function skillDecisions(
   db: Kysely<DB>,
   userId: string,
+  followed: string | null,
 ): Promise<SkillDecision[]> {
   const since = isoMsAgo(SKILL_READ_WINDOW_MS)
   const [reads, declines] = await Promise.all([
@@ -116,7 +123,14 @@ async function recentSkillDecisions(
         'skill_versions.name',
       ])
       .where('skill_reads.user_id', '=', userId)
-      .where('skill_reads.read_at', '>=', since)
+      .where((eb) =>
+        followed === null
+          ? eb('skill_reads.read_at', '>=', since)
+          : eb.or([
+              eb('skill_reads.skill_shareable_id', '=', followed),
+              eb('skill_versions.name', '=', followed),
+            ]),
+      )
       .orderBy('skill_reads.read_at', 'desc')
       .limit(100)
       .execute(),
