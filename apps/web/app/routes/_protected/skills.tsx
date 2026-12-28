@@ -222,6 +222,7 @@ function SkillName({ skill }: { skill: SkillCatalogEntry }) {
         <span className="flex min-w-0 flex-wrap items-center gap-2">
           <Link
             to={`/skills/${skill.id}`}
+            viewTransition
             className="text-foreground focus-visible:outline-ring text-sm font-semibold [overflow-wrap:anywhere] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {skill.title}
@@ -398,6 +399,7 @@ function OfficialSkillRow({ official }: { official: OfficialSkill }) {
                 ? `/skills/${official.instance.id}`
                 : officialSkillPath(starter.id)
             }
+            viewTransition
             className="text-foreground focus-visible:outline-ring text-sm font-semibold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {t(starter.title)}

@@ -20,7 +20,6 @@ import {
   useNavigate,
   useNavigation,
   useSearchParams,
-  useViewTransitionState,
 } from 'react-router'
 import { DotsThreeIcon, PlusIcon, StackIcon } from '@phosphor-icons/react'
 import { z } from 'zod'
@@ -660,7 +659,6 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
     translator,
   )
   const title = project.name
-  const isTransitioning = useViewTransitionState(`/projects/${project.id}`)
   const fileUpdatedAt = files[0]?.modifiedTime ?? null
   const fileUpdated = useMemo(
     () => (fileUpdatedAt ? formatRelative(fileUpdatedAt, locale) : null),
@@ -690,14 +688,7 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
     <>
       <main className={listMainClassName}>
         <ProjectPageBreadcrumb title={title} />
-        <section
-          className={projectContextClassName}
-          style={{
-            viewTransitionName: isTransitioning
-              ? `project-${project.id}-surface`
-              : 'none',
-          }}
-        >
+        <section className={projectContextClassName}>
           {
             <AppPageHeader>
               <AppPageHeaderMain>

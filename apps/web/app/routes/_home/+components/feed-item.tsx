@@ -1,6 +1,7 @@
 import { feedLocation } from './feed-location'
 import { feedEventText } from './feed-event-text'
 import { Link } from 'react-router'
+import { ArtifactLink } from '~/components/app/artifact-link'
 import {
   EyeIcon,
   ChatTextIcon,
@@ -52,12 +53,12 @@ export function FeedItem({
   const isDigest = typeof row.viewedFileCount === 'number'
   const text = feedEventText(row, t)
   const artifactLink = (
-    <Link
+    <ArtifactLink
       className="text-foreground font-medium hover:underline"
-      to={`/a/${row.shareableId}`}
+      artifactId={row.shareableId}
     >
       {row.shareableTitle}
-    </Link>
+    </ArtifactLink>
   )
   const renderedText = isAddDigest
     ? inline(
@@ -95,12 +96,12 @@ export function FeedItem({
             {row.viewTopItems?.map((item, index) => (
               <span key={item.shareableId}>
                 {index > 0 ? t('home.listSeparator') : null}
-                <Link
+                <ArtifactLink
                   className="text-foreground font-medium hover:underline"
-                  to={`/a/${item.shareableId}`}
+                  artifactId={item.shareableId}
                 >
                   {item.title}
-                </Link>
+                </ArtifactLink>
                 <span className="text-muted-foreground"> ({item.count})</span>
               </span>
             ))}

@@ -7,7 +7,6 @@ import {
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { pagedSearchReducer } from '~/lib/paged-search'
 import {
-  Link,
   useLocation,
   useNavigate,
   useNavigation,
@@ -23,6 +22,7 @@ import {
   EmptyContent,
 } from '~/components/ui/empty'
 import { CaretRightIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
+import { ArtifactLink } from './artifact-link'
 import { FileTypeIcon } from './file-type-icon'
 import { openSearchField } from './search-field'
 import { SearchFilterBar } from './search-filters'
@@ -316,7 +316,6 @@ function SearchResultRow({
     [locale, timeZone],
   )
   const date = (value: string) => formatter.format(new Date(value))
-  const returnTo = `${location.pathname}${location.search}${location.hash}`
   return (
     <li id={`search-file-${item.id}`} className="relative space-y-2 py-4 pl-9">
       <div className="absolute top-4 left-0">
@@ -326,7 +325,6 @@ function SearchResultRow({
         item={item}
         actor={actor}
         query={query}
-        returnTo={returnTo}
         beforeOpen={beforeOpen}
         searchId={searchId}
         date={date}
@@ -368,9 +366,8 @@ function SearchResultRow({
               id={`search-file-${row.id}`}
               className="flex flex-wrap gap-3 text-sm"
             >
-              <Link
-                to={`/a/${row.id}`}
-                state={{ galleryReturnTo: returnTo }}
+              <ArtifactLink
+                artifactId={row.id}
                 onClick={() => {
                   beforeOpen(row.id)
                   recordOpen(searchId, row.receipt)
@@ -378,7 +375,7 @@ function SearchResultRow({
                 className="text-link"
               >
                 {row.title}
-              </Link>
+              </ArtifactLink>
               <span className="text-muted-foreground ml-auto flex gap-3">
                 <span>
                   {t('search.updated', { date: date(row.updatedAt) })}
@@ -441,7 +438,6 @@ function SearchRowHeader({
   item,
   actor,
   query,
-  returnTo,
   beforeOpen,
   searchId,
   date,
@@ -449,7 +445,6 @@ function SearchRowHeader({
   item: Item
   actor: string
   query: string
-  returnTo: string
   beforeOpen: (id: string) => void
   searchId: string
   date: (value: string) => string
@@ -459,9 +454,8 @@ function SearchRowHeader({
     <>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <Link
-            to={`/a/${item.id}`}
-            state={{ galleryReturnTo: returnTo }}
+          <ArtifactLink
+            artifactId={item.id}
             onClick={() => {
               beforeOpen(item.id)
               recordOpen(searchId, item.receipt)
@@ -469,7 +463,7 @@ function SearchRowHeader({
             className="text-link font-medium break-words"
           >
             <Highlight text={item.title} query={query} />
-          </Link>
+          </ArtifactLink>
           <p className="max-nav:hidden text-muted-foreground text-sm">
             {item.ownerId === actor ? t('search.me') : item.ownerName} ·{' '}
             {item.project?.name ?? t('search.home')}

@@ -3,6 +3,12 @@ export interface ViewerNavigationState {
   galleryFocusFallback?: boolean
 }
 
+const RETURN_PATHS = [
+  /^\/(?:recent|files|search|meetings)?$/,
+  /^\/projects\/[^/]+(?:\/(?:files|activity))?$/,
+  /^\/skills\/[^/]+$/,
+]
+
 export function currentGalleryReturnTo(location: {
   pathname: string
   search: string
@@ -41,20 +47,8 @@ function allowedReturnTo(value: string): string | null {
     return null
   }
   if (parsed.origin !== 'https://artifactshare.invalid') return null
-  if (
-    parsed.pathname !== '/' &&
-    parsed.pathname !== '/recent' &&
-    parsed.pathname !== '/files' &&
-    parsed.pathname !== '/search' &&
-    !isProjectReturnPath(parsed.pathname)
-  ) {
-    return null
-  }
+  if (!RETURN_PATHS.some((path) => path.test(parsed.pathname))) return null
   return `${parsed.pathname}${parsed.search}${parsed.hash}`
-}
-
-function isProjectReturnPath(pathname: string): boolean {
-  return /^\/projects\/[^/]+$/.test(pathname)
 }
 
 export function viewerReturnState(): ViewerNavigationState {

@@ -14,6 +14,7 @@ import {
   AppPageHeaderTitle,
   AppPageHeaderTitleRow,
 } from '~/components/app/app-page-header'
+import { ArtifactLink } from '~/components/app/artifact-link'
 import { AppSectionHeader } from '~/components/app/app-section-header'
 import { CopyableCodeBlock } from '~/components/app/copyable-code-block'
 import { OfficialSkillBadge } from '~/components/app/official-skill-badge'
@@ -26,6 +27,7 @@ import { Stack } from '~/components/layout/stack'
 import { Alert, AlertTitle } from '~/components/ui/alert'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
+import { useArtifactRowTransition } from '~/hooks/use-artifact-row-transition'
 import { useT } from '~/hooks/use-t'
 import { catalogPageTitle, pageTitle } from '~/lib/page-title'
 import { saveDefaultSkill } from '~/lib/skill-default'
@@ -471,9 +473,45 @@ function AsksSection({
   )
 }
 
-function MadeSection({ data }: { data: SkillDetailPageData }) {
+function MadeRow({
+  file,
+  currentVersion,
+}: {
+  file: SkillDetailPageData['made'][number]
+  currentVersion: number
+}) {
   const { t, locale } = useT()
   const formatRelative = useRelativeTime()
+  const { linkRef, surfaceStyle } = useArtifactRowTransition(file.id)
+  return (
+    <li
+      className="border-divider flex flex-col gap-0.5 border-b px-1 py-3"
+      style={surfaceStyle}
+    >
+      <ArtifactLink
+        ref={linkRef}
+        artifactId={file.id}
+        className="text-foreground focus-visible:outline-ring text-sm font-medium [overflow-wrap:anywhere] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+      >
+        {file.title}
+      </ArtifactLink>
+      <span className="text-muted-foreground text-xs">
+        {[
+          file.skillVersion !== currentVersion
+            ? t('skills.detail.made.version', { n: String(file.skillVersion) })
+            : null,
+          file.madeBy,
+          formatRelative(file.madeAt, locale),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </span>
+    </li>
+  )
+}
+
+function MadeSection({ data }: { data: SkillDetailPageData }) {
+  const { t } = useT()
   const { skill, made } = data
   return (
     <section aria-labelledby="skill-made-title" className={sectionClassName}>
@@ -488,30 +526,7 @@ function MadeSection({ data }: { data: SkillDetailPageData }) {
       ) : (
         <ul className="border-divider m-0 list-none border-t p-0">
           {made.map((file) => (
-            <li
-              key={file.id}
-              className="border-divider flex flex-col gap-0.5 border-b px-1 py-3"
-            >
-              <Link
-                to={`/a/${file.id}`}
-                className="text-foreground focus-visible:outline-ring text-sm font-medium [overflow-wrap:anywhere] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-              >
-                {file.title}
-              </Link>
-              <span className="text-muted-foreground text-xs">
-                {[
-                  file.skillVersion !== skill.version
-                    ? t('skills.detail.made.version', {
-                        n: String(file.skillVersion),
-                      })
-                    : null,
-                  file.madeBy,
-                  formatRelative(file.madeAt, locale),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
-            </li>
+            <MadeRow key={file.id} file={file} currentVersion={skill.version} />
           ))}
         </ul>
       )}
@@ -545,7 +560,7 @@ function InstructionsSection({ data }: { data: SkillDetailPageData }) {
           </pre>
           <div>
             <Button asChild variant="outline" size="sm">
-              <Link to={skillFileHref(skill.id, 'SKILL.md')}>
+              <Link to={skillFileHref(skill.id, 'SKILL.md')} viewTransition>
                 <FileTextIcon weight="bold" aria-hidden="true" />
                 {t('skills.detail.openSkillMd')}
               </Link>
@@ -570,6 +585,7 @@ function InstructionsSection({ data }: { data: SkillDetailPageData }) {
             >
               <Link
                 to={skillFileHref(skill.id, file.path)}
+                viewTransition
                 className={`${skillLinkClassName} min-w-0 font-mono text-xs wrap-break-word`}
               >
                 {file.path.replace(/^\//u, '')}

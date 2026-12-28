@@ -11,6 +11,7 @@ import { useT } from '~/hooks/use-t'
 import { fileHasUnread, unreadNewCommentLabel } from './unread-motion'
 import { useViewerCalendar } from '~/hooks/use-viewer-calendar'
 import { AppDividerList } from '~/components/app/app-divider-list'
+import { ArtifactLink } from '~/components/app/artifact-link'
 import { AppMoreLink } from '~/components/app/app-more-link'
 import { AppSectionHeader } from '~/components/app/app-section-header'
 
@@ -108,16 +109,16 @@ export function HomeRail({
               >
                 <FileTypeIcon kind={f.artifactKind} size="sm" />
                 <span className="min-w-0 flex-1">
-                  <Link
+                  <ArtifactLink
                     className="block truncate font-medium hover:underline"
-                    to={`/a/${f.id}`}
+                    artifactId={f.id}
                   >
                     {displayTitle({
                       name: f.fileName,
                       derivedTitle: f.derivedTitle,
                       titleOverride: f.titleOverride,
                     })}
-                  </Link>
+                  </ArtifactLink>
                   <span className="text-muted-foreground text-xs">
                     {f.createdTime
                       ? hydrated
@@ -235,13 +236,13 @@ export function HomeRail({
                     ) : null}
                     <FileTypeIcon kind={f.artifactKind} size="sm" />
                     <span className="min-w-0 flex-1">
-                      <Link
+                      <ArtifactLink
                         className="block truncate font-medium hover:underline"
-                        to={`/a/${f.id}`}
+                        artifactId={f.id}
                         aria-label={linkLabel}
                       >
                         {title}
-                      </Link>
+                      </ArtifactLink>
                       <span className="text-muted-foreground inline-flex min-w-0 items-center gap-1 text-xs">
                         <AuthorAvatar
                           id={f.ownerId}

@@ -13,7 +13,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '~/components/ui/popover'
-import { AppMoreLink } from '~/components/app/app-more-link'
+import { ArtifactLink } from '~/components/app/artifact-link'
 import { ConnectorUrlCopy } from '~/components/app/connector-url-copy'
 import { CopyableCodeBlock } from '~/components/app/copyable-code-block'
 import { useEventListener } from '~/hooks/use-event-listener'
@@ -220,9 +220,12 @@ export function HomeAiArrived({ entry }: { entry: HomeAiEntry }) {
         <p className="m-0 font-medium">{t('home.ai.arrived')}</p>
         <p className="text-muted-foreground m-0 truncate">{file.title}</p>
       </div>
-      <AppMoreLink className="font-medium" to={`/a/${file.id}`}>
+      <ArtifactLink
+        className="text-link text-sm font-medium no-underline hover:underline"
+        artifactId={file.id}
+      >
         {t('home.ai.open')}
-      </AppMoreLink>
+      </ArtifactLink>
     </div>
   )
 }

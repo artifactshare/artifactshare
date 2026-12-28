@@ -1,4 +1,3 @@
-import { Link, useLocation } from 'react-router'
 import type { FileRowData } from '~/lib/file-row-data'
 import { displayTitle } from '~/lib/display-title'
 import { formatDayHeading } from '~/lib/datetime'
@@ -8,7 +7,7 @@ import { AppMoreLink } from '~/components/app/app-more-link'
 import { AppSectionHeader } from '~/components/app/app-section-header'
 import { useT } from '~/hooks/use-t'
 import { useViewerCalendar } from '~/hooks/use-viewer-calendar'
-import { currentGalleryReturnTo } from '~/lib/viewer-return'
+import { ArtifactLink } from '~/components/app/artifact-link'
 
 export function HomeUnopenedFiles({
   files,
@@ -23,7 +22,6 @@ export function HomeUnopenedFiles({
 }) {
   const { locale, t, tPlural } = useT()
   const { hydrated, timeZone } = useViewerCalendar()
-  const location = useLocation()
 
   if (!error && files.length === 0) return null
 
@@ -77,11 +75,9 @@ export function HomeUnopenedFiles({
                 : ''
             return (
               <li key={file.id}>
-                <Link
+                <ArtifactLink
                   className="group flex min-w-0 items-center gap-2 py-2 text-sm no-underline"
-                  to={`/a/${file.id}`}
-                  state={{ galleryReturnTo: currentGalleryReturnTo(location) }}
-                  viewTransition
+                  artifactId={file.id}
                 >
                   <FileTypeIcon kind={file.artifactKind} size="sm" />
                   <span className="min-w-0 flex-1">
@@ -101,7 +97,7 @@ export function HomeUnopenedFiles({
                   <span className="text-muted-foreground shrink-0" aria-hidden>
                     →
                   </span>
-                </Link>
+                </ArtifactLink>
               </li>
             )
           })}

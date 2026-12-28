@@ -1,6 +1,7 @@
 import { ArrowSquareOutIcon, MicrophoneIcon } from '@phosphor-icons/react'
 import { Link, redirect } from 'react-router'
 import type { Route } from './+types/meetings'
+import { ArtifactLink } from '~/components/app/artifact-link'
 import { AppDividerList } from '~/components/app/app-divider-list'
 import { AppEmptyState } from '~/components/app/app-empty-state'
 import {
@@ -12,6 +13,7 @@ import {
 import { listMainClassName } from '~/components/app/page-shell-styles'
 import { VisibilityChip } from '~/components/app/visibility-chip'
 import { Button } from '~/components/ui/button'
+import { useArtifactRowTransition } from '~/hooks/use-artifact-row-transition'
 import { useT } from '~/hooks/use-t'
 import { useViewerCalendar } from '~/hooks/use-viewer-calendar'
 import { formatClockTime, groupByDay } from '~/lib/datetime'
@@ -175,14 +177,19 @@ function MeetingRow({
   time: string | null
 }) {
   const { t, tPlural } = useT()
+  const { linkRef, surfaceStyle } = useArtifactRowTransition(meeting.id)
   const length = tPlural(
     'meetings.minutes',
     Math.max(1, Math.round(meeting.seconds / 60)),
   )
   return (
-    <li className="border-divider border-b last:border-b-0">
-      <Link
-        to={`/a/${meeting.id}`}
+    <li
+      className="border-divider border-b last:border-b-0"
+      style={surfaceStyle}
+    >
+      <ArtifactLink
+        ref={linkRef}
+        artifactId={meeting.id}
         className="text-foreground hover:bg-accent focus-visible:ring-ring/50 flex min-h-15.5 items-center gap-4 rounded-[var(--r-sm)] px-3 py-2 text-sm no-underline outline-none focus-visible:ring-3"
       >
         <span className="min-w-0 flex-1">
@@ -202,7 +209,7 @@ function MeetingRow({
             ),
           )}
         />
-      </Link>
+      </ArtifactLink>
     </li>
   )
 }

@@ -54,11 +54,11 @@ jobs:
         run: node .claude/skills/verify-artifactshare/scripts/stack.mjs up --run "$VERIFY_RUN"
       - name: Drive every journey
         timeout-minutes: 15
-        # One stack for all eight, in order, and every journey runs even after
+        # One stack for all of them, in order, and every journey runs even after
         # one fails, so a red run names each feature that broke.
         run: |
           failed=()
-          for journey in cli-share-view home-upload comments sharing projects viewer-notices settings-billing bot-project-roles bot-owner move-project-audience skills-discovery skills-settings skills-official skills-create media-permissions delegated-access; do
+          for journey in cli-share-view home-upload comments sharing projects viewer-notices settings-billing bot-project-roles bot-owner move-project-audience skills-discovery skills-settings skills-official skills-create media-permissions delegated-access open-and-return; do
             started=$SECONDS
             if node ".claude/skills/verify-artifactshare/scripts/journeys/$journey.mjs" --run "$VERIFY_RUN"; then
               echo "journey $journey passed in $((SECONDS - started))s"
