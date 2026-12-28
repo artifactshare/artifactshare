@@ -284,43 +284,48 @@ test('append directory has single-file recovery before authentication', async (t
   assert.equal(payload.error.details.reason, 'invalid_type')
 })
 
-test('append --without-skill tells the server the version used no skill', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'artifactshare-append-no-skill-'))
-  const path = join(dir, 'section.md')
-  await writeFile(path, '\n## Added')
-  const seen: Array<string | string[] | undefined> = []
+for (const [args, header, value] of [
+  [['--skill', 'skillabc12'], 'x-artifactshare-followed-skill', 'skillabc12'],
+  [['--without-skill'], 'x-artifactshare-without-skill', '1'],
+] as const)
+  for (const command of ['append', 'update'])
+    test(`${command} ${args[0]} tells the server which skill the version used`, async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'artifactshare-append-skill-'))
+      const path = join(dir, 'section.md')
+      await writeFile(path, '\n## Added')
+      const seen: Array<string | string[] | undefined> = []
 
-  await withServer(
-    async (request, response) => {
-      for await (const chunk of request) void chunk
-      seen.push(request.headers['x-artifactshare-without-skill'])
-      response.setHeader('content-type', 'application/json')
-      response.end(
-        JSON.stringify({
-          id: 'abc123def4',
-          shareUrl: 'https://artifactshare.test/a/abc123def4',
-          versionId: 'version2',
-          artifactKind: 'markdown_page',
-        }),
+      await withServer(
+        async (request, response) => {
+          for await (const chunk of request) void chunk
+          seen.push(request.headers[header])
+          response.setHeader('content-type', 'application/json')
+          response.end(
+            JSON.stringify({
+              id: 'abc123def4',
+              shareUrl: 'https://artifactshare.test/a/abc123def4',
+              versionId: 'version2',
+              artifactKind: 'markdown_page',
+            }),
+          )
+        },
+        async (baseUrl) => {
+          for (const extra of [args, []])
+            expectSuccess(
+              await runAsync([
+                command,
+                'abc123def4',
+                path,
+                ...extra,
+                '--base-url',
+                baseUrl,
+                '--token',
+                'token',
+                '--json',
+              ]),
+              command,
+            )
+        },
       )
-    },
-    async (baseUrl) => {
-      for (const extra of [['--without-skill'], []])
-        expectSuccess(
-          await runAsync([
-            'append',
-            'abc123def4',
-            path,
-            ...extra,
-            '--base-url',
-            baseUrl,
-            '--token',
-            'token',
-            '--json',
-          ]),
-          'append',
-        )
-    },
-  )
-  assert.deepEqual(seen, ['1', undefined])
-})
+      assert.deepEqual(seen, [value, undefined])
+    })

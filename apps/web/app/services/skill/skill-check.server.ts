@@ -1,4 +1,5 @@
 import {
+  CLI_FOLLOWED_SKILL_HEADER,
   CLI_WITHOUT_SKILL_HEADER,
   type SkillCheck,
 } from '@artifactshare/contract'
@@ -19,25 +20,31 @@ import {
 } from './skill-check'
 import { skillToFollow, type SkillReader } from './skill-read.server'
 
+export type SkillWriter = SkillReader & { followed?: string | undefined }
+
 export function cliSkillWriter(
   user: SessionUser,
   authority: CliAuthority | null,
   request: Request,
-): SkillReader | null {
+): SkillWriter | null {
   return authority === null ||
     request.headers.get(CLI_WITHOUT_SKILL_HEADER) === '1'
     ? null
-    : { user, surface: 'cli', agent: cliAgentAuthority(authority) }
+    : {
+        user,
+        surface: 'cli',
+        agent: cliAgentAuthority(authority),
+        followed: request.headers.get(CLI_FOLLOWED_SKILL_HEADER) ?? undefined,
+      }
 }
 
 export async function recordSkillCheck(
   db: Kysely<DB>,
-  writer: SkillReader | null,
+  writer: SkillWriter | null,
   shared: {
     artifactId: string
     versionId: string
     withoutSkill?: boolean
-    followed?: string
   },
 ): Promise<SkillCheck | null> {
   if (writer === null || shared.withoutSkill) return null
@@ -46,7 +53,7 @@ export async function recordSkillCheck(
       return null
     const sharedAt = nowIso()
     const [decisions, toFollow] = await Promise.all([
-      skillDecisions(db, writer.user.id, shared.followed ?? null),
+      skillDecisions(db, writer.user.id, writer.followed ?? null),
       skillToFollow(db, writer, {
         artifactId: shared.artifactId,
         beforeVersionId: shared.versionId,
@@ -55,7 +62,7 @@ export async function recordSkillCheck(
     const { read, check } = checkSkill({
       sharedAt,
       agentProfileId: writer.agent?.agentProfileId ?? null,
-      followed: shared.followed ?? null,
+      followed: writer.followed ?? null,
       decisions,
       expected:
         toFollow.kind === 'ok'

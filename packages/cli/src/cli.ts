@@ -458,6 +458,12 @@ const shareDefinition = define({
       description:
         'Require this current version id when --key updates an existing artifact; use data.version.id, not a number (artifacts get returns data.version_id)',
     },
+    skill: {
+      type: 'string',
+      toKebab: true,
+      description:
+        'The skill this version was written with: data.skill.id from skill get. Without it, the version is tied to the skill read last',
+    },
     withoutSkill: {
       type: 'boolean',
       toKebab: true,
@@ -551,6 +557,12 @@ const updateDefinition = define({
       description:
         'Only update this current version id; use data.version.id, not a number (artifacts get returns data.version_id); required for agent-preset logins',
     },
+    skill: {
+      type: 'string',
+      toKebab: true,
+      description:
+        'The skill this version was written with: data.skill.id from skill get. Without it, the version is tied to the skill read last',
+    },
     withoutSkill: {
       type: 'boolean',
       toKebab: true,
@@ -609,6 +621,12 @@ const appendDefinition = define({
       description: 'Artifact ID or share URL',
     },
     path: { type: 'positional', description: 'Non-empty UTF-8 file to append' },
+    skill: {
+      type: 'string',
+      toKebab: true,
+      description:
+        'The skill this version was written with: data.skill.id from skill get. Without it, the version is tied to the skill read last',
+    },
     withoutSkill: {
       type: 'boolean',
       toKebab: true,
