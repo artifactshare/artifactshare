@@ -5,12 +5,13 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::folder::{RecordingFolder, Status, write_whole};
+use crate::series::SeriesId;
 use crate::transcript::Segment;
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 
 pub struct Library {
-    root: PathBuf,
+    pub(crate) root: PathBuf,
 }
 
 /// The time of the start in milliseconds since 1970, which is also the name of the folder.
@@ -24,6 +25,7 @@ pub struct Meeting {
     /// Known once the recording is complete.
     pub seconds: Option<f64>,
     pub status: Status,
+    pub series: Option<SeriesId>,
 }
 
 /// An account of one company on Artifact Share. A person has one for each company they work with.
@@ -59,6 +61,12 @@ pub struct Notes {
     /// The meeting that this one continues.
     #[serde(default)]
     pub follows: Option<MeetingId>,
+    /// The meetings that this one belongs to, such as those of every week.
+    #[serde(default)]
+    pub series: Option<SeriesId>,
+    /// The company came with the series, so it goes when the user takes the series back.
+    #[serde(default)]
+    pub company_of_series: bool,
     /// The meeting goes to its page on Artifact Share. No meeting from before that existed does so by
     /// itself.
     #[serde(default)]
@@ -184,7 +192,8 @@ impl Library {
             let status = folder.status()?;
             let recording = folder.recording()?;
             let seconds = recording.map(|r| r.mic.track.seconds.max(r.system.track.seconds));
-            Ok(Meeting { id, title: self.notes(id)?.title, seconds, status })
+            let Notes { title, series, .. } = self.notes(id)?;
+            Ok(Meeting { id, title, seconds, status, series })
         };
         read().with_context(|| format!("cannot read {}", self.path(id).display()))
     }
@@ -208,22 +217,6 @@ impl Library {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(error.into()),
         }
-    }
-
-    /// Forgets the earlier meeting and what was carried over from it, because that belongs to another
-    /// company.
-    pub fn leave_series(&self, id: MeetingId) -> Result<()> {
-        let mut notes = self.notes(id)?;
-        if notes.follows.take().is_some() {
-            self.save_notes(id, &notes)?;
-        }
-        if let Some(mut minutes) = self.minutes(id)?
-            && minutes.todos.iter().any(|todo| todo.since.is_some())
-        {
-            minutes.todos.retain(|todo| todo.since.is_none());
-            self.save_minutes(id, &minutes)?;
-        }
-        Ok(())
     }
 
     pub fn segments(&self, id: MeetingId) -> Result<Vec<Segment>> {
@@ -380,22 +373,6 @@ mod tests {
         let open = library.open_todos(id).unwrap();
         let facts: Vec<_> = open.iter().map(|t| (t.what.as_str(), t.at.as_deref(), t.since)).collect();
         assert_eq!(facts, [("送る", None, Some(id)), ("古い", None, Some(5))]);
-    }
-
-    #[test]
-    fn a_meeting_that_leaves_its_company_takes_nothing_of_the_earlier_ones_along() {
-        let Temp(library) = &Temp::new("leave");
-        let id = library.create().unwrap();
-        library.save_notes(id, &Notes { memo: "議題".into(), follows: Some(5), ..Notes::default() }).unwrap();
-        let written = r#"{"overview":"","decisions":[],"topics":[],"todos":[
-            {"what":"送る","who":"自分","due":"未定","at":null},
-            {"what":"古い","who":"相手","due":"未定","at":null,"since":5}]}"#;
-        std::fs::write(library.minutes_path(id), written).unwrap();
-        library.leave_series(id).unwrap();
-        let notes = library.notes(id).unwrap();
-        assert_eq!((notes.memo.as_str(), notes.follows), ("議題", None));
-        let todos = library.minutes(id).unwrap().unwrap().todos;
-        assert_eq!(todos.iter().map(|todo| todo.what.as_str()).collect::<Vec<_>>(), ["送る"]);
     }
 
     #[test]

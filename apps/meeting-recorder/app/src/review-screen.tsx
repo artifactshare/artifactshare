@@ -24,14 +24,13 @@ import {
   deleteMeeting,
   loadDetail,
   openShared,
-  openTodos,
   redoTranscript,
   saveShared,
 } from './api'
 import type { Access } from './companies'
 import { CompanyField } from './company-field'
 import { Confirm } from './confirm'
-import { FollowField, useFollowed } from './follow'
+import { useFollowed } from './follow'
 import {
   duration,
   markdown,
@@ -74,6 +73,7 @@ import {
   useNotes,
 } from './parts'
 import { PlayerBar, usePlayer } from './player'
+import { SeriesField } from './series-field'
 import { SaveButton, SharingNotice } from './sharing'
 import { MeetingBar } from './sidebar'
 import { Transcript, VoiceNames } from './transcript'
@@ -112,24 +112,13 @@ function useReview(meeting: Meeting, access: Access) {
           carried: followed.todos,
         })
       : undefined
-  const follow = async (part: Pick<Notes, 'follows' | 'title'>) => {
-    change(part)
-    if (!written) return
-    const carried = part.follows
-      ? await openTodos(part.follows).catch(() => [])
-      : []
-    minutes.change((m) => ({
-      ...m,
-      todos: [...carried, ...m.todos.filter((todo) => todo.since === null)],
-    }))
-  }
   const hasWords =
     segments.length > 0 || written !== undefined || !!notes?.memo.trim()
   const upload = hasWords ? pageUpload(meeting, access) : null
-  const beforeCompany = async () => {
+  const beforeBelongs = async () => {
     await Promise.all([flush(), minutes.flush()])
   }
-  const onCompany = async () => {
+  const onBelongs = async () => {
     const [next] = await Promise.all([
       loadDetail(meeting.id),
       reload(),
@@ -140,8 +129,8 @@ function useReview(meeting: Meeting, access: Access) {
   return {
     notes,
     change,
-    beforeCompany,
-    onCompany,
+    beforeBelongs,
+    onBelongs,
     error,
     people: [
       '自分',
@@ -158,7 +147,6 @@ function useReview(meeting: Meeting, access: Access) {
     written,
     document,
     source,
-    follow,
     upload,
   }
 }
@@ -297,7 +285,6 @@ export function ReviewScreen({
     written,
     document,
     source,
-    follow,
     upload,
   } = review
   const [tab, setTab] = useState<Tab>('minutes')
@@ -380,21 +367,24 @@ export function ReviewScreen({
           {startedAt(meeting.id)}
           {meeting.seconds !== null && `、${duration(meeting.seconds)}`}
         </Facts>
-        <CompanyField
-          meeting={meeting}
-          access={access}
-          beforeChange={review.beforeCompany}
-          onChanged={async () => {
-            asking.giveUp()
-            await Promise.all([review.onCompany(), onChanged()])
-          }}
-        />
-        <FollowField
+        <SeriesField
           meeting={meeting}
           meetings={meetings}
           access={access}
           notes={notes}
-          onChange={follow}
+          beforeChange={review.beforeBelongs}
+          onChanged={async () => {
+            await Promise.all([review.onBelongs(), onChanged()])
+          }}
+        />
+        <CompanyField
+          meeting={meeting}
+          access={access}
+          beforeChange={review.beforeBelongs}
+          onChanged={async () => {
+            asking.giveUp()
+            await Promise.all([review.onBelongs(), onChanged()])
+          }}
         />
         <Tabs
           value={tab}

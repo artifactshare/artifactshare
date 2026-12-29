@@ -125,7 +125,7 @@ impl Overview {
     /// Only the meetings of `of`, if it is given.
     pub fn read(library: &Library, of: Option<&str>) -> Result<Self> {
         library.ensure_visible()?;
-        let entry = |Meeting { id, title, seconds, status }| {
+        let entry = |Meeting { id, title, seconds, status, .. }| {
             Ok(Entry { id, started: started(id)?, seconds, title, company: company(library, id)?, status })
         };
         let mut entries: Vec<Entry> = library.meetings()?.into_iter().map(entry).collect::<Result<_>>()?;

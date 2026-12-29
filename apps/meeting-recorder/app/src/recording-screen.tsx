@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { type Meeting, type Status, stopMeeting } from './api'
 import type { Access } from './companies'
 import { CompanyField } from './company-field'
-import { FollowField, OpenTodos, useFollowed } from './follow'
+import { OpenTodos, useFollowed } from './follow'
 import { startedAt } from './format'
 import { useStaysTrue } from './hooks'
 import { ConsentButton } from './new-meeting-screen'
@@ -20,6 +20,7 @@ import {
   useNotes,
 } from './parts'
 import { LevelMeter, RecordingTime } from './recording-bar'
+import { SeriesField } from './series-field'
 import { Bar, Brand } from './sidebar'
 
 type Recording = Extract<Status, { state: 'recording' }>
@@ -57,6 +58,9 @@ export function RecordingScreen({
     }
   }
 
+  const onBelongs = async () => {
+    await Promise.all([reload(), onChanged()])
+  }
   return (
     <div className="flex h-full flex-col">
       <Bar>
@@ -76,20 +80,21 @@ export function RecordingScreen({
             onChange={(title) => change({ title })}
           />
           <Facts className="mt-1">{startedAt(meeting.id)} から</Facts>
-          <CompanyField
-            meeting={meeting}
-            access={access}
-            beforeChange={flush}
-            onChanged={async () => {
-              await Promise.all([reload(), onChanged()])
-            }}
-          />
-          <FollowField
+          <SeriesField
             meeting={meeting}
             meetings={meetings}
             access={access}
             notes={notes}
-            onChange={change}
+            onScreen="shared"
+            beforeChange={flush}
+            onChanged={onBelongs}
+          />
+          <CompanyField
+            meeting={meeting}
+            access={access}
+            onScreen="shared"
+            beforeChange={flush}
+            onChanged={onBelongs}
           />
         </div>
         <OpenTodos todos={followed?.todos ?? []} />

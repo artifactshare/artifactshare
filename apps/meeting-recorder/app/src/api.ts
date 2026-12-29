@@ -19,6 +19,7 @@ export type Meeting = {
   remaining_seconds: number | null
   failure: string | null
   has_previous: boolean
+  series: number | null
   upload: Upload | null
 }
 
@@ -40,6 +41,12 @@ export type Company = {
   has_pages: boolean
 }
 
+export type Series = {
+  id: number
+  name: string
+  company: Company | null
+}
+
 export type Setup = {
   model:
     | { state: 'downloading' | 'waiting'; share: number }
@@ -54,6 +61,8 @@ export type Notes = {
   memo: string
   speakers: string[]
   follows: number | null
+  series: number | null
+  company_of_series: boolean
   uploads: boolean
 }
 
@@ -133,6 +142,16 @@ export const signOut = (company: string) =>
   invoke<void>('sign_out', { company })
 export const chooseCompany = (id: number, company: string) =>
   invoke<void>('choose_company', { id, company })
+export const loadSeries = () => invoke<Series[]>('series')
+export const joinSeries = (id: number, series: number | null) =>
+  invoke<void>('join_series', { id, series })
+export const createSeries = (
+  id: number,
+  name: string,
+  earlier: number | null,
+) => invoke<void>('create_series', { id, name, earlier })
+export const renameSeries = (series: number, name: string) =>
+  invoke<void>('rename_series', { series, name })
 export const deleteMeetings = (company: string) =>
   invoke<void>('delete_meetings', { company })
 export const saveShared = (id: number, text: SharedText, markdown: string) =>
