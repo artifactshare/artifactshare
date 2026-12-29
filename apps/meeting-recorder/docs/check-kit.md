@@ -47,4 +47,4 @@ macOS 26 以降の Mac では、macOS に入っている音声認識も同じ音
 
 ## キットを直したら
 
-`gh workflow run meeting-recorder-kit.yml` で、作り直して公開します。公開したキットを Windows と Mac でダウンロードして、短く測るところまで試します。モデルを変換し直すのは `meeting-recorder-models.yml` です。
+`gh workflow run meeting-recorder-kit.yml` で、作り直して公開します。公開したキットを Windows と Mac でダウンロードして、短く測るところまで試します。モデルを変換し直すのは `meeting-recorder-models.yml` です。変換のたびにチェックサムが変わることがあるので、公開された `SHA256SUMS` の値を `models.txt` に写してから、キットを作り直します。
