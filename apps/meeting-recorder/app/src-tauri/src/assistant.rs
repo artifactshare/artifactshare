@@ -1,0 +1,414 @@
+//! Has Claude Code or Codex write the minutes, if one of them is installed on this PC and signed in.
+//!
+//! They run as their makers publish them, with the user's own sign-in, which the app never sees. The
+//! transcript may contain anything, so they get no tools and an empty folder: all they can do is
+//! answer.
+
+use std::collections::HashMap;
+use std::ffi::OsString;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime};
+
+use anyhow::{Context, Result, bail};
+use meeting_recorder::folder::write_whole;
+use serde::{Deserialize, Serialize};
+
+use crate::tools::hide_console;
+use meeting_recorder::library::{MeetingId, Minutes, Todo};
+
+/// Long enough for a meeting of several hours.
+const PATIENCE: Duration = Duration::from_secs(15 * 60);
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[serde(rename_all = "lowercase")]
+pub enum Assistant {
+    Claude,
+    ChatGpt,
+}
+
+#[derive(Serialize, Clone, Copy, PartialEq, Debug)]
+#[serde(tag = "state", rename_all = "lowercase")]
+pub enum Work {
+    Idle,
+    Writing { assistant: Assistant },
+    Failed { assistant: Assistant },
+}
+
+/// The minutes that are being written, at most one for each meeting.
+#[derive(Default)]
+pub struct Desk {
+    works: Mutex<HashMap<MeetingId, (u64, Work)>>,
+}
+
+impl Desk {
+    pub fn work(&self, id: MeetingId) -> Work {
+        self.works.lock().unwrap().get(&id).map_or(Work::Idle, |(_, work)| *work)
+    }
+
+    pub fn is_idle(&self) -> bool {
+        !self.works.lock().unwrap().values().any(|(_, work)| matches!(work, Work::Writing { .. }))
+    }
+
+    /// Returns at once. The minutes appear in `file`, in place of older ones, once they are written.
+    /// They start with the `carried` to-dos of the meeting before.
+    pub fn start(
+        self: &Arc<Self>,
+        id: MeetingId,
+        assistant: Assistant,
+        request: String,
+        carried: Vec<Todo>,
+        file: PathBuf,
+    ) {
+        let turn = self.enter(id, Work::Writing { assistant });
+        let desk = self.clone();
+        std::thread::spawn(move || {
+            let given_up = || !desk.is_current(id, turn);
+            let written = program(assistant)
+                .context("the assistant is not installed")
+                .and_then(|program| write(assistant, &program, &request, given_up))
+                .and_then(|answer| parse(&answer, carried));
+            let mut works = desk.works.lock().unwrap();
+            if works.get(&id).is_none_or(|(current, _)| *current != turn) {
+                return;
+            }
+            let saved = written.and_then(|minutes| write_whole(&file, &serde_json::to_vec_pretty(&minutes)?));
+            let work = match saved {
+                Ok(()) => Work::Idle,
+                Err(error) => {
+                    eprintln!("cannot write the minutes: {error:#}");
+                    Work::Failed { assistant }
+                }
+            };
+            works.insert(id, (turn, work));
+        });
+    }
+
+    /// Ends the work on this meeting.
+    pub fn stop(&self, id: MeetingId) {
+        self.enter(id, Work::Idle);
+    }
+
+    fn enter(&self, id: MeetingId, work: Work) -> u64 {
+        let mut works = self.works.lock().unwrap();
+        let turn = works.get(&id).map_or(0, |(turn, _)| turn + 1);
+        works.insert(id, (turn, work));
+        turn
+    }
+
+    fn is_current(&self, id: MeetingId, turn: u64) -> bool {
+        self.works.lock().unwrap().get(&id).is_some_and(|(current, _)| *current == turn)
+    }
+}
+
+/// The assistants that can write on this PC. Takes a moment, because it asks them.
+pub fn ready() -> Vec<Assistant> {
+    [Assistant::Claude, Assistant::ChatGpt].into_iter().filter(|a| is_signed_in(*a)).collect()
+}
+
+fn is_signed_in(assistant: Assistant) -> bool {
+    let Some(program) = program(assistant) else { return false };
+    let arguments = match assistant {
+        Assistant::Claude => ["auth", "status"],
+        Assistant::ChatGpt => ["login", "status"],
+    };
+    let mut command = command(&program);
+    command.args(arguments).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    let Ok(mut asked) = command.spawn() else { return false };
+    let until = Instant::now() + Duration::from_secs(10);
+    while Instant::now() < until {
+        match asked.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+            Err(_) => break,
+        }
+    }
+    let _ = asked.kill();
+    let _ = asked.wait();
+    false
+}
+
+fn write(assistant: Assistant, program: &Path, request: &str, given_up: impl Fn() -> bool) -> Result<String> {
+    let folder = Scratch::new()?;
+    let mut command = command(program);
+    match assistant {
+        Assistant::Claude => command
+            .args(["-p", "--tools", "", "--strict-mcp-config", "--setting-sources", ""])
+            .args(["--no-session-persistence", "--output-format", "text"]),
+        Assistant::ChatGpt => command
+            .args(["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral"])
+            .args(["--ignore-user-config", "--disable", "shell_tool", "--disable", "apps"])
+            .args(["--disable", "plugins", "--color", "never", "-"]),
+    };
+    command.current_dir(&folder.0);
+    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = command.spawn().with_context(|| format!("cannot start {}", program.display()))?;
+
+    // Each pipe has its own thread, since a full one would stop the assistant.
+    let mut input = child.stdin.take().unwrap();
+    let request = request.to_owned();
+    std::thread::spawn(move || input.write_all(request.as_bytes()));
+    let answer = read_all(child.stdout.take().unwrap());
+    let complaint = read_all(child.stderr.take().unwrap());
+
+    let until = Instant::now() + PATIENCE;
+    let status = loop {
+        if let Some(status) = child.try_wait()? {
+            break status;
+        }
+        if given_up() || Instant::now() > until {
+            child.kill()?;
+            child.wait()?;
+            bail!("the assistant was stopped");
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    let answer = answer.join().unwrap()?;
+    if !status.success() {
+        bail!("the assistant failed with {status}: {} {}", complaint.join().unwrap()?.trim(), answer.trim());
+    }
+    Ok(answer)
+}
+
+/// Assistants like to put a sentence or a code fence around the JSON.
+///
+/// The assistant only tells which of the `carried` to-dos are finished, by their numbers from 1, so it
+/// cannot lose or change one.
+fn parse(answer: &str, carried: Vec<Todo>) -> Result<Minutes> {
+    #[derive(Deserialize)]
+    struct Answer {
+        #[serde(flatten)]
+        minutes: Minutes,
+        #[serde(default)]
+        finished: Vec<usize>,
+    }
+    let json = answer.find('{').zip(answer.rfind('}')).and_then(|(start, end)| answer.get(start..=end));
+    let json = json.with_context(|| format!("the answer has no minutes: {answer}"))?;
+    let Answer { mut minutes, finished } =
+        serde_json::from_str(json).with_context(|| format!("the answer is not in the right form: {json}"))?;
+    let checked = (1..).zip(carried).map(|(number, todo)| Todo { done: finished.contains(&number), ..todo });
+    minutes.todos = checked.chain(minutes.todos).collect();
+    Ok(minutes)
+}
+
+fn read_all(mut pipe: impl Read + Send + 'static) -> std::thread::JoinHandle<std::io::Result<String>> {
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        pipe.read_to_end(&mut bytes)?;
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
+    })
+}
+
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new() -> Result<Self> {
+        let path = std::env::temp_dir().join(format!("meeting-minutes-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&path)?;
+        Ok(Self(path))
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn command(program: &Path) -> Command {
+    let mut command = Command::new(program);
+    // An assistant installed with npm looks for Node.js in the PATH.
+    command.env("PATH", std::env::join_paths(folders()).unwrap_or_default());
+    hide_console(&mut command);
+    command
+}
+
+fn program(assistant: Assistant) -> Option<PathBuf> {
+    let name = match assistant {
+        Assistant::Claude => "claude",
+        Assistant::ChatGpt => "codex",
+    };
+    installed(name).or_else(|| inside_desktop_app(assistant))
+}
+
+/// The command line program of this name.
+pub fn installed(name: &str) -> Option<PathBuf> {
+    let names: Vec<String> =
+        if cfg!(windows) { vec![format!("{name}.exe"), format!("{name}.cmd")] } else { vec![name.into()] };
+    folders()
+        .into_iter()
+        .flat_map(|folder| names.iter().map(move |name| folder.join(name)).collect::<Vec<_>>())
+        .find(|path| path.is_file())
+}
+
+/// Where command line programs are. An app that was not started from a terminal gets a short PATH on
+/// macOS.
+fn folders() -> Vec<PathBuf> {
+    let mut folders: Vec<PathBuf> =
+        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect();
+    if let Some(home) = std::env::home_dir() {
+        folders.extend(
+            [".local/bin", ".claude/local", ".npm-global/bin", ".local/share/mise/shims"]
+                .map(|folder| home.join(folder)),
+        );
+    }
+    if cfg!(target_os = "macos") {
+        folders.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
+    }
+    if let Some(roaming) = variable("APPDATA") {
+        folders.push(roaming.join("npm"));
+    }
+    folders
+}
+
+/// The desktop apps of both makers bring the program along. Its place changes with their versions,
+/// so this looks through the folders that are known to have held it.
+fn inside_desktop_app(assistant: Assistant) -> Option<PathBuf> {
+    let mut roots = Vec::new();
+    match assistant {
+        Assistant::Claude => {
+            if let Some(home) = std::env::home_dir().filter(|_| cfg!(target_os = "macos")) {
+                roots.push(home.join("Library/Application Support/Claude/claude-code"));
+            }
+            roots.extend(variable("APPDATA").map(|folder| folder.join("Claude").join("claude-code")));
+            roots.extend(variable("LOCALAPPDATA").map(|folder| folder.join("Claude-Data")));
+        }
+        Assistant::ChatGpt => {
+            if cfg!(target_os = "macos") {
+                let home = std::env::home_dir().map(|home| home.join("Applications"));
+                for folder in [Some(PathBuf::from("/Applications")), home].into_iter().flatten() {
+                    for app in ["ChatGPT.app", "Codex.app"] {
+                        let resources = folder.join(app).join("Contents/Resources");
+                        roots.extend([resources.join("codex-cli/bin/codex"), resources.join("codex")]);
+                    }
+                }
+            }
+            roots.extend(variable("LOCALAPPDATA").map(|folder| folder.join("OpenAI/Codex/bin")));
+        }
+    }
+    let name = match (assistant, cfg!(windows)) {
+        (Assistant::Claude, true) => "claude.exe",
+        (Assistant::Claude, false) => "claude",
+        (Assistant::ChatGpt, true) => "codex.exe",
+        (Assistant::ChatGpt, false) => "codex",
+    };
+    roots.iter().find_map(|root| newest(root, name))
+}
+
+fn variable(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name).filter(|_| cfg!(windows)).filter(|value| !value.is_empty()).map(PathBuf::from)
+}
+
+/// The newest file called `name` at `root` or not far below it.
+fn newest(root: &Path, name: &str) -> Option<PathBuf> {
+    fn collect(path: &Path, name: &OsString, depth: u32, found: &mut Vec<(SystemTime, PathBuf)>) {
+        let Ok(metadata) = std::fs::metadata(path) else { return };
+        if metadata.is_file() && path.file_name() == Some(name) {
+            found.push((metadata.modified().unwrap_or(SystemTime::UNIX_EPOCH), path.into()));
+        } else if metadata.is_dir() && depth > 0 {
+            for entry in std::fs::read_dir(path).into_iter().flatten().flatten() {
+                collect(&entry.path(), name, depth - 1, found);
+            }
+        }
+    }
+    let mut found = Vec::new();
+    collect(root, &name.into(), 6, &mut found);
+    found.into_iter().max().map(|(_, path)| path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ANSWER: &str = r#"{"overview":"見積もりを送る","decisions":[{"text":"前回と同じ条件","at":"00:13"}],"todos":[{"what":"送る","who":"自分","due":"明日の昼","at":null}],"topics":[{"title":"A 社","points":["年内に返事"]}]}"#;
+
+    #[test]
+    fn minutes_are_found_in_a_chatty_answer() {
+        let minutes = parse(&format!("できました。\n```json\n{ANSWER}\n```\n"), vec![]).unwrap();
+        assert_eq!(minutes.decisions[0].at.as_deref(), Some("00:13"));
+        assert_eq!(minutes.todos[0].at, None);
+        assert_eq!(minutes.topics[0].points, ["年内に返事"]);
+    }
+
+    #[test]
+    fn an_answer_without_minutes_is_an_error() {
+        assert!(parse("ログインしてください", vec![]).is_err());
+        assert!(parse("} {", vec![]).is_err());
+        assert!(parse(r#"{"overview":"半分だけ"}"#, vec![]).is_err());
+    }
+
+    #[test]
+    fn carried_todos_come_first_and_only_their_state_changes() {
+        let todo = |what: &str| Todo {
+            what: what.into(),
+            who: "自分".into(),
+            due: "未定".into(),
+            at: None,
+            done: false,
+            since: Some(5),
+        };
+        let answer = ANSWER.replacen('{', r#"{"finished":[2,9],"#, 1);
+        let todos = parse(&answer, vec![todo("前の 1"), todo("前の 2")]).unwrap().todos;
+        let facts: Vec<_> = todos.iter().map(|t| (t.what.as_str(), t.done, t.since)).collect();
+        assert_eq!(facts, [("前の 1", false, Some(5)), ("前の 2", true, Some(5)), ("送る", false, None)]);
+    }
+
+    #[test]
+    fn the_newest_program_is_taken() {
+        let folder = Scratch::new().unwrap();
+        for (version, age) in [("2.1.9", 100), ("2.1.10", 50)] {
+            // As deep as inside the Claude app on macOS.
+            let path = folder.0.join(version).join("build/claude.app/Contents/MacOS");
+            std::fs::create_dir_all(&path).unwrap();
+            let file = std::fs::File::create(path.join("claude")).unwrap();
+            file.set_modified(SystemTime::now() - Duration::from_secs(age)).unwrap();
+        }
+        let found = newest(&folder.0, "claude").unwrap();
+        assert!(found.starts_with(folder.0.join("2.1.10")), "{}", found.display());
+        assert_eq!(newest(&folder.0, "codex"), None);
+    }
+
+    #[cfg(unix)]
+    mod programs {
+        use std::os::unix::fs::PermissionsExt;
+
+        use super::*;
+
+        fn script(folder: &Scratch, text: &str) -> PathBuf {
+            let path = folder.0.join("assistant");
+            std::fs::write(&path, format!("#!/bin/sh\n{text}\n")).unwrap();
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            path
+        }
+
+        #[test]
+        fn a_long_request_reaches_the_assistant() {
+            let folder = Scratch::new().unwrap();
+            let request = "あ".repeat(200_000);
+            let program = script(&folder, &format!("[ $(wc -c) = {} ] && echo '{ANSWER}'", request.len()));
+            for assistant in [Assistant::Claude, Assistant::ChatGpt] {
+                let answer = write(assistant, &program, &request, || false).unwrap();
+                assert_eq!(answer.trim(), ANSWER);
+            }
+        }
+
+        #[test]
+        fn a_failure_tells_what_the_assistant_said() {
+            let folder = Scratch::new().unwrap();
+            let program = script(&folder, "cat > /dev/null; echo 'usage limit reached' >&2; exit 1");
+            let error = write(Assistant::Claude, &program, "x", || false).unwrap_err();
+            assert!(format!("{error:#}").contains("usage limit reached"), "{error:#}");
+        }
+
+        #[test]
+        fn giving_up_ends_the_assistant() {
+            let folder = Scratch::new().unwrap();
+            let program = script(&folder, "exec sleep 60");
+            let start = Instant::now();
+            assert!(write(Assistant::Claude, &program, "x", || true).is_err());
+            assert!(start.elapsed() < Duration::from_secs(10));
+        }
+    }
+}

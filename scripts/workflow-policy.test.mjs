@@ -17,7 +17,7 @@ const secretOwners = new Map([
 const writableScopes = new Set(['id-token'])
 
 const hostedRunner =
-  /^(?:ubuntu|windows|macos)-(?:latest|\d+(?:\.\d+)?)(?:-arm)?(?:-(?:large|xlarge))?$/u
+  /^(?:ubuntu|windows|macos)-(?:latest|\d+(?:\.\d+)?)(?:-(?:arm|intel))?(?:-(?:large|xlarge))?$/u
 
 const readOnlyWrangler =
   /^(?:whoami|dev|docs|types|login|logout|--version|-v\b|versions\s+(?:list|view)|deployments\s+list|d1\s+(?:list|info))/u
@@ -303,8 +303,24 @@ function readWorkflows() {
     })
 }
 
+const compositeActions = fs.globSync('{apps,packages,.github}/**/action.yml', {
+  exclude: (entry) => path.basename(entry) === 'node_modules',
+})
+
+// A composite action runs inside the job that calls it, so its steps follow the
+// same rules as the steps of a job.
+function readCompositeAction(file) {
+  const text = fs.readFileSync(file, 'utf8')
+  const { steps } = YAML.parse(text).runs
+  const job = { 'timeout-minutes': 1, 'runs-on': 'ubuntu-latest', steps }
+  return { file, text, data: { permissions: {}, jobs: { action: job } } }
+}
+
 const workflows = readWorkflows()
-const violations = workflows.flatMap((workflow) => inspectWorkflow(workflow))
+const violations = [
+  ...workflows,
+  ...compositeActions.map(readCompositeAction),
+].flatMap((workflow) => inspectWorkflow(workflow))
 
 function offenders(policy) {
   return violations
@@ -347,6 +363,10 @@ test('every package publish runs in the production environment', () => {
 
 test('no workflow runs on an untrusted trigger', () => {
   assert.deepEqual(offenders('untrusted-trigger'), [])
+})
+
+test('the scan reaches the composite actions', () => {
+  assert.ok(compositeActions.length > 0)
 })
 
 test('every job runs on a GitHub-hosted runner', () => {
@@ -555,6 +575,7 @@ for (const [name, overrides, expected, file] of [
     withJob({ 'runs-on': 'ubuntu-24.04' }),
     [],
   ],
+  ['accepts a hosted Intel Mac', withJob({ 'runs-on': 'macos-26-intel' }), []],
   [
     'rejects a self-hosted runner group',
     withJob({ 'runs-on': { group: 'internal', labels: ['ubuntu-latest'] } }),

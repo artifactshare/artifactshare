@@ -1,5 +1,9 @@
 {
-  "projects": ["@artifactshare/web", "@artifactshare/ui"],
+  "projects": [
+    "@artifactshare/web",
+    "@artifactshare/ui",
+    "@artifactshare/meeting-recorder"
+  ],
   "ignore": {
     "rules": ["module-boundary/no-internal-imports"],
     "overrides": [
@@ -24,6 +28,10 @@
       {
         "files": ["src/**"],
         "rules": ["react-doctor/no-multi-comp"]
+      },
+      {
+        "files": ["src/follow.tsx", "src/minutes-editor.tsx"],
+        "rules": ["react-doctor/no-array-index-as-key"]
       },
       {
         "files": ["app/components/app/project-manage-dialogs.tsx"],

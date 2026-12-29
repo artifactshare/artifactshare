@@ -1,5 +1,5 @@
 /*
- * The one stylesheet an app outside this repository imports, after
+ * The one stylesheet an app other than apps/web imports, after
  * `@import 'tailwindcss'`. apps/web and its viewers import tokens.css and
  * theme.css directly, because they place their own rules between the two.
  */

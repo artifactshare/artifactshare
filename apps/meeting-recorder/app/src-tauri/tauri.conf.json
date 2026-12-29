@@ -1,0 +1,48 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Meeting Recorder",
+  "mainBinaryName": "meeting-recorder-app",
+  "identifier": "com.artifactshare.meeting-recorder",
+  "build": {
+    "beforeDevCommand": "pnpm dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "議事録",
+        "width": 1080,
+        "height": 720,
+        "minWidth": 720,
+        "minHeight": 480
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost; media-src asset: http://asset.localhost",
+      "assetProtocol": {
+        "enable": true,
+        "scope": ["$APPLOCALDATA/meetings/**/*.wav"]
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  },
+  "plugins": {
+    "deep-link": { "desktop": { "schemes": ["artifact-share"] } },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY0NDA4ODM5ODhFNkNEREEKUldUYXplYUlPWWhBWkExdGlza3VXQ1V6TWZldC91WkgyMmUwTFU5dUVZcGc5dnlOMEphUUlxb0IK",
+      "endpoints": [
+        "https://github.com/artifactshare/meeting-recorder/releases/download/preview/update-{{target}}.json"
+      ]
+    }
+  }
+}

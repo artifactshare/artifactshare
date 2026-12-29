@@ -2,6 +2,7 @@ saveExact: true
 
 packages:
   - 'apps/*'
+  - 'apps/meeting-recorder/app'
   - 'packages/*'
   - '!packages/npm-reserved'
   - 'tools/*'

@@ -1,0 +1,3 @@
+dfe3df6b48b0dbabdc3843abeca936ab95ce80cdb4dd9615f274b022484c77ff https://github.com/artifactshare/meeting-recorder/releases/download/models-1/nemotron-3.5-asr-streaming-0.6b-ja-dialogue-q8_0.gguf
+fd9259af5a4ff46b2f8814e2c9ca4d00c7e745c8215ade0e0fc2ad982f5fe511 https://github.com/artifactshare/meeting-recorder/releases/download/models-1/parakeet-tdt_ctc-0.6b-ja-dialogue-q8_0.gguf
+08456d9e22cd9a323c0364d98375f3746d6e68507ebb705cd46438c534c7a3a1 https://huggingface.co/nvidia/Nemotron-3-Diarization/resolve/52a432672732425e4c19765b9fec9b5810e6f4ba/Nemotron-3-Diarization.q8_0.gguf

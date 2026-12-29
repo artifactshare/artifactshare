@@ -1,0 +1,176 @@
+import { convertFileSrc, invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
+
+export type Status =
+  | { state: 'empty' | 'interrupted' | 'recorded' | 'transcribed' }
+  | {
+      state: 'recording'
+      seconds: number
+      mic_level: number
+      system_level: number
+    }
+  | { state: 'transcribing'; progress: number }
+
+export type Meeting = {
+  id: number
+  title: string
+  seconds: number | null
+  status: Status
+  remaining_seconds: number | null
+  failure: string | null
+  has_previous: boolean
+  upload: Upload | null
+}
+
+export type Upload = {
+  on: boolean
+  // agent-allow(comment): the Rust side decides. `old`: the texts on this PC changed since. `edited`: changed on the
+  // site, which keeps its text. `gone`: deleted there or given away. `unsure`: sent, but no answer came.
+  page: 'none' | 'unsure' | 'old' | 'current' | 'edited' | 'gone'
+  stamp: string
+}
+
+export type Setup = {
+  model:
+    | { state: 'downloading' | 'waiting'; share: number }
+    | { state: 'ready' }
+  mic_heard: boolean
+  update_ready: boolean
+  signed_in: boolean
+  has_pages: boolean
+}
+
+export type Notes = {
+  title: string
+  memo: string
+  speakers: string[]
+  follows: number | null
+  uploads: boolean
+}
+
+export type Segment = {
+  source: 'mic' | 'system'
+  start: number
+  end: number
+  speaker?: number | null
+  text: string
+}
+
+export type Detail = {
+  notes: Notes
+  segments: Segment[]
+  audio: [string, string]
+  transcript_shared: boolean
+  minutes_shared: boolean
+}
+
+export type Assistant = 'claude' | 'chatgpt'
+export type SharedText = 'transcript' | 'minutes'
+
+export type Todo = {
+  what: string
+  who: string
+  due: string
+  at: string | null
+  done: boolean
+  since: number | null
+}
+
+export type Minutes = {
+  overview: string
+  decisions: { text: string; at: string | null }[]
+  todos: Todo[]
+  topics: { title: string; points: string[]; at: string | null }[]
+  edited: boolean
+}
+export type MinutesView = {
+  work:
+    | { state: 'idle' }
+    | { state: 'writing' | 'failed'; assistant: Assistant }
+  minutes: Minutes | null
+}
+
+export type Notice =
+  | { kind: 'started'; app: 'zoom' | 'teams' | 'browser' }
+  | { kind: 'ending' }
+
+export const loadNotice = () => invoke<Notice | null>('notice')
+export const answerNotice = (accept: boolean) =>
+  invoke<void>('answer_notice', { accept })
+export const listMeetings = () => invoke<Meeting[]>('meetings')
+export const loadSetup = () => invoke<Setup>('setup')
+export const tryRecording = () => invoke<boolean>('try_recording')
+export const updateApp = () => invoke<void>('update')
+export function onNewMeeting(show: () => void) {
+  const stop = listen('new-meeting', show)
+  return () => void stop.then((unlisten) => unlisten())
+}
+export const startMeeting = () => invoke<number>('start')
+export const stopMeeting = (id: number) => invoke<void>('stop', { id })
+export const loadNotes = (id: number) => invoke<Notes>('notes', { id })
+export const saveNotes = (id: number, notes: Notes) =>
+  invoke<void>('save_notes', { id, notes })
+export const retryTranscript = (id: number) => invoke<void>('retry', { id })
+export const redoTranscript = (id: number) => invoke<void>('redo', { id })
+export const takeBackTranscript = (id: number) =>
+  invoke<void>('go_back', { id })
+export const deleteMeeting = (id: number) => invoke<void>('delete', { id })
+
+export const startSignIn = () => invoke<string>('start_sign_in')
+export const finishSignIn = () => invoke<void>('finish_sign_in')
+export const cancelSignIn = () => invoke<void>('cancel_sign_in')
+export const saveShared = (id: number, text: SharedText, markdown: string) =>
+  invoke<{ url: string; edited: boolean }>('save_shared', {
+    id,
+    text,
+    markdown,
+  })
+type PageMeeting = {
+  started_at: string
+  seconds: number
+  transcript: { start: number; speaker: string; text: string }[]
+  notes: string
+  app_data: { version: 1; follows: number | null; minutes: Minutes | null }
+}
+export const loadPageStamp = (id: number) =>
+  invoke<string>('page_stamp', { id })
+export const savePage = (page: {
+  id: number
+  markdown: string
+  meeting: PageMeeting
+  stamp: string
+  again: boolean
+}) => invoke<void>('save_page', page)
+export const lookForPage = (id: number) => invoke<void>('look_for_page', { id })
+export const openShared = (id: number, text: SharedText) =>
+  invoke<void>('open_shared', { id, text })
+
+export const loadAssistants = () => invoke<Assistant[]>('assistants')
+export const loadMinutes = (id: number) =>
+  invoke<MinutesView>('minutes', { id })
+export const writeMinutes = (
+  id: number,
+  assistant: Assistant,
+  request: string,
+  carried: Todo[],
+) => invoke<void>('write_minutes', { id, assistant, request, carried })
+export const openTodos = (id: number) => invoke<Todo[]>('open_todos', { id })
+export const saveMinutes = (id: number, minutes: Minutes) =>
+  invoke<void>('save_minutes', { id, minutes })
+export const stopMinutes = (id: number) => invoke<void>('stop_minutes', { id })
+
+export type AgentSkill = { agents: string[]; installed: boolean }
+export const loadAgentSkill = () => invoke<AgentSkill>('agent_skill')
+export const installAgentSkill = () => invoke<void>('install_agent_skill')
+export const removeAgentSkill = () => invoke<void>('remove_agent_skill')
+
+export const askAssistant = (assistant: Assistant, prompt: string) =>
+  invoke<void>('ask_assistant', { assistant, prompt })
+
+export async function loadDetail(id: number): Promise<Detail> {
+  const { audio, ...rest } = await invoke<Detail>('detail', { id })
+  return {
+    ...rest,
+    audio: [convertFileSrc(audio[0]), convertFileSrc(audio[1])],
+  }
+}

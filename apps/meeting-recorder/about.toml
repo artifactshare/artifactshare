@@ -1,0 +1,14 @@
+accepted = [
+  "MIT",
+  "Apache-2.0",
+  "BSD-3-Clause",
+  "ISC",
+  "MPL-2.0",
+  "Unicode-3.0",
+  "Zlib",
+]
+targets = ["x86_64-pc-windows-msvc", "aarch64-apple-darwin"]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+# This app itself is under LICENSE, which scripts/notices.sh copies.
+private = { ignore = true }

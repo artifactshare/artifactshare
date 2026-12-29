@@ -23,6 +23,7 @@
     "fixtures/static-sites/",
     "docs/",
     "proposals/",
+    "apps/meeting-recorder/about.hbs",
     "apps/web/db/",
     "pnpm-lock.yaml",
     "worker-configuration.d.ts",

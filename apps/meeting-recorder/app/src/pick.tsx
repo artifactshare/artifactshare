@@ -1,0 +1,134 @@
+import { Button } from '@artifactshare/ui/button'
+import { Input } from '@artifactshare/ui/input'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@artifactshare/ui/popover'
+import { cn } from '@artifactshare/ui/utils'
+import { type KeyboardEvent, useRef, useState } from 'react'
+
+import { dayName, needsCheck } from './format'
+import { UNKNOWN, isComposing } from './typing'
+
+export type Choice = { label: string; value: string }
+
+export function Pick({
+  label,
+  value,
+  choices,
+  withDate,
+  disabled,
+  onChange,
+}: {
+  label: string
+  value: string
+  choices: Choice[]
+  withDate?: boolean
+  disabled: boolean
+  onChange: (value: string) => void
+}) {
+  const [draft, setDraft] = useState<string>()
+  const panel = useRef<HTMLDivElement>(null)
+  const finish = (next?: string) => {
+    setDraft(undefined)
+    if (next !== undefined && next.trim() !== value)
+      onChange(next.trim() || UNKNOWN)
+  }
+  const move = (e: KeyboardEvent) => {
+    if (isComposing(e) || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return
+    if (e.target instanceof HTMLInputElement && e.target.type === 'date') return
+    e.preventDefault()
+    const stops = [
+      ...(panel.current?.querySelectorAll<HTMLElement>('[data-stop]') ?? []),
+    ]
+    const at = stops.indexOf(document.activeElement as HTMLElement)
+    stops[at + (e.key === 'ArrowDown' ? 1 : -1)]?.focus()
+  }
+  return (
+    <Popover
+      open={draft !== undefined}
+      onOpenChange={(open) =>
+        open ? setDraft(value === UNKNOWN ? '' : value) : finish(draft)
+      }
+    >
+      <PopoverTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={`${label}、${value}`}
+          disabled={disabled}
+          className={cn(
+            '-ml-2.5 h-auto min-h-7 justify-start py-0.5 text-left text-sm font-normal whitespace-normal',
+            value === UNKNOWN && 'text-faint',
+            needsCheck(value) && 'bg-search-highlight',
+          )}
+        >
+          {value}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        ref={panel}
+        align="start"
+        collisionPadding={8}
+        className="w-60 p-2"
+        aria-label={label}
+        onKeyDown={move}
+        onEscapeKeyDown={(e) => {
+          e.preventDefault()
+          if (!e.isComposing) finish()
+        }}
+      >
+        <Input
+          data-stop
+          aria-label={label}
+          value={draft ?? ''}
+          placeholder={`${label}を書く`}
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || isComposing(e)) return
+            e.preventDefault()
+            finish(draft)
+          }}
+        />
+        <div className="mt-1 flex flex-col">
+          {[...choices, { label: UNKNOWN, value: UNKNOWN }]
+            .filter((choice) => choice.value !== value)
+            .map((choice) => (
+              <Button
+                key={choice.label}
+                data-stop
+                variant="ghost"
+                className="justify-between font-normal"
+                onClick={() => finish(choice.value)}
+              >
+                <span>{choice.label}</span>
+                {choice.value !== choice.label && (
+                  <span className="text-faint text-xs">{choice.value}</span>
+                )}
+              </Button>
+            ))}
+          {withDate && (
+            <label className="flex h-8 items-center justify-between gap-2 px-2.5 text-sm">
+              日付を選ぶ
+              <input
+                type="date"
+                className="border-input focus-visible:border-ring focus-visible:ring-ring/50 h-7 min-w-0 rounded-[var(--r-sm)] border px-1.5 text-xs outline-none focus-visible:ring-3"
+                onChange={(e) =>
+                  e.target.valueAsDate &&
+                  setDraft(dayName(localDay(e.target.value)))
+                }
+              />
+            </label>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function localDay(text: string): Date {
+  const [year, month, day] = text.split('-').map(Number)
+  return new Date(year ?? 0, (month ?? 1) - 1, day)
+}

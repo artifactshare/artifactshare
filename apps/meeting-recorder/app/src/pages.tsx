@@ -1,0 +1,123 @@
+import { Button } from '@artifactshare/ui/button'
+import { Checkbox } from '@artifactshare/ui/checkbox'
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+} from '@artifactshare/ui/field'
+import { NoticeBanner } from '@artifactshare/ui/notice-banner'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@artifactshare/ui/popover'
+import {
+  CaretDownIcon,
+  CheckCircleIcon,
+  CloudIcon,
+  WarningCircleIcon,
+} from '@phosphor-icons/react'
+import type { ReactNode } from 'react'
+
+import type { Notes, Upload } from './api'
+import { hasPage, pageState } from './page-sync'
+
+export function UploadField({
+  upload,
+  notes,
+  onChange,
+}: {
+  upload: Upload | null
+  notes: Notes | undefined
+  onChange: (part: Pick<Notes, 'uploads'>) => void
+}) {
+  if (!notes) return null
+  return (
+    <Field orientation="horizontal">
+      <Checkbox
+        id="upload"
+        checked={notes.uploads}
+        onCheckedChange={(uploads) => onChange({ uploads: uploads === true })}
+      />
+      <FieldContent>
+        <FieldLabel htmlFor="upload">
+          この会議を Artifact Share に自動で保存する
+        </FieldLabel>
+        <FieldDescription className="text-pretty">
+          {!notes.uploads && hasPage(upload)
+            ? '保存したページは残っています。消すには、Artifact Share で削除してください'
+            : '文字起こし、メモ、議事録を保存します。共有するまで、見られるのは自分だけです。音声は保存しません'}
+        </FieldDescription>
+      </FieldContent>
+    </Field>
+  )
+}
+
+export function EditedNotice() {
+  return (
+    <NoticeBanner kind="warning">
+      <p className="font-semibold">アプリでの変更は、サイトに送っていません</p>
+      <p>
+        議事録がサイトでも直されていたので、サイトの内容を残しました。アプリの内容を使うときは、右上の「議事録をコピー」で写し、サイトで貼り付けてください
+      </p>
+    </NoticeBanner>
+  )
+}
+
+export function PageState({
+  upload,
+  fails,
+  signedIn,
+  children,
+}: {
+  upload: Upload
+  fails: boolean
+  signedIn: boolean
+  children: ReactNode
+}) {
+  const isWarning =
+    upload.on &&
+    (upload.page === 'gone' ||
+      (upload.page !== 'current' &&
+        upload.page !== 'edited' &&
+        (fails || !signedIn)))
+  const isSaved = upload.on && upload.page === 'current'
+  const Icon = isWarning
+    ? WarningCircleIcon
+    : isSaved
+      ? CheckCircleIcon
+      : CloudIcon
+  const state = pageState(upload, fails, signedIn)
+  return (
+    <Popover>
+      <span role="status" className="sr-only">
+        {state}
+      </span>
+      <PopoverTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground min-w-0 shrink"
+        >
+          <Icon
+            className={
+              isWarning ? 'text-warning' : isSaved ? 'text-success' : undefined
+            }
+            aria-hidden="true"
+          />
+          <span className="truncate">{state}</span>
+          <CaretDownIcon aria-hidden="true" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="flex w-80 flex-col gap-3"
+        aria-label="Artifact Share への保存"
+      >
+        {isWarning && <p className="text-sm text-pretty">{state}</p>}
+        {children}
+      </PopoverContent>
+    </Popover>
+  )
+}

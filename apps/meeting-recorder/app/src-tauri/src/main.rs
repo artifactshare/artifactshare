@@ -1,0 +1,701 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod artifact_share;
+mod assistant;
+mod calls;
+mod finisher;
+mod model;
+mod skill;
+mod tools;
+mod updates;
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use meeting_recorder::audio_use;
+use meeting_recorder::folder::{Source, Status};
+use meeting_recorder::transcript::Segment;
+use reqwest::Url;
+use serde::Serialize;
+use serde_json::Value;
+use tauri::{
+    AppHandle, Emitter, Manager, PhysicalPosition, RunEvent, State, WebviewUrl, WebviewWindowBuilder,
+    WindowEvent,
+};
+use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_opener::open_url;
+
+use crate::artifact_share::{ArtifactShare, PageContent, Shared, SignIn};
+use crate::assistant::{Assistant, Desk, Work};
+use crate::calls::{Calls, Notice};
+use crate::finisher::Finisher;
+use crate::model::{ModelState, Models};
+use crate::skill::Skill;
+use crate::tools::Speech;
+use crate::updates::Updates;
+use meeting_recorder::library::{Library, Meeting, MeetingId, Minutes, Notes, SharedText, Todo};
+
+struct App {
+    library: Library,
+    trials: Library,
+    finisher: Finisher,
+    speech: Speech,
+    models: Models,
+    updates: Updates,
+    share: ArtifactShare,
+    desk: Arc<Desk>,
+    calls: Calls,
+    /// The sign-in that waits for the browser, and how many there were. A new one ends the last.
+    sign_in: Mutex<Option<Arc<SignIn>>>,
+    sign_ins: AtomicU64,
+    /// Exists once the microphone was heard.
+    mic_heard: PathBuf,
+    /// Held while a recording starts, so that a double click starts one, and while the app is replaced.
+    starting: Mutex<()>,
+}
+
+impl App {
+    fn active_recording(&self) -> anyhow::Result<Option<MeetingId>> {
+        let meetings = self.library.meetings()?;
+        Ok(meetings.into_iter().find(|m| matches!(m.status, Status::Recording { .. })).map(|m| m.id))
+    }
+
+    /// Answers the recording that already runs, if there is one.
+    fn start(&self) -> anyhow::Result<MeetingId> {
+        let _starting = self.starting.lock().unwrap();
+        match self.active_recording()? {
+            Some(id) => Ok(id),
+            None => {
+                let notes = Notes { uploads: self.share.has_pages(), ..Notes::default() };
+                tools::record(&self.library, &notes, None)
+            }
+        }
+    }
+
+    /// Learns for as long as the app runs whether the user's workspace has pages for meetings.
+    fn watch_pages(&self) {
+        const PERIOD: Duration = Duration::from_secs(60 * 60);
+        loop {
+            self.look_for_pages();
+            std::thread::sleep(PERIOD);
+        }
+    }
+
+    fn look_for_pages(&self) {
+        if !self.share.is_signed_in() {
+            return;
+        }
+        if let Err(error) = self.share.look_for_pages() {
+            eprintln!("cannot ask for the pages of meetings: {error:#}");
+        }
+    }
+
+    fn upload(&self, id: MeetingId) -> anyhow::Result<Upload> {
+        let stamp = self.library.stamp(id)?;
+        let record = self.library.shared_path(id, SharedText::Minutes);
+        let page = match artifact_share::shared(&record)? {
+            None if artifact_share::is_unsure(&record) => Page::Unsure,
+            None => Page::None,
+            Some(shared) if shared.gone => Page::Gone,
+            Some(shared) if shared.stamp == stamp && shared.edited => Page::Edited,
+            Some(shared) if shared.stamp == stamp => Page::Current,
+            Some(_) => Page::Old,
+        };
+        Ok(Upload { on: self.library.notes(id)?.uploads, page, stamp })
+    }
+
+    /// Looks for meetings in other apps for as long as the app runs.
+    fn watch_calls(&self, tauri: &AppHandle) {
+        const PERIOD: Duration = Duration::from_secs(2);
+        loop {
+            if let Err(error) = self.look_for_calls(tauri) {
+                eprintln!("cannot look for meetings: {error:#}");
+            }
+            std::thread::sleep(PERIOD);
+        }
+    }
+
+    fn look_for_calls(&self, tauri: &AppHandle) -> anyhow::Result<()> {
+        let recording = self.active_recording()?;
+        let stop = self.calls.observe(Instant::now(), &audio_use::now()?, recording.is_some());
+        if let Some(id) = recording.filter(|_| stop) {
+            self.library.recording(id).request_stop()?;
+        }
+        match (self.calls.notice(), tauri.get_webview_window(NOTICE)) {
+            (Some(_), None) => show_notice(tauri)?,
+            (None, Some(window)) => window.close()?,
+            _ => {}
+        }
+        Ok(())
+    }
+}
+
+const MAIN: &str = "main";
+const NOTICE: &str = "notice";
+
+/// The link that a web page opens the app with.
+const RECORD_LINK: &str = "artifact-share://record";
+
+fn show_main(tauri: &AppHandle) -> tauri::Result<()> {
+    let Some(window) = tauri.get_webview_window(MAIN) else { return Ok(()) };
+    window.unminimize()?;
+    window.set_focus()
+}
+
+/// Shows where a recording starts. Any web page can open the link, so it never starts one itself.
+fn follow_link(tauri: &AppHandle, urls: &[Url]) {
+    if !urls.iter().any(is_record_link) {
+        return;
+    }
+    if let Err(error) = show_main(tauri).and_then(|()| tauri.emit_to(MAIN, "new-meeting", ())) {
+        eprintln!("cannot follow the link: {error}");
+    }
+}
+
+/// Browsers may add a slash at the end.
+fn is_record_link(url: &Url) -> bool {
+    url.as_str().trim_end_matches('/') == RECORD_LINK
+}
+
+/// A small window in the corner, over the meeting. Unlike a notification of the system, it needs no
+/// permission and has buttons on every system.
+fn show_notice(tauri: &AppHandle) -> tauri::Result<()> {
+    const WIDTH: f64 = 376.0;
+    const HEIGHT: f64 = 168.0;
+    const MARGIN: f64 = 16.0;
+    let window = WebviewWindowBuilder::new(tauri, NOTICE, WebviewUrl::App("index.html#notice".into()))
+        .title("議事録からのお知らせ")
+        .inner_size(WIDTH, HEIGHT)
+        .decorations(false)
+        .resizable(false)
+        .always_on_top(true)
+        .visible_on_all_workspaces(true)
+        .skip_taskbar(true)
+        .focused(false)
+        .accept_first_mouse(true)
+        .visible(false)
+        .build()?;
+    if let Some(monitor) = tauri.primary_monitor()? {
+        let (area, scale) = (monitor.work_area(), monitor.scale_factor());
+        window.set_position(PhysicalPosition::new(
+            area.position.x + area.size.width as i32 - ((WIDTH + MARGIN) * scale) as i32,
+            area.position.y + (MARGIN * scale) as i32,
+        ))?;
+    }
+    window.show()
+}
+
+/// Where the page of a meeting on Artifact Share stands.
+#[derive(Serialize)]
+struct Upload {
+    /// The user lets the meeting go there.
+    on: bool,
+    page: Page,
+    /// `Library::stamp` of the texts on this PC.
+    stamp: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Page {
+    None,
+    /// It was sent, but the answer never came.
+    Unsure,
+    /// The texts on this PC changed since.
+    Old,
+    Current,
+    /// The page was changed there, so the minutes on this PC were not sent.
+    Edited,
+    /// The user deleted it there or gave it away.
+    Gone,
+}
+
+#[derive(Serialize)]
+struct MeetingView {
+    #[serde(flatten)]
+    meeting: Meeting,
+    remaining_seconds: Option<f64>,
+    /// Why there is no transcript.
+    failure: Option<String>,
+    /// The transcript is being made anew, and the previous one can be taken back.
+    has_previous: bool,
+    /// Not there when the files could not be read.
+    upload: Option<Upload>,
+}
+
+#[derive(Serialize)]
+struct Detail {
+    notes: Notes,
+    segments: Vec<Segment>,
+    /// The files to play, in the order microphone, system audio.
+    audio: [PathBuf; 2],
+    /// Whether the texts were saved to Artifact Share.
+    transcript_shared: bool,
+    minutes_shared: bool,
+}
+
+#[derive(Serialize)]
+struct MinutesView {
+    work: Work,
+    minutes: Option<Minutes>,
+}
+
+/// What is left to do before the first transcript.
+#[derive(Serialize)]
+struct Setup {
+    model: ModelState,
+    mic_heard: bool,
+    /// A newer version waits for the user, and nothing would be interrupted by it.
+    update_ready: bool,
+    /// The app may save transcripts to Artifact Share.
+    signed_in: bool,
+    /// Meetings get pages on Artifact Share by themselves.
+    has_pages: bool,
+}
+
+type Answer<T> = Result<T, String>;
+
+fn text(error: anyhow::Error) -> String {
+    format!("{error:#}")
+}
+
+#[tauri::command(async)]
+fn meetings(app: State<Arc<App>>) -> Answer<Vec<MeetingView>> {
+    let meetings = app.library.meetings().map_err(text)?;
+    let view = |meeting: Meeting| MeetingView {
+        remaining_seconds: match meeting.status {
+            Status::Transcribing { progress } => app.finisher.remaining(meeting.id, progress),
+            _ => None,
+        },
+        failure: app.finisher.failure(meeting.id),
+        has_previous: app.library.recording(meeting.id).has_previous_transcript(),
+        upload: app.upload(meeting.id).inspect_err(|error| eprintln!("{error:#}")).ok(),
+        meeting,
+    };
+    Ok(meetings.into_iter().map(view).collect())
+}
+
+#[tauri::command(async)]
+fn setup(app: State<Arc<App>>) -> Setup {
+    Setup {
+        model: app.models.state(),
+        mic_heard: app.mic_heard.exists(),
+        update_ready: app.updates.is_ready() && app.finisher.is_idle() && app.desk.is_idle(),
+        signed_in: app.share.is_signed_in(),
+        has_pages: app.share.has_pages(),
+    }
+}
+
+/// Does not return when it worked, because the new version starts.
+#[tauri::command(async)]
+fn update(app: State<Arc<App>>, tauri: AppHandle) -> Answer<()> {
+    let _starting = app.starting.lock().unwrap();
+    if app.active_recording().map_err(text)?.is_some() || !app.finisher.pause() {
+        return Err("a meeting is being worked on".into());
+    }
+    let installed = app.updates.install();
+    if let Err(error) = installed {
+        app.finisher.resume();
+        return Err(text(error));
+    }
+    tauri.restart()
+}
+
+/// Answers whether the microphone delivers sound.
+#[tauri::command(async)]
+fn try_recording(app: State<Arc<App>>) -> Answer<bool> {
+    let _starting = app.starting.lock().unwrap();
+    let try_it = || -> anyhow::Result<bool> {
+        let heard = tools::try_recording(&app.trials)?;
+        if heard {
+            std::fs::write(&app.mic_heard, "")?;
+        }
+        Ok(heard)
+    };
+    try_it().map_err(text)
+}
+
+#[tauri::command(async)]
+fn start(app: State<Arc<App>>) -> Answer<MeetingId> {
+    app.start().map_err(text)
+}
+
+#[tauri::command(async)]
+fn notice(app: State<Arc<App>>) -> Option<Notice> {
+    app.calls.notice()
+}
+
+/// Does what the notice offers, or not.
+#[tauri::command(async)]
+fn answer_notice(app: State<Arc<App>>, tauri: AppHandle, accept: bool) -> Answer<()> {
+    match app.calls.notice() {
+        Some(Notice::Started { .. }) if accept => {
+            app.start().map_err(text)?;
+            // The recording runs, so a window that does not come up is no failure.
+            let _ = show_main(&tauri);
+        }
+        Some(Notice::Ending) if accept => {
+            if let Some(id) = app.active_recording().map_err(text)? {
+                app.library.recording(id).request_stop().map_err(text)?;
+            }
+        }
+        _ => {}
+    }
+    app.calls.decline();
+    if let Some(window) = tauri.get_webview_window(NOTICE) {
+        window.close().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command(async)]
+fn stop(app: State<Arc<App>>, id: MeetingId) -> Answer<()> {
+    app.library.recording(id).request_stop().map_err(text)
+}
+
+#[tauri::command(async)]
+fn notes(app: State<Arc<App>>, id: MeetingId) -> Answer<Notes> {
+    app.library.notes(id).map_err(text)
+}
+
+#[tauri::command(async)]
+fn save_notes(app: State<Arc<App>>, id: MeetingId, notes: Notes) -> Answer<()> {
+    app.library.save_notes(id, &notes).map_err(text)
+}
+
+#[tauri::command(async)]
+fn detail(app: State<Arc<App>>, id: MeetingId) -> Answer<Detail> {
+    let folder = app.library.recording(id);
+    let is_shared =
+        |text| artifact_share::shared(&app.library.shared_path(id, text)).map(|shared| shared.is_some());
+    Ok(Detail {
+        notes: app.library.notes(id).map_err(text)?,
+        segments: app.library.segments(id).map_err(text)?,
+        audio: [Source::Mic, Source::System].map(|source| folder.audio(source)),
+        transcript_shared: is_shared(SharedText::Transcript).map_err(text)?,
+        minutes_shared: is_shared(SharedText::Minutes).map_err(text)?,
+    })
+}
+
+#[tauri::command(async)]
+fn retry(app: State<Arc<App>>, id: MeetingId) {
+    app.finisher.retry(id);
+}
+
+/// Makes the transcript anew. The previous one stays until that is done.
+#[tauri::command(async)]
+fn redo(app: State<Arc<App>>, id: MeetingId) -> Answer<()> {
+    app.finisher.redo(&app.library, id).map_err(text)
+}
+
+#[tauri::command(async)]
+fn go_back(app: State<Arc<App>>, id: MeetingId) -> Answer<()> {
+    app.finisher.go_back(&app.library, id).map_err(text)
+}
+
+#[tauri::command(async)]
+fn delete(app: State<Arc<App>>, id: MeetingId) -> Answer<()> {
+    app.desk.stop(id);
+    app.library.delete(id).map_err(text)
+}
+
+/// Opens the browser, where the user signs in to Artifact Share. Answers the code to compare there.
+#[tauri::command(async)]
+fn start_sign_in(app: State<Arc<App>>) -> Answer<String> {
+    let sign_in = app.share.start_sign_in(&computer_name()).map_err(text)?;
+    open(&sign_in.verification_uri_complete)?;
+    let code = sign_in.user_code.clone();
+    app.sign_ins.fetch_add(1, Ordering::Relaxed);
+    *app.sign_in.lock().unwrap() = Some(Arc::new(sign_in));
+    Ok(code)
+}
+
+/// Returns once the user has agreed in the browser.
+#[tauri::command(async)]
+fn finish_sign_in(app: State<Arc<App>>) -> Answer<()> {
+    let sign_in = app.sign_in.lock().unwrap().clone().ok_or("no sign-in has started")?;
+    let turn = app.sign_ins.load(Ordering::Relaxed);
+    let cancelled = || app.sign_ins.load(Ordering::Relaxed) != turn;
+    app.share.finish_sign_in(&sign_in, &computer_name(), cancelled).map_err(text)?;
+    app.look_for_pages();
+    Ok(())
+}
+
+#[tauri::command]
+fn cancel_sign_in(app: State<Arc<App>>) {
+    app.sign_ins.fetch_add(1, Ordering::Relaxed);
+}
+
+#[derive(Serialize)]
+struct Saved {
+    url: String,
+    /// The file was changed there and keeps that text.
+    edited: bool,
+}
+
+/// Saves the text where only the user can open it.
+#[tauri::command(async)]
+fn save_shared(app: State<Arc<App>>, id: MeetingId, text: SharedText, markdown: String) -> Answer<Saved> {
+    let name = match text {
+        SharedText::Transcript => "transcript.md",
+        SharedText::Minutes => "minutes.md",
+    };
+    let shared = app.share.save_file(&app.library.shared_path(id, text), name, &markdown);
+    shared.map(|Shared { url, edited, .. }| Saved { url, edited }).map_err(self::text)
+}
+
+/// Brings the page of a meeting on Artifact Share up to date.
+#[tauri::command(async)]
+fn save_page(
+    app: State<Arc<App>>,
+    id: MeetingId,
+    markdown: String,
+    meeting: Value,
+    stamp: String,
+    again: bool,
+) -> Answer<()> {
+    let record = app.library.shared_path(id, SharedText::Minutes);
+    let page = PageContent { markdown: &markdown, meeting: &meeting, stamp: &stamp };
+    // The user may have changed their mind since the texts were read.
+    let is_wanted = || Ok(again || app.library.notes(id)?.uploads);
+    app.share.save_page(&record, &page, again, is_wanted).map_err(text)
+}
+
+/// Notices when the user deleted the page of a meeting.
+#[tauri::command(async)]
+fn look_for_page(app: State<Arc<App>>, id: MeetingId) -> Answer<()> {
+    app.share.look_for_page(&app.library.shared_path(id, SharedText::Minutes)).map_err(text)
+}
+
+#[tauri::command(async)]
+fn page_stamp(app: State<Arc<App>>, id: MeetingId) -> Answer<String> {
+    app.library.stamp(id).map_err(text)
+}
+
+/// Without minutes, the page of a meeting opens at its transcript.
+#[tauri::command(async)]
+fn open_shared(app: State<Arc<App>>, id: MeetingId, text: SharedText) -> Answer<()> {
+    let shared = artifact_share::shared(&app.library.shared_path(id, text)).map_err(self::text)?;
+    let mut url = shared.ok_or("the text was not saved")?.url;
+    if matches!(text, SharedText::Minutes) && app.library.minutes(id).map_err(self::text)?.is_none() {
+        url += "?panel=transcript";
+    }
+    open(&url)
+}
+
+/// The assistants on this PC that the user is signed in to.
+#[tauri::command(async)]
+fn assistants() -> Vec<Assistant> {
+    assistant::ready()
+}
+
+#[tauri::command(async)]
+fn write_minutes(
+    app: State<Arc<App>>,
+    id: MeetingId,
+    assistant: Assistant,
+    request: String,
+    carried: Vec<Todo>,
+) {
+    app.desk.start(id, assistant, request, carried, app.library.minutes_path(id));
+}
+
+#[tauri::command(async)]
+fn stop_minutes(app: State<Arc<App>>, id: MeetingId) {
+    app.desk.stop(id);
+}
+
+#[tauri::command(async)]
+fn minutes(app: State<Arc<App>>, id: MeetingId) -> Answer<MinutesView> {
+    // In this order, so that minutes that are finished in between are not missed.
+    let work = app.desk.work(id);
+    Ok(MinutesView { work, minutes: app.library.minutes(id).map_err(text)? })
+}
+
+#[tauri::command(async)]
+fn open_todos(app: State<Arc<App>>, id: MeetingId) -> Answer<Vec<Todo>> {
+    app.library.open_todos(id).map_err(text)
+}
+
+/// Keeps what the user changed in the minutes.
+#[tauri::command(async)]
+fn save_minutes(app: State<Arc<App>>, id: MeetingId, minutes: Minutes) -> Answer<()> {
+    if matches!(app.desk.work(id), Work::Writing { .. }) {
+        return Err("an assistant is writing the minutes".into());
+    }
+    app.library.save_minutes(id, &minutes).map_err(text)
+}
+
+/// Whether the AI agents on this PC can read the meetings.
+#[tauri::command(async)]
+fn agent_skill() -> Skill {
+    skill::state()
+}
+
+#[tauri::command(async)]
+fn install_agent_skill() -> Answer<()> {
+    skill::install().map_err(text)
+}
+
+#[tauri::command(async)]
+fn remove_agent_skill() -> Answer<()> {
+    skill::remove().map_err(text)
+}
+
+/// Opens a new chat in the browser with `prompt` in its input field.
+#[tauri::command(async)]
+fn ask_assistant(assistant: Assistant, prompt: String) -> Answer<()> {
+    let page = match assistant {
+        Assistant::Claude => "https://claude.ai/new",
+        Assistant::ChatGpt => "https://chatgpt.com/",
+    };
+    open(Url::parse_with_params(page, [("q", prompt)]).map_err(|e| e.to_string())?.as_str())
+}
+
+fn open(url: &str) -> Answer<()> {
+    if !url.starts_with("https://") {
+        return Err(format!("not a web page: {url}"));
+    }
+    open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
+fn computer_name() -> String {
+    sysinfo::System::host_name().unwrap_or_default()
+}
+
+fn main() {
+    let builder = tauri::Builder::default();
+    // Has to come first. A second start, such as by a link, ends there and shows the first app.
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|tauri, _, _| {
+        let _ = show_main(tauri);
+    }));
+    let app = builder
+        .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![
+            meetings,
+            setup,
+            update,
+            try_recording,
+            start,
+            stop,
+            notice,
+            answer_notice,
+            notes,
+            save_notes,
+            detail,
+            retry,
+            redo,
+            go_back,
+            delete,
+            start_sign_in,
+            finish_sign_in,
+            cancel_sign_in,
+            save_shared,
+            save_page,
+            look_for_page,
+            page_stamp,
+            open_shared,
+            assistants,
+            minutes,
+            write_minutes,
+            save_minutes,
+            open_todos,
+            stop_minutes,
+            ask_assistant,
+            agent_skill,
+            install_agent_skill,
+            remove_agent_skill
+        ])
+        .setup(|tauri| {
+            let data = tauri.path().app_local_data_dir()?;
+            let models = data.join("models");
+            let app = Arc::new(App {
+                library: Library::new(data.join("meetings")),
+                trials: Library::new(data.join("trials")),
+                finisher: Finisher::default(),
+                models: Models::new(&models),
+                updates: Updates::default(),
+                share: ArtifactShare::new(artifact_share::SERVER, data.join("artifact-share.json")),
+                desk: Arc::default(),
+                calls: Calls::default(),
+                sign_in: Mutex::default(),
+                sign_ins: AtomicU64::new(0),
+                speech: Speech {
+                    runtimes: tauri.path().resource_dir()?.join("runtimes"),
+                    speakers: tauri.path().resource_dir()?.join("speakers"),
+                    models,
+                },
+                // macOS ties the permission to record to the exact program while the app has no Apple
+                // signature, so there every version has to try again.
+                mic_heard: data.join(if cfg!(target_os = "macos") {
+                    format!("mic-heard-{}", tauri.package_info().version)
+                } else {
+                    "mic-heard".into()
+                }),
+                starting: Mutex::new(()),
+            });
+            app.library.prepare()?;
+            if let Err(error) = skill::refresh() {
+                eprintln!("cannot bring the skill for agents up to date: {error:#}");
+            }
+            tauri.manage(app.clone());
+            let handle = tauri.handle().clone();
+            tauri.deep_link().on_open_url(move |event| follow_link(&handle, &event.urls()));
+            let downloader = app.clone();
+            std::thread::spawn(move || downloader.models.download());
+            if !cfg!(debug_assertions) {
+                let (updater, tauri) = (app.clone(), tauri.handle().clone());
+                std::thread::spawn(move || updater.updates.run(&tauri));
+            }
+            let asker = app.clone();
+            std::thread::spawn(move || asker.watch_pages());
+            let (watcher, handle) = (app.clone(), tauri.handle().clone());
+            std::thread::spawn(move || watcher.watch_calls(&handle));
+            std::thread::spawn(move || app.finisher.run(&app.library, &app.speech, &app.models));
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            let WindowEvent::CloseRequested { api, .. } = event else { return };
+            let app = window.state::<Arc<App>>();
+            if window.label() == NOTICE {
+                app.calls.decline();
+            } else if app.active_recording().is_ok_and(|id| id.is_some()) {
+                // Closing the window must not end a meeting's recording by accident.
+                api.prevent_close();
+                let _ = window.minimize();
+            } else {
+                // Otherwise an open notice would keep the app running.
+                window.app_handle().exit(0);
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("cannot start the app");
+    app.run(|tauri, event| {
+        if let RunEvent::Exit = event {
+            let app = tauri.state::<Arc<App>>();
+            // Nothing would show a recording that goes on without the app.
+            if let Ok(Some(id)) = app.active_recording() {
+                let _ = app.library.recording(id).request_stop();
+            }
+            app.finisher.stop();
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_record_link_is_followed() {
+        let is_followed = |url: &str| is_record_link(&Url::parse(url).unwrap());
+        assert!(is_followed("artifact-share://record"));
+        assert!(is_followed("artifact-share://record/"));
+        assert!(!is_followed("artifact-share://delete"));
+        assert!(!is_followed("https://record/"));
+    }
+}

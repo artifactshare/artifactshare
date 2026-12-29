@@ -13,6 +13,8 @@ The npm package through version 0.9.0 remains licensed under Apache-2.0. The rep
 ## Repository layout
 
 - `apps/web/` — the React Router application and Cloudflare Workers
+- `apps/meeting-recorder/` — the desktop app that records and transcribes meetings on the PC
+- `packages/ui/` — the components and design tokens that the apps share
 - `packages/cli/` — the source-available command-line client
 - `docs/reference/` — current technical contracts and repository boundaries
 - `docs/brand/` — Artifact Share brand assets and their usage terms

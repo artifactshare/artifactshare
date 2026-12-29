@@ -1,0 +1,6 @@
+/target
+/runtime
+/models
+/results
+/app/src-tauri/gen
+/app/src-tauri/binaries

@@ -1,0 +1,95 @@
+import { Input } from '@artifactshare/ui/input'
+import { cn } from '@artifactshare/ui/utils'
+
+import type { Segment } from './api'
+import { PlayFrom } from './player'
+
+export function Transcript({
+  segments,
+  nameOf,
+  playing,
+  onPlay,
+}: {
+  segments: Segment[]
+  nameOf: (segment: Segment) => string
+  playing: Segment | undefined
+  onPlay: (seconds: number) => void
+}) {
+  return (
+    <ol className="-mx-3 flex flex-col">
+      {segments.map((segment, i) => {
+        const name = nameOf(segment)
+        const before = segments[i - 1]
+        const goesOn = before !== undefined && nameOf(before) === name
+        return (
+          <li
+            key={`${segment.source}${segment.start}`}
+            aria-current={segment === playing ? 'true' : undefined}
+            className={cn(
+              'aria-[current]:bg-link-soft flex items-start gap-2 rounded-[var(--r-md)] px-1 py-1',
+              !goesOn && 'mt-3 first:mt-0',
+            )}
+          >
+            <PlayFrom seconds={segment.start} onPlay={onPlay} />
+            <div className="min-w-0 flex-1">
+              <p
+                className={
+                  goesOn ? 'sr-only' : 'text-sm leading-6 font-semibold'
+                }
+              >
+                {name}
+              </p>
+              <p className="text-base leading-(--lh-prose) wrap-anywhere">
+                {segment.text}
+              </p>
+            </div>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+export function VoiceNames({
+  voices,
+  isHeard,
+  names,
+  onChange,
+}: {
+  voices: string[]
+  isHeard: (voice: number) => boolean
+  names: string[]
+  onChange: (names: string[]) => void
+}) {
+  if (voices.length === 0) return null
+  return (
+    <div
+      className="mb-6 flex flex-wrap items-center gap-2"
+      role="group"
+      aria-labelledby="voice-names"
+    >
+      <span id="voice-names" className="text-muted-foreground text-sm">
+        相手の名前
+      </span>
+      {voices.map(
+        (voice, i) =>
+          isHeard(i) && (
+            <Input
+              key={voice}
+              className="w-32"
+              aria-label={`${voice}の名前`}
+              value={names[i] ?? ''}
+              placeholder={voice}
+              onChange={(e) =>
+                onChange(
+                  voices.map((_, j) =>
+                    j === i ? e.target.value : (names[j] ?? ''),
+                  ),
+                )
+              }
+            />
+          ),
+      )}
+    </div>
+  )
+}

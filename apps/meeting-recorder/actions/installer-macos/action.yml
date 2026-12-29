@@ -1,0 +1,93 @@
+name: macOS installer
+description: Builds meeting-recorder.dmg for Apple chips, on a Mac of either kind.
+inputs:
+  release:
+    description: Settings of a release for `tauri build --config`. Without them, the app cannot be updated to this build.
+    default: '{}'
+  signing-key:
+    description: The private key by which installed apps recognize an update.
+runs:
+  using: composite
+  steps:
+    # The runs on main fill it, and pull requests only read it.
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        workspaces: apps/meeting-recorder
+        shared-key: installer
+        save-if: ${{ github.ref == 'refs/heads/main' }}
+    - run: cargo build --release --locked --target aarch64-apple-darwin
+      shell: bash
+      working-directory: apps/meeting-recorder
+      env:
+        MACOSX_DEPLOYMENT_TARGET: '26.0'
+    - id: runtime
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: apps/meeting-recorder/app/src-tauri/binaries/haas-gguf-aarch64-apple-darwin
+        key: haas-macos-${{ hashFiles('apps/meeting-recorder/scripts/haas.sh') }}
+    - if: steps.runtime.outputs.cache-hit != 'true'
+      run: |
+        scripts/haas.sh haas
+        mkdir -p app/src-tauri/binaries
+        mv haas/metal/haas-gguf app/src-tauri/binaries/haas-gguf-aarch64-apple-darwin
+      shell: bash
+      working-directory: apps/meeting-recorder
+      env:
+        MACOSX_DEPLOYMENT_TARGET: '26.0'
+    - name: Collect what the app starts
+      run: |
+        mkdir -p "app/src-tauri/binaries"
+        cp target/aarch64-apple-darwin/release/meeting-recorder "app/src-tauri/binaries/meeting-recorder-aarch64-apple-darwin"
+        xcrun swiftc -O -parse-as-library -swift-version 5 -target arm64-apple-macos26.0 macos/speech.swift -o "app/src-tauri/binaries/macos-speech-aarch64-apple-darwin"
+      shell: bash
+      working-directory: apps/meeting-recorder
+      env:
+        MACOSX_DEPLOYMENT_TARGET: '26.0'
+    - run: scripts/speakers.sh app/src-tauri/binaries/speakers
+      shell: bash
+      working-directory: apps/meeting-recorder
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 24.22.3
+        package-manager-cache: false
+    - run: pnpm install --frozen-lockfile --ignore-scripts --filter "@artifactshare/meeting-recorder..."
+      shell: bash
+    - run: pnpm build
+      working-directory: apps/meeting-recorder/app
+      shell: bash
+    - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: apps/meeting-recorder/cargo-about-0.9.3
+        key: ${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/meeting-recorder/scripts/notices.sh') }}
+    - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: apps/meeting-recorder/app/src-tauri/binaries/notices/rust-crates.md
+        key: notices-${{ runner.os }}-${{ hashFiles('apps/meeting-recorder/Cargo.lock', 'apps/meeting-recorder/Cargo.toml', 'apps/meeting-recorder/app/src-tauri/Cargo.toml', 'apps/meeting-recorder/about.*', 'apps/meeting-recorder/scripts/notices.sh') }}
+    - run: scripts/notices.sh
+      shell: bash
+      working-directory: apps/meeting-recorder
+    - run: pnpm tauri build --target aarch64-apple-darwin --config src-tauri/installer.macos.json --config "$RELEASE" -- --locked
+      working-directory: apps/meeting-recorder/app
+      shell: bash
+      env:
+        RELEASE: ${{ inputs.release }}
+        TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.signing-key }}
+        TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        MACOSX_DEPLOYMENT_TARGET: '26.0'
+    - run: mv target/aarch64-apple-darwin/release/bundle/dmg/*.dmg meeting-recorder.dmg
+      shell: bash
+      working-directory: apps/meeting-recorder
+    - name: Check the app inside
+      run: |
+        hdiutil attach -nobrowse -mountpoint /tmp/dmg meeting-recorder.dmg
+        app="/tmp/dmg/Meeting Recorder.app"
+        codesign --verify --deep --strict "$app"
+        plutil -p "$app/Contents/Info.plist" | grep UsageDescription
+        plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$app/Contents/Info.plist" | grep -x artifact-share
+        for program in "$app/Contents/MacOS/"* "$app/Contents/Resources/speakers/metal/bin/nemo-speech"; do lipo "$program" -verify_arch arm64; done
+        test -x "$app/Contents/MacOS/macos-speech"
+        ls -l "$app/Contents/Resources/notices"
+        hdiutil detach /tmp/dmg
+      shell: bash
+      working-directory: apps/meeting-recorder
