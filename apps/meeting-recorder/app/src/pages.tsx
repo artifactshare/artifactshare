@@ -9,6 +9,7 @@ import {
 import { NoticeBanner } from '@artifactshare/ui/notice-banner'
 import {
   Popover,
+  PopoverClose,
   PopoverContent,
   PopoverTrigger,
 } from '@artifactshare/ui/popover'
@@ -21,7 +22,7 @@ import {
 import type { ReactNode } from 'react'
 
 import type { Notes, Upload } from './api'
-import { hasPage, pageState } from './page-sync'
+import { accountNote, hasPage, pageState } from './page-sync'
 
 export function UploadField({
   upload,
@@ -65,30 +66,41 @@ export function EditedNotice() {
   )
 }
 
+const PAGE_MARKS = {
+  warning: { Icon: WarningCircleIcon, className: 'text-warning' },
+  saved: { Icon: CheckCircleIcon, className: 'text-success' },
+  idle: { Icon: CloudIcon, className: undefined },
+}
+
+function pageTone(
+  upload: Upload,
+  fails: boolean,
+  signedIn: boolean,
+): keyof typeof PAGE_MARKS {
+  if (!upload.on) return 'idle'
+  if (upload.page === 'current') return 'saved'
+  if (upload.page === 'gone') return 'warning'
+  if (upload.page === 'edited') return 'idle'
+  return fails || !signedIn ? 'warning' : 'idle'
+}
+
 export function PageState({
   upload,
   fails,
   signedIn,
+  onSave,
   children,
 }: {
   upload: Upload
   fails: boolean
   signedIn: boolean
+  onSave: () => void
   children: ReactNode
 }) {
-  const isWarning =
-    upload.on &&
-    (upload.page === 'gone' ||
-      (upload.page !== 'current' &&
-        upload.page !== 'edited' &&
-        (fails || !signedIn)))
-  const isSaved = upload.on && upload.page === 'current'
-  const Icon = isWarning
-    ? WarningCircleIcon
-    : isSaved
-      ? CheckCircleIcon
-      : CloudIcon
+  const tone = pageTone(upload, fails, signedIn)
+  const { Icon, className } = PAGE_MARKS[tone]
   const state = pageState(upload, fails, signedIn)
+  const note = accountNote(upload) ?? (tone === 'warning' ? state : null)
   return (
     <Popover>
       <span role="status" className="sr-only">
@@ -100,12 +112,7 @@ export function PageState({
           size="sm"
           className="text-muted-foreground min-w-0 shrink"
         >
-          <Icon
-            className={
-              isWarning ? 'text-warning' : isSaved ? 'text-success' : undefined
-            }
-            aria-hidden="true"
-          />
+          <Icon className={className} aria-hidden="true" />
           <span className="truncate">{state}</span>
           <CaretDownIcon aria-hidden="true" />
         </Button>
@@ -115,7 +122,14 @@ export function PageState({
         className="flex w-80 flex-col gap-3"
         aria-label="Artifact Share への保存"
       >
-        {isWarning && <p className="text-sm text-pretty">{state}</p>}
+        {note && <p className="text-sm text-pretty">{note}</p>}
+        {upload.on && upload.page === 'old' && !signedIn && (
+          <PopoverClose asChild>
+            <Button size="sm" className="self-start" onClick={onSave}>
+              ログインして保存
+            </Button>
+          </PopoverClose>
+        )}
         {children}
       </PopoverContent>
     </Popover>

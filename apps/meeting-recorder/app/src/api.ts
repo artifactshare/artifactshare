@@ -28,6 +28,7 @@ export type Upload = {
   // site, which keeps its text. `gone`: deleted there or given away. `unsure`: sent, but no answer came.
   page: 'none' | 'unsure' | 'old' | 'current' | 'edited' | 'gone'
   stamp: string
+  other_account: string | null
 }
 
 export type Setup = {

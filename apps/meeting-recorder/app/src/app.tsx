@@ -80,7 +80,7 @@ export function App() {
           key={meeting.id}
           meeting={meeting}
           meetings={meetings ?? []}
-          signedIn={setup?.signed_in ?? false}
+          signedIn={setup?.signed_in === true && !meeting.upload?.other_account}
           hasPages={hasPages}
           pageFails={failingPages.has(meeting.id)}
           onDeleted={leave}

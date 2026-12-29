@@ -69,8 +69,27 @@ impl App {
             Some(id) => Ok(id),
             None => {
                 let notes = Notes { uploads: self.share.has_pages(), ..Notes::default() };
-                tools::record(&self.library, &notes, None)
+                let id = tools::record(&self.library, &notes, None)?;
+                self.claim(id);
+                Ok(id)
             }
+        }
+    }
+
+    /// Lets a meeting that goes to Artifact Share, or has a file there, belong to the user's account.
+    fn claim(&self, id: MeetingId) {
+        let claim = || -> anyhow::Result<()> {
+            let has_file = [SharedText::Transcript, SharedText::Minutes].iter().any(|text| {
+                let record = self.library.shared_path(id, *text);
+                record.exists() || artifact_share::is_unsure(&record)
+            });
+            if has_file || self.library.notes(id)?.uploads {
+                self.share.claim(&self.library.shared_path(id, SharedText::Minutes))?;
+            }
+            Ok(())
+        };
+        if let Err(error) = claim() {
+            eprintln!("cannot tell whose meeting {id} is: {error:#}");
         }
     }
 
@@ -90,6 +109,10 @@ impl App {
         if let Err(error) = self.share.look_for_pages() {
             eprintln!("cannot ask for the pages of meetings: {error:#}");
         }
+        match self.library.meetings() {
+            Ok(meetings) => meetings.iter().for_each(|meeting| self.claim(meeting.id)),
+            Err(error) => eprintln!("cannot read the meetings: {error:#}"),
+        }
     }
 
     fn upload(&self, id: MeetingId) -> anyhow::Result<Upload> {
@@ -103,7 +126,8 @@ impl App {
             Some(shared) if shared.stamp == stamp => Page::Current,
             Some(_) => Page::Old,
         };
-        Ok(Upload { on: self.library.notes(id)?.uploads, page, stamp })
+        let other_account = self.share.other_account(&record)?;
+        Ok(Upload { on: self.library.notes(id)?.uploads, page, stamp, other_account })
     }
 
     /// Looks for meetings in other apps for as long as the app runs.
@@ -195,6 +219,8 @@ struct Upload {
     page: Page,
     /// `Library::stamp` of the texts on this PC.
     stamp: String,
+    /// The email address of the account that the meeting belongs to, if the user is not signed in to it.
+    other_account: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -362,7 +388,9 @@ fn notes(app: State<Arc<App>>, id: MeetingId) -> Answer<Notes> {
 
 #[tauri::command(async)]
 fn save_notes(app: State<Arc<App>>, id: MeetingId, notes: Notes) -> Answer<()> {
-    app.library.save_notes(id, &notes).map_err(text)
+    app.library.save_notes(id, &notes).map_err(text)?;
+    app.claim(id);
+    Ok(())
 }
 
 #[tauri::command(async)]

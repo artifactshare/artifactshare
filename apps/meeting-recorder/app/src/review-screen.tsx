@@ -118,7 +118,8 @@ function useReview(meeting: Meeting, hasPages: boolean) {
   }
   const hasWords =
     segments.length > 0 || written !== undefined || !!notes?.memo.trim()
-  const upload = hasPages && hasWords ? meeting.upload : null
+  const goesThere = hasPages || !!meeting.upload?.other_account
+  const upload = goesThere && hasWords ? meeting.upload : null
   return {
     notes,
     change,
@@ -301,7 +302,12 @@ export function ReviewScreen({
     <>
       <MeetingBar>
         {upload ? (
-          <PageState upload={upload} fails={pageFails} signedIn={signedIn}>
+          <PageState
+            upload={upload}
+            fails={pageFails}
+            signedIn={signedIn}
+            onSave={() => sharing.share(() => updatePage(meeting, true))}
+          >
             <UploadField
               upload={meeting.upload}
               notes={notes}
@@ -343,6 +349,7 @@ export function ReviewScreen({
       <PageNotices
         sharing={sharing}
         upload={upload}
+        otherAccount={meeting.upload?.other_account ?? null}
         written={written !== undefined}
       />
       <Page className="@container">
@@ -606,13 +613,17 @@ function SavePageButton({
   onSaved: () => void
 }) {
   const isKept = hasPage(upload) && !upload.on
-  const isThere = isKept || ['current', 'edited'].includes(upload.page)
+  const isThere =
+    isKept ||
+    ['current', 'edited'].includes(upload.page) ||
+    (hasPage(upload) && !signedIn)
   return (
     <SaveButton
       id={meeting.id}
       sharing={sharing}
       variant={isMain ? 'default' : 'outline'}
       label={pageLabel(upload, signedIn)}
+      needsSignIn={!signedIn && !isThere}
       save={() => (isThere ? Promise.resolve(true) : updatePage(meeting, true))}
       onSaved={() => !isKept && onSaved()}
     />
@@ -754,15 +765,17 @@ function TabActions({
 function PageNotices({
   sharing,
   upload,
+  otherAccount,
   written,
 }: {
   sharing: ReturnType<typeof useSharing>
   upload: Upload | null
+  otherAccount: string | null
   written: boolean
 }) {
   return (
     <div className="flex shrink-0 flex-col gap-2 px-3 not-empty:py-3">
-      <SharingNotice sharing={sharing} />
+      <SharingNotice sharing={sharing} otherAccount={otherAccount} />
       {written && upload?.on && upload.page === 'edited' && <EditedNotice />}
     </div>
   )

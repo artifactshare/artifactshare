@@ -62,6 +62,7 @@ export function usePages() {
     if (
       status.state !== 'transcribed' ||
       !upload?.on ||
+      upload.other_account !== null ||
       ['current', 'edited', 'gone'].includes(upload.page)
     )
       return false
@@ -122,7 +123,7 @@ export const hasPage = (upload: Upload | null) =>
   upload !== null && ['old', 'current', 'edited'].includes(upload.page)
 
 export function pageState(
-  { on, page }: Upload,
+  { on, page, other_account }: Upload,
   fails: boolean,
   signedIn: boolean,
 ): string {
@@ -135,21 +136,34 @@ export function pageState(
   if (page === 'edited') return 'サイトで直した議事録を残しています'
   if (page === 'gone') return 'ページが見つかりません。自動では保存しません'
   if (page === 'none' || page === 'unsure') {
-    if (!signedIn) return 'ログインすると、自動で保存します'
+    if (!signedIn)
+      return other_account
+        ? `まだ保存していません。${other_account} でのログインが必要です`
+        : 'ログインすると、自動で保存します'
     return fails
       ? 'まだ保存できていません。自動でやり直します'
       : '保存しています'
   }
-  if (!signedIn) return '変更を保存するには、ログインが必要です'
+  if (!signedIn)
+    return other_account
+      ? `未保存の変更があります。${other_account} でのログインが必要です`
+      : '未保存の変更があります。ログインが必要です'
   return fails
     ? '最新の変更をまだ保存できていません。自動でやり直します'
     : '変更を保存しています'
 }
 
-export function pageLabel({ on, page }: Upload, signedIn: boolean): string {
-  if (page === 'old' || page === 'current' || page === 'edited')
-    return 'Artifact Share で開く'
-  if (page === 'gone') return 'もう一度保存'
-  if (!on) return 'Artifact Share に保存'
-  return signedIn ? '今すぐ保存' : 'ログインして保存'
+export function accountNote(upload: Upload): string | null {
+  const account = upload.other_account
+  if (!account) return null
+  return hasPage(upload) && !(upload.on && upload.page === 'old')
+    ? `${account} のページです。開けないときは、ブラウザのアカウントを切り替えてください`
+    : `この会議は ${account} のものです。このアカウントでログインするまで、保存しません`
+}
+
+export function pageLabel(upload: Upload, signedIn: boolean): string {
+  if (hasPage(upload)) return 'Artifact Share で開く'
+  if (!signedIn) return 'ログインして保存'
+  if (upload.page === 'gone') return 'もう一度保存'
+  return upload.on ? '今すぐ保存' : 'Artifact Share に保存'
 }
