@@ -1,16 +1,8 @@
 # @artifactshare/ui
 
-The React components, colors, type, and spacing that Artifact Share apps share.
-`apps/web` uses the sources in this directory. Apps in other repositories
-install the package from npm.
-
-## Use it in another app
-
-The app needs React 19 and Tailwind CSS 4.
-
-```sh
-pnpm add @artifactshare/ui @phosphor-icons/react sonner
-```
+The React components, colors, type, and spacing that the apps in this
+repository share. The apps read the sources in this directory, so the package
+has no build and no release.
 
 ```css
 @import 'tailwindcss';
@@ -26,9 +18,3 @@ import { Button } from '@artifactshare/ui/button'
 - The components hold no text. Pass labels such as `closeLabel` in the app's
   language.
 - `BrandMark` draws `/favicon.svg`, so serve the Artifact Share mark there.
-
-## Release
-
-`apps/web` always uses the current source, so a change here needs no release.
-Raise `version` in `package.json` when another app needs the change. The merge
-to main publishes that version (`.github/workflows/release-ui.yml`).

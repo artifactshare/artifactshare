@@ -219,7 +219,6 @@
       ".github/workflows/observability-token-probe.yml",
       ".github/workflows/public-ci.yml",
       ".github/workflows/release-cli.yml",
-      ".github/workflows/release-ui.yml",
       ".github/workflows/release-npm-reserved.yml",
       ".github/workflows/flaky-detector.yml",
       ".github/workflows/nightly-journeys.yml",

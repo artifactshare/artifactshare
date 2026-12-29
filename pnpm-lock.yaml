@@ -595,9 +595,6 @@ importers:
       '@phosphor-icons/react':
         specifier: 2.1.10
         version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@tailwindcss/vite':
-        specifier: 4.3.5
-        version: 4.3.5(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       '@types/react':
         specifier: 19.3.4
         version: 19.3.4
@@ -619,15 +616,9 @@ importers:
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
-      tsdown:
-        specifier: 0.23.12
-        version: 0.23.12(tsrs@7.1.0)(typescript@7.1.2)
       typescript:
         specifier: 7.1.2
         version: 7.1.2
-      vite:
-        specifier: 8.4.6
-        version: 8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
   packages/viewer-kit:
     dependencies:
