@@ -9,6 +9,7 @@ The owner changes who can view a file: only specific people (the default for a F
 - `share-denied` shows a refusal page to a signed-in person without access and a sign-in page to a signed-out visitor.
 - `share-request` lets a refused person ask for access, and the owner approve it.
 - `share-link` turns on link sharing, so a signed-out visitor can open the URL.
+- `share-manager` lets a person who can manage the project, or a workspace admin, switch a colleague's file between `Project members` and `Everyone in this workspace`.
 - `share-cli` changes visibility with `artifactshare edit <id-or-url> --visibility <value>`.
 - `share-text` serves a shared file's text to readers that ask for text: `/a/<id>/text`, and the link host when the `Accept` header prefers `text/markdown` or `text/plain`.
 
@@ -29,6 +30,7 @@ Preconditions:
 - `stack.mjs doctor` is all `ok`. The journey shares its own private file as `Free owner`.
 
 - **Whole journey.** Run `node .claude/skills/verify-artifactshare/scripts/journeys/sharing.mjs`. It prints one `ok` line per step and ends with `PASS sharing`. The evidence is in `evidence/sharing/`.
+- **Project manager.** Run `node .claude/skills/verify-artifactshare/scripts/journeys/project-audience.mjs`. `Team member` creates a project, `Team owner` posts a file into it, and `Team member` opens `More` › `Change who can view`. The audience menu holds only the two company audiences, there is no people field, and `edit --visibility link` is refused. The journey gives the Team workspace a company domain, because `Everyone in this workspace` needs one; without it the menu item does not appear.
 - **Refused member.** `signIn(run, { persona: 'Plus owner', next: '/a/<id>' })`. `Plus owner` is in another workspace, so a grant lets it view and never edit. The page shows the heading `You can't view this file`, the signed-in email, and the `Request access` (only for a verified email, which the personas have) and `Switch account` buttons. No viewer frame.
 - **Request and approve.** No journey drives it. As the refused member, click `Request access`: the page reads `Your access request has been sent. Please wait for approval.` As the owner, open the account menu › `Access requests`, choose the request under `Received (<n>)` in the `Access requests` dialog, and click `Approve and share`. After a reload the member sees the content in the iframe.
 - **Open dialog.** As the owner, click `Only me · Change who can view`. A dialog named `Change who can view this file` shows `Specific people` with `People including you: 1` and the owner row (`Free owner(you)`, `· Owner`).

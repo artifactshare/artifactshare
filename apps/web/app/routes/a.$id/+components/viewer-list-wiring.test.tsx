@@ -386,6 +386,7 @@ describe('viewer list wiring in ViewerShell', () => {
         artifact: {
           ...artifactFixture(),
           isHistoricalVersion: true,
+          ownerId: owner ? user.id : 'owner-1',
           canChangeVisibility: owner,
           canReplaceFile: editor,
         },

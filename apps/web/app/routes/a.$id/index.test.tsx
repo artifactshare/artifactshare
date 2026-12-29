@@ -2043,3 +2043,45 @@ test.each(['html_page', 'markdown_page', 'static_site', 'unknown'] as const)(
     }
   },
 )
+
+test.each([
+  ['the manager', 'project', true],
+  ['the manager', 'private', false],
+  ['another member', 'project', false],
+] as const)(
+  'offers %s of the project the company audiences of a %s file: %s',
+  async (person, visibility, offered) => {
+    vi.clearAllMocks()
+    recordViewerRecencyMock.mockResolvedValue(undefined)
+    const { sqlite } = seedViewerWorld()
+    sqlite.exec(`
+      INSERT INTO artifact_containers (
+        id, workspace_id, kind, created_by_id, name, base_visibility,
+        created_at, updated_at
+      ) VALUES ('p1', 'ws1', 'project', 'u2', 'Launch', 'workspace', '${AT}',
+        '${AT}');
+      UPDATE shareables SET visibility = '${visibility}', container_id = 'p1'
+        WHERE id = '${ARTIFACT}';
+      INSERT INTO shareable_grants (
+        shareable_id, granted_email, granted_at, granted_by
+      ) VALUES ('${ARTIFACT}', 'viewer@example.com', '${AT}', 'u1');
+    `)
+    const { context } = viewerSession(
+      sessionUser(
+        person === 'the manager'
+          ? { ...owner, id: 'u2', email: 'viewer@example.com' }
+          : { ...owner, id: 'u3', email: 'third@example.com' },
+      ),
+    )
+
+    const result = await openViewer(context)
+
+    if (result.kind !== 'ok') throw new Error('Expected allowed content')
+    expect(result.artifact.canChangeVisibility).toBe(offered)
+    expect(result.artifact.availableVisibilities).toEqual([
+      'project',
+      'workspace',
+    ])
+    expect(result.artifact.grants).toEqual([])
+  },
+)

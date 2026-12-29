@@ -700,11 +700,13 @@ function ViewerVisibilityDialog({
   open,
   onOpenChange,
   currentVisibility,
+  ownerControls,
 }: {
   artifact: ViewerChromeProps['artifact']
   open: boolean
   onOpenChange: (open: boolean) => void
   currentVisibility: Visibility
+  ownerControls: boolean
 }) {
   return (
     <VisibilityDialog
@@ -746,6 +748,7 @@ function ViewerVisibilityDialog({
       }
       linkExpired={artifact.linkExpired ?? false}
       linkSuspended={artifact.linkSuspended ?? false}
+      ownerControls={ownerControls}
     />
   )
 }
@@ -1032,7 +1035,7 @@ function viewerChromeCapabilities(
     user !== null &&
     artifact.canChangeVisibility === true &&
     currentVisibility !== null
-  const canEditTitle = user !== null && artifact.canChangeVisibility === true
+  const canEditTitle = canChangeVisibility && user.id === artifact.ownerId
   const canMove = user !== null && artifact.canMove === true
   return {
     currentVisibility,
@@ -1429,6 +1432,7 @@ function ViewerDialogs({
           open={visibilityOpen}
           onOpenChange={onVisibilityChange}
           currentVisibility={currentVisibility}
+          ownerControls={user?.id === artifact.ownerId}
         />
       ) : null}
       {canMove ? (

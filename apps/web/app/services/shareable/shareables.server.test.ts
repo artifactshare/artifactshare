@@ -110,7 +110,10 @@ vi.mock('nanoid', async () => {
 })
 
 import { listCliArtifacts } from '../cli/cli-artifacts.server'
-import { findWritableShareable } from '~/modules/access'
+import {
+  canManageProjectAudience,
+  findWritableShareable,
+} from '~/modules/access'
 import { generateUniqueShareableId } from './shareables.server'
 import {
   beginStaticSiteBundleVersionUploadSession,
@@ -2506,6 +2509,67 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
 })
 
 describe('commitDialogChanges', () => {
+  describe('changing the audience of a colleague’s project file', () => {
+    const colleague = {
+      id: 'colleague',
+      workspaceId: 'ws-a',
+      email: 'colleague@example.com',
+      emailVerified: true,
+      hd: 'example.com',
+    }
+
+    async function seedProjectFile(
+      db: Kysely<DB>,
+      role: 'viewer' | 'contributor' | 'manager',
+    ) {
+      await seedUser(db, colleague.id)
+      await seedContributor(db, colleague.id)
+      await seedProjectShareDefault(db, 'colleague-default', colleague.email)
+      await db
+        .updateTable('project_share_defaults')
+        .set({ role })
+        .where('id', '=', 'colleague-default')
+        .execute()
+      const file = await uploadShareable(db, OWNER, {
+        createdVia: 'web',
+        file: htmlFile('report.html', '<p>report</p>'),
+        visibility: 'project',
+        grantEmails: [],
+        containerId: 'project-a',
+      })
+      if (file.kind !== 'ok') throw new Error('expected ok')
+      return file.id
+    }
+
+    test.each([
+      ['manager', 'ok'],
+      ['contributor', 'not-found'],
+      ['viewer', 'not-found'],
+    ] as const)('edit settings as a %s gives %s', async (role, kind) => {
+      const id = await seedProjectFile(db, role)
+      expect(await canManageProjectAudience(db, colleague, id)).toBe(
+        kind === 'ok',
+      )
+      const result = await editShareableSettings(db, colleague, id, {
+        visibility: 'workspace',
+      })
+      expect(result).toMatchObject(
+        kind === 'ok'
+          ? { kind, shareable: { id, visibility: 'workspace' } }
+          : { kind },
+      )
+    })
+
+    test('an account without a company cannot choose everyone in the workspace', async () => {
+      const id = await seedProjectFile(db, 'manager')
+      expect(
+        await editShareableSettings(db, { ...colleague, hd: null }, id, {
+          visibility: 'workspace',
+        }),
+      ).toEqual({ kind: 'workspace-unavailable' })
+    })
+  })
+
   test('records durable publication history without advancing link-to-link saves or erasing hides', async () => {
     await db
       .updateTable('workspaces')

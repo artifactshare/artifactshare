@@ -46,6 +46,7 @@ export {
 export { anonymousLinkLowTrust } from './link-trust.server'
 export {
   assertRequestedGrantEmailsQuery,
+  changeProjectAudience,
   commitDialogChanges,
   commitSharingChanges,
   containsBotGrantEmail,

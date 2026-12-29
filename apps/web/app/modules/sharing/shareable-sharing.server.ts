@@ -30,10 +30,12 @@ import {
   workspaceAccessRevokedSql,
   uploadPlacementSql,
   projectPlacementSql,
+  projectAudienceManageableSql,
 } from '~/modules/access'
 import { clipTitleOverride } from '~/lib/title-override'
 import { lowerEmail } from '~/lib/grant-emails.server'
-import { runD1Batch } from '~/lib/d1-batch.server'
+import { runD1Batch, runD1BatchWithResults } from '~/lib/d1-batch.server'
+import { batchMutationCount } from '~/services/shareable/shareables.server'
 import { scheduleWorkspaceSearch } from '~/services/search-index/schedule.server'
 
 export function hasConstraintConflictMessage(
@@ -107,6 +109,13 @@ export type CommitDialogChangesResult =
   | { kind: 'commit-failed' }
   | LinkSharingWriteFailure
 
+type CompanyVisibility = Extract<EditableVisibility, 'project' | 'workspace'>
+
+type ChangeProjectAudienceResult =
+  | { kind: 'ok'; visibility: CompanyVisibility }
+  | { kind: 'not-found' }
+  | { kind: 'workspace-unavailable' }
+
 export interface CommitDialogChangesPayload {
   visibility?: EditableVisibility
   linkExpiresAt?: string | null
@@ -150,6 +159,7 @@ export async function commitDialogChanges(
   user: {
     id: string
     email: string
+    emailVerified?: boolean
     workspaceId: string
     hd: string | null
     msTenantId?: string | null
@@ -158,6 +168,17 @@ export async function commitDialogChanges(
   payload: CommitDialogChangesPayload,
 ): Promise<CommitDialogChangesResult> {
   const result = await commitSharingChanges(db, user, shareableId, payload)
+  if (result.kind === 'not-found') {
+    const changed = await changeProjectAudience(db, user, shareableId, payload)
+    return changed.kind === 'ok'
+      ? {
+          kind: 'ok',
+          visibility: changed.visibility,
+          grants: [],
+          linkExpiresAt: null,
+        }
+      : changed
+  }
   if (
     result.kind === 'invalid-visibility' ||
     result.kind === 'invalid-destination' ||
@@ -165,6 +186,50 @@ export async function commitDialogChanges(
   )
     return { kind: 'commit-failed' }
   return result
+}
+
+function companyAudience(
+  payload: CommitDialogChangesPayload,
+): CompanyVisibility | null {
+  const { visibility, ...others } = payload
+  if (visibility !== 'project' && visibility !== 'workspace') return null
+  return Object.values(others).every((value) => value === undefined)
+    ? visibility
+    : null
+}
+
+export async function changeProjectAudience(
+  db: Kysely<DB>,
+  user: Parameters<typeof commitDialogChanges>[1],
+  shareableId: string,
+  payload: CommitDialogChangesPayload,
+): Promise<ChangeProjectAudienceResult> {
+  const visibility = companyAudience(payload)
+  if (!visibility) return { kind: 'not-found' }
+  if (visibility === 'workspace' && !isOrgWorkspace(user))
+    return { kind: 'workspace-unavailable' }
+  const now = nowIso()
+  const manageable = visibilityChangePredicate(
+    sql<boolean>`shareables.id = ${shareableId}`,
+    sql<boolean>`shareables.artifact_kind <> 'skill'`,
+    projectAudienceManageableSql(user),
+  )
+  const results = await runD1BatchWithResults(
+    db,
+    visibilityChangedEvent(db, {
+      actorUserId: user.id,
+      to: visibility,
+      changedAt: now,
+      predicate: manageable,
+    }).query,
+    db
+      .updateTable('shareables')
+      .set({ visibility, link_expires_at: null, updated_at: now })
+      .where(manageable),
+  )
+  if (batchMutationCount(results[1]) === 0) return { kind: 'not-found' }
+  scheduleWorkspaceSearch(user.workspaceId)
+  return { kind: 'ok', visibility }
 }
 
 export async function commitSharingChanges(
