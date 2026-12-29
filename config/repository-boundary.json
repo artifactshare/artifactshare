@@ -91,6 +91,7 @@
     "scripts/check-dev-setup.mjs",
     "scripts/dev-setup.mjs",
     "scripts/dev-setup.test.mjs",
+    "scripts/guide-screenshots.mjs",
     "scripts/interactive-spacing-annotation-policy.mjs",
     "scripts/in-app-navigation.mjs",
     "scripts/lib/browser-analytics.mjs",

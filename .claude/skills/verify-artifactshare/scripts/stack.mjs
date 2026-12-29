@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Private local Artifact Share stack for verification runs.
 //
-//   node .claude/skills/verify-artifactshare/scripts/stack.mjs up [--run <id>]
+//   node .claude/skills/verify-artifactshare/scripts/stack.mjs up [--run <id>] [--flags <list>]
 //   node .claude/skills/verify-artifactshare/scripts/stack.mjs doctor [--run <id>]
 //   node .claude/skills/verify-artifactshare/scripts/stack.mjs down [--run <id>]
 //
@@ -36,6 +36,7 @@ function parseArgs(argv) {
   const options = {}
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === '--run') options.run = rest[++i]
+    else if (rest[i] === '--flags') options.flags = rest[++i]
     else throw new Error(`Unknown option: ${rest[i]}`)
   }
   return { command, options }
@@ -175,6 +176,7 @@ function printChecks(run, checks) {
 }
 
 async function up(options) {
+  const { flags } = options
   const id = options.run ?? new Date().toISOString().replace(/[:.]/g, '-')
   const runDir = join(RUNS, id)
   if (existsSync(join(runDir, 'run.json')))
@@ -212,7 +214,8 @@ async function up(options) {
     .split(/\r?\n/u)
     .filter(
       (line) =>
-        !/^(BETTER_AUTH_URL|DEV_APP_PORT|DEV_SANDBOX_PORT)=/u.test(line),
+        !/^(BETTER_AUTH_URL|DEV_APP_PORT|DEV_SANDBOX_PORT)=/u.test(line) &&
+        !(flags !== undefined && line.startsWith('DEV_FLAGS=')),
     )
   writeFileSync(
     varsPath,
@@ -221,6 +224,7 @@ async function up(options) {
       `BETTER_AUTH_URL=${appOrigin}`,
       `DEV_APP_PORT=${appPort}`,
       `DEV_SANDBOX_PORT=${sandboxPort}`,
+      ...(flags === undefined ? [] : [`DEV_FLAGS=${flags}`]),
       '',
     ].join('\n'),
   )
@@ -336,7 +340,7 @@ async function down(options) {
 const { command, options } = parseArgs(process.argv.slice(2))
 const commands = { up, doctor, down }
 if (!commands[command]) {
-  console.error('Usage: stack.mjs <up|doctor|down> [--run <id>]')
+  console.error('Usage: stack.mjs <up|doctor|down> [--run <id>] [--flags <list>]')
   process.exit(1)
 }
 try {
