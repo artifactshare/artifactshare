@@ -6,6 +6,7 @@ A workspace owner manages the workspace from Settings: members, the admin pages,
 
 - `settings-member-gate` hides `Bots`, `Activity`, and `Inventory` from a member's Settings menu and answers `Access denied` (403) when a member opens `/settings/bots` by URL, with a line that sends them to their own projects' members and a `Go to projects` link. The unit test `settings-admin-gate.test.tsx` covers the other admin pages.
 - `settings-members` lists the workspace members, with the owner marked `Owner`.
+- `settings-member-actions` is the menu at the end of a member's row, for an admin: `Make admin`, `Transfer ownership`, `Revoke CLI sessions` (asks `Revoke CLI sessions for <name>?`) and `Remove`. No journey drives it. In a workspace with a recorded meeting, the `Remove` dialog warns that the person's transcripts and notes are deleted; `/dev/settings/team-subscribed` › `Maya Chen` shows it as a fixture.
 - `settings-bots` adds a bot on `Bots` (`/settings/bots`): it needs a name and a destination project, shows its token once, and lists it with `Last used` reading `Never used`.
 - `settings-rename` lets the owner or an admin change the workspace display name on `General`. A member sees the field and `Save` disabled.
 - `settings-token-revoke` revokes an API token from `MCP and CLI`. The token leaves the list and the CLI gets `token_invalid`.

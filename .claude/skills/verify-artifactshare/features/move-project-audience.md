@@ -36,7 +36,7 @@ The journey is `scripts/journeys/move-project-audience.mjs`. It signs in as `Tea
 ## Gotchas
 
 - For several files, the dialog says `Who can view changes for <n> of <total> files.` and merges the people of all of them. A person who keeps access to some of the files but loses others is listed as losing access.
-- Moving a project file to `No project` leaves only its owner and individual grantees. An admin who moves another person's file there loses access and lands on the home list.
+- Moving a file with `project` visibility to `No project` makes it private, so only its owner and individual grantees keep it. A file shared by link keeps its link. An admin who moves another person's `project` file there loses access and lands on the home list.
 - The checkbox `Select <title>` shows on hover, at desktop width only.
 - Only a private file adopts the audience, and only when it moves into a different project. A file that is already in the project, or is not private, reports `unchanged`.
 - The `Move` button fades in from its disabled state. Capture it once it settles.

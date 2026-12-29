@@ -67,10 +67,10 @@ Run the check when a change touches any of these. The model describes them as of
 | `services/skill/skill-catalog.server.ts` `madeVersions`, behind `madeArtifacts` (the files a skill made, on the skill page and in the CLI skill details) and `madeCounts`: `visibleShareables` with scope `everywhere` through `skill-default-chain.server.ts` `visibleTo` | `SkillMadeList` |
 | `services/skill/skill-transfer.server.ts` `transferSkill` and `modules/membership/team-management.server.ts` `transferRemovedMemberAssets`, the writes to `shareables.owner_user_id` | `TransferOwnership` |
 
-**Sync commit: `f67745704259c2c1716c464d5f2b06b1386c27a7`.** Every operator in the table was re-read against the code at this commit. To see whether covered code moved since then:
+**Sync commit: `8515fd19162856c1857888a273d2a316e8ce4bed`.** Every change to covered code up to this commit was read against its operator. To see whether covered code moved since then:
 
 ```sh
-git diff --stat f67745704259c2c1716c464d5f2b06b1386c27a7 -- $(node -e "import('./.claude/skills/verify-artifact-access/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
+git diff --stat 8515fd19162856c1857888a273d2a316e8ce4bed -- $(node -e "import('./.claude/skills/verify-artifact-access/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
 ```
 
 These files are large, so a diff there does not always touch a covered function. Read the diff of each covered function against its operator before you trust a pass. A pass on a model that no longer matches the code proves nothing.
@@ -133,6 +133,7 @@ Left out:
 - Manager actions in any archive state: restoring or deleting an archived project (`loadProjectForManagement`) and `project.bots.manage` (`modules/membership/bot-project-roles.server.ts` `projectBotManagerSql`). `ProjectManage` covers unarchived projects only.
 - The activity feed's relation filter (the `artifact_created`, owner, and recency branches of slice `mine`). Leaving it out makes the model list more than the code, so it cannot hide a breach of `ActivityFeedOpens`.
 - The search palette's own filters and `listRailProjects`. Search index freshness: the model checks the eligibility SQL, not the index.
+- The Move dialog's preview (`modules/organize/move-audience-preview.server.ts` `previewMoveAudience`), which names the people who gain or lose access and reads `project.view` to find them. It lists people, not artifacts.
 - Who may write: the authority checks on visibility, audience, archive and owner changes, and the skill write rule (`modules/access/write.ts` `skillWriterSql`, which reads `skill_maintainers`; no read decision reads it). Every write is allowed in the model. That includes the move of a private file into a members-only project, which sets `visibility = 'project'` (`modules/organize/shareable-settings.server.ts` `adoptsProjectAudienceSql`, `modules/sharing/shareable-sharing.server.ts` `commitSharingChanges`): it is one `ChangeVisibility` step.
 - Time windows other than link expiry, and the `unread` and `relation` filters on recents.
 - The workspace plan. No decision in the coverage table reads it: an owner or admin has the same access on every plan, and plans only switch features on or off.

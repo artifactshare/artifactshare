@@ -44,5 +44,5 @@ Preconditions:
 - A bot name is capped at 30 characters, so a stamped name needs slicing.
 - A bot row no longer carries its address, so filter it by the bot's name, not by the email `whoami` reported.
 - The suggestion match is a substring of the name and the list is capped at 8, so type a fragment unique to this run's bot or an older bot on the same stack can crowd it out.
-- Only the project context suggests bots. The `Specific people` editor on a file's visibility dialog still offers people only.
+- The project members dialog suggests bots, and so does a skill page's `Add a maintainer`, for a bot that can open the skill. The `Specific people` editor on a file's visibility dialog offers people only.
 - Evidence: `redactSecrets` covers `ast_`, `asb_`, `asr_` and `ass_`, so the token dialog's screenshot and aria snapshot carry `[redacted token]`. Keep any new credential prefix in that pattern.
