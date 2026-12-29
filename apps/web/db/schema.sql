@@ -1694,6 +1694,40 @@ CREATE TABLE access_request_notification_attempts (
   created_at TEXT NOT NULL
 );
 
+-- project_arrivals (when the members of a project could first see a file in it;
+-- kept by triggers, and kept after the file stops being shared)
+CREATE TABLE project_arrivals (
+  container_id TEXT NOT NULL REFERENCES artifact_containers(id) ON DELETE CASCADE,
+  shareable_id TEXT NOT NULL REFERENCES shareables(id) ON DELETE CASCADE,
+  arrived_at   TEXT NOT NULL,
+  PRIMARY KEY (container_id, shareable_id)
+);
+CREATE INDEX project_arrivals_shareable ON project_arrivals(shareable_id);
+
+CREATE TRIGGER shareables_project_arrival_insert
+AFTER INSERT ON shareables
+WHEN NEW.visibility <> 'private'
+BEGIN
+  INSERT INTO project_arrivals (container_id, shareable_id, arrived_at)
+  SELECT id, NEW.id, NEW.created_at FROM artifact_containers
+  WHERE id = NEW.container_id AND kind = 'project'
+  ON CONFLICT DO NOTHING;
+END;
+
+CREATE TRIGGER shareables_project_arrival_update
+AFTER UPDATE OF visibility, container_id ON shareables
+WHEN NEW.visibility <> 'private'
+  AND (OLD.visibility = 'private' OR OLD.container_id IS NOT NEW.container_id)
+BEGIN
+  INSERT INTO project_arrivals (container_id, shareable_id, arrived_at)
+  SELECT id, NEW.id, CASE
+    WHEN OLD.visibility IN ('workspace', 'link') THEN NEW.created_at
+    ELSE strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  END FROM artifact_containers
+  WHERE id = NEW.container_id AND kind = 'project'
+  ON CONFLICT DO NOTHING;
+END;
+
 CREATE TABLE project_pins (
   container_id      TEXT NOT NULL REFERENCES artifact_containers(id) ON DELETE CASCADE,
   shareable_id      TEXT NOT NULL REFERENCES shareables(id) ON DELETE CASCADE,

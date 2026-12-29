@@ -378,6 +378,81 @@ describe('listProjectsForIndex', () => {
     expect(after.find((r) => r.id === 'p1')?.newCount).toBe(0)
   })
 
+  test('counts a file as new from when the project could first see it', async () => {
+    const { db, project } = await fixture()
+    await project('p1')
+    await project('p2')
+    await joinProject(db, { containerId: 'p1', user: user() })
+    await joinProject(db, { containerId: 'p2', user: user() })
+    const lastSeen = '2026-06-02T00:00:00Z'
+    const seen = () =>
+      db
+        .updateTable('project_members')
+        .set({ last_seen_at: lastSeen })
+        .execute()
+    await seen()
+    await db
+      .insertInto('shareables')
+      .values({
+        id: 's1',
+        workspace_id: 'w1',
+        owner_user_id: 'u2',
+        name: 's1',
+        artifact_kind: 'markdown_page',
+        visibility: 'private',
+        container_id: 'p1',
+        created_at: '2026-06-01T00:00:00Z',
+        updated_at: '2026-06-01T00:00:00Z',
+      })
+      .execute()
+    const edit = (
+      set: Partial<{
+        visibility: 'private' | 'project' | 'workspace'
+        container_id: string
+      }>,
+    ) => db.updateTable('shareables').set(set).where('id', '=', 's1').execute()
+    const newCounts = async () => {
+      const rows = await listProjectsForIndex(db, user())
+      return ['p1', 'p2'].map((id) => rows.find((r) => r.id === id)?.newCount)
+    }
+
+    expect(await newCounts()).toEqual([0, 0])
+    await edit({ visibility: 'project' })
+    expect(await newCounts()).toEqual([1, 0])
+
+    await db
+      .updateTable('project_members')
+      .set({ last_seen_at: '2999-01-01T00:00:00Z' })
+      .where('container_id', '=', 'p1')
+      .execute()
+    const arrivals = () =>
+      db
+        .selectFrom('project_arrivals')
+        .selectAll()
+        .orderBy('container_id')
+        .execute()
+    const first = await arrivals()
+    expect(first).toHaveLength(1)
+    await edit({ visibility: 'private' })
+    await edit({ visibility: 'project' })
+    expect(await arrivals()).toEqual(first)
+
+    await edit({ container_id: 'p2' })
+    expect(await newCounts()).toEqual([0, 1])
+    await edit({ container_id: 'p1' })
+    expect((await arrivals()).filter((a) => a.container_id === 'p1')).toEqual(
+      first,
+    )
+
+    await project('p3')
+    await joinProject(db, { containerId: 'p3', user: user() })
+    await seen()
+    await edit({ visibility: 'workspace' })
+    await edit({ container_id: 'p3' })
+    const rows = await listProjectsForIndex(db, user())
+    expect(rows.find((r) => r.id === 'p3')?.newCount).toBe(0)
+  })
+
   test('revokes a stale shared project row when current database verification is lost', async () => {
     const { db, project, grant } = await fixture()
     await project('p-shared', { visibility: 'private' })

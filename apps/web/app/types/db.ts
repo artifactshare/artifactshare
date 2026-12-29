@@ -99,6 +99,7 @@ export interface DB {
   artifact_containers: ArtifactContainersTable
   project_share_defaults: ProjectShareDefaultsTable
   project_members: ProjectMembersTable
+  project_arrivals: ProjectArrivalsTable
   users: UsersTable
   jwks: JwksTable
   oauthClient: OauthClientTable
@@ -460,6 +461,12 @@ interface ProjectMembersTable {
   user_id: string
   joined_at: string
   last_seen_at: string
+}
+
+interface ProjectArrivalsTable {
+  container_id: string
+  shareable_id: string
+  arrived_at: string
 }
 
 export interface UsersTable {
