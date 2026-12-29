@@ -96,7 +96,7 @@ runs:
         Start-Sleep 5
         $apps = @(Get-Process meeting-recorder-app)
         if ($apps.Count -ne 1 -or $apps[0].Id -ne $running.Id) { throw "the link left $($apps.Count) apps running" }
-        Stop-Process -PassThru $running | Wait-Process
+        ./scripts/close.ps1 $running
         Start-Process artifact-share://record
         ./scripts/press.ps1 録音を始める
         Stop-Process -Name meeting-recorder-app
