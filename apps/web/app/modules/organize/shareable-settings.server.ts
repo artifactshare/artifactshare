@@ -14,6 +14,7 @@ import {
   assertRequestedGrantEmailsQuery,
   hasConstraintConflictMessage,
   commitSharingChanges,
+  changeProjectAudience,
 } from '~/modules/sharing'
 import {
   allowsVisibility,
@@ -289,6 +290,7 @@ export async function editShareableSettings(
   user: {
     id: string
     email: string
+    emailVerified?: boolean
     workspaceId: string
     hd: string | null
     msTenantId?: string | null
@@ -300,6 +302,17 @@ export async function editShareableSettings(
   if (!allowsHumanCliMutation(authority, true)) return { kind: 'not-found' }
   let before = await getOwnedShareableSummary(db, user, shareableId)
   let isCollaborativeEdit = false
+  if (
+    !before &&
+    payload.visibility !== undefined &&
+    payload.title === undefined &&
+    payload.destination === undefined
+  ) {
+    const changed = await changeProjectAudience(db, user, shareableId, payload)
+    if (changed.kind !== 'ok') return changed
+    const shareable = await getShareableSummaryById(db, shareableId)
+    return shareable ? { kind: 'ok', shareable } : { kind: 'not-found' }
+  }
   if (!before && (await findWritableShareable(db, user, shareableId, null))) {
     before = await getShareableSummaryById(db, shareableId)
     isCollaborativeEdit = true

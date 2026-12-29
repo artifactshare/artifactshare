@@ -192,25 +192,12 @@ async function lookupWritableShareable(
     .where('users.kind', '=', 'human')
     .executeTakeFirst()
   if (!member) return null
-  const workspaceAccessRevoked = await isWorkspaceAccessRevoked(
-    db,
-    shareable.workspace_id,
-    user.id,
-  )
-  if (
-    shareable.visibility === 'workspace' &&
-    !workspaceAccessRevoked &&
-    (shareable.container_kind !== 'project' ||
-      shareable.container_archived_at === null)
-  )
-    return shareable
-  if (
-    shareable.visibility !== 'project' ||
-    shareable.container_kind !== 'project' ||
-    shareable.container_archived_at !== null
-  ) {
+  if (await isWorkspaceAccessRevoked(db, shareable.workspace_id, user.id))
     return null
-  }
+  if (!['workspace', 'project'].includes(shareable.visibility)) return null
+  if (shareable.container_kind !== 'project')
+    return shareable.visibility === 'workspace' ? shareable : null
+  if (shareable.container_archived_at !== null) return null
   const project = await db
     .selectFrom('artifact_containers as writable_project')
     .select('writable_project.id')
@@ -273,19 +260,18 @@ export function writableShareableSql(
           AND writable_member.status = 'active'
           AND writable_user.kind = 'human'
       )
+      AND NOT ${workspaceAccessRevoked}
       AND (
         (
           shareables.visibility = 'workspace'
-          AND NOT ${workspaceAccessRevoked}
           AND NOT EXISTS (
-            SELECT 1 FROM artifact_containers archived_project
-            WHERE archived_project.id = shareables.container_id
-              AND archived_project.kind = 'project'
-              AND archived_project.archived_at IS NOT NULL
+            SELECT 1 FROM artifact_containers containing_project
+            WHERE containing_project.id = shareables.container_id
+              AND containing_project.kind = 'project'
           )
         )
         OR (
-          shareables.visibility = 'project'
+          shareables.visibility IN ('workspace', 'project')
           AND EXISTS (
             SELECT 1 FROM artifact_containers writable_project
             WHERE writable_project.id = shareables.container_id
@@ -355,12 +341,41 @@ export function movableShareableSql(user: Writer): RawBuilder<boolean> {
   )`
 }
 
-export function audienceManageableSql(user: Writer): RawBuilder<boolean> {
+export function projectAudienceManageableSql(
+  user: Writer,
+): RawBuilder<boolean> {
   const actor = {
     id: user.id,
     email: user.email ?? '',
     emailVerified: user.emailVerified ?? false,
   }
+  return sql<boolean>`(
+    shareables.visibility IN ('project', 'workspace') AND EXISTS (
+      SELECT 1 FROM artifact_containers audience_project
+      WHERE audience_project.id = shareables.container_id
+        AND audience_project.kind = 'project'
+        AND audience_project.archived_at IS NULL
+        AND ${projectActionAllowedSql('audience_project', actor, 'project.changeOthersAudience')}
+    )
+  )`
+}
+
+export async function canManageProjectAudience(
+  db: Kysely<DB>,
+  user: Writer,
+  shareableId: string,
+): Promise<boolean> {
+  const row = await db
+    .selectFrom('shareables')
+    .select('shareables.id')
+    .where('shareables.id', '=', shareableId)
+    .where('shareables.artifact_kind', '<>', 'skill')
+    .where(projectAudienceManageableSql(user))
+    .executeTakeFirst()
+  return row !== undefined
+}
+
+export function audienceManageableSql(user: Writer): RawBuilder<boolean> {
   return sql<boolean>`(
     (shareables.artifact_kind = 'skill' AND ${skillWriterSql(user)})
     OR (shareables.artifact_kind <> 'skill' AND (
@@ -373,13 +388,7 @@ export function audienceManageableSql(user: Writer): RawBuilder<boolean> {
         workspaceId: sql.ref('shareables.workspace_id'),
         userId: user.id,
       })}
-      OR (shareables.visibility IN ('project', 'workspace') AND EXISTS (
-        SELECT 1 FROM artifact_containers audience_project
-        WHERE audience_project.id = shareables.container_id
-          AND audience_project.kind = 'project'
-          AND audience_project.archived_at IS NULL
-          AND ${projectActionAllowedSql('audience_project', actor, 'project.changeOthersAudience')}
-      ))
+      OR ${projectAudienceManageableSql(user)}
     ))
   )`
 }

@@ -95,6 +95,7 @@ interface VisibilityDialogProps {
   linkExpiryMaxDays: number | null
   linkExpired: boolean
   linkSuspended?: boolean
+  ownerControls?: boolean
 }
 
 export function VisibilityDialog(props: VisibilityDialogProps) {
@@ -139,6 +140,7 @@ function ScopedVisibilityDialog({
   linkExpiryMaxDays,
   linkExpired,
   linkSuspended = false,
+  ownerControls = true,
 }: VisibilityDialogProps) {
   const { t } = useT()
   const contentRef = useRef<HTMLDivElement>(null)
@@ -225,7 +227,9 @@ function ScopedVisibilityDialog({
           availableVisibilities={availableVisibilities}
           label={(v) => t(`upload.visibility.${v}`)}
           description={(v) =>
-            t(`upload.visibility.${v}.sub`, { hd: workspaceHd ?? '—' })
+            v === 'project' && projectBaseVisibility
+              ? t(`visibilityDialog.project.sub.${projectBaseVisibility}`)
+              : t(`upload.visibility.${v}.sub`, { hd: workspaceHd ?? '—' })
           }
           unavailable={(v) =>
             v === 'link' && !linkSharingAvailable
@@ -235,7 +239,7 @@ function ScopedVisibilityDialog({
           disabled={saving}
           onSelect={(value) => edit({ type: 'select', value })}
         />
-        {['private', 'workspace', 'project'].includes(state.selected) ? (
+        {ownerControls && !linkSelected ? (
           <VisibilityGrantsSection
             shareableId={shareableId}
             selected={state.selected}
@@ -268,7 +272,7 @@ function ScopedVisibilityDialog({
           selected={state.selected}
           workspaceHd={workspaceHd}
           projectBaseVisibility={projectBaseVisibility}
-          grantCount={grantView.activeCount}
+          grantCount={ownerControls ? grantView.activeCount : null}
         />
         {linkSelected ? (
           <LinkVisibilityNotes
@@ -535,9 +539,26 @@ function AudienceNote({
   selected: EditableVisibility
   workspaceHd: string | null
   projectBaseVisibility: ProjectBaseVisibility | null
-  grantCount: number
+  grantCount: number | null
 }) {
   const { t } = useT()
+  if (grantCount === null)
+    return (
+      <div className="flex flex-col gap-2 text-pretty">
+        <p>
+          {t(
+            selected === 'workspace'
+              ? 'visibilityDialog.projectAudience.workspace'
+              : projectBaseVisibility === 'workspace'
+                ? 'visibilityDialog.projectAudience.projectWorkspace'
+                : 'visibilityDialog.projectAudience.projectPrivate',
+          )}
+        </p>
+        <p className="text-muted-foreground">
+          {t('visibilityDialog.projectAudience.ownerOnly')}
+        </p>
+      </div>
+    )
   if (selected === 'workspace' && workspaceHd)
     return (
       <p className="text-muted-foreground">

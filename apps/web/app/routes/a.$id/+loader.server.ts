@@ -40,6 +40,7 @@ import { signSandboxUrl } from '~/lib/sandbox-token'
 import { normalizeWorkspaceLinkPolicy } from '~/lib/link-sharing-policy'
 import {
   availableVisibilitiesFor,
+  projectAudienceChoices,
   type ArtifactKind,
   type EditableVisibility,
   type Visibility,
@@ -416,7 +417,7 @@ export async function loader({
     shareable.visibility === 'link'
       ? await access.checkAnonymousLinkAccess(db, shareable.id, accessNow)
       : null
-  const availableVisibilities = availableVisibilitiesFor(
+  const ownerVisibilities = availableVisibilitiesFor(
     isOrgWorkspace(user),
     shareable.return_project_kind === 'project' ? 'project' : 'inbox',
   )
@@ -562,6 +563,12 @@ export async function loader({
   ])
   const { canReplaceFile, grants, hasDirectGrants, retentionMetadata } =
     management
+  const availableVisibilities = isOwner
+    ? ownerVisibilities
+    : projectAudienceChoices(ownerVisibilities)
+  const canChangeVisibility =
+    isOwner ||
+    (management.managesProjectAudience && availableVisibilities.length > 1)
   const versions = historyRows.map((version) => ({
     ...version,
     isDisplayed: version.id === displayedVersion.id,
@@ -704,7 +711,7 @@ export async function loader({
       artifact: {
         ...baseArtifact,
         canReplaceFile,
-        canChangeVisibility: isOwner,
+        canChangeVisibility,
         availableVisibilities,
         currentVersionId: shareable.current_version_id,
         displayedVersionId: displayedVersion.id,
@@ -738,7 +745,7 @@ export async function loader({
         ...baseArtifact,
         name: fileName,
         canReplaceFile,
-        canChangeVisibility: isOwner,
+        canChangeVisibility,
         currentVersionId: shareable.current_version_id,
         displayedVersionId: displayedVersion.id,
         displayedVersionOrdinal,
@@ -792,7 +799,7 @@ export async function loader({
     artifact: {
       ...baseArtifact,
       canReplaceFile,
-      canChangeVisibility: isOwner,
+      canChangeVisibility,
       availableVisibilities,
       currentVersionId: shareable.current_version_id,
       displayedVersionId: displayedVersion.id,
@@ -894,23 +901,31 @@ async function loadManagementCapabilities(
     publisherManaged: boolean
   },
 ) {
-  const [grantResult, extraProtectedCurrentVersion, selfUploadAllowed] =
-    await Promise.all([
-      input.isOwner ? listGrants(db, input.user, input.shareableId) : undefined,
-      input.canManageRetention &&
-      input.retainVersions != null &&
-      input.publisherManaged
-        ? hasExtraProtectedCurrentVersion(db, input.shareableId)
-        : false,
-      !input.isOwner && input.user.selfUploadEnabled === true
-        ? canUpdateShareableVersion(db, input.user, input.shareableId)
-        : false,
-    ])
+  const [
+    grantResult,
+    extraProtectedCurrentVersion,
+    selfUploadAllowed,
+    managesProjectAudience,
+  ] = await Promise.all([
+    input.isOwner ? listGrants(db, input.user, input.shareableId) : undefined,
+    input.canManageRetention &&
+    input.retainVersions != null &&
+    input.publisherManaged
+      ? hasExtraProtectedCurrentVersion(db, input.shareableId)
+      : false,
+    !input.isOwner && input.user.selfUploadEnabled === true
+      ? canUpdateShareableVersion(db, input.user, input.shareableId)
+      : false,
+    input.isOwner
+      ? false
+      : access.canManageProjectAudience(db, input.user, input.shareableId),
+  ])
   const grants = grantResult?.kind === 'ok' ? grantResult.grants : []
   return {
     grants,
     hasDirectGrants: grantResult?.kind === 'ok' ? grants.length > 0 : undefined,
     canReplaceFile: input.isOwner || selfUploadAllowed,
+    managesProjectAudience,
     retentionMetadata: input.canManageRetention
       ? {
           retainVersions: input.retainVersions,
