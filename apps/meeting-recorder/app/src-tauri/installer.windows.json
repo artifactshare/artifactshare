@@ -8,7 +8,11 @@
       "binaries/notices/": "notices/"
     },
     "windows": {
-      "nsis": { "installMode": "currentUser", "languages": ["Japanese"] }
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Japanese"],
+        "installerHooks": "installer.nsh"
+      }
     }
   }
 }
