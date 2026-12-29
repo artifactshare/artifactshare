@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 
 import {
   type Meeting,
@@ -11,6 +11,7 @@ import {
 } from './api'
 import type { Access } from './companies'
 import { minutesMarkdown, namer, pageOf, titleOf } from './format'
+import { useOnReturn } from './hooks'
 
 const QUIET_MS = 10_000
 const RETRY_MS = 30_000
@@ -113,14 +114,7 @@ export function usePages() {
 }
 
 export function useLookForPage(id: number, isOn: boolean) {
-  // agent-allow(effect): the user can delete the page in the browser, and the window tells only that it is back
-  useEffect(() => {
-    if (!isOn) return
-    const look = () => void lookForPage(id).catch(console.error)
-    look()
-    window.addEventListener('focus', look)
-    return () => window.removeEventListener('focus', look)
-  }, [id, isOn])
+  useOnReturn(isOn ? id : undefined, () => lookForPage(id).catch(console.error))
 }
 
 export const hasPage = (upload: Upload | null) =>

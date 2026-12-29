@@ -241,6 +241,12 @@ export type DbColumnsMatchSchema = {
       SchemaColumns['publisher_clients']
     >
   >
+  publisher_destinations: Expect<
+    Same<
+      DeclaredColumns<DB['publisher_destinations']>,
+      SchemaColumns['publisher_destinations']
+    >
+  >
   sandbox_token_uses: Expect<
     Same<
       DeclaredColumns<DB['sandbox_token_uses']>,

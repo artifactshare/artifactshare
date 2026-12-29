@@ -8,12 +8,17 @@ import { decodeJsonCursor, encodeJsonCursor } from '~/lib/json-cursor'
 import { PROJECT_CANDIDATE_SEARCH_THRESHOLD } from '~/lib/project-candidates'
 import { loadAgentApprovalContext } from '~/services/cli/cli-device-authority.server'
 import { projectPlacementSql } from '~/modules/access'
+import {
+  projectShareEffects,
+  type ShareEffects,
+} from './publisher-destinations.server'
 
 export const PROJECT_CANDIDATE_PAGE_SIZE = 20
 export { PROJECT_CANDIDATE_SEARCH_THRESHOLD }
 const PROJECT_CANDIDATE_PURPOSES = [
   'bot-destination',
   'agent-approval',
+  'app-destination',
 ] as const
 export type ProjectCandidatePurpose =
   (typeof PROJECT_CANDIDATE_PURPOSES)[number]
@@ -22,6 +27,7 @@ export type ProjectCandidate = {
   name: string
   baseVisibility: 'workspace' | 'private'
   updatedAt: string
+  effects?: ShareEffects
 }
 
 export type ProjectCandidatesResponse = Awaited<
@@ -158,6 +164,15 @@ export async function listProjectCandidates(input: {
       : PROJECT_CANDIDATE_PAGE_SIZE - 1
   const visible = rows.slice(0, ordinaryPageSize)
   const last = visible.at(-1)
+  const effects =
+    purpose === 'app-destination'
+      ? await withDb((db) =>
+          projectShareEffects(
+            db,
+            visible.map(({ id }) => id),
+          ),
+        )
+      : new Map<string, ShareEffects>()
   return {
     projects: [
       ...(preferredProject ? [preferredProject] : []),
@@ -166,6 +181,7 @@ export async function listProjectCandidates(input: {
         name: row.name,
         baseVisibility: row.base_visibility,
         updatedAt: row.updated_at,
+        ...(effects.has(row.id) ? { effects: effects.get(row.id) } : {}),
       })),
     ],
     preferredProject,
@@ -186,6 +202,7 @@ async function findPreferredProjectId(
   user: SessionUser,
   purpose: ProjectCandidatePurpose,
 ): Promise<string | null> {
+  if (purpose === 'app-destination') return null
   if (purpose === 'agent-approval') {
     const row = await env.DB.prepare(
       `SELECT project_id

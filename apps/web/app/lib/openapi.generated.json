@@ -612,6 +612,118 @@
         }
       }
     },
+    "/api/cli/destinations": {
+      "get": {
+        "summary": "List the projects a publisher client can share with",
+        "description": "Publisher only. Lists the projects the approver allowed on the site, with who can view each one and the Slack channel a first share posts to. The approver opens choose_url in a browser to change the list. A publisher cannot change it.",
+        "security": [
+          {
+            "cliBearer": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "parameters": [],
+        "x-credential-presets": ["publisher"],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublisherDestinationListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid payload or query."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Credential scope denied."
+          },
+          "404": {
+            "description": "Missing or ineligible artifact/client (scope is not disclosed)."
+          },
+          "405": {
+            "description": "Method unavailable to this credential preset."
+          },
+          "409": {
+            "description": "Concurrent change or source unavailable."
+          }
+        }
+      }
+    },
+    "/api/cli/shareables/{id}/destination": {
+      "put": {
+        "summary": "Share an artifact with an allowed project, or take it back",
+        "description": "Publisher only, for its created or assigned artifacts still owned by the approver. project_id must be a project the approver allowed and can still post to; null makes the artifact private in Home. notify false skips the Slack post of a first share. Answers location-changed (409) when the artifact is shared outside the allowed projects.",
+        "security": [
+          {
+            "cliBearer": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "x-credential-presets": ["publisher"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublisherDestinationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublisherDestinationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid payload or query."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Credential scope denied."
+          },
+          "404": {
+            "description": "Missing or ineligible artifact/client (scope is not disclosed)."
+          },
+          "405": {
+            "description": "Method unavailable to this credential preset."
+          },
+          "409": {
+            "description": "Concurrent change or source unavailable."
+          }
+        }
+      }
+    },
     "/api/cli/shareables/{id}/edit": {
       "post": {
         "summary": "Edit artifact settings",
@@ -1094,6 +1206,80 @@
         },
         "required": ["retain_versions"],
         "additionalProperties": false
+      },
+      "PublisherDestinationRequest": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": ["string", "null"]
+          },
+          "notify": {
+            "type": "boolean"
+          }
+        },
+        "required": ["project_id"],
+        "additionalProperties": false
+      },
+      "PublisherDestinationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "project_id": {
+            "type": ["string", "null"]
+          },
+          "visibility": {
+            "enum": ["private", "project"]
+          }
+        },
+        "required": ["id", "project_id", "visibility"]
+      },
+      "PublisherDestinationListResponse": {
+        "type": "object",
+        "properties": {
+          "choose_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "project_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string"
+                },
+                "base_visibility": {
+                  "enum": ["workspace", "private"]
+                },
+                "has_guests": {
+                  "type": "boolean"
+                },
+                "slack_channel": {
+                  "type": ["string", "null"]
+                },
+                "can_post": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "project_id",
+                "name",
+                "base_visibility",
+                "has_guests",
+                "slack_channel",
+                "can_post"
+              ]
+            }
+          }
+        },
+        "required": ["choose_url", "destinations"]
       },
       "ArtifactDeleteResponse": {
         "type": "object",

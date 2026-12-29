@@ -4,7 +4,7 @@
     "mcp-read": "An MCP connection the person let only read. It sees what the person sees.",
     "agent": "A CLI sign-in approved for posting to one chosen project.",
     "bot": "A bot's CLI credential, with Can post in the chosen project only.",
-    "publisher": "An app that keeps its own private files, such as a recorder.",
+    "publisher": "An app that keeps its own private files, such as a recorder. It can share them only with projects the person allows on the site.",
     "bootstrap": "The first minutes of a sign-in, before its lasting credential exists."
   },
   "targets": {
@@ -312,6 +312,16 @@
     {
       "method": "PATCH",
       "path": "/api/cli/shareables/{id}/edit",
+      "credentials": ["publisher"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli/destinations",
+      "credentials": ["publisher"]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/cli/shareables/{id}/destination",
       "credentials": ["publisher"]
     },
     {

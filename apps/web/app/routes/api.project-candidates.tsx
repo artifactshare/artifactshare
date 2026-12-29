@@ -17,7 +17,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const user = requireUser(context)
   const params = new URL(request.url).searchParams
   const purpose = params.get('purpose')
-  if (purpose !== 'bot-destination' && purpose !== 'agent-approval') {
+  if (
+    purpose !== 'bot-destination' &&
+    purpose !== 'agent-approval' &&
+    purpose !== 'app-destination'
+  ) {
     return candidateError('unknown-purpose', 400)
   }
   let agentUserCode: string | undefined
@@ -25,7 +29,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     if (!(await isWorkspaceAdmin(user))) {
       return candidateError('forbidden', 403)
     }
-  } else {
+  } else if (purpose === 'agent-approval') {
     agentUserCode = (params.get('user_code') ?? '')
       .replace(/[^A-Za-z0-9]/g, '')
       .toUpperCase()

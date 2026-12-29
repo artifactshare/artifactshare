@@ -1,8 +1,9 @@
-//! Keeps transcripts and minutes on Artifact Share, in files that only the user can open.
+//! Keeps transcripts and minutes on Artifact Share, in files that only the user can open until the user
+//! shares them.
 //!
-//! The app signs in as a "publisher". Such a client can only create private files and work on the
-//! ones it made, so whoever steals its credential reads nothing but texts that lie
-//! unprotected next to it anyway.
+//! The app signs in as a "publisher". Such a client works only on the files it made, so whoever steals
+//! its credential reads nothing but texts that lie unprotected next to it anyway. It can share them only
+//! with the projects that the user allowed on the site.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -151,6 +152,49 @@ struct Current {
 pub struct Written {
     version: String,
     text: String,
+}
+
+/// A project that the user lets the app share with.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Destination {
+    project_id: String,
+    name: String,
+    base_visibility: String,
+    has_guests: bool,
+    slack_channel: Option<String>,
+    can_post: bool,
+}
+
+/// Where a file is, and who can open it.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Place {
+    visibility: String,
+    project_id: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct Places {
+    destinations: Vec<Destination>,
+    /// Not there without a file.
+    place: Option<Place>,
+}
+
+#[derive(Deserialize)]
+struct Destinations {
+    choose_url: String,
+    destinations: Vec<Destination>,
+}
+
+/// What became of sharing a file or taking it back.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Moved {
+    Done,
+    /// The user does not let the app share with the project any more, or cannot post there.
+    NotAllowed,
+    /// The user shared the file on the site, where the app may not change it.
+    Elsewhere,
+    Gone,
 }
 
 impl ArtifactShare {
@@ -355,6 +399,54 @@ impl ArtifactShare {
             return forget(record);
         }
         read_answer::<Value>(response).map(drop)
+    }
+
+    /// Where the file of `record` can go, and where it is now.
+    pub fn places(&self, record: &Path) -> Result<Places> {
+        let client = self.client.lock().unwrap();
+        let token = self.access_token(&client, &self.owner(record)?.id)?;
+        let Destinations { destinations, .. } = self.destinations(&client, &token)?;
+        let Some(known) = read::<Shared>(record)?.filter(|known| !known.gone) else {
+            return Ok(Places { destinations, place: None });
+        };
+        let request = client.get(self.url(&format!("/api/cli/artifacts/{}", known.id)));
+        let response = request.bearer_auth(token).send()?;
+        if response.status() == StatusCode::NOT_FOUND {
+            forget(record)?;
+            return Ok(Places { destinations, place: None });
+        }
+        Ok(Places { destinations, place: Some(read_answer(response)?) })
+    }
+
+    /// The page where the user chooses the projects that the app can share with.
+    pub fn choose_url(&self, record: &Path) -> Result<String> {
+        let client = self.client.lock().unwrap();
+        let token = self.access_token(&client, &self.owner(record)?.id)?;
+        let Destinations { choose_url, .. } = self.destinations(&client, &token)?;
+        ensure!(choose_url.starts_with(&self.url("/")), "the page is not on Artifact Share");
+        Ok(choose_url)
+    }
+
+    fn destinations(&self, client: &Client, token: &str) -> Result<Destinations> {
+        answer(client.get(self.url("/api/cli/destinations")).bearer_auth(token))
+    }
+
+    /// Shares the file of `record` with a project, or lets only the user open it again.
+    pub fn share_with(&self, record: &Path, project: Option<&str>, notify: bool) -> Result<Moved> {
+        let Some(known) = read::<Shared>(record)?.filter(|known| !known.gone) else {
+            return Ok(Moved::Gone);
+        };
+        let client = self.client.lock().unwrap();
+        let token = self.token_for(&client, record)?;
+        let request = client.put(self.url(&format!("/api/cli/shareables/{}/destination", known.id)));
+        let request = request.json(&json!({ "project_id": project, "notify": notify }));
+        let response = request.bearer_auth(token).send()?;
+        match response.status() {
+            StatusCode::NOT_FOUND => forget(record).map(|()| Moved::Gone),
+            StatusCode::CONFLICT => Ok(Moved::Elsewhere),
+            StatusCode::BAD_REQUEST if project.is_some() => Ok(Moved::NotAllowed),
+            _ => read_answer::<Value>(response).map(|_| Moved::Done),
+        }
     }
 
     /// What the file that `record` remembers holds, if this app did not send it.
@@ -637,13 +729,17 @@ impl ArtifactShare {
     /// A token of the account that the meeting of `record` belongs to. No other one may see its text,
     /// and its page would look deleted from there.
     fn token_for(&self, client: &Client, record: &Path) -> Result<String> {
-        let owner = match read::<Account>(&account_path(record))? {
-            Some(owner) => owner,
-            None => self.only_account()?.context("the meeting belongs to no account yet")?,
-        };
+        let owner = self.owner(record)?;
         let token = self.access_token(client, &owner.id)?;
         claim(record, &owner)?;
         Ok(token)
+    }
+
+    fn owner(&self, record: &Path) -> Result<Account> {
+        match read::<Account>(&account_path(record))? {
+            Some(owner) => Ok(owner),
+            None => self.only_account()?.context("the meeting belongs to no account yet"),
+        }
     }
 
     fn access_token(&self, client: &Client, id: &str) -> Result<String> {
@@ -1213,6 +1309,84 @@ mod tests {
         let requests = requests.lock().unwrap();
         assert!(requests[4].starts_with("GET /api/cli/artifacts/a1 "));
         assert_eq!(requests.len(), 9);
+    }
+
+    fn project(id: &str) -> Value {
+        json!({
+            "project_id": id, "name": "開発", "base_visibility": "workspace", "has_guests": false,
+            "slack_channel": "dev", "can_post": true,
+        })
+    }
+
+    #[test]
+    fn a_page_goes_to_a_project_and_back() {
+        let temp = Temp::new("share");
+        let choices = json!({ "choose_url": "u", "destinations": [project("p1")] });
+        let (server, requests) = serve(vec![
+            refreshed("b"),
+            ("200 OK", choices.clone()),
+            refreshed("c"),
+            uploaded("a1", "v1"),
+            ("200 OK", json!({})),
+            refreshed("d"),
+            ("200 OK", json!({ "id": "a1" })),
+            refreshed("e"),
+            ("200 OK", choices),
+            ("200 OK", json!({ "id": "a1", "visibility": "project", "project_id": "p1" })),
+            refreshed("f"),
+            ("200 OK", json!({ "id": "a1" })),
+        ]);
+        let share = temp.signed_in(&server);
+        let record = temp.record();
+        let before = share.places(&record).unwrap();
+        assert_eq!((before.destinations[0].project_id.as_str(), before.place), ("p1", None));
+        assert_eq!(share.share_with(&record, Some("p1"), true).unwrap(), Moved::Gone);
+        save_once(&share, &record, "1", false).unwrap();
+        assert_eq!(share.share_with(&record, Some("p1"), false).unwrap(), Moved::Done);
+        let place = Place { visibility: "project".into(), project_id: Some("p1".into()) };
+        assert_eq!(share.places(&record).unwrap().place, Some(place));
+        assert_eq!(share.share_with(&record, None, true).unwrap(), Moved::Done);
+        let requests = requests.lock().unwrap();
+        assert!(requests[6].starts_with("PUT /api/cli/shareables/a1/destination "));
+        assert!(requests[6].contains(r#""notify":false"#) && requests[6].contains(r#""project_id":"p1""#));
+        assert!(requests[11].contains(r#""project_id":null"#));
+    }
+
+    #[test]
+    fn a_page_that_cannot_be_shared_tells_why() {
+        let temp = Temp::new("share-refused");
+        let (server, _) = serve(vec![
+            refreshed("b"),
+            uploaded("a1", "v1"),
+            ("200 OK", json!({})),
+            refreshed("c"),
+            ("400 Bad Request", json!({ "error": "invalid-destination" })),
+            refreshed("d"),
+            ("409 Conflict", json!({ "error": "location-changed" })),
+            refreshed("e"),
+            ("500 Internal Server Error", json!({})),
+            refreshed("f"),
+            ("404 Not Found", json!({})),
+        ]);
+        let share = temp.signed_in(&server);
+        save_once(&share, &temp.record(), "1", false).unwrap();
+        let try_it = || share.share_with(&temp.record(), Some("p1"), true);
+        assert_eq!(try_it().unwrap(), Moved::NotAllowed);
+        assert_eq!(try_it().unwrap(), Moved::Elsewhere);
+        assert!(try_it().is_err());
+        assert!(!shared(&temp.record()).unwrap().unwrap().gone);
+        assert_eq!(try_it().unwrap(), Moved::Gone);
+        assert!(shared(&temp.record()).unwrap().unwrap().gone);
+    }
+
+    #[test]
+    fn only_a_page_of_the_site_is_opened_to_choose_projects() {
+        let temp = Temp::new("share-choose");
+        let (server, _) = serve(vec![
+            refreshed("b"),
+            ("200 OK", json!({ "choose_url": "https://other.test/", "destinations": [] })),
+        ]);
+        assert!(temp.signed_in(&server).choose_url(&temp.record()).is_err());
     }
 
     #[test]

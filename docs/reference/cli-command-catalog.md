@@ -277,7 +277,7 @@ it reports the current version and uses `recovery.kind: ask_human` with
 
 ## 対象指定
 
-投稿先の一覧には、現在投稿できる有効なプロジェクトだけが表示されます。非公開プロジェクトへ投稿できるのは、作成者、team プランの有効な owner/admin、または確認済みメールアドレスで登録された contributor/manager です。free/plus プランでは、管理者という理由だけで他のメンバーの非公開プロジェクトに投稿できません。閲覧権限や成果物への個別共有だけでは、投稿先を選ぶ権限になりません。人間のエージェントは承認した1つの投稿先に制限されます。workspace の bot は管理者が承認した複数の投稿先を、資格情報の再取り込みなしで選べます。非公開プロジェクト向けのレポートは --visibility project を明示してください。どちらも非公開プロジェクトでは contributor/manager の権限が必要です。publisher はプロジェクトを選択できません。
+投稿先の一覧には、現在投稿できる有効なプロジェクトだけが表示されます。非公開プロジェクトへ投稿できるのは、作成者、team プランの有効な owner/admin、または確認済みメールアドレスで登録された contributor/manager です。free/plus プランでは、管理者という理由だけで他のメンバーの非公開プロジェクトに投稿できません。閲覧権限や成果物への個別共有だけでは、投稿先を選ぶ権限になりません。人間のエージェントは承認した1つの投稿先に制限されます。workspace の bot は管理者が承認した複数の投稿先を、資格情報の再取り込みなしで選べます。非公開プロジェクト向けのレポートは --visibility project を明示してください。どちらも非公開プロジェクトでは contributor/manager の権限が必要です。publisher は作成時にプロジェクトを選択できません。作成したファイルは、承認者がサイトで許可したプロジェクトにだけ共有できます。
 
 - `update` / `delete` / `artifacts get` / `download` / `open` は、成果物 ID、`/a/<id>` 共有 URL、`<id>.artifactshare.link` URL、`a-<id>--v-<hex-version>.artifactshareusercontent.com` / `l-<id>--v-<hex-version>.artifactshareusercontent.com` の実行 URL、旧 sandbox / リンク配信 URL を直接受ける。旧配信 URL は ID の解決だけに使い、内容を取得しない。公開共有 URL は変更しない。タイトルやプロジェクト名からは非対話で解決しない。
 - タイトルやプロジェクト名しかないときは `resolve <value>` で候補を得てから ID を渡す。
@@ -410,6 +410,16 @@ POST or PATCH `/api/cli/shareables/:id/edit` accepts only `retain_versions`, a
 positive integer or null. Setting a limit prunes older versions immediately;
 clearing it never restores deleted content. Other presets remain POST-only.
 
+A publisher shares its files only with projects the approver allowed on the
+site. `GET /api/cli/destinations` lists them with `base_visibility`, `has_guests`,
+the `slack_channel` a first share posts to, and `can_post`; `choose_url` is the page
+where the approver changes the list. `PUT /api/cli/shareables/:id/destination` with
+`{"project_id":"project1"}` shares the file with that project, and
+`{"project_id":null}` makes it private again. `"notify":false` skips the Slack post.
+A project outside the list answers `invalid-destination` (400), and a file that a
+person shared elsewhere answers `location-changed` (409). A publisher cannot change
+the list, publish a link, or invite people.
+
 The owner can assign an existing artifact using an unrestricted credential or
 browser session: `POST /api/cli/artifacts/:id/adopt` with
 `{"publisher_client_id":"client1"}`. Obtain the verified client id from whoami or
@@ -417,8 +427,8 @@ doctor. Assignment replaces the previous client's access and is audited even whe
 repeated; historical creation attribution stays unchanged. Publisher credentials
 cannot adopt. There is no adoption UI or CLI command.
 
-Other clients' artifacts, list, resolve, comments, audience/title/expiry edits,
-move, projects, append and upsert remain denied. Existing presets' download and
+Other clients' artifacts, list, resolve, comments, title/expiry edits, any other
+audience change, move, projects, append and upsert remain denied. Existing presets' download and
 readback responses are unchanged. CLI publisher login/resume and publishing/download
 workflows remain unsupported; use the API. Credentials retain their client across
 rotation and can be revoked from Settings → CLI sessions.

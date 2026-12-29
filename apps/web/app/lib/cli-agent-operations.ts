@@ -33,6 +33,11 @@ const PUBLISHER_RULES: Rule[] = [
   { method: 'DELETE', pattern: /^\/api\/cli\/artifacts\/[^/]+$/ },
   { method: 'POST', pattern: /^\/api\/cli\/shareables\/[^/]+\/edit$/ },
   { method: 'PATCH', pattern: /^\/api\/cli\/shareables\/[^/]+\/edit$/ },
+  { method: 'GET', pattern: /^\/api\/cli\/destinations$/ },
+  {
+    method: 'PUT',
+    pattern: /^\/api\/cli\/shareables\/[^/]+\/destination$/,
+  },
   ...BOOTSTRAP_RULES,
   { method: 'POST', pattern: /^\/api\/shareables\/uploads$/ },
   { method: 'POST', pattern: /^\/api\/shareables\/[^/]+\/versions$/ },

@@ -517,6 +517,76 @@ try {
   tokens.bot = await addBot(owner.page, chosenName)
   step('each entrance has a credential from its own approval screen')
 
+  const recorded = await must(
+    'the app file',
+    upload(tokens.publisher, { visibility: 'private' }),
+  )
+  const shareTo = (project_id) =>
+    call(
+      tokens.publisher,
+      'PUT',
+      `/api/cli/shareables/${recorded.id}/destination`,
+      { json: { project_id } },
+    )
+  const expectShare = async (what, project, code) => {
+    const answer = await shareTo(project)
+    if (code ? answer.code !== code : !answer.ok)
+      throw new Error(`${what}: ${answer.status} ${answer.code ?? ''}`)
+  }
+  const ownerReads = async () =>
+    (await call(ownerToken, 'GET', `/api/cli/artifacts/${recorded.id}`)).ok
+  await expectShare(
+    'an app shares before a project is allowed',
+    projects.chosen,
+    'invalid-destination',
+  )
+  const { choose_url, destinations } = await must(
+    'the projects an app can share with',
+    call(tokens.publisher, 'GET', '/api/cli/destinations'),
+  )
+  if (destinations.length > 0) throw new Error('an app starts with a project')
+  const otherAccount = new URL(choose_url)
+  otherAccount.searchParams.set('account', 'another-account')
+  await member.page.goto(otherAccount.href)
+  await member.page.getByText(t('device.otherAccount.title')).waitFor()
+  await member.page.goto(choose_url)
+  await chooseProjectCandidate(
+    member.page,
+    member.page.getByRole('main'),
+    chosenName,
+    t('destinations.add'),
+  )
+  await member.page
+    .getByRole('button', { name: t('destinations.allow'), exact: true })
+    .click()
+  await member.page
+    .getByText(t('destinations.done.allow', { project: chosenName }))
+    .waitFor()
+  await capture(run, FEATURE, 'destinations-allowed', member.page)
+  await expectShare(
+    'an app shares with another project',
+    projects.other,
+    'invalid-destination',
+  )
+  await expectShare('an app shares with the allowed project', projects.chosen)
+  if (!(await ownerReads())) throw new Error('the project cannot see the file')
+  await expectShare('an app takes its file back', null)
+  if (await ownerReads()) throw new Error('the project still sees the file')
+  await member.page
+    .getByRole('button', {
+      name: t('destinations.removeLabel', { project: chosenName }),
+    })
+    .click()
+  await member.page
+    .getByText(t('destinations.done.remove', { project: chosenName }))
+    .waitFor()
+  await expectShare(
+    'an app shares after the project is removed',
+    projects.chosen,
+    'invalid-destination',
+  )
+  step('an app shares only with a project the person allowed on the site')
+
   const entrances = {
     token: { row: 'full', operations: overRest(tokens.token) },
     cli: { row: 'full', operations: overRest(tokens.cli) },

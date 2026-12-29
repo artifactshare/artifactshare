@@ -11,6 +11,7 @@ import {
 import { PublicFooter } from '~/components/app/public-footer'
 import { useCopyState } from '~/hooks/use-copy-state'
 import { useT } from '~/hooks/use-t'
+import type { TKey } from '~/i18n/messages'
 import { switchAccountOnCurrentPage } from '~/lib/auth-client'
 
 type Account = { email: string; workspace: string | null }
@@ -62,16 +63,18 @@ const panelClassName =
 export function DeviceAccount({
   account,
   disabled,
+  label = 'device.account.label',
 }: {
   account: Account
   disabled: boolean
+  label?: TKey
 }) {
   const { t } = useT()
   const { state, change } = useSwitchAccount()
   return (
     <>
       <div className={panelClassName}>
-        <AccountFacts label={t('device.account.label')} account={account} />
+        <AccountFacts label={t(label)} account={account} />
         <Button
           type="button"
           variant="outline"
@@ -89,7 +92,13 @@ export function DeviceAccount({
   )
 }
 
-export function DeviceOtherAccount({ account }: { account: Account }) {
+export function DeviceOtherAccount({
+  account,
+  body = 'device.otherAccount.body',
+}: {
+  account: Account
+  body?: TKey
+}) {
   const { t } = useT()
   const { state, change } = useSwitchAccount()
   const link = useCopyState(
@@ -107,7 +116,7 @@ export function DeviceOtherAccount({ account }: { account: Account }) {
         <h1 className={landingTitleClassName}>
           {t('device.otherAccount.title')}
         </h1>
-        <p className={landingSubClassName}>{t('device.otherAccount.body')}</p>
+        <p className={landingSubClassName}>{t(body)}</p>
         <div className={panelClassName}>
           <AccountFacts
             label={t('device.otherAccount.label')}

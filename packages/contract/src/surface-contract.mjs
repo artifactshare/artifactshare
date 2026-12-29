@@ -388,6 +388,30 @@ export const REST_SCHEMAS = {
     undefined,
     true,
   ),
+  PublisherDestinationRequest: objectSchema(
+    { project_id: nullableString, notify: { type: 'boolean' } },
+    ['project_id'],
+    true,
+  ),
+  PublisherDestinationResponse: objectSchema({
+    id: restString,
+    project_id: nullableString,
+    visibility: { enum: ['private', 'project'] },
+  }),
+  PublisherDestinationListResponse: objectSchema({
+    choose_url: { type: 'string', format: 'uri' },
+    destinations: {
+      type: 'array',
+      items: objectSchema({
+        project_id: restString,
+        name: { type: 'string' },
+        base_visibility: { enum: ['workspace', 'private'] },
+        has_guests: { type: 'boolean' },
+        slack_channel: nullableString,
+        can_post: { type: 'boolean' },
+      }),
+    },
+  }),
   ArtifactDeleteResponse: objectSchema({
     id: restString,
     deleted: { const: true },
@@ -802,6 +826,27 @@ export const REST_OPERATIONS = {
       restRef('ArtifactDeleteResponse'),
       null,
       ['unrestricted', 'publisher', 'browser-session'],
+    ),
+  },
+  '/api/cli/destinations': {
+    get: {
+      ...restOperation(
+        'List the projects a publisher client can share with',
+        'Publisher only. Lists the projects the approver allowed on the site, with who can view each one and the Slack channel a first share posts to. The approver opens choose_url in a browser to change the list. A publisher cannot change it.',
+        restRef('PublisherDestinationListResponse'),
+        null,
+        ['publisher'],
+      ),
+      parameters: [],
+    },
+  },
+  '/api/cli/shareables/{id}/destination': {
+    put: restOperation(
+      'Share an artifact with an allowed project, or take it back',
+      'Publisher only, for its created or assigned artifacts still owned by the approver. project_id must be a project the approver allowed and can still post to; null makes the artifact private in Home. notify false skips the Slack post of a first share. Answers location-changed (409) when the artifact is shared outside the allowed projects.',
+      restRef('PublisherDestinationResponse'),
+      restRef('PublisherDestinationRequest'),
+      ['publisher'],
     ),
   },
   '/api/cli/shareables/{id}/edit': {

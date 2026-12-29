@@ -20,6 +20,9 @@ pub struct Series {
     /// The one that all its meetings belong to, once that is known.
     #[serde(default)]
     pub account: Option<Account>,
+    /// The project on Artifact Share that the user last shared one of its meetings with.
+    #[serde(default)]
+    pub project: Option<String>,
 }
 
 impl Library {
@@ -50,7 +53,7 @@ impl Library {
         ensure_free(name, &self.account(id)?, &all)?;
         let now = u64::try_from(SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis())?;
         let new = all.iter().map(|series| series.id + 1).max().unwrap_or(0).max(now);
-        all.push(Series { id: new, name: name.into(), account: None });
+        all.push(Series { id: new, name: name.into(), account: None, project: None });
         self.store_series(&all)?;
         if let Some(earlier) = earlier {
             let mut notes = self.notes(earlier)?;
@@ -68,6 +71,14 @@ impl Library {
         ensure_free(name, &series.account, &all)?;
         series.name = name.into();
         all.push(series);
+        self.store_series(&all)
+    }
+
+    /// Keeps where the user shared a meeting of the series, to offer it for the next one.
+    pub fn remember_project(&self, id: SeriesId, project: &str) -> Result<()> {
+        let mut all = self.series()?;
+        let series = all.iter_mut().find(|series| series.id == id).context("there is no such series")?;
+        series.project = Some(project.into());
         self.store_series(&all)
     }
 
@@ -143,7 +154,7 @@ impl Library {
                 Some(series) => series,
                 None => {
                     let account = self.account(earlier)?;
-                    all.push(Series { id: first, name: before.title.trim().into(), account });
+                    all.push(Series { id: first, name: before.title.trim().into(), account, project: None });
                     all.last_mut().unwrap()
                 }
             };
@@ -410,6 +421,8 @@ mod tests {
         library.rename_series(library.series().unwrap()[0].id, "毎週").unwrap();
         let [series] = &library.series().unwrap()[..] else { panic!("one series") };
         assert_eq!((series.name.as_str(), &series.account), ("毎週", &Some(account("a"))));
+        library.remember_project(series.id, "weekly").unwrap();
+        assert_eq!(library.series().unwrap()[0].project.as_deref(), Some("weekly"));
         library.forget_series(&[series.id]).unwrap();
         assert!(library.series().unwrap().is_empty());
     }
@@ -430,7 +443,10 @@ mod tests {
         follow(50, "単発", Some("a"), None);
         library.gather_series().unwrap();
         let all = library.series().unwrap();
-        assert_eq!(all, [Series { id: 10, name: "週次 2".into(), account: Some(account("a")) }]);
+        assert_eq!(
+            all,
+            [Series { id: 10, name: "週次 2".into(), account: Some(account("a")), project: None }]
+        );
         assert_eq!(
             [10, 20, 30, 40, 50].map(|id| temp.state(id).0),
             [Some(10), Some(10), Some(10), None, None]

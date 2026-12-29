@@ -105,6 +105,26 @@ describe('project candidate search', () => {
     })
   })
 
+  test('tells an app destination who else would see a shared file', async () => {
+    sqlite.exec(`
+      INSERT INTO container_slack_channels (container_id, webhook_url, channel_id, channel_name, slack_team_id, slack_team_name, created_at, updated_at)
+        VALUES ('project-24', 'https://hooks.example.test/x', 'C1', '#weekly', 'T1', 'Team', '2026-01-01', '2026-01-01');
+    `)
+    const find = async (purpose: 'app-destination' | 'bot-destination') =>
+      (
+        await listProjectCandidates({
+          user: USER,
+          purpose,
+          query: 'Project 24',
+          cursor: null,
+        })
+      ).projects.map(({ effects }) => effects)
+    expect(await find('app-destination')).toEqual([
+      { hasGuests: false, slackChannel: 'weekly' },
+    ])
+    expect(await find('bot-destination')).toEqual([undefined])
+  })
+
   test('returns stable pages without loading every project', async () => {
     const first = await listProjectCandidates({
       user: USER,

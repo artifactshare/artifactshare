@@ -307,7 +307,7 @@ export function MinutesRedo({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted-foreground min-w-0 flex-1 basis-64 text-sm text-pretty">
           {uploads
-            ? '直した内容は、Artifact Share のページにも自動で保存します。共有する相手は、そこで選びます'
+            ? '直した内容は、Artifact Share のページにも自動で保存します'
             : 'Artifact Share には、自分だけが見られるファイルとして保存します。共有する相手は、そこで選びます'}
         </p>
         <div className="flex flex-wrap gap-2">

@@ -185,6 +185,29 @@ export const savePage = (page: {
   again: boolean
 }) => invoke<void>('save_page', page)
 export const lookForPage = (id: number) => invoke<void>('look_for_page', { id })
+export type Destination = {
+  project_id: string
+  name: string
+  base_visibility: 'workspace' | 'private'
+  has_guests: boolean
+  slack_channel: string | null
+  can_post: boolean
+}
+export type Places = {
+  destinations: Destination[]
+  place: { visibility: string; project_id: string | null } | null
+  usual: string | null
+}
+export const loadPlaces = (id: number) => invoke<Places>('places', { id })
+export const chooseProjects = (id: number) =>
+  invoke<void>('choose_projects', { id })
+export type Moved = 'done' | 'not-allowed' | 'elsewhere' | 'gone'
+export const shareWith = (
+  id: number,
+  project: string | null,
+  notify: boolean,
+) => invoke<Moved>('share_with', { id, project, notify })
+
 export const openShared = (id: number, text: SharedText, hasMinutes = false) =>
   invoke<void>('open_shared', { id, text, hasMinutes })
 

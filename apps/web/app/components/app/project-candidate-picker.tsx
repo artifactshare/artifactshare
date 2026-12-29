@@ -1,4 +1,7 @@
-import type { ProjectCandidatesResponse } from '~/modules/organize'
+import type {
+  ProjectCandidatePurpose,
+  ProjectCandidatesResponse,
+} from '~/modules/organize'
 import { responseJson } from '~/lib/response-json'
 import { useId, useMemo, useRef, useState } from 'react'
 import { ProjectScopeChip } from '~/components/app/visibility-chip'
@@ -16,6 +19,7 @@ export type ProjectCandidateOption = {
   name: string
   baseVisibility: 'workspace' | 'private'
   updatedAt: string
+  effects?: { hasGuests: boolean; slackChannel: string | null }
 }
 
 type Page = {
@@ -57,7 +61,7 @@ export function ProjectCandidatePicker({
   ariaDescribedBy?: string
   invalid?: boolean
   disabled?: boolean
-  purpose: 'bot-destination' | 'agent-approval'
+  purpose: ProjectCandidatePurpose
   userCode?: string
   excludedProjectIds?: readonly string[]
   value: ProjectCandidateOption | null
@@ -581,7 +585,7 @@ function useFirstPage(
     query,
     retryVersion,
   }: {
-    purpose: 'bot-destination' | 'agent-approval'
+    purpose: ProjectCandidatePurpose
     userCode?: string
     query: string
     retryVersion: number
@@ -612,7 +616,7 @@ function prependPreferred(page: Page): ProjectCandidateOption[] {
 }
 
 async function fetchPage(input: {
-  purpose: 'bot-destination' | 'agent-approval'
+  purpose: ProjectCandidatePurpose
   userCode?: string
   query: string
   cursor?: string

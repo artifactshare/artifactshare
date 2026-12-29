@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely, type RawBuilder } from 'kysely'
 import { nowIso } from '~/lib/datetime'
 import { workspaceAccessRevokedSql } from './revocation'
 import type { DB } from '~/types/db'
@@ -86,4 +86,31 @@ export function loadPublisherArtifact(
     ])
     .where('shareables.id', '=', id)
     .executeTakeFirst()
+}
+
+export function publisherDestinationSql(
+  authority: PublisherAuthority,
+  containerId: string | RawBuilder<unknown>,
+) {
+  return sql<boolean>`EXISTS (
+    SELECT 1 FROM publisher_destinations destination
+    WHERE destination.publisher_client_id = ${authority.publisherClientId}
+      AND destination.project_id = ${containerId}
+  )`
+}
+
+export function publisherShareableArtifactSql(
+  userId: string,
+  authority: PublisherAuthority,
+) {
+  return sql<boolean>`(${publisherArtifactSql(userId, authority)})
+    AND shareables.visibility IN ('private', 'project')
+    AND (
+      ${publisherDestinationSql(authority, sql.ref('shareables.container_id'))}
+      OR (shareables.visibility = 'private' AND NOT EXISTS (
+        SELECT 1 FROM artifact_containers current_project
+        WHERE current_project.id = shareables.container_id
+          AND current_project.kind = 'project'
+      ))
+    )`
 }
