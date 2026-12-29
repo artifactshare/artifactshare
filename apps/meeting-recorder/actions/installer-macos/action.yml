@@ -65,7 +65,16 @@ runs:
     - run: scripts/notices.sh
       shell: bash
       working-directory: apps/meeting-recorder
-    - run: pnpm tauri build --target aarch64-apple-darwin --config src-tauri/installer.macos.json --config "$SETTINGS" -- --locked
+    # Now and then something on the Mac still uses the disk image while hdiutil wants to eject it, so
+    # only the packing is tried again.
+    - run: |
+        pnpm tauri build --no-bundle --target aarch64-apple-darwin --config src-tauri/installer.macos.json --config "$SETTINGS" -- --locked
+        for try in 1 2 3; do
+          if pnpm tauri bundle --target aarch64-apple-darwin --config src-tauri/installer.macos.json --config "$SETTINGS"; then exit; fi
+          echo "Packing failed, try $try of 3"
+          sleep 20
+        done
+        exit 1
       working-directory: apps/meeting-recorder/app
       shell: bash
       env:
