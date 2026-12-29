@@ -13,7 +13,7 @@ foreach ($try in 1..5) {
         "Try ${try}: $_"
         Get-Content "errors-$try.txt"
         if ($try -eq 5) { throw }
-        Stop-Process -PassThru $running | Wait-Process
+        & "$PSScriptRoot/close.ps1" $running
     }
 }
 foreach ($i in 1..60) {
