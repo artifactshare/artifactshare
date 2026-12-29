@@ -11,7 +11,7 @@ The recorder app on a person's computer shares the minutes of a meeting as a fil
 ## How to get to it (user POV)
 
 - Left menu › `Meetings` (`/meetings`) › a meeting's row, which opens its minutes at `/a/<id>`.
-- Viewer top bar › `Transcript`, on the minutes of a meeting you recorded.
+- Viewer top bar › `Transcript`, on the minutes of a meeting you recorded. At a phone width it is under `More` › `Transcript`, and the panel is a bottom sheet. `/a/<id>?panel=transcript` opens it directly.
 - `/meetings` › `Open the recorder` follows `artifact-share://record`, which only an installed recorder app answers.
 
 ## Driving it with Playwright and the CLI
@@ -31,5 +31,5 @@ Preconditions:
 
 ## Gotchas
 
-- The `PUT` body is strict: an unknown key in the body or in an utterance answers 400 `validation-failed`.
+- The `PUT` body takes an optional `app_data` object and is otherwise strict: an unknown key in the body or in an utterance answers 400 `validation-failed`.
 - Recording, transcription and writing the minutes happen in the recorder app (`artifactshare/meeting-recorder`), so report them as unverified here.

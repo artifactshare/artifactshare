@@ -10,7 +10,7 @@ A signed-in user chooses `Add a file` on Home, pastes Markdown or picks a single
 - `upload-paste` publishes pasted or typed Markdown as the first version of a new file, from the block editor that fills the dialog. Formatted text on the clipboard is turned into Markdown.
 - `upload-pictures` puts pictures into the Markdown, pasted, dropped, or chosen with `File` or the `Image` block.
 - `home-ai-entry` invites the user to share straight from an AI, and announces the first file that arrives from one.
-- `upload-audience` sets who can view before uploading (a button beside `Upload` named `Who can view: <audience>`; default `Only me` for the dev personas, `Everyone in this workspace` for a Google or Microsoft company account).
+- `upload-audience` sets who can view before uploading (a button beside `Upload` named `Who can view: <audience>`; on Home and `My files` the default is `Only me` for the dev personas and `Everyone in this workspace` for a Google or Microsoft company account; from a project it is `Members`, or `Everyone in this workspace` when the project is open to the workspace).
 
 ## How to get to it (user POV)
 

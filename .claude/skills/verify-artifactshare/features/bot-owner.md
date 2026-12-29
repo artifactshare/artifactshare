@@ -30,11 +30,12 @@ Preconditions: as for `bot-project-roles` (`DEV_FLAGS=bot-members`). The journey
 
 ## Gotchas
 
+- A bot can be handed to a person who does not manage its project. That person sees only the bot's name, badge and role in the members dialog, with no `Actions for <bot>` menu, and `/settings/bots` answers `Access denied`, so no page offers them the owner's actions.
 - Stopping a bot takes it out of every project, so its row leaves the members dialog. On `/settings/bots` the row stays, reads `Stopped`, and once the bot has been used its menu offers only `Change owner`.
-- Some nightly runs fail at `Change owner` on `/settings/bots`: the one click on `Actions for <bot>` opens the menu and also chooses its first item, so `failed-step.png` shows the dialog `Reissue the token for <bot>?`. The cause is not known. `failed-step.input.json` says what the press and the release landed on.
+- Some nightly runs fail at `Change owner` on `/settings/bots`, with `failed-step.png` showing the dialog `Reissue the token for <bot>?`. In the recorded run (`failed-step.input.json`) the press landed on `Actions for <bot>`, the menu opened with `Reissue token` over the button, and the release 138 ms later chose it. Locally the menu opens below the button, so why it covered the button is not known.
 - A suggestion and a recipient radio render the name and the address in separate elements, so the address is not reliably part of the accessible name. Match a suggestion by its text and a radio by a `^<name>` regex; the "yourself" radio carries no address at all.
 - The picker's search field is `<input type="search">`, so its role is `searchbox`, not `textbox`.
-- The Settings bots page is admin-only, so a non-admin owner reaches the token, stop and change-owner actions through the project members dialog, not through Settings.
+- The Settings bots page is admin-only, so a non-admin owner reaches the token, stop and change-owner actions through the members dialog of a project they manage that the bot is in, not through Settings.
 - The members button's name changes with the list: `Add project members` when empty, `<n> members`, or `<n> members · <m> bots`, each noun singular at 1. Match it with a regex rather than a literal.
 - A bot's row menu can hold zero `menuitem`s. A journey that waits for one hangs; read the note instead.
 - The create dialog and the confirmations open over the members dialog, so while one is up the members dialog is `aria-hidden` and its roles are unreachable. Finish with the inner dialog before asserting on the list.
