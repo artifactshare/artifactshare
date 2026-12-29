@@ -1,23 +1,8 @@
-import { Field, FieldLabel } from '@artifactshare/ui/field'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@artifactshare/ui/select'
 import { useState } from 'react'
 
-import {
-  type Meeting,
-  type Notes,
-  type Todo,
-  loadNotes,
-  openTodos,
-} from './api'
-import { type Access, sameCompany } from './companies'
+import { type Notes, type Todo, loadNotes, openTodos } from './api'
 import { useLoad } from './hooks'
-import { sinceText, startedAt, titleOf } from './format'
+import { sinceText } from './format'
 
 type Followed = {
   todos: Todo[]
@@ -48,57 +33,6 @@ export function useFollowed(notes: Notes | undefined): Followed | undefined {
   if (!notes) return undefined
   if (!id) return NOTHING
   return loaded?.id === id ? loaded : undefined
-}
-
-export function FollowField({
-  meeting,
-  meetings,
-  access,
-  notes,
-  onChange,
-}: {
-  meeting: Meeting
-  meetings: Meeting[]
-  access: Access
-  notes: Notes | undefined
-  onChange: (part: Pick<Notes, 'follows' | 'title'>) => void
-}) {
-  const earlier = sameCompany(meetings, access).filter(
-    (m) => m.id < meeting.id && m.status.state === 'transcribed',
-  )
-  if (!notes || access.mustChoose || earlier.length === 0) return null
-  const choose = (follows: number | null) => {
-    const title = earlier.find((m) => m.id === follows)?.title ?? ''
-    onChange({ follows, title: notes.title.trim() ? notes.title : title })
-  }
-  const chosen = earlier.some((m) => m.id === notes.follows)
-    ? String(notes.follows)
-    : NONE
-  return (
-    <Field orientation="horizontal" className="mt-3 w-auto min-w-0">
-      <FieldLabel
-        htmlFor="follow"
-        className="text-muted-foreground flex-none! shrink-0 whitespace-nowrap"
-      >
-        前回の会議
-      </FieldLabel>
-      <Select value={chosen} onValueChange={(id) => choose(Number(id) || null)}>
-        <SelectTrigger id="follow" className="max-w-full min-w-0">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent position="popper" align="start">
-          <SelectItem value={NONE}>なし</SelectItem>
-          {earlier.map((m) => (
-            <SelectItem key={m.id} value={String(m.id)}>
-              {m.title.trim()
-                ? `${startedAt(m.id)} ${titleOf(m)}`
-                : startedAt(m.id)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </Field>
-  )
 }
 
 export function OpenTodos({ todos }: { todos: Todo[] }) {

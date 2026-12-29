@@ -1,4 +1,4 @@
-import type { Company, Meeting } from './api'
+import type { Company, Meeting, Series } from './api'
 
 export type Access = {
   own: Company | null
@@ -56,6 +56,29 @@ export function sameCompany(
     const owner = ownerOf(meeting)
     return owner?.id === own?.id || (known.length < 2 && (!owner || !own))
   })
+}
+
+export function seriesFor(all: Series[], { own, known }: Access): Series[] {
+  if (!own) return all
+  return all.filter(({ company }) =>
+    company ? company.id === own.id : known.length < 2,
+  )
+}
+
+export const isUndecided = ({ own, known }: Access) => !own && known.length > 1
+
+export function byCompany(all: Series[]) {
+  const groups = new Map<
+    string | undefined,
+    { company: Company | null; series: Series[] }
+  >()
+  for (const series of all) {
+    const { company } = series
+    const group = groups.get(company?.id) ?? { company, series: [] }
+    group.series.push(series)
+    groups.set(company?.id, group)
+  }
+  return [...groups.values()]
 }
 
 export function companyLabel(company: Company, among: Company[]): string {

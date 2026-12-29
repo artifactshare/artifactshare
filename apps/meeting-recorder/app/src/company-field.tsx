@@ -16,11 +16,13 @@ import { ErrorNote, Facts } from './parts'
 export function CompanyField({
   meeting,
   access: { own, known, choices, mustChoose },
+  onScreen,
   beforeChange,
   onChanged,
 }: {
   meeting: Meeting
   access: Access
+  onScreen?: 'shared'
   beforeChange: () => Promise<void>
   onChanged: () => Promise<void>
 }) {
@@ -31,6 +33,8 @@ export function CompanyField({
   const toAsk = useRef<Company>(undefined)
   if (known.length < 2 && !mustChoose) return null
 
+  const hasFiles = meeting.upload?.has_files === true
+  const inSeries = meeting.series !== null
   const selectable = new Set(choices.map(({ id }) => id))
   const move = async (company: Company) => {
     await beforeChange()
@@ -41,7 +45,7 @@ export function CompanyField({
     const company = choices.find((choice) => choice.id === id)
     if (!company || choosing || id === own?.id) return
     setFailed(false)
-    if (own && meeting.upload?.has_files) {
+    if (own && (hasFiles || inSeries)) {
       toAsk.current = company
       return
     }
@@ -98,7 +102,10 @@ export function CompanyField({
       </Field>
       {mustChoose && (
         <Facts id="company-hint">
-          どの会社の会議かを選ぶまで、この PC の中だけに置きます
+          会社が決まるまで、この PC の中だけに置きます。
+          {onScreen === 'shared'
+            ? '定例は、そのあとに選べます'
+            : '新しい定例は、会社を選ぶと作れます'}
         </Facts>
       )}
       {failed && (
@@ -110,16 +117,22 @@ export function CompanyField({
           title={`この会議を ${asked.name} に移しますか？`}
           details={
             <>
-              <p>
-                {own.name} に保存したページは消して、{asked.name}{' '}
-                に保存し直します。ページの URL
-                は変わり、付いていたコメントは消えます。
-              </p>
-              <p>前回の会議から引き継いだやることも、この会議から外します。</p>
+              {hasFiles && (
+                <p>
+                  {own.name} に保存したページは消して、{asked.name}{' '}
+                  に保存し直します。ページの URL
+                  は変わり、付いていたコメントは消えます。
+                </p>
+              )}
+              {inSeries && (
+                <p>
+                  定例と、前回から引き継いだやることを、この会議から外します。
+                </p>
+              )}
             </>
           }
           action="移す"
-          isDestructive
+          isDestructive={hasFiles}
           failure={`移せませんでした。会議は ${own.name} のままです。${own.name} にログインしているかとネットワークを確かめて、もう一度お試しください`}
           run={() => move(asked)}
           onClose={() => setAsked(undefined)}
