@@ -13,6 +13,33 @@ export type Access = {
 export const ownerOf = (meeting: Meeting): Company | null =>
   meeting.upload?.company ?? null
 
+export const ALL_COMPANIES = 'all'
+export const NO_COMPANY = 'none'
+
+const filterOf = (meeting: Meeting) => ownerOf(meeting)?.id ?? NO_COMPANY
+
+export const isListed = (meeting: Meeting, filter: string): boolean =>
+  filter === ALL_COMPANIES || filterOf(meeting) === filter
+
+export function usableFilter(
+  wanted: string,
+  companies: Company[],
+  meetings: Meeting[],
+): string {
+  const isThere =
+    companies.some(({ id }) => id === wanted) ||
+    meetings.some((meeting) => filterOf(meeting) === wanted)
+  return companies.length > 1 && isThere ? wanted : ALL_COMPANIES
+}
+
+export function filterAfterMove(
+  filter: string,
+  was: Meeting | undefined,
+  now: Meeting | undefined,
+): string {
+  return was && now && filterOf(was) === filter ? filterOf(now) : filter
+}
+
 export function knownCompanies(
   meetings: Meeting[],
   signedInTo: Company[],

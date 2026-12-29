@@ -7,14 +7,21 @@ import {
   loadSetup,
   onNewMeeting,
 } from './api'
-import { accessOf, knownCompanies } from './companies'
+import {
+  ALL_COMPANIES,
+  accessOf,
+  filterAfterMove,
+  isListed,
+  knownCompanies,
+  usableFilter,
+} from './companies'
 import { FinishingScreen } from './finishing-screen'
 import { usePolling, useSubscription } from './hooks'
 import { NewMeetingScreen } from './new-meeting-screen'
 import { usePages } from './page-sync'
 import { RecordingScreen } from './recording-screen'
 import { ReviewScreen } from './review-screen'
-import { ALL_COMPANIES, WithSidebar } from './sidebar'
+import { WithSidebar } from './sidebar'
 
 const RECORDING_POLL_MS = 200
 const POLL_MS = 1000
@@ -36,7 +43,15 @@ export function App() {
       ])
       setMeetings(nextMeetings)
       const current = nextMeetings.find((m) => m.status.state === 'recording')
-      if (current) setOpenId(current.id)
+      if (current) {
+        setOpenId(current.id)
+        setCompany(ALL_COMPANIES)
+      } else {
+        const isOpen = ({ id }: Meeting) => id === openId
+        const was = meetings?.find(isOpen)
+        const now = nextMeetings.find(isOpen)
+        setCompany((chosen) => filterAfterMove(chosen, was, now))
+      }
       setSetup(nextSetup)
       setError(false)
       updatePages(nextMeetings)
@@ -65,7 +80,8 @@ export function App() {
       />
     )
   }
-  const meeting = meetings?.find((m) => m.id === openId)
+  const filter = usableFilter(company, companies, meetings ?? [])
+  const meeting = meetings?.find((m) => m.id === openId && isListed(m, filter))
   const access = meeting && accessOf(meeting, companies, signedInTo)
   return (
     <WithSidebar
@@ -73,7 +89,7 @@ export function App() {
       companies={companies}
       openId={meeting?.id}
       onOpen={setOpenId}
-      filter={company}
+      filter={filter}
       onFilter={setCompany}
     >
       {!meeting || !access ? (

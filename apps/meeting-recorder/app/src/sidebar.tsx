@@ -21,7 +21,13 @@ import { ListIcon, PlusIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { type ReactNode, createContext, useContext, useState } from 'react'
 
 import type { Company, Meeting } from './api'
-import { companyLabel, ownerOf } from './companies'
+import {
+  ALL_COMPANIES,
+  NO_COMPANY,
+  companyLabel,
+  isListed,
+  ownerOf,
+} from './companies'
 import { groups, listFacts, titleOf } from './format'
 
 type List = {
@@ -32,9 +38,6 @@ type List = {
   filter: string
   onFilter: (id: string) => void
 }
-
-export const ALL_COMPANIES = 'all'
-const NO_COMPANY = 'none'
 
 const Meetings = createContext<List>({
   meetings: [],
@@ -49,20 +52,38 @@ export function WithSidebar({
   children,
   ...list
 }: List & { children: ReactNode }) {
+  const [isDrawerOpen, setDrawerOpen] = useState(false)
   return (
     <Meetings value={list}>
-      <div className="flex h-full">
-        <aside className="border-border bg-surface-warm max-stack:hidden w-app-nav flex shrink-0 flex-col gap-3 border-r p-2">
-          <Brand />
-          <nav
-            aria-label="会議"
-            className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 py-1"
-          >
-            <MeetingList />
+      <Sheet open={isDrawerOpen} onOpenChange={setDrawerOpen}>
+        <div className="flex h-full">
+          <aside className="border-border bg-surface-warm max-stack:hidden w-app-nav flex shrink-0 flex-col gap-3 border-r p-2">
+            <Brand />
+            <nav
+              aria-label="会議"
+              className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 py-1"
+            >
+              <MeetingList />
+            </nav>
+          </aside>
+          <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+        </div>
+        <SheetContent
+          side="left"
+          aria-describedby={undefined}
+          className="gap-0"
+        >
+          <SheetHeader>
+            <SheetTitle>会議</SheetTitle>
+            <SheetClose asChild>
+              <Button variant="ghost">閉じる</Button>
+            </SheetClose>
+          </SheetHeader>
+          <nav aria-label="会議" className="min-h-0 flex-1 overflow-y-auto p-2">
+            <MeetingList onChosen={() => setDrawerOpen(false)} />
           </nav>
-        </aside>
-        <div className="flex min-w-0 flex-1 flex-col">{children}</div>
-      </div>
+        </SheetContent>
+      </Sheet>
     </Meetings>
   )
 }
@@ -84,7 +105,7 @@ export function Brand() {
 export function MeetingBar({ children }: { children?: ReactNode }) {
   return (
     <Bar className={children ? undefined : 'stack:hidden'}>
-      <MeetingDrawer />
+      <DrawerButton />
       {children}
     </Bar>
   )
@@ -106,49 +127,35 @@ export function Bar({
   )
 }
 
-function MeetingDrawer() {
-  const [open, setOpen] = useState(false)
+function DrawerButton() {
   const { meetings } = useContext(Meetings)
   const hasFailed = meetings.some((meeting) => meeting.failure)
   const isBusy = meetings.some(
     (meeting) => meeting.status.state === 'transcribing',
   )
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button variant="ghost" className="stack:hidden">
-          <ListIcon aria-hidden="true" />
-          会議
-          {(hasFailed || isBusy) && (
-            <>
-              <span
-                className={cn(
-                  'size-2 rounded-full',
-                  hasFailed ? 'bg-destructive' : 'bg-primary',
-                )}
-                aria-hidden="true"
-              />
-              <span className="sr-only">
-                {hasFailed
-                  ? '文字にできなかった会議があります'
-                  : '文字起こし中の会議があります'}
-              </span>
-            </>
-          )}
-        </Button>
-      </SheetTrigger>
-      <SheetContent side="left" aria-describedby={undefined} className="gap-0">
-        <SheetHeader>
-          <SheetTitle>会議</SheetTitle>
-          <SheetClose asChild>
-            <Button variant="ghost">閉じる</Button>
-          </SheetClose>
-        </SheetHeader>
-        <nav aria-label="会議" className="min-h-0 flex-1 overflow-y-auto p-2">
-          <MeetingList onChosen={() => setOpen(false)} />
-        </nav>
-      </SheetContent>
-    </Sheet>
+    <SheetTrigger asChild>
+      <Button variant="ghost" className="stack:hidden">
+        <ListIcon aria-hidden="true" />
+        会議
+        {(hasFailed || isBusy) && (
+          <>
+            <span
+              className={cn(
+                'size-2 rounded-full',
+                hasFailed ? 'bg-destructive' : 'bg-primary',
+              )}
+              aria-hidden="true"
+            />
+            <span className="sr-only">
+              {hasFailed
+                ? '文字にできなかった会議があります'
+                : '文字起こし中の会議があります'}
+            </span>
+          </>
+        )}
+      </Button>
+    </SheetTrigger>
   )
 }
 
@@ -157,16 +164,7 @@ function MeetingList({ onChosen }: { onChosen?: () => void }) {
     useContext(Meetings)
   const hasSeveral = companies.length > 1
   const hasUnowned = meetings.some((meeting) => !ownerOf(meeting))
-  const isThere =
-    companies.some(({ id }) => id === filter) ||
-    (filter === NO_COMPANY && hasUnowned)
-  const chosen = hasSeveral && isThere ? filter : ALL_COMPANIES
-  const shown = meetings.filter(
-    (meeting) =>
-      chosen === ALL_COMPANIES ||
-      meeting.id === openId ||
-      (ownerOf(meeting)?.id ?? NO_COMPANY) === chosen,
-  )
+  const shown = meetings.filter((meeting) => isListed(meeting, filter))
   const choose = (id: number | undefined) => {
     onOpen(id)
     onChosen?.()
@@ -180,7 +178,7 @@ function MeetingList({ onChosen }: { onChosen?: () => void }) {
         onClick={() => choose(undefined)}
       />
       {hasSeveral && (
-        <Select value={chosen} onValueChange={onFilter}>
+        <Select value={filter} onValueChange={onFilter}>
           <SelectTrigger
             size="sm"
             className="w-full min-w-0"
@@ -217,7 +215,9 @@ function MeetingList({ onChosen }: { onChosen?: () => void }) {
                   label={titleOf(meeting)}
                   detail={[
                     factsOf(meeting),
-                    hasSeveral && (ownerOf(meeting)?.name ?? '会社が未設定'),
+                    hasSeveral &&
+                      filter === ALL_COMPANIES &&
+                      (ownerOf(meeting)?.name ?? '会社が未設定'),
                   ]
                     .filter(Boolean)
                     .join('、')}
