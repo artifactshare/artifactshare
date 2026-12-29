@@ -1,0 +1,139 @@
+name: Release UI package
+
+# A merge to main that changes packages/ui/package.json publishes that version
+# of @artifactshare/ui when npm does not have it yet. The web app reads the
+# package from the workspace, so only the apps in other repositories wait for
+# a new version. The manual run retries the same decision for current main.
+# npm trusts this file name; no token is stored.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - packages/ui/package.json
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-ui
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Find an unpublished version
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      release: ${{ steps.npm.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ask npm whether this version is published
+        id: npm
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_NAME" = "main"
+          PKG_NAME=$(node -p "require('./packages/ui/package.json').name")
+          PKG_VERSION=$(node -p "require('./packages/ui/package.json').version")
+          if PUBLISHED=$(npm view "$PKG_NAME@$PKG_VERSION" version 2>"$RUNNER_TEMP/npm-view.err"); then
+            test "$PUBLISHED" = "$PKG_VERSION"
+            echo "$PKG_NAME@$PKG_VERSION is already published" >> "$GITHUB_STEP_SUMMARY"
+            echo release=false >> "$GITHUB_OUTPUT"
+          elif grep -q E404 "$RUNNER_TEMP/npm-view.err"; then
+            echo "Releasing $PKG_NAME@$PKG_VERSION" >> "$GITHUB_STEP_SUMMARY"
+            echo release=true >> "$GITHUB_OUTPUT"
+          else
+            cat "$RUNNER_TEMP/npm-view.err" >&2
+            exit 1
+          fi
+
+  pack:
+    name: Build release tarball
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.3
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm --filter @artifactshare/ui typecheck
+      - run: pnpm --filter @artifactshare/ui test:package
+      - name: Pack the tarball and refuse unresolved workspace ranges
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release"
+          TGZ=$(pnpm --filter @artifactshare/ui pack --pack-destination "$RUNNER_TEMP/release" | tail -1)
+          tar -xzOf "$TGZ" package/package.json |
+            node -e '
+              const manifest = JSON.parse(
+                require("node:fs").readFileSync(0, "utf8"),
+              )
+              const left = [
+                "dependencies",
+                "devDependencies",
+                "optionalDependencies",
+                "peerDependencies",
+              ]
+                .flatMap((field) => Object.entries(manifest[field] ?? {}))
+                .filter(([, range]) => String(range).startsWith("workspace:"))
+              if (left.length > 0) {
+                console.error("workspace ranges in the tarball: " + JSON.stringify(left))
+                process.exit(1)
+              }
+            '
+          cd "$RUNNER_TEMP/release"
+          sha256sum "$(basename "$TGZ")" > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-release
+          path: |
+            ${{ runner.temp }}/release/*.tgz
+            ${{ runner.temp }}/release/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish approved tarball
+    needs: pack
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.3
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ui-release
+          path: ${{ runner.temp }}/release
+      - name: Verify and publish exact tarball
+        working-directory: ${{ runner.temp }}/release
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS
+          mapfile -t tarballs < <(find . -maxdepth 1 -type f -name '*.tgz' -print)
+          test "${#tarballs[@]}" -eq 1
+          pnpm publish "${tarballs[0]}" --no-git-checks --access public --provenance

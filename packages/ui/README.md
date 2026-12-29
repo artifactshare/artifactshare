@@ -30,4 +30,5 @@ import { Button } from '@artifactshare/ui/button'
 ## Release
 
 `apps/web` always uses the current source, so a change here needs no release.
-Raise `version` in `package.json` when another app needs the change.
+Raise `version` in `package.json` when another app needs the change. The merge
+to main publishes that version (`.github/workflows/release-ui.yml`).
