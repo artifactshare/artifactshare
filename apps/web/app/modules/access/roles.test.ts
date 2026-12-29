@@ -173,6 +173,7 @@ const MANAGER_ACTIONS = [
   'project.archive',
   'project.delete',
   'project.deleteOthersArtifact',
+  'project.changeOthersAudience',
   'project.approveAccessRequest',
   'project.bots.manage',
 ] as const satisfies readonly ProjectAction[]
@@ -974,6 +975,7 @@ describe('project roles decide project access as the old rules did', () => {
       'project.archive': 'manager',
       'project.delete': 'manager',
       'project.deleteOthersArtifact': 'manager',
+      'project.changeOthersAudience': 'manager',
       'project.approveAccessRequest': 'manager',
       'project.bots.manage': 'manager',
     } as const satisfies Record<(typeof ACTIONS)[number], ProjectShareRole>

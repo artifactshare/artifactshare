@@ -385,12 +385,15 @@ describe('moving a private file into a project', () => {
     expect(await opens(db, ADMIN.id)).toBe('open')
   })
 
-  test('a workspace admin move adopts the project audience too', async () => {
+  test('a workspace admin moves a private file without showing it to the project', async () => {
     const result = await moveShareableContainer(db, ADMIN, 's1', intoProjectA)
     expect(result).toMatchObject({
-      visibility: 'project',
-      audience: { kind: 'adopted-project', from: 'private' },
+      kind: 'ok',
+      visibility: 'private',
+      audience: { kind: 'unchanged' },
     })
+    expect(await containerOf(db, 's1')).toBe('project-a')
+    expect(await visibilityEvents(db)).toEqual([])
   })
 
   test('keep_visibility leaves it private', async () => {
@@ -475,20 +478,55 @@ describe('moving a private file into a project', () => {
     expect(await containerOf(db, 's1')).toBe('project-c')
   })
 
-  test('a collaborator move of a project file keeps today’s behavior', async () => {
+  test('a contributor moves a project file only where the same people can view it', async () => {
     await makeOtherAContributor()
     await db
       .updateTable('shareables')
       .set({ container_id: 'project-c', visibility: 'project' })
       .where('id', '=', 's1')
       .execute()
-    const result = await moveShareableContainer(db, OTHER, 's1', intoProjectA)
-    expect(result).toMatchObject({
-      kind: 'ok',
-      visibility: 'project',
-      projectAudienceMayChange: true,
-      audience: { kind: 'unchanged' },
-    })
+    const extra = projectMember('project-a', 'extra@example.com')
+    await db.insertInto('project_share_defaults').values(extra).execute()
+    const refused = { kind: 'audience-change-not-allowed' }
+    expect(await moveShareableContainer(db, OTHER, 's1', intoProjectA)).toEqual(
+      refused,
+    )
+    expect(
+      await moveShareableContainer(db, OTHER, 's1', { type: 'inbox' }),
+    ).toEqual(refused)
+    expect(await containerOf(db, 's1')).toBe('project-c')
+    expect(await visibilityOf(db, 's1')).toBe('project')
+
+    await db
+      .deleteFrom('project_share_defaults')
+      .where('id', '=', extra.id)
+      .execute()
+    expect(
+      await moveShareableContainer(db, OTHER, 's1', intoProjectA),
+    ).toMatchObject({ kind: 'ok', visibility: 'project' })
+  })
+
+  test('a manager of the current project moves a project file anywhere they can post', async () => {
+    await makeOtherAContributor()
+    await db
+      .updateTable('project_share_defaults')
+      .set({ role: 'manager' })
+      .where('project_container_id', '=', 'project-c')
+      .where('email', '=', OTHER.email)
+      .execute()
+    await db
+      .insertInto('project_share_defaults')
+      .values(projectMember('project-a', 'extra@example.com'))
+      .execute()
+    await db
+      .updateTable('shareables')
+      .set({ container_id: 'project-c', visibility: 'project' })
+      .where('id', '=', 's1')
+      .execute()
+    expect(
+      await moveShareableContainer(db, OTHER, 's1', intoProjectA),
+    ).toMatchObject({ kind: 'ok', visibility: 'project' })
+    expect(await containerOf(db, 's1')).toBe('project-a')
   })
 
   test.each(['workspace', 'link'] as const)(

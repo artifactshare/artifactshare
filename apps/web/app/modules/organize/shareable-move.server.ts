@@ -8,13 +8,16 @@ import {
 } from '~/lib/cli-authority-policy'
 import {
   activeWorkspaceAdminSql,
+  audienceManageableSql,
   isHomeWorkspaceAdmin,
   hasShareableOwnerAuthority,
   findWritableShareable,
   movableShareableSql,
+  movableShareables,
   projectPlacementSql,
 } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
+import { lowerEmail } from '~/lib/grant-emails.server'
 import {
   getOrCreateInboxContainerId,
   INBOX_CONTAINER_NAME,
@@ -58,6 +61,7 @@ export type MoveShareableResult =
     }
   | { kind: 'not-found' }
   | { kind: 'invalid-destination' }
+  | { kind: 'audience-change-not-allowed' }
   | { kind: 'bot-home-unavailable' }
 
 type MoveDestinationOption = {
@@ -82,10 +86,17 @@ export function adoptsProjectAudienceSql(
 ): RawBuilder<boolean> {
   return sql<boolean>`(shareables.visibility = 'private'
     AND shareables.container_id IS NOT ${projectId}
-    AND (shareables.owner_user_id = ${user.id} OR ${activeWorkspaceAdminSql({
-      workspaceId: sql.ref('shareables.workspace_id'),
-      userId: user.id,
-    })})
+    AND (shareables.owner_user_id = ${user.id} OR (
+      ${activeWorkspaceAdminSql({
+        workspaceId: sql.ref('shareables.workspace_id'),
+        userId: user.id,
+      })}
+      AND EXISTS (
+        SELECT 1 FROM users adopt_owner
+        WHERE adopt_owner.id = shareables.owner_user_id
+          AND adopt_owner.kind = 'bot'
+      )
+    ))
     AND EXISTS (
       SELECT 1 FROM artifact_containers adopt_project
       WHERE adopt_project.id = ${projectId}
@@ -100,6 +111,55 @@ export function adoptsProjectAudienceSql(
             )}
         )
     ))`
+}
+
+function audienceEmailsSql(
+  projectId: RawBuilder<unknown>,
+): RawBuilder<unknown> {
+  return sql`
+    SELECT ${lowerEmail('d.email')} AS email FROM project_share_defaults d
+    JOIN artifact_containers c ON c.id = d.project_container_id
+    WHERE c.id = ${projectId} AND (
+      c.base_visibility = 'private'
+      OR ${externalAudienceSql(sql.ref('d.email'), sql.ref('c.workspace_id'))}
+      OR EXISTS (
+        SELECT 1 FROM users bot
+        WHERE bot.kind = 'bot'
+          AND ${lowerEmail('bot.email')} = ${lowerEmail('d.email')}
+      )
+    )
+    UNION
+    SELECT ${lowerEmail('creator.email')} AS email FROM artifact_containers c
+    JOIN users creator ON creator.id = c.created_by_id
+    WHERE c.id = ${projectId} AND c.base_visibility = 'private'`
+}
+
+function moveKeepsAudienceSql(
+  destination: MoveDestination,
+): RawBuilder<boolean> {
+  if (destination.type === 'inbox')
+    return sql<boolean>`shareables.visibility <> 'project'`
+  const from = sql.ref('shareables.container_id')
+  const to = sql`${destination.projectId}`
+  return sql<boolean>`(
+    shareables.visibility <> 'project'
+    OR shareables.container_id = ${to}
+    OR (
+      EXISTS (
+        SELECT 1 FROM artifact_containers audience_from
+        JOIN artifact_containers audience_to
+          ON audience_to.base_visibility = audience_from.base_visibility
+        WHERE audience_from.id = ${from} AND audience_to.id = ${to}
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM (
+          SELECT email FROM (${audienceEmailsSql(from)})
+          UNION ALL
+          SELECT email FROM (${audienceEmailsSql(to)})
+        ) GROUP BY email HAVING count(*) = 1
+      )
+    )
+  )`
 }
 
 export async function projectAudienceFacts(
@@ -129,7 +189,12 @@ export async function projectAudienceFacts(
 
 export async function moveShareableContainer(
   db: Kysely<DB>,
-  user: { id: string; workspaceId: string },
+  user: {
+    id: string
+    workspaceId: string
+    email?: string | null
+    emailVerified?: boolean
+  },
   shareableId: string,
   destination: MoveDestination,
   authority: CliAuthority | null = null,
@@ -152,12 +217,11 @@ export async function moveShareableContainer(
     .executeTakeFirst()
   if (!shareable) return { kind: 'not-found' }
 
-  const privileged =
-    (await hasShareableOwnerAuthority(db, user, shareable)) ||
-    (await isHomeWorkspaceAdmin(db, user, user.workspaceId))
-  const collaborativeMove =
+  const ownerAuthorized = await hasShareableOwnerAuthority(db, user, shareable)
+  const allowed =
+    ownerAuthorized ||
+    (await isHomeWorkspaceAdmin(db, user, user.workspaceId)) ||
     (await findWritableShareable(db, user, shareableId, null)) !== null
-  const allowed = privileged || collaborativeMove
   if (!allowed) return { kind: 'not-found' }
 
   const now = nowIso()
@@ -206,17 +270,35 @@ export async function moveShareableContainer(
           AND move_home.workspace_id = shareables.workspace_id
           AND move_home.owner_user_id = shareables.owner_user_id AND move_owner.kind = 'human'
       )`
+  const audiencePredicate = sql<boolean>`(${audienceManageableSql(user)} OR ${moveKeepsAudienceSql(destination)})`
   const mutationPredicate = sql<boolean>`${sourcePredicate} AND ${destinationPredicate}`
-  const queries = placementAssertionQueries(
-    db,
-    user.workspaceId,
-    shareableId,
-    sql<boolean>`EXISTS (SELECT 1 FROM shareables WHERE ${mutationPredicate})`,
-    now,
+  const refusal = async () => {
+    const source = await movableShareables(db, user)
+      .select(audiencePredicate.as('audience_allowed'))
+      .where('shareables.id', '=', shareableId)
+      .executeTakeFirst()
+    if (!source) return { kind: 'not-found' } as const
+    return source.audience_allowed
+      ? null
+      : ({ kind: 'audience-change-not-allowed' } as const)
+  }
+  const refused = await refusal()
+  if (refused) return refused
+  const queries = [
+    mutationPredicate,
+    sql<boolean>`shareables.id = ${shareableId} AND ${audiencePredicate}`,
+  ].flatMap((predicate) =>
+    placementAssertionQueries(
+      db,
+      user.workspaceId,
+      shareableId,
+      sql<boolean>`EXISTS (SELECT 1 FROM shareables WHERE ${predicate})`,
+      now,
+    ),
   )
   const adoption =
     moved &&
-    privileged &&
+    ownerAuthorized &&
     destination.type === 'project' &&
     shareable.visibility === 'private' &&
     !options.keepVisibility
@@ -271,12 +353,7 @@ export async function moveShareableContainer(
     await runD1Batch(db, ...queries)
   } catch (err) {
     if (isLinkPublicationError(err, 'link publication mutation missing')) {
-      const source = await db
-        .selectFrom('shareables')
-        .select('id')
-        .where(sourcePredicate)
-        .executeTakeFirst()
-      return { kind: source ? 'invalid-destination' : 'not-found' }
+      return (await refusal()) ?? { kind: 'invalid-destination' }
     }
     throw err
   }
@@ -289,7 +366,7 @@ export async function moveShareableContainer(
   const visibility = after?.visibility ?? shareable.visibility
   const eligible =
     moved &&
-    privileged &&
+    ownerAuthorized &&
     destination.type === 'project' &&
     shareable.visibility === 'private'
 

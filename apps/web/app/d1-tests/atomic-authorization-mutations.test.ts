@@ -1249,6 +1249,122 @@ describe('moving a private file into a members-only project on D1', () => {
   )
 })
 
+describe('moving a colleague’s file to a project with other viewers on D1', () => {
+  async function seedColleague(
+    prefix: string,
+    role: 'contributor' | 'manager',
+  ) {
+    await seedProject(prefix)
+    const mover = {
+      id: `${prefix}-mover`,
+      workspaceId: `${prefix}-ws`,
+      email: `${prefix}-mover@example.com`,
+      emailVerified: true,
+    }
+    await database.batch([
+      database
+        .prepare(
+          `INSERT INTO users (id, google_sub, email, name, workspace_id, email_verified, created_at, updated_at)
+          VALUES (?, ?, ?, 'Mover', ?, 1, ?, ?)`,
+        )
+        .bind(mover.id, mover.id, mover.email, mover.workspaceId, at, at),
+      database
+        .prepare(
+          `INSERT INTO workspace_members (workspace_id, user_id, role, status, created_at, updated_at)
+          VALUES (?, ?, 'member', 'active', ?, ?)`,
+        )
+        .bind(mover.workspaceId, mover.id, at, at),
+      database
+        .prepare(
+          "UPDATE artifact_containers SET base_visibility = 'private' WHERE id = ?",
+        )
+        .bind(`${prefix}-project`),
+      database
+        .prepare(
+          `INSERT INTO project_share_defaults (id, project_container_id, email, role, created_by_id, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          `${prefix}-grant`,
+          `${prefix}-project`,
+          mover.email,
+          role,
+          `${prefix}-owner`,
+          at,
+          at,
+        ),
+      database
+        .prepare(
+          `INSERT INTO artifact_containers (
+            id, workspace_id, kind, created_by_id, name, base_visibility, created_at, updated_at
+          ) VALUES (?, ?, 'project', ?, 'Whole company', 'workspace', ?, ?)`,
+        )
+        .bind(`${prefix}-dest`, mover.workspaceId, `${prefix}-owner`, at, at),
+      database
+        .prepare(
+          `INSERT INTO shareables (
+            id, workspace_id, owner_user_id, name, artifact_kind, visibility,
+            created_at, updated_at, container_id
+          ) VALUES (?, ?, ?, 'move.html', 'html_page', 'project', ?, ?, ?)`,
+        )
+        .bind(
+          `${prefix}-share`,
+          mover.workspaceId,
+          `${prefix}-owner`,
+          at,
+          at,
+          `${prefix}-project`,
+        ),
+    ])
+    return mover
+  }
+
+  it.each([
+    ['contributor', false, 'audience-change-not-allowed'],
+    ['manager', false, 'ok'],
+    ['manager', true, 'audience-change-not-allowed'],
+  ] as const)(
+    'a %s (made a contributor before the batch: %s) gets %s',
+    async (role, downgraded, expected) => {
+      const prefix = `move-audience-${role}-${downgraded}`
+      const mover = await seedColleague(prefix, role)
+      const destination = {
+        type: 'project',
+        projectId: `${prefix}-dest`,
+      } as const
+      const db = createDb(
+        beforeFirstBatch(database, async () => {
+          if (downgraded)
+            await database
+              .prepare(
+                "UPDATE project_share_defaults SET role = 'contributor' WHERE id = ?",
+              )
+              .bind(`${prefix}-grant`)
+              .run()
+        }),
+      )
+      try {
+        expect(
+          await moveShareableContainer(
+            db,
+            mover,
+            `${prefix}-share`,
+            destination,
+          ),
+        ).toMatchObject({ kind: expected })
+        expect(
+          await database
+            .prepare('SELECT container_id FROM shareables WHERE id = ?')
+            .bind(`${prefix}-share`)
+            .first('container_id'),
+        ).toBe(expected === 'ok' ? `${prefix}-dest` : `${prefix}-project`)
+      } finally {
+        await db.destroy()
+      }
+    },
+  )
+})
+
 describe('one create per form key on D1', { concurrent: false }, () => {
   const key = '6f1c2b8e-3d4a-4f5b-9c6d-7e8f9a0b1c2d'
 
