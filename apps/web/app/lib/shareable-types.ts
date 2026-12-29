@@ -76,6 +76,14 @@ export function availableVisibilitiesFor(
   return visibilities
 }
 
+export function projectAudienceChoices(
+  available: ReadonlyArray<EditableVisibility>,
+): ReadonlyArray<EditableVisibility> {
+  return available.filter(
+    (value) => value === 'project' || value === 'workspace',
+  )
+}
+
 export function defaultVisibilityFor(
   isOrg: boolean,
   containerKind: ContainerKind = 'inbox',

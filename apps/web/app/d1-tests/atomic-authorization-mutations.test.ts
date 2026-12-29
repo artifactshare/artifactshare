@@ -37,6 +37,7 @@ import {
   createApiTokenOnce,
   findUserByApiToken,
 } from '../services/api-tokens.server'
+import { commitDialogChanges } from '~/modules/sharing'
 import { createDb } from '../services/db.server'
 import { applyD1MigrationsWithBaselineColumns } from '../test/d1-baseline-columns'
 import {
@@ -1249,7 +1250,7 @@ describe('moving a private file into a members-only project on D1', () => {
   )
 })
 
-describe('moving a colleague’s file to a project with other viewers on D1', () => {
+describe('changing who can view a colleague’s project file on D1', () => {
   async function seedColleague(
     prefix: string,
     role: 'contributor' | 'manager',
@@ -1358,6 +1359,73 @@ describe('moving a colleague’s file to a project with other viewers on D1', ()
             .bind(`${prefix}-share`)
             .first('container_id'),
         ).toBe(expected === 'ok' ? `${prefix}-dest` : `${prefix}-project`)
+      } finally {
+        await db.destroy()
+      }
+    },
+  )
+
+  it.each([
+    ['manager', 'project', { visibility: 'workspace' }, false, 'ok'],
+    ['manager', 'workspace', { visibility: 'project' }, false, 'ok'],
+    ['manager', 'project', { visibility: 'workspace' }, true, 'not-found'],
+    ['manager', 'project', { visibility: 'private' }, false, 'not-found'],
+    ['manager', 'project', { visibility: 'link' }, false, 'not-found'],
+    ['manager', 'private', { visibility: 'project' }, false, 'not-found'],
+    ['manager', 'link', { visibility: 'workspace' }, false, 'not-found'],
+    [
+      'manager',
+      'project',
+      { visibility: 'workspace', addEmails: ['guest@example.com'] },
+      false,
+      'not-found',
+    ],
+    ['contributor', 'project', { visibility: 'workspace' }, false, 'not-found'],
+  ] as const)(
+    'a %s changing a %s file with %j (made a contributor before the batch: %s) gets %s',
+    async (role, from, payload, downgraded, expected) => {
+      const prefix = `audience-${role}-${from}-${payload.visibility}-${downgraded}-${'addEmails' in payload}`
+      const actor = {
+        ...(await seedColleague(prefix, role)),
+        hd: 'example.com',
+      }
+      await database
+        .prepare('UPDATE shareables SET visibility = ? WHERE id = ?')
+        .bind(from, `${prefix}-share`)
+        .run()
+      const db = createDb(
+        beforeFirstBatch(database, async () => {
+          if (downgraded)
+            await database
+              .prepare(
+                "UPDATE project_share_defaults SET role = 'contributor' WHERE id = ?",
+              )
+              .bind(`${prefix}-grant`)
+              .run()
+        }),
+      )
+      try {
+        expect(
+          await commitDialogChanges(db, actor, `${prefix}-share`, payload),
+        ).toMatchObject({ kind: expected })
+        expect(
+          await database
+            .prepare(
+              `SELECT visibility,
+                (SELECT count(*) FROM activities
+                  WHERE shareable_id = shareables.id AND actor_user_id = ?
+                    AND type = 'visibility_changed') AS events,
+                (SELECT count(*) FROM shareable_grants
+                  WHERE shareable_id = shareables.id) AS grants
+              FROM shareables WHERE id = ?`,
+            )
+            .bind(actor.id, `${prefix}-share`)
+            .first(),
+        ).toEqual({
+          visibility: expected === 'ok' ? payload.visibility : from,
+          events: expected === 'ok' ? 1 : 0,
+          grants: 0,
+        })
       } finally {
         await db.destroy()
       }

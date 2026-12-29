@@ -781,3 +781,41 @@ test.each([
     expect(url.scrollWidth).toBeLessThanOrEqual(Math.ceil(urlBox.width) + 1000)
   },
 )
+
+test('a project manager switches a colleague’s file without the people field', async () => {
+  fetchMock.mockResolvedValue(
+    Response.json({
+      visibility: 'workspace',
+      grants: [],
+      link_expires_at: null,
+    }),
+  )
+  await openDialog({
+    ownerControls: false,
+    currentVisibility: 'project',
+    availableVisibilities: ['project', 'workspace'],
+    projectBaseVisibility: 'private',
+    linkExpiresAt: null,
+  })
+  const dialog = page.getByRole('dialog')
+  await expect
+    .element(
+      dialog.getByText(copy('visibilityDialog.projectAudience.ownerOnly')),
+    )
+    .toBeVisible()
+  expect(document.querySelector('[role="combobox"]')).toBeNull()
+  await dialog.getByRole('button', { expanded: false }).click()
+  await page
+    .getByRole('menuitemradio', { name: /^Everyone in this workspace/u })
+    .click()
+  await expect
+    .element(
+      dialog.getByText(copy('visibilityDialog.projectAudience.workspace')),
+    )
+    .toBeVisible()
+  await userEvent.click(primaryButton())
+  await vi.waitFor(() => expect(openChange).toHaveBeenLastCalledWith(false))
+  expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({
+    visibility: 'workspace',
+  })
+})

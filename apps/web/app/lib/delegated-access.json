@@ -194,9 +194,7 @@
         "own-private",
         "own-chosen",
         "own-other-project",
-        "others-chosen",
-        "others-workspace-project",
-        "others-shared-project"
+        "others-chosen"
       ],
       "mcp-read": [],
       "agent": [],

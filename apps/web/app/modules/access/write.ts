@@ -355,12 +355,41 @@ export function movableShareableSql(user: Writer): RawBuilder<boolean> {
   )`
 }
 
-export function audienceManageableSql(user: Writer): RawBuilder<boolean> {
+export function projectAudienceManageableSql(
+  user: Writer,
+): RawBuilder<boolean> {
   const actor = {
     id: user.id,
     email: user.email ?? '',
     emailVerified: user.emailVerified ?? false,
   }
+  return sql<boolean>`(
+    shareables.visibility IN ('project', 'workspace') AND EXISTS (
+      SELECT 1 FROM artifact_containers audience_project
+      WHERE audience_project.id = shareables.container_id
+        AND audience_project.kind = 'project'
+        AND audience_project.archived_at IS NULL
+        AND ${projectActionAllowedSql('audience_project', actor, 'project.changeOthersAudience')}
+    )
+  )`
+}
+
+export async function canManageProjectAudience(
+  db: Kysely<DB>,
+  user: Writer,
+  shareableId: string,
+): Promise<boolean> {
+  const row = await db
+    .selectFrom('shareables')
+    .select('shareables.id')
+    .where('shareables.id', '=', shareableId)
+    .where('shareables.artifact_kind', '<>', 'skill')
+    .where(projectAudienceManageableSql(user))
+    .executeTakeFirst()
+  return row !== undefined
+}
+
+export function audienceManageableSql(user: Writer): RawBuilder<boolean> {
   return sql<boolean>`(
     (shareables.artifact_kind = 'skill' AND ${skillWriterSql(user)})
     OR (shareables.artifact_kind <> 'skill' AND (
@@ -373,13 +402,7 @@ export function audienceManageableSql(user: Writer): RawBuilder<boolean> {
         workspaceId: sql.ref('shareables.workspace_id'),
         userId: user.id,
       })}
-      OR (shareables.visibility IN ('project', 'workspace') AND EXISTS (
-        SELECT 1 FROM artifact_containers audience_project
-        WHERE audience_project.id = shareables.container_id
-          AND audience_project.kind = 'project'
-          AND audience_project.archived_at IS NULL
-          AND ${projectActionAllowedSql('audience_project', actor, 'project.changeOthersAudience')}
-      ))
+      OR ${projectAudienceManageableSql(user)}
     ))
   )`
 }

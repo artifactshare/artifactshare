@@ -7,6 +7,8 @@ export {
 } from './workspace-admin'
 export {
   audienceManageableSql,
+  canManageProjectAudience,
+  projectAudienceManageableSql,
   findWritableShareable,
   hasShareableOwnerAuthority,
   heldShareable,

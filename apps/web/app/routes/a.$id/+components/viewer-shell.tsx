@@ -903,7 +903,8 @@ function viewerCapabilities(
 ) {
   const diagnosticsAccess: 'editor' | 'viewer' =
     user !== null &&
-    (artifact.canChangeVisibility === true || artifact.canReplaceFile === true)
+    ((artifact.canChangeVisibility === true && user.id === artifact.ownerId) ||
+      artifact.canReplaceFile === true)
       ? 'editor'
       : 'viewer'
   const canReplaceFile = user !== null && artifact.canReplaceFile === true
