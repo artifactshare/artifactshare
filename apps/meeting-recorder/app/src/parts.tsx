@@ -25,7 +25,7 @@ import {
 
 import { type Meeting, type Notes, loadNotes, saveNotes } from './api'
 import { titleOf } from './format'
-import { useLoad, useOnLeave } from './hooks'
+import { focusOnce, useLoad, useOnLeave } from './hooks'
 
 export function Page({
   className,
@@ -216,26 +216,32 @@ export function Offer({
   label,
   title,
   live,
+  isWaiting = live,
+  takesFocus,
   children,
   action,
 }: {
   label?: string
   title: string
   live?: boolean
+  isWaiting?: boolean
+  takesFocus?: boolean
   children: ReactNode
   action?: ReactNode
 }) {
   return (
     <section
+      ref={takesFocus ? focusOnce : undefined}
+      tabIndex={takesFocus ? -1 : undefined}
       aria-label={label ?? title}
-      className="border-border bg-surface-warm flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[var(--r-md)] border px-4 py-3"
+      className="border-border bg-surface-warm flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[var(--r-md)] border px-4 py-3 outline-none"
     >
       <div className="min-w-0 flex-1 basis-72">
         <h2
           className="flex items-center gap-2 text-sm font-semibold"
           aria-live={live ? 'polite' : undefined}
         >
-          {live && (
+          {isWaiting && (
             <CircleNotchIcon
               className="text-link shrink-0 motion-safe:animate-spin"
               aria-hidden="true"
@@ -297,6 +303,7 @@ export function useNotes(id: number) {
     (e) => setUnread(String(e)),
   )
 
+  const reload = async () => setNotes(await loadNotes(id))
   const change = (part: Partial<Notes>) => {
     if (!notes) return
     const next = { ...notes, ...part }
@@ -305,7 +312,7 @@ export function useNotes(id: number) {
     if ('uploads' in part) void flush()
   }
 
-  return { notes, change, error: error ?? unread }
+  return { notes, change, flush, reload, error: error ?? unread }
 }
 
 export function TitleField({

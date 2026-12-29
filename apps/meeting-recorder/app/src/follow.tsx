@@ -15,6 +15,7 @@ import {
   loadNotes,
   openTodos,
 } from './api'
+import { type Access, sameCompany } from './companies'
 import { useLoad } from './hooks'
 import { sinceText, startedAt, titleOf } from './format'
 
@@ -52,18 +53,20 @@ export function useFollowed(notes: Notes | undefined): Followed | undefined {
 export function FollowField({
   meeting,
   meetings,
+  access,
   notes,
   onChange,
 }: {
   meeting: Meeting
   meetings: Meeting[]
+  access: Access
   notes: Notes | undefined
   onChange: (part: Pick<Notes, 'follows' | 'title'>) => void
 }) {
-  const earlier = meetings.filter(
+  const earlier = sameCompany(meetings, access).filter(
     (m) => m.id < meeting.id && m.status.state === 'transcribed',
   )
-  if (!notes || earlier.length === 0) return null
+  if (!notes || access.mustChoose || earlier.length === 0) return null
   const choose = (follows: number | null) => {
     const title = earlier.find((m) => m.id === follows)?.title ?? ''
     onChange({ follows, title: notes.title.trim() ? notes.title : title })

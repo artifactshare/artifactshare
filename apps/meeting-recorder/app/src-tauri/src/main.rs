@@ -29,7 +29,7 @@ use tauri::{
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_opener::open_url;
 
-use crate::artifact_share::{ArtifactShare, PageContent, Shared, SignIn, Written};
+use crate::artifact_share::{ArtifactShare, Company, PageContent, Shared, SignIn, Written};
 use crate::assistant::{Assistant, Desk, Work};
 use crate::calls::{Calls, Notice};
 use crate::finisher::Finisher;
@@ -47,6 +47,8 @@ struct App {
     models: Models,
     updates: Updates,
     share: ArtifactShare,
+    /// Left by a version with a single sign-in.
+    old_sign_in: PathBuf,
     desk: Arc<Desk>,
     calls: Calls,
     /// The sign-in that waits for the browser, and how many there were. A new one ends the last.
@@ -70,56 +72,77 @@ impl App {
         match self.active_recording()? {
             Some(id) => Ok(id),
             None => {
-                let notes = Notes { uploads: self.share.has_pages(), ..Notes::default() };
-                let id = tools::record(&self.library, &notes, None)?;
-                self.claim(id);
+                let uploads = self.companies().iter().any(|company| company.has_pages);
+                let id = tools::record(&self.library, &Notes { uploads, ..Notes::default() }, None)?;
+                if uploads && let Err(error) = self.share.claim(&self.minutes_record(id)) {
+                    eprintln!("cannot tell whose meeting {id} is: {error:#}");
+                }
                 Ok(id)
             }
         }
     }
 
-    /// Lets a meeting that goes to Artifact Share, or has a file there, belong to the user's account.
-    fn claim(&self, id: MeetingId) {
-        let claim = || -> anyhow::Result<()> {
-            let has_file = [SharedText::Transcript, SharedText::Minutes].iter().any(|text| {
-                let record = self.library.shared_path(id, *text);
-                record.exists() || artifact_share::is_unsure(&record)
-            });
-            if has_file || self.library.notes(id)?.uploads {
-                self.share.claim(&self.library.shared_path(id, SharedText::Minutes))?;
-            }
-            Ok(())
-        };
-        if let Err(error) = claim() {
-            eprintln!("cannot tell whose meeting {id} is: {error:#}");
-        }
+    fn minutes_record(&self, id: MeetingId) -> PathBuf {
+        self.library.shared_path(id, SharedText::Minutes)
     }
 
-    /// Learns for as long as the app runs whether the user's workspace has pages for meetings.
+    fn companies(&self) -> Vec<Company> {
+        self.share.companies().unwrap_or_else(|error| {
+            eprintln!("cannot read the accounts: {error:#}");
+            Vec::new()
+        })
+    }
+
+    /// Learns for as long as the app runs whether the workspaces of the user have pages for meetings.
     fn watch_pages(&self) {
         const PERIOD: Duration = Duration::from_secs(60 * 60);
         loop {
-            self.look_for_pages();
+            if let Err(error) = self.adopt_old_sign_in() {
+                eprintln!("cannot take over the earlier sign-in: {error:#}");
+            }
+            for company in self.companies().iter().filter(|company| company.signed_in) {
+                self.look_for_pages(&company.id);
+            }
             std::thread::sleep(PERIOD);
         }
     }
 
-    fn look_for_pages(&self) {
-        if !self.share.is_signed_in() {
-            return;
-        }
-        if let Err(error) = self.share.look_for_pages() {
+    fn look_for_pages(&self, company: &str) {
+        if let Err(error) = self.share.look_for_pages(company) {
             eprintln!("cannot ask for the pages of meetings: {error:#}");
-        }
-        match self.library.meetings() {
-            Ok(meetings) => meetings.iter().for_each(|meeting| self.claim(meeting.id)),
-            Err(error) => eprintln!("cannot read the meetings: {error:#}"),
         }
     }
 
-    fn upload(&self, id: MeetingId) -> anyhow::Result<Upload> {
+    /// Versions with a single sign-in did not always note whose a meeting was.
+    fn adopt_old_sign_in(&self) -> anyhow::Result<()> {
+        let meetings = self.library.meetings()?;
+        self.share.adopt(&self.old_sign_in, |claim| {
+            for Meeting { id, .. } in meetings {
+                let claimed = self
+                    .goes_to_artifact_share(id)
+                    .and_then(|goes| if goes { claim(&self.minutes_record(id)) } else { Ok(()) });
+                if let Err(error) = claimed {
+                    eprintln!("cannot tell whose meeting {id} is: {error:#}");
+                }
+            }
+        })
+    }
+
+    fn goes_to_artifact_share(&self, id: MeetingId) -> anyhow::Result<bool> {
+        Ok(self.has_files(id) || self.library.notes(id)?.uploads)
+    }
+
+    /// Whether the meeting may have files on Artifact Share.
+    fn has_files(&self, id: MeetingId) -> bool {
+        [SharedText::Transcript, SharedText::Minutes].iter().any(|text| {
+            let record = self.library.shared_path(id, *text);
+            record.exists() || artifact_share::is_unsure(&record)
+        })
+    }
+
+    fn upload(&self, id: MeetingId, companies: &[Company]) -> anyhow::Result<Upload> {
         let stamp = self.library.stamp(id)?;
-        let record = self.library.shared_path(id, SharedText::Minutes);
+        let record = self.minutes_record(id);
         let page = match artifact_share::shared(&record)? {
             None if artifact_share::is_unsure(&record) => Page::Unsure,
             None => Page::None,
@@ -128,8 +151,17 @@ impl App {
             Some(shared) if shared.stamp == stamp => Page::Current,
             Some(_) => Page::Old,
         };
-        let other_account = self.share.other_account(&record)?;
-        Ok(Upload { on: self.library.notes(id)?.uploads, page, stamp, other_account })
+        let company = self.library.account(id)?.map(|account| {
+            let known = companies.iter().find(|company| company.id == account.id);
+            known.cloned().unwrap_or_else(|| account.into())
+        });
+        Ok(Upload {
+            on: self.library.notes(id)?.uploads,
+            page,
+            stamp,
+            has_files: self.has_files(id),
+            company,
+        })
     }
 
     /// Looks for meetings in other apps for as long as the app runs.
@@ -221,8 +253,9 @@ struct Upload {
     page: Page,
     /// `Library::stamp` of the texts on this PC.
     stamp: String,
-    /// The email address of the account that the meeting belongs to, if the user is not signed in to it.
-    other_account: Option<String>,
+    has_files: bool,
+    /// The account that the meeting belongs to, once that is known.
+    company: Option<Company>,
 }
 
 #[derive(Serialize)]
@@ -277,10 +310,8 @@ struct Setup {
     mic_heard: bool,
     /// A newer version waits for the user, and nothing would be interrupted by it.
     update_ready: bool,
-    /// The app may save transcripts to Artifact Share.
-    signed_in: bool,
-    /// Meetings get pages on Artifact Share by themselves.
-    has_pages: bool,
+    /// The accounts on Artifact Share that the user signed in to.
+    companies: Vec<Company>,
 }
 
 type Answer<T> = Result<T, String>;
@@ -292,6 +323,7 @@ fn text(error: anyhow::Error) -> String {
 #[tauri::command(async)]
 fn meetings(app: State<Arc<App>>) -> Answer<Vec<MeetingView>> {
     let meetings = app.library.meetings().map_err(text)?;
+    let companies = app.companies();
     let view = |meeting: Meeting| MeetingView {
         remaining_seconds: match meeting.status {
             Status::Transcribing { progress } => app.finisher.remaining(meeting.id, progress),
@@ -299,7 +331,7 @@ fn meetings(app: State<Arc<App>>) -> Answer<Vec<MeetingView>> {
         },
         failure: app.finisher.failure(meeting.id),
         has_previous: app.library.recording(meeting.id).has_previous_transcript(),
-        upload: app.upload(meeting.id).inspect_err(|error| eprintln!("{error:#}")).ok(),
+        upload: app.upload(meeting.id, &companies).inspect_err(|error| eprintln!("{error:#}")).ok(),
         meeting,
     };
     Ok(meetings.into_iter().map(view).collect())
@@ -311,8 +343,7 @@ fn setup(app: State<Arc<App>>) -> Setup {
         model: app.models.state(),
         mic_heard: app.mic_heard.exists(),
         update_ready: app.updates.is_ready() && app.finisher.is_idle() && app.desk.is_idle(),
-        signed_in: app.share.is_signed_in(),
-        has_pages: app.share.has_pages(),
+        companies: app.companies(),
     }
 }
 
@@ -390,9 +421,7 @@ fn notes(app: State<Arc<App>>, id: MeetingId) -> Answer<Notes> {
 
 #[tauri::command(async)]
 fn save_notes(app: State<Arc<App>>, id: MeetingId, notes: Notes) -> Answer<()> {
-    app.library.save_notes(id, &notes).map_err(text)?;
-    app.claim(id);
-    Ok(())
+    app.library.save_notes(id, &notes).map_err(text)
 }
 
 #[tauri::command(async)]
@@ -444,13 +473,54 @@ fn start_sign_in(app: State<Arc<App>>) -> Answer<String> {
 
 /// Returns once the user has agreed in the browser.
 #[tauri::command(async)]
-fn finish_sign_in(app: State<Arc<App>>) -> Answer<()> {
+fn finish_sign_in(app: State<Arc<App>>) -> Answer<Company> {
     let sign_in = app.sign_in.lock().unwrap().clone().ok_or("no sign-in has started")?;
     let turn = app.sign_ins.load(Ordering::Relaxed);
     let cancelled = || app.sign_ins.load(Ordering::Relaxed) != turn;
-    app.share.finish_sign_in(&sign_in, &computer_name(), cancelled).map_err(text)?;
-    app.look_for_pages();
-    Ok(())
+    let company = app.share.finish_sign_in(&sign_in, &computer_name(), cancelled).map_err(text)?;
+    app.look_for_pages(&company.id);
+    Ok(company)
+}
+
+/// Ends the sign-in to one company. Its meetings stay on this PC.
+#[tauri::command(async)]
+fn sign_out(app: State<Arc<App>>, company: String) -> Answer<()> {
+    app.share.sign_out(&company).map_err(text)
+}
+
+/// Lets a meeting belong to a company, also when it belonged to another one.
+#[tauri::command(async)]
+fn choose_company(app: State<Arc<App>>, id: MeetingId, company: String) -> Answer<()> {
+    if matches!(app.desk.work(id), Work::Writing { .. }) {
+        return Err("an assistant is writing the minutes".into());
+    }
+    let owner = |id| app.library.account(id).map(|account| account.map(|account| account.id)).map_err(text);
+    if owner(id)?.as_ref() != Some(&company) {
+        let records =
+            [SharedText::Minutes, SharedText::Transcript].map(|kind| app.library.shared_path(id, kind));
+        app.share.hand_over(&records, &company).map_err(text)?;
+    }
+    match app.library.notes(id).map_err(text)?.follows {
+        Some(earlier) if owner(earlier)?.is_some_and(|earlier| earlier != company) => {
+            app.library.leave_series(id).map_err(text)
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Deletes the meetings of a company from this PC, as many as possible.
+#[tauri::command(async)]
+fn delete_meetings(app: State<Arc<App>>, company: String) -> Answer<()> {
+    let delete = |id| {
+        if app.library.account(id)?.is_some_and(|account| account.id == company) {
+            app.desk.stop(id);
+            app.library.delete(id)?;
+        }
+        anyhow::Ok(())
+    };
+    let meetings = app.library.meetings().map_err(text)?;
+    let results: Vec<_> = meetings.into_iter().map(|Meeting { id, .. }| delete(id)).collect();
+    results.into_iter().collect::<anyhow::Result<()>>().map_err(text)
 }
 
 #[tauri::command]
@@ -486,7 +556,7 @@ fn save_page(
     stamp: String,
     again: bool,
 ) -> Answer<()> {
-    let record = app.library.shared_path(id, SharedText::Minutes);
+    let record = app.minutes_record(id);
     let page = PageContent { markdown: &markdown, meeting: &meeting, stamp: &stamp };
     // The user may have changed their mind since the texts were read.
     let is_wanted = || Ok(again || app.library.notes(id)?.uploads);
@@ -496,13 +566,13 @@ fn save_page(
 /// Notices when the user deleted the page of a meeting.
 #[tauri::command(async)]
 fn look_for_page(app: State<Arc<App>>, id: MeetingId) -> Answer<()> {
-    app.share.look_for_page(&app.library.shared_path(id, SharedText::Minutes)).map_err(text)
+    app.share.look_for_page(&app.minutes_record(id)).map_err(text)
 }
 
 /// The minutes that an assistant in the browser wrote on Artifact Share, as Markdown.
 #[tauri::command(async)]
 fn minutes_there(app: State<Arc<App>>, id: MeetingId) -> Answer<Option<Written>> {
-    app.share.written_there(&app.library.shared_path(id, SharedText::Minutes)).map_err(text)
+    app.share.written_there(&app.minutes_record(id)).map_err(text)
 }
 
 /// Keeps what `minutes_there` answered, as `minutes`, unless this PC has minutes by now.
@@ -518,7 +588,7 @@ fn take_minutes(
         return Err("the meeting has minutes".into());
     }
     app.library.save_minutes(id, &minutes).map_err(text)?;
-    app.share.take_over(&app.library.shared_path(id, SharedText::Minutes), version, &markdown).map_err(text)
+    app.share.take_over(&app.minutes_record(id), version, &markdown).map_err(text)
 }
 
 #[tauri::command(async)]
@@ -654,6 +724,9 @@ fn main() {
             start_sign_in,
             finish_sign_in,
             cancel_sign_in,
+            sign_out,
+            choose_company,
+            delete_meetings,
             save_shared,
             minutes_there,
             take_minutes,
@@ -681,7 +754,8 @@ fn main() {
                 finisher: Finisher::default(),
                 models: Models::new(&models),
                 updates: Updates::default(),
-                share: ArtifactShare::new(artifact_share::SERVER, data.join("artifact-share.json")),
+                share: ArtifactShare::new(artifact_share::SERVER, data.join("accounts")),
+                old_sign_in: data.join("artifact-share.json"),
                 desk: Arc::default(),
                 calls: Calls::default(),
                 sign_in: Mutex::default(),

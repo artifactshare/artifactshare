@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 
 import {
   type Meeting,
-  type Setup,
   type Upload,
   loadDetail,
   loadMinutes,
@@ -10,6 +9,7 @@ import {
   lookForPage,
   savePage,
 } from './api'
+import type { Access } from './companies'
 import { minutesMarkdown, namer, pageOf, titleOf } from './format'
 
 const QUIET_MS = 10_000
@@ -53,6 +53,8 @@ export async function updatePage(
 
 type Try = { stamp: string; at: number; wait: number }
 
+const tryStamp = ({ company, stamp }: Upload) => `${company?.id} ${stamp}`
+
 export function usePages() {
   const [failing, setFailing] = useState<ReadonlySet<number>>(new Set())
   const tries = useRef(new Map<number, Try>())
@@ -62,15 +64,17 @@ export function usePages() {
     if (
       status.state !== 'transcribed' ||
       !upload?.on ||
-      upload.other_account !== null ||
+      !upload.company?.has_pages ||
+      !upload.company.signed_in ||
       ['current', 'edited', 'gone'].includes(upload.page)
     )
       return false
     const last = tries.current.get(id)
-    if (last?.stamp === upload.stamp) return Date.now() >= last.at + last.wait
-    if (upload.page === 'none' || upload.page === 'unsure') return true
+    if (last?.stamp === tryStamp(upload))
+      return Date.now() >= last.at + last.wait
+    if (upload.page === 'unsure') return true
     tries.current.set(id, {
-      stamp: upload.stamp,
+      stamp: tryStamp(upload),
       at: Date.now(),
       wait: QUIET_MS,
     })
@@ -99,10 +103,10 @@ export function usePages() {
     }
   }
 
-  const updatePages = (meetings: Meeting[], setup: Setup) => {
-    if (!setup.has_pages || !setup.signed_in || busy.current) return
+  const updatePages = (meetings: Meeting[]) => {
+    if (busy.current) return
     const meeting = meetings.find(isDue)
-    if (meeting?.upload) void update(meeting, meeting.upload.stamp)
+    if (meeting?.upload) void update(meeting, tryStamp(meeting.upload))
   }
 
   return { failingPages: failing, updatePages }
@@ -123,30 +127,33 @@ export const hasPage = (upload: Upload | null) =>
   upload !== null && ['old', 'current', 'edited'].includes(upload.page)
 
 export function pageState(
-  { on, page, other_account }: Upload,
+  { on, page, company }: Upload,
   fails: boolean,
-  signedIn: boolean,
+  { signedIn, mustChoose }: Access,
 ): string {
   if (!on && (page === 'none' || page === 'gone')) return '自動では保存しません'
   if (!on)
     return page === 'unsure'
       ? 'Artifact Share に保存できたか確認できていません'
       : '今後の変更は Artifact Share に保存しません'
-  if (page === 'current') return 'Artifact Share に保存済み'
+  if (page === 'current') return '保存済み'
   if (page === 'edited') return 'サイトで直した議事録を残しています'
   if (page === 'gone') return 'ページが見つかりません。自動では保存しません'
   if (page === 'none' || page === 'unsure') {
+    if (mustChoose) return '会社を選ぶと保存します'
     if (!signedIn)
-      return other_account
-        ? `まだ保存していません。${other_account} でのログインが必要です`
+      return company
+        ? `ログインが必要です（${company.name}、未保存）`
         : 'ログインすると、自動で保存します'
     return fails
       ? 'まだ保存できていません。自動でやり直します'
-      : '保存しています'
+      : page === 'none'
+        ? 'まもなく保存します'
+        : '保存しています'
   }
   if (!signedIn)
-    return other_account
-      ? `未保存の変更があります。${other_account} でのログインが必要です`
+    return company
+      ? `ログインが必要です（${company.name}、未保存の変更あり）`
       : '未保存の変更があります。ログインが必要です'
   return fails
     ? '最新の変更をまだ保存できていません。自動でやり直します'
@@ -154,16 +161,29 @@ export function pageState(
 }
 
 export function accountNote(upload: Upload): string | null {
-  const account = upload.other_account
-  if (!account) return null
+  if (!upload.company || upload.company.signed_in) return null
+  const account = upload.company.email
   return hasPage(upload) && !(upload.on && upload.page === 'old')
     ? `${account} のページです。開けないときは、ブラウザのアカウントを切り替えてください`
     : `この会議は ${account} のものです。このアカウントでログインするまで、保存しません`
 }
 
-export function pageLabel(upload: Upload, signedIn: boolean): string {
+export function pageLabel(
+  upload: Upload,
+  { signedIn, mustChoose }: Access,
+): string {
   if (hasPage(upload)) return 'Artifact Share で開く'
+  if (mustChoose) return 'Artifact Share に保存'
   if (!signedIn) return 'ログインして保存'
   if (upload.page === 'gone') return 'もう一度保存'
   return upload.on ? '今すぐ保存' : 'Artifact Share に保存'
+}
+
+export function pageUpload(
+  { upload }: Meeting,
+  { hasPages }: Access,
+): Upload | null {
+  const waitsForSignIn =
+    upload?.company?.signed_in === false && (upload.on || upload.has_files)
+  return hasPages || waitsForSignIn ? upload : null
 }

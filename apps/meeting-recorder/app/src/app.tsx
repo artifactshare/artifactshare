@@ -7,13 +7,14 @@ import {
   loadSetup,
   onNewMeeting,
 } from './api'
+import { accessOf, knownCompanies } from './companies'
 import { FinishingScreen } from './finishing-screen'
 import { usePolling, useSubscription } from './hooks'
 import { NewMeetingScreen } from './new-meeting-screen'
 import { usePages } from './page-sync'
 import { RecordingScreen } from './recording-screen'
 import { ReviewScreen } from './review-screen'
-import { WithSidebar } from './sidebar'
+import { ALL_COMPANIES, WithSidebar } from './sidebar'
 
 const RECORDING_POLL_MS = 200
 const POLL_MS = 1000
@@ -22,6 +23,7 @@ export function App() {
   const [meetings, setMeetings] = useState<Meeting[]>()
   const [setup, setSetup] = useState<Setup>()
   const [error, setError] = useState(false)
+  const [company, setCompany] = useState(ALL_COMPANIES)
   const [openId, setOpenId] = useState<number>()
   const recording = meetings?.find((m) => m.status.state === 'recording')
 
@@ -37,7 +39,7 @@ export function App() {
       if (current) setOpenId(current.id)
       setSetup(nextSetup)
       setError(false)
-      updatePages(nextMeetings, nextSetup)
+      updatePages(nextMeetings)
     } catch (e) {
       console.error(e)
       setError(true)
@@ -45,7 +47,8 @@ export function App() {
   }
   usePolling(refresh, recording ? RECORDING_POLL_MS : POLL_MS)
 
-  const hasPages = setup?.has_pages ?? false
+  const signedInTo = setup?.companies ?? []
+  const companies = knownCompanies(meetings ?? [], signedInTo)
   const leave = () => setOpenId(undefined)
 
   useSubscription(() => onNewMeeting(leave))
@@ -57,20 +60,27 @@ export function App() {
         meeting={recording}
         meetings={meetings ?? []}
         status={recording.status}
-        hasPages={hasPages}
+        access={accessOf(recording, companies, signedInTo)}
+        onChanged={refresh}
       />
     )
   }
   const meeting = meetings?.find((m) => m.id === openId)
+  const access = meeting && accessOf(meeting, companies, signedInTo)
   return (
     <WithSidebar
       meetings={meetings ?? []}
+      companies={companies}
       openId={meeting?.id}
       onOpen={setOpenId}
+      filter={company}
+      onFilter={setCompany}
     >
-      {!meeting ? (
+      {!meeting || !access ? (
         <NewMeetingScreen
           setup={setup}
+          meetings={meetings ?? []}
+          companies={companies}
           error={error}
           onStarted={refresh}
           onTried={refresh}
@@ -80,18 +90,17 @@ export function App() {
           key={meeting.id}
           meeting={meeting}
           meetings={meetings ?? []}
-          signedIn={setup?.signed_in === true && !meeting.upload?.other_account}
-          hasPages={hasPages}
+          access={access}
           pageFails={failingPages.has(meeting.id)}
           onDeleted={leave}
-          onRedone={refresh}
+          onChanged={refresh}
         />
       ) : (
         <FinishingScreen
           key={meeting.id}
           meeting={meeting}
           modelReady={setup?.model.state === 'ready'}
-          hasPages={hasPages}
+          access={access}
           onChanged={refresh}
         />
       )}

@@ -50,6 +50,9 @@ enum Command {
     },
     /// List the meetings of the app, newest first. Read one with `read`.
     Meetings {
+        /// List only the meetings of this company, as the list writes it.
+        #[arg(long)]
+        company: Option<String>,
         /// Print JSON, for a program.
         #[arg(long)]
         json: bool,
@@ -104,8 +107,8 @@ fn main() -> anyhow::Result<()> {
             job::fail_without_a_dialog();
             print(&transcript::transcribe(&RecordingFolder::new(folder), &engines, &models, &speakers)?)
         }
-        Command::Meetings { json, library } => {
-            let overview = Overview::read(&open(library)?)?;
+        Command::Meetings { company, json, library } => {
+            let overview = Overview::read(&open(library)?, company.as_deref())?;
             if json { print(&overview.0) } else { write(&overview.to_string()) }
         }
         Command::Read { id, minutes, from, to, json, library } => {

@@ -68,3 +68,5 @@ export function useSubscription(subscribe: () => () => void) {
   // agent-allow(effect): a subscription to events from outside React
   useEffect(() => start(), [])
 }
+
+export const focusOnce = (element: HTMLElement | null) => element?.focus()

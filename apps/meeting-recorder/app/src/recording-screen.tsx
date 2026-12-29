@@ -4,6 +4,8 @@ import { StopIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 
 import { type Meeting, type Status, stopMeeting } from './api'
+import type { Access } from './companies'
+import { CompanyField } from './company-field'
 import { FollowField, OpenTodos, useFollowed } from './follow'
 import { startedAt } from './format'
 import { useStaysTrue } from './hooks'
@@ -28,14 +30,16 @@ export function RecordingScreen({
   meeting,
   meetings,
   status,
-  hasPages,
+  access,
+  onChanged,
 }: {
   meeting: Meeting
   meetings: Meeting[]
   status: Recording
-  hasPages: boolean
+  access: Access
+  onChanged: () => Promise<void>
 }) {
-  const { notes, change, error } = useNotes(meeting.id)
+  const { notes, change, flush, reload, error } = useNotes(meeting.id)
   const followed = useFollowed(notes)
   const [stopping, setStopping] = useState(false)
   const [stopFailed, setStopFailed] = useState(false)
@@ -60,7 +64,7 @@ export function RecordingScreen({
         <div className="ml-auto">
           <ConsentButton
             size="sm"
-            hasPages={hasPages && notes?.uploads === true}
+            hasPages={access.hasPages && notes?.uploads === true}
           />
         </div>
       </Bar>
@@ -72,9 +76,18 @@ export function RecordingScreen({
             onChange={(title) => change({ title })}
           />
           <Facts className="mt-1">{startedAt(meeting.id)} から</Facts>
+          <CompanyField
+            meeting={meeting}
+            access={access}
+            beforeChange={flush}
+            onChanged={async () => {
+              await Promise.all([reload(), onChanged()])
+            }}
+          />
           <FollowField
             meeting={meeting}
             meetings={meetings}
+            access={access}
             notes={notes}
             onChange={change}
           />
@@ -91,9 +104,10 @@ export function RecordingScreen({
             error={error}
           />
         </Field>
-        {hasPages && (
+        {access.hasPages && (
           <UploadField
-            upload={meeting.upload}
+            meeting={meeting}
+            access={access}
             notes={notes}
             onChange={change}
           />
