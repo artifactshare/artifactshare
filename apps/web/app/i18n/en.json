@@ -235,6 +235,8 @@
   "home.publishedRangeInline": "{title} was updated from v{start} to v{end}",
   "home.actorCommentedInline": "{actor} commented on {title}",
   "home.actorCommentedCountInline": "{actor} commented on {title} {count} times",
+  "home.actorSharedInline": "{actor} shared {title} with the project",
+  "home.actorSharedWithProjectCount": "{actor} shared {count} files with {project}",
   "home.actorAddedInline": "{actor} added {title}",
   "home.viewedByInline_one": "{title} was viewed by {count} person",
   "home.viewedByInline_other": "{title} was viewed by {count} people",

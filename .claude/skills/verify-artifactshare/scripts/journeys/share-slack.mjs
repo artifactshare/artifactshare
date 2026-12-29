@@ -2,7 +2,8 @@
 // Journey: sharing a file some time after it was created notifies the
 // project's Slack channel once. The sharing dialog and the move dialog say so
 // before the change and can skip it, and nothing is queued for a skipped
-// share, a re-share, or a project without a channel.
+// share, a re-share, or a project without a channel. The project's activity
+// shows each first share once.
 //
 //   node .claude/skills/verify-artifactshare/scripts/journeys/share-slack.mjs [--run <id>]
 //
@@ -149,15 +150,18 @@ try {
       'vw.changeVisibility',
       'visibilityDialog.title',
     )
-    await dialog.getByRole('button', { expanded: false }).click()
-    await target
-      .getByRole('menuitemradio', {
-        name: new RegExp(
-          `^${uiText(locale, 'upload.visibility.project')}`,
-          'u',
-        ),
-      })
-      .click()
+    const project = new RegExp(
+      `^${uiText(locale, 'upload.visibility.project')}`,
+      'u',
+    )
+    await actUntil(
+      target,
+      async () => {
+        await dialog.getByRole('button', { expanded: false }).click()
+        await target.getByRole('menuitemradio', { name: project }).click()
+      },
+      dialog.getByRole('button', { name: project }),
+    )
     await target.getByRole('menu').waitFor({ state: 'detached' })
     return dialog
   }
@@ -276,6 +280,56 @@ try {
   await move(mutedMove, true)
   assert(queuedFor(mutedMove) === 0, 'a skipped move must queue nothing')
   step('a move that shares follows the same rule')
+
+  // Four first shares in "Design": two in the dialog and two by a move. The
+  // re-share of the skipped file must not add a second line for it.
+  const shared = (target, locale, name) =>
+    target
+      .getByRole('listitem')
+      .filter({ hasText: `${name} ${stamp}` })
+      .filter({
+        hasText: uiText(locale, 'home.actorSharedInline').trim().split('  ').at(-1),
+      })
+  await page.goto(`${run.appOrigin}/projects/${connected}/activity`)
+  await shared(page, 'en', 'sample').waitFor()
+  for (const name of ['sample', 'muted', 'movable', 'muted-move'])
+    assert(
+      (await shared(page, 'en', name).count()) === 1,
+      `the activity must show ${name} shared once`,
+    )
+  assert(
+    (await page
+      .getByRole('listitem')
+      .filter({ has: page.locator('time') })
+      .count()) === 4,
+    'a file shared later must not also show as an addition',
+  )
+  for (const phone of [false, true]) {
+    for (const colorScheme of ['light', 'dark']) {
+      const context = await owner.browser.newContext({
+        storageState,
+        ignoreHTTPSErrors: true,
+        locale: 'ja',
+        colorScheme,
+        reducedMotion: 'reduce',
+        viewport: phone
+          ? { width: 390, height: 844 }
+          : { width: 1280, height: 860 },
+        ...(phone ? { isMobile: true, hasTouch: true } : {}),
+      })
+      const view = await context.newPage()
+      await view.goto(`${run.appOrigin}/projects/${connected}/activity`)
+      await shared(view, 'ja', 'sample').waitFor()
+      await capture(
+        run,
+        FEATURE,
+        `activity-ja-${colorScheme}-${phone ? 'phone' : 'desktop'}`,
+        view,
+      )
+      await context.close()
+    }
+  }
+  step('the project activity shows each first share once')
   console.log(`PASS ${FEATURE}`)
 } finally {
   writeFileSync(

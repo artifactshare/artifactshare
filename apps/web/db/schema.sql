@@ -1700,9 +1700,13 @@ CREATE TABLE project_arrivals (
   container_id TEXT NOT NULL REFERENCES artifact_containers(id) ON DELETE CASCADE,
   shareable_id TEXT NOT NULL REFERENCES shareables(id) ON DELETE CASCADE,
   arrived_at   TEXT NOT NULL,
+  actor_user_id TEXT,
   PRIMARY KEY (container_id, shareable_id)
 );
 CREATE INDEX project_arrivals_shareable ON project_arrivals(shareable_id);
+CREATE INDEX project_arrivals_shared
+  ON project_arrivals(arrived_at DESC, shareable_id)
+  WHERE actor_user_id IS NOT NULL;
 
 CREATE TRIGGER shareables_project_arrival_insert
 AFTER INSERT ON shareables

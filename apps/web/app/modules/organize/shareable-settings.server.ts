@@ -55,6 +55,7 @@ import {
 } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 import {
+  projectSharedEventQuery,
   visibilityChangePredicate,
   visibilityChangedEvent,
 } from '~/services/events.server'
@@ -215,6 +216,9 @@ export async function updateShareableMetadata(
     }
     queries.push(visibilityEvent.query, update)
     const updateIndex = queries.length - 1
+    queries.push(
+      projectSharedEventQuery(db, { shareableId, actorUserId: user.id }),
+    )
     if (attemptValues) {
       queries.push(
         deleteUnconsumedLinkPublicationAttemptQuery(
@@ -515,6 +519,7 @@ export async function editShareableSettings(
         db.insertInto('link_publication_attempts').values(attemptValues),
         visibilityEvent.query,
         db.updateTable('shareables').set(set).where(mutationPredicate),
+        projectSharedEventQuery(db, { shareableId, actorUserId: user.id }),
         deleteUnconsumedLinkPublicationAttemptQuery(
           db,
           current.workspace_id,

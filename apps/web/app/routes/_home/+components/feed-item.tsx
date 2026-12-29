@@ -7,6 +7,7 @@ import {
   ChatTextIcon,
   GitBranchIcon,
   PlusIcon,
+  UsersIcon,
 } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import type { FeedEventRow } from '~/services/events.server'
@@ -17,11 +18,13 @@ const eventIcons: Partial<Record<FeedEventRow['type'], typeof EyeIcon>> = {
   artifact_viewed: EyeIcon,
   comment_posted: ChatTextIcon,
   version_published: GitBranchIcon,
+  project_shared: UsersIcon,
 }
 const eventIconClasses: Partial<Record<FeedEventRow['type'], string>> = {
   artifact_viewed: 'bg-link-soft text-link',
   comment_posted: 'text-link',
   version_published: 'bg-warning-soft text-warning',
+  project_shared: 'bg-success-soft text-success',
 }
 
 function inline(value: string, name: string, child: ReactNode) {
@@ -48,8 +51,7 @@ export function FeedItem({
 }) {
   const formatRelative = useRelativeTime()
   const { locale, t } = useT()
-  const isAddDigest =
-    row.type === 'artifact_created' && (row.addCount ?? 0) >= 2
+  const isAddDigest = (row.addCount ?? 0) >= 2
   const isDigest = typeof row.viewedFileCount === 'number'
   const text = feedEventText(row, t)
   const artifactLink = (

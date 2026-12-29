@@ -73,6 +73,14 @@ export function feedEventText(row: FeedEventRow, t: Translate) {
         : t('home.actorCommentedInline', vars)
     case 'version_published':
       return publishedText(row, actor, t)
+    case 'project_shared':
+      return (row.addCount ?? 0) >= 2
+        ? t('home.actorSharedWithProjectCount', {
+            actor,
+            project: '{project}',
+            count: String(row.addCount),
+          })
+        : t('home.actorSharedInline', vars)
     case 'artifact_created':
       if ((row.addCount ?? 0) >= 2) {
         return t('home.actorAddedToProjectCount', {

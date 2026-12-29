@@ -485,6 +485,7 @@ export interface SchemaColumns {
     workspace_created: 'notnull'
   }
   project_arrivals: {
+    actor_user_id: 'nullable'
     arrived_at: 'notnull'
     container_id: 'notnull'
     shareable_id: 'notnull'

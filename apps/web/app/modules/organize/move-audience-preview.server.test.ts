@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Visibility } from '~/lib/shareable-types'
 import { openShareable } from '~/modules/access'
 import { commitDialogChanges } from '~/modules/sharing'
+import { type FeedCursor, listFeedEvents } from '~/services/events.server'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 
@@ -392,6 +393,91 @@ describe('previewMoveAudience', () => {
       visibility: 'project',
     })
     expect(await queued()).toHaveLength(1)
+  })
+
+  test('the activity feed shows each first share once, by whoever shared it', async () => {
+    const page = (as: typeof OWNER, targetRows: number, cursor?: FeedCursor) =>
+      listFeedEvents(db, {
+        user: as,
+        slice: 'mine',
+        timeZone: 'UTC',
+        targetRows,
+        maxRawEvents: 100,
+        cursor,
+      })
+    const rows = async (as: typeof OWNER) =>
+      (await page(as, 20)).rows.map((row) => [
+        row.type,
+        row.shareableId,
+        row.actorName,
+        row.containerId,
+      ])
+    await db
+      .insertInto('project_members')
+      .values({
+        container_id: 'design',
+        user_id: 'carol',
+        joined_at: TS,
+        last_seen_at: TS,
+      })
+      .execute()
+    await addFile('later', 'design', 'private')
+    await addFile('open', 'team', 'workspace')
+    const share = (visibility: 'private' | 'project') =>
+      commitDialogChanges(db, { ...OWNER, hd: 'example.com' }, 'later', {
+        visibility,
+      })
+    expect(await rows(person('carol'))).toEqual([])
+    await db
+      .insertInto('activities')
+      .values({
+        id: 'created-later',
+        workspace_id: 'ws',
+        type: 'artifact_created',
+        shareable_id: 'later',
+        actor_user_id: 'owner',
+        subject_id: 'v-later',
+        created_at: TS,
+      })
+      .execute()
+    await share('project')
+    await share('private')
+    expect(await rows(person('carol'))).toEqual([])
+    await share('project')
+    await moveShareableContainer(db, OWNER, 'open', into('design'))
+    expect(await rows(person('carol'))).toEqual([
+      ['project_shared', 'later', 'owner', 'design'],
+    ])
+    expect(await rows(OWNER)).toEqual([])
+
+    await addFile('moved', 'team', 'project')
+    await moveShareableContainer(db, person('admin'), 'moved', into('design'))
+    expect(await rows(person('carol'))).toEqual([
+      ['project_shared', 'moved', 'admin', 'design'],
+      ['project_shared', 'later', 'owner', 'design'],
+    ])
+    expect(await rows(OWNER)).toEqual([
+      ['project_shared', 'moved', 'admin', 'design'],
+    ])
+    const first = await page(person('carol'), 1)
+    expect(first).toMatchObject({
+      hasMore: true,
+      rows: [{ shareableId: 'moved' }],
+    })
+    const second = await page(person('carol'), 1, first.nextCursor!)
+    expect(second.rows.map((row) => row.shareableId)).toEqual(['later'])
+
+    await addFile('batch', 'team', 'project')
+    await moveShareableContainer(db, person('admin'), 'batch', into('design'))
+    expect(
+      (await page(person('carol'), 20)).rows.map((row) => [
+        row.actorName,
+        row.addCount,
+      ]),
+    ).toEqual([
+      ['admin', 2],
+      ['owner', null],
+    ])
   })
 
   test('tells a collaborator that they lose access themselves', async () => {

@@ -8,8 +8,7 @@ export function feedLocation(
   t: Translator['t'],
 ) {
   const isDigest = typeof row.viewedFileCount === 'number'
-  const isAddDigest =
-    row.type === 'artifact_created' && (row.addCount ?? 0) >= 2
+  const isAddDigest = (row.addCount ?? 0) >= 2
   return showLocation &&
     !isDigest &&
     !isAddDigest &&

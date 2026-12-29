@@ -235,6 +235,8 @@
   "home.publishedRangeInline": "{title} が v{start}〜v{end} に更新されました",
   "home.actorCommentedInline": "{actor} さんが {title} にコメントしました",
   "home.actorCommentedCountInline": "{actor} さんが {title} に {count} 件コメントしました",
+  "home.actorSharedInline": "{actor} さんが {title} をプロジェクトに共有しました",
+  "home.actorSharedWithProjectCount": "{actor} さんが {project} に {count} 件共有しました",
   "home.actorAddedInline": "{actor} さんが {title} を追加しました",
   "home.viewedByInline_one": "{title} が {count} 人に閲覧されました",
   "home.viewedByInline_other": "{title} が {count} 人に閲覧されました",
