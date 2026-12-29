@@ -31,6 +31,7 @@ import {
   FolderDashedIcon,
   PlusIcon,
   StackIcon,
+  UsersIcon,
 } from '@phosphor-icons/react'
 import { iconGlyph } from '~/test/icon-glyph'
 
@@ -125,6 +126,44 @@ describe('FeedItem version copy', () => {
       expect(anonymous).not.toContain('Alice')
     },
   )
+
+  test.each(['ja', 'en'] as const)('says who shared a file in %s', (locale) => {
+    state.locale = locale
+    const html = renderToStaticMarkup(
+      <LocaleProvider locale={state.locale}>
+        <FeedItem
+          row={row({
+            type: 'project_shared',
+            containerId: 'p1',
+            containerName: 'Design',
+            containerKind: 'project',
+          })}
+          showLocation
+        />
+      </LocaleProvider>,
+    )
+    expectCopy(html, 'home.actorSharedInline', { actor: 'Alice' })
+    expect(html).toContain('Design')
+    expect(html).toContain(iconGlyph(UsersIcon))
+    const digest = renderToStaticMarkup(
+      <LocaleProvider locale={state.locale}>
+        <FeedItem
+          row={row({
+            type: 'project_shared',
+            addCount: 3,
+            containerId: 'p1',
+            containerName: 'Design',
+            containerKind: 'project',
+          })}
+        />
+      </LocaleProvider>,
+    )
+    expectCopy(digest, 'home.actorSharedWithProjectCount', {
+      actor: 'Alice',
+      count: 3,
+    })
+    expect(digest).toContain('href="/projects/p1/files"')
+  })
 
   test('links to the artifact', () => {
     expect(

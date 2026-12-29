@@ -55,7 +55,7 @@ export type FeedCursor = {
 }
 export type FeedEventRow = {
   id: string
-  type: FeedActivityType
+  type: FeedActivityType | 'project_shared'
   shareableId: string
   shareableTitle: string
   actorId: string | null
@@ -200,6 +200,104 @@ export async function listFeedEvents(
 }
 
 async function readFeedBatch(
+  context: FeedContext,
+  cursor: FeedCursor | undefined,
+  limit: number,
+) {
+  const [activities, shares] = await Promise.all([
+    readActivityRows(context, cursor, limit),
+    readProjectShareRows(context, cursor, limit),
+  ])
+  return [...activities, ...shares]
+    .sort(
+      (a, b) =>
+        compareText(b.createdAt, a.createdAt) || compareText(b.id, a.id),
+    )
+    .slice(0, limit)
+}
+
+function compareText(a: string, b: string) {
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
+function projectShareConcernsViewerSql(user: FeedUser) {
+  return sql<boolean>`(
+    EXISTS (
+      SELECT 1 FROM project_members pm
+      WHERE pm.container_id = arrivals.container_id AND pm.user_id = ${user.id}
+    )
+    OR (
+      shareables.owner_user_id = ${user.id}
+      AND NOT ${workspaceAccessRevokedSql(sql.ref('shareables.workspace_id'), user.id)}
+    )
+  )`
+}
+
+async function readProjectShareRows(
+  { db, user, scope, rules, now }: FeedContext,
+  cursor: FeedCursor | undefined,
+  limit: number,
+) {
+  const id = sql<string>`('share:' || arrivals.container_id || ':' || arrivals.shareable_id)`
+  return await db
+    .selectFrom('project_arrivals as arrivals')
+    .innerJoin(feedShareables(db, scope, now), (join) =>
+      join
+        .onRef('shareables.id', '=', 'arrivals.shareable_id')
+        .onRef('shareables.container_id', '=', 'arrivals.container_id'),
+    )
+    .innerJoin(
+      'artifact_containers as projectContainers',
+      'projectContainers.id',
+      'arrivals.container_id',
+    )
+    .leftJoin('users as actors', 'actors.id', 'arrivals.actor_user_id')
+    .select([
+      id.as('id'),
+      sql<'project_shared'>`'project_shared'`.as('type'),
+      'arrivals.shareable_id as shareableId',
+      displayTitleSql('shareables').as('shareableTitle'),
+      'arrivals.actor_user_id as actorId',
+      'actors.name as actorName',
+      sql<number | null>`NULL`.as('versionNumber'),
+      sql<string | null>`NULL`.as('commentBody'),
+      'arrivals.arrived_at as createdAt',
+      'shareables.container_id as containerId',
+      'projectContainers.name as containerName',
+      'projectContainers.kind as containerKind',
+      'projectContainers.owner_user_id as containerOwnerId',
+    ])
+    .where('arrivals.actor_user_id', 'is not', null)
+    .$if(rules.concernsViewer, (query) =>
+      query
+        .where('arrivals.actor_user_id', '<>', user.id)
+        .where(projectShareConcernsViewerSql(user)),
+    )
+    .$if(cursor !== undefined, (query) =>
+      query.where((eb) =>
+        eb.or([
+          eb('arrivals.arrived_at', '<', cursor!.createdAt),
+          eb.and([
+            eb('arrivals.arrived_at', '=', cursor!.createdAt),
+            eb(id, '<', cursor!.id),
+          ]),
+        ]),
+      ),
+    )
+    .orderBy('arrivals.arrived_at', 'desc')
+    .orderBy(id, 'desc')
+    .limit(limit)
+    .execute()
+}
+
+const notSharedLaterSql = sql<boolean>`NOT EXISTS (
+  SELECT 1 FROM project_arrivals pa
+  WHERE pa.container_id = shareables.container_id
+    AND pa.shareable_id = shareables.id
+    AND pa.actor_user_id IS NOT NULL
+)`
+
+async function readActivityRows(
   { db, user, scope, rules, now }: FeedContext,
   cursor: FeedCursor | undefined,
   limit: number,
@@ -244,6 +342,12 @@ async function readFeedBatch(
     ])
     .where('activities.type', 'in', FEED_ACTIVITY_TYPES)
     .$narrowType<{ type: FeedActivityType; shareableId: string }>()
+    .where((eb) =>
+      eb.or([
+        eb('activities.type', '<>', 'artifact_created'),
+        notSharedLaterSql,
+      ]),
+    )
     .where((eb) =>
       eb.or([
         eb('activities.type', '<>', 'comment_posted'),
@@ -362,8 +466,10 @@ function feedKeys(
         ? `${row.actorId}:${row.shareableId}:${dayKey}`
         : null,
     add:
-      row.type === 'artifact_created' && row.actorId && row.containerId
-        ? `${row.actorId}:${row.containerId}:${dayKey}`
+      (row.type === 'artifact_created' || row.type === 'project_shared') &&
+      row.actorId &&
+      row.containerId
+        ? `${row.type}:${row.actorId}:${row.containerId}:${dayKey}`
         : null,
   }
 }
@@ -743,7 +849,36 @@ async function readAddRunCandidates(
   addRows: FeedBatchRow[],
 ) {
   const candidates = []
-  for (const keyChunk of chunks(addRows, ADD_RECOUNT_KEY_CHUNK_SIZE)) {
+  const added = addRows.filter((row) => row.type === 'artifact_created')
+  const shared = addRows.filter((row) => row.type === 'project_shared')
+  for (const keyChunk of chunks(shared, ADD_RECOUNT_KEY_CHUNK_SIZE)) {
+    const chunk = await db
+      .selectFrom('project_arrivals as arrivals')
+      .innerJoin(feedShareables(db, scope, now), (join) =>
+        join
+          .onRef('shareables.id', '=', 'arrivals.shareable_id')
+          .onRef('shareables.container_id', '=', 'arrivals.container_id'),
+      )
+      .select([
+        sql<'project_shared'>`'project_shared'`.as('type'),
+        'arrivals.actor_user_id as actorId',
+        'arrivals.container_id as containerId',
+        'arrivals.arrived_at as createdAt',
+      ])
+      .where('arrivals.actor_user_id', '<>', user.id)
+      .where(projectShareConcernsViewerSql(user))
+      .where(
+        anyDayWindowSql(
+          keyChunk,
+          timeZone,
+          (row, { start, end }) =>
+            sql`arrivals.actor_user_id=${row.actorId} and arrivals.container_id=${row.containerId} and arrivals.arrived_at >= ${start} and arrivals.arrived_at < ${end}`,
+        ),
+      )
+      .execute()
+    candidates.push(...chunk)
+  }
+  for (const keyChunk of chunks(added, ADD_RECOUNT_KEY_CHUNK_SIZE)) {
     const chunk = await db
       .selectFrom('activities')
       .innerJoin(
@@ -752,11 +887,13 @@ async function readAddRunCandidates(
         'activities.shareable_id',
       )
       .select([
+        sql<'artifact_created'>`'artifact_created'`.as('type'),
         'activities.actor_user_id as actorId',
         'shareables.container_id as containerId',
         'activities.created_at as createdAt',
       ])
       .where('activities.type', '=', 'artifact_created')
+      .where(notSharedLaterSql)
       .where('activities.actor_user_id', 'is not', null)
       .where('activities.actor_user_id', '<>', user.id)
       .where(mineScopeSql(user))
@@ -776,6 +913,7 @@ async function readAddRunCandidates(
 
 function addRuns(
   candidates: ReadonlyArray<{
+    type: 'artifact_created' | 'project_shared'
     actorId: string | null
     containerId: string | null
     createdAt: string
@@ -784,7 +922,7 @@ function addRuns(
 ): Map<string, number> {
   const runs = new Map<string, number>()
   for (const candidate of candidates) {
-    const key = `${candidate.actorId}:${candidate.containerId}:${localDayKeyFromTimezone(candidate.createdAt, timeZone)}`
+    const key = `${candidate.type}:${candidate.actorId}:${candidate.containerId}:${localDayKeyFromTimezone(candidate.createdAt, timeZone)}`
     runs.set(key, (runs.get(key) ?? 0) + 1)
   }
   return runs
@@ -852,6 +990,7 @@ function isFoldedIntoEarlierRow(
     return rows.some(
       (r) =>
         r.addCount != null &&
+        r.type === row.type &&
         r.actorId === row.actorId &&
         r.containerId === row.containerId &&
         sameDay(r),
@@ -1034,6 +1173,26 @@ export function artifactViewedEventQuery(
           sql`${args.viewedAt}`.as('created_at'),
         ])
         .where('id', '=', args.shareableId),
+    )
+}
+
+export function projectSharedEventQuery(
+  db: EventDb,
+  args: { shareableId: string; actorUserId: string },
+) {
+  return db
+    .updateTable('project_arrivals')
+    .set({ actor_user_id: args.actorUserId })
+    .where('shareable_id', '=', args.shareableId)
+    .where('actor_user_id', 'is', null)
+    .where(({ exists }) =>
+      exists(
+        visibleFiles(db, { kind: 'projectChannel' }, nowIso())
+          .select('shareables.id')
+          .where(
+            sql<boolean>`shareables.id = project_arrivals.shareable_id AND shareables.container_id = project_arrivals.container_id AND project_arrivals.arrived_at > shareables.created_at`,
+          ),
+      ),
     )
 }
 

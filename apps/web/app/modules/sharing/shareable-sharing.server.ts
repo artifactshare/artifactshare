@@ -23,6 +23,7 @@ import {
   normalizeGrantEmail,
 } from '~/lib/grant-emails'
 import {
+  projectSharedEventQuery,
   visibilityChangePredicate,
   visibilityChangedEvent,
 } from '~/services/events.server'
@@ -464,6 +465,7 @@ export async function commitSharingChanges(
             : {}),
         })
         .where(visibilityPredicate),
+      projectSharedEventQuery(db, { shareableId, actorUserId: user.id }),
       ...(payload.slackNotify === false
         ? [dropSlackNotificationQuery(db, shareableId)]
         : []),

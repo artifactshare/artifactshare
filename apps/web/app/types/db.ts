@@ -467,6 +467,7 @@ interface ProjectArrivalsTable {
   container_id: string
   shareable_id: string
   arrived_at: string
+  actor_user_id: string | null
 }
 
 export interface UsersTable {

@@ -27,7 +27,10 @@ import {
   placementAssertionQueries,
   listPlacementProjects,
 } from './project-placement.server'
-import { visibilityChangedEvent } from '~/services/events.server'
+import {
+  projectSharedEventQuery,
+  visibilityChangedEvent,
+} from '~/services/events.server'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import { isLinkPublicationError } from '~/modules/sharing'
 import { scheduleWorkspaceSearch } from '~/services/search-index/schedule.server'
@@ -348,6 +351,7 @@ export async function moveShareableContainer(
         })
         .where(mutationPredicate),
       db.deleteFrom('project_pins').where('shareable_id', '=', shareableId),
+      projectSharedEventQuery(db, { shareableId, actorUserId: user.id }),
       ...(options.slackNotify === false
         ? [dropSlackNotificationQuery(db, shareableId)]
         : []),
