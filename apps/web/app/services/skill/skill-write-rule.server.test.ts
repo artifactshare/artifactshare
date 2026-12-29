@@ -582,11 +582,12 @@ describe('files that are not skills keep the rule of their visibility and projec
   }
 
   test.each([
-    ['member', 'workspace'],
-    ['writer', 'project'],
+    ['member', 'workspace', 'not-found'],
+    ['writer', 'workspace', 'ok'],
+    ['writer', 'project', 'ok'],
   ] as const)(
-    'the %s adds a version to a page shared with %s',
-    async (role, visibility) => {
+    'the %s adding a version to a project page shared with %s gets %s',
+    async (role, visibility, kind) => {
       const id = await page(visibility)
 
       const result = await createVersion({
@@ -596,8 +597,8 @@ describe('files that are not skills keep the rule of their visibility and projec
         file: new File(['<p>v2</p>'], 'report.html', { type: 'text/html' }),
       })
 
-      expect(result.kind).toBe('ok')
-      expect(versionCount(id)).toBe(2)
+      expect(result.kind).toBe(kind)
+      expect(versionCount(id)).toBe(kind === 'ok' ? 2 : 1)
     },
   )
 

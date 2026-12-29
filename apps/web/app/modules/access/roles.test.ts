@@ -1683,6 +1683,10 @@ describe("project files are written as before, except that writing to another po
             user,
             sql.ref('shareables.container_id'),
           )}`.as('posts'),
+          sql<string | null>`(
+            SELECT kind FROM artifact_containers
+            WHERE id = shareables.container_id
+          )`.as('container_kind'),
         ])
         .where('shareables.id', '>', `${id}/`)
         .where('shareables.id', '<', `${id}0`)
@@ -1690,9 +1694,10 @@ describe("project files are written as before, except that writing to another po
       for (const row of rows) {
         const owner = row.id.split('/')[4]![0] === '1'
         const keeps = (before: boolean) =>
-          before && (row.visibility !== 'project' || owner || row.posts === 1)
+          before &&
+          (row.container_kind !== 'project' || owner || row.posts === 1)
         const lookups =
-          row.visibility === 'project' &&
+          ['project', 'workspace'].includes(row.visibility) &&
           row.link_expires_at === null &&
           row.link_suspended_at === null
             ? [
