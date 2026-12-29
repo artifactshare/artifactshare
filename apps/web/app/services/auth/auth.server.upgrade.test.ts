@@ -3,7 +3,7 @@ import { afterAll, test, vi } from 'vitest'
 import {
   applyPreUpgradeSchema,
   assertBetterAuthUpgrade,
-  upgradeEnvironment,
+  connectUpgradeDatabase,
 } from '../../test/better-auth-upgrade-fixture'
 import { createD1MockFromSqliteRef } from '../../test/sqlite-fixture'
 
@@ -17,7 +17,7 @@ const sqlite = new DatabaseSync(':memory:')
 const database = createD1MockFromSqliteRef({
   current: sqlite,
 }) as unknown as D1Database
-upgradeEnvironment.DB = database
+connectUpgradeDatabase(database)
 
 afterAll(() => {
   vi.unstubAllGlobals()

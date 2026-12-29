@@ -11,6 +11,7 @@ const joined = vi.hoisted(() => vi.fn())
 const flags = vi.hoisted(() => ({ dev: '' }))
 vi.mock('cloudflare:workers', () => ({
   env: {
+    BETTER_AUTH_URL: 'https://example.com',
     APP_ENV: 'development',
     get DEV_FLAGS() {
       return flags.dev

@@ -46,6 +46,7 @@ vi.mock('cloudflare:workers', async () => {
   return {
     env: new Proxy(
       {
+        BETTER_AUTH_URL: 'https://example.com',
         APP_ENV: 'development',
         DB: createD1MockFromSqliteRef(sqliteRef),
         get DEV_FLAGS() {

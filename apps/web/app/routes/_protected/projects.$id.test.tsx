@@ -24,7 +24,9 @@ const projectViewer = () =>
 let viewer = projectViewer()
 
 vi.mock('~/services/db.server', () => ({ createDb: () => dbHolder.db }))
-vi.mock('cloudflare:workers', () => ({ env: {} }))
+vi.mock('cloudflare:workers', () => ({
+  env: { BETTER_AUTH_URL: 'https://example.com' },
+}))
 vi.mock('~/lib/feature-flags.server', () => ({
   isFlagOn: async (flag: string) => flags.on.has(flag),
 }))

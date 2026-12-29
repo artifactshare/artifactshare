@@ -27,6 +27,7 @@ vi.mock('cloudflare:workers', () => {
   const database = createD1MockFromSqliteRef(sqliteRef)
   return {
     env: {
+      BETTER_AUTH_URL: 'https://example.com',
       DB: {
         ...database,
         batch: async (statements: Parameters<typeof database.batch>[0]) => {

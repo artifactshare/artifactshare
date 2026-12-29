@@ -38,7 +38,9 @@ import * as inventoryProjects from './_content/inventory/projects'
 import * as inventoryArtifacts from './_content/inventory/artifacts'
 import { SettingsNavigation } from './+components/settings-nav'
 
-vi.mock('cloudflare:workers', () => ({ env: {} }))
+vi.mock('cloudflare:workers', () => ({
+  env: { BETTER_AUTH_URL: 'https://example.com' },
+}))
 vi.mock('~/services/db.server', () => ({ createDb: () => fixture.db }))
 vi.mock('~/lib/feature-flags.server', () => ({
   isFlagOn: async () => true,

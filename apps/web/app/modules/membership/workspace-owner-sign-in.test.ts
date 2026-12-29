@@ -1,5 +1,8 @@
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest'
-import { upgradeEnvironment } from '~/test/better-auth-upgrade-fixture'
+import {
+  connectUpgradeDatabase,
+  upgradeEnvironment,
+} from '~/test/better-auth-upgrade-fixture'
 import { d1OnSqlite } from '~/test/d1-on-sqlite'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import * as batches from '~/lib/d1-batch.server'
@@ -18,7 +21,7 @@ vi.mock('cloudflare:workers', async () => ({
 let db: ReturnType<typeof createDb>
 beforeAll(() => {
   const database = d1OnSqlite(createMigratedInMemoryDb().sqlite)
-  upgradeEnvironment.DB = database
+  connectUpgradeDatabase(database)
   db = createDb(database)
 })
 afterEach(() => vi.restoreAllMocks())

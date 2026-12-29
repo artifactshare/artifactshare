@@ -27,6 +27,7 @@ vi.mock('cloudflare:workers', async () => {
   return {
     env: {
       APP_ENV: 'development',
+      BETTER_AUTH_URL: 'https://example.com',
       DB: createD1MockFromSqliteRef(sqliteRef),
       get DEV_FLAGS() {
         return state.devFlags

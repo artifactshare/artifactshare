@@ -35,7 +35,9 @@ import * as billing from './_content/billing'
 import * as externalAccess from './_content/external-access'
 import { settingsActiveRole } from './+lib/settings-request.server'
 
-vi.mock('cloudflare:workers', () => ({ env: {} }))
+vi.mock('cloudflare:workers', () => ({
+  env: { BETTER_AUTH_URL: 'https://example.com' },
+}))
 const reads = vi.hoisted(() => ({
   queries: [] as Array<{ sql: string; parameters: readonly unknown[] }>,
 }))

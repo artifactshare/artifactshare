@@ -54,7 +54,7 @@ const skillsOn = () =>
     {
       APP_ENV: 'production',
       FLAGS: { getBooleanValue: async () => false },
-      DB: workerRuntimeEnv.DB!,
+      DB: workerRuntimeEnv.DB,
     },
   )
 
