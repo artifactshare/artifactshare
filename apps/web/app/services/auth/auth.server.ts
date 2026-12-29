@@ -223,6 +223,7 @@ function buildAuth() {
     advanced: {
       database: {
         generateId: () => nanoid(),
+        validateSchema: false,
       },
     },
 
