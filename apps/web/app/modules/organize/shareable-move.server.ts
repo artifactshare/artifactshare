@@ -1,5 +1,6 @@
 import type { CliDestination } from '@artifactshare/contract'
 import type { Visibility } from '~/lib/shareable-types'
+import { dropSlackNotificationQuery } from '~/services/slack/slack-notifications.server'
 import { type Kysely, type RawBuilder, sql } from 'kysely'
 import type { DB } from '~/types/db'
 import {
@@ -198,7 +199,7 @@ export async function moveShareableContainer(
   shareableId: string,
   destination: MoveDestination,
   authority: CliAuthority | null = null,
-  options: { keepVisibility?: boolean } = {},
+  options: { keepVisibility?: boolean; slackNotify?: boolean } = {},
 ): Promise<MoveShareableResult> {
   if (!allowsHumanCliMutation(authority, true)) return { kind: 'not-found' }
   const shareable = await db
@@ -347,6 +348,9 @@ export async function moveShareableContainer(
         })
         .where(mutationPredicate),
       db.deleteFrom('project_pins').where('shareable_id', '=', shareableId),
+      ...(options.slackNotify === false
+        ? [dropSlackNotificationQuery(db, shareableId)]
+        : []),
     )
   }
   try {

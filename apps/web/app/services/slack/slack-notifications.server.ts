@@ -1,12 +1,12 @@
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
-import { sql, type Compilable, type Kysely } from 'kysely'
+import { sql, type Compilable, type Kysely, type RawBuilder } from 'kysely'
 import { nanoid } from 'nanoid'
 import type { Visibility } from '~/lib/shareable-types'
 import { DEFAULT_LOCALE, isSupportedLocale, MESSAGES } from '~/i18n/messages'
 import type { DB } from '~/types/db'
 import { escapeSlackText } from '~/lib/slack-escape'
 import { displayTitle } from '~/lib/display-title'
-import { visibleFiles } from '~/modules/access'
+import { ownedShareables, visibleFiles } from '~/modules/access'
 
 export async function getContainerSlackChannel(
   db: Kysely<DB>,
@@ -33,6 +33,47 @@ export async function getContainerSlackChannel(
         requiresReauthorization: channel.requiresReauthorization === 1,
       }
     : undefined
+}
+
+export function newToProjectSql(containerId: RawBuilder<unknown>) {
+  return sql<boolean>`(
+    shareables.artifact_kind <> 'skill'
+    AND shareables.visibility IN ('private', 'project')
+    AND NOT EXISTS (
+      SELECT 1 FROM project_arrivals pa
+      WHERE pa.container_id = ${containerId} AND pa.shareable_id = shareables.id
+    )
+  )`
+}
+
+export async function firstShareSlackChannel(
+  db: Kysely<DB>,
+  ownerUserId: string,
+  shareableId: string,
+): Promise<string | null> {
+  const row = await ownedShareables(db, ownerUserId)
+    .innerJoin(
+      'container_slack_channels as c',
+      'c.container_id',
+      'shareables.container_id',
+    )
+    .select('c.channel_name')
+    .where('shareables.id', '=', shareableId)
+    .where('shareables.visibility', '=', 'private')
+    .where('c.last_error_status', 'is', null)
+    .where(newToProjectSql(sql.ref('shareables.container_id')))
+    .executeTakeFirst()
+  return row ? row.channel_name.replace(/^#/, '') : null
+}
+
+export function dropSlackNotificationQuery(
+  db: Kysely<DB>,
+  shareableId: string,
+) {
+  return db
+    .deleteFrom('slack_notification_outbox')
+    .where('shareable_id', '=', shareableId)
+    .where('claimed_at', 'is', null)
 }
 
 export type SlackNotificationWarning = {

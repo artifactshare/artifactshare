@@ -52,12 +52,14 @@ export function visibilityChanges({
   linkExpiryChanged,
   pendingAddEmails,
   maxDays,
+  slackMuted = false,
 }: {
   state: VisibilityDialogState
   savedVisibility: Visibility
   linkExpiryChanged: boolean
   pendingAddEmails: ReadonlyArray<string>
   maxDays: number | null
+  slackMuted?: boolean
 }): Record<string, unknown> {
   const finite = resolveLinkExpiryDate(state.linkExpiryDate, maxDays)
   const changes: Record<string, unknown> = {}
@@ -69,6 +71,7 @@ export function visibilityChanges({
   if (pendingAddEmails.length > 0) changes.addEmails = pendingAddEmails
   if (state.grants.pendingRemoves.size > 0)
     changes.removeEmails = Array.from(state.grants.pendingRemoves)
+  if (slackMuted) changes.slack_notify = false
   return changes
 }
 

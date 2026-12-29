@@ -92,6 +92,7 @@ interface SharingContext {
   linkExpiryMaxDays: number | null
   linkExpired: boolean
   linkSuspended?: boolean
+  firstShareSlackChannel?: string | null
 }
 
 export function FileRowDialogs({
@@ -419,6 +420,7 @@ function ListVisibilityDialog({
       linkExpiryMaxDays={context.linkExpiryMaxDays}
       linkExpired={context.linkExpired}
       linkSuspended={context.linkSuspended ?? false}
+      firstShareSlackChannel={context.firstShareSlackChannel}
     />
   )
 }

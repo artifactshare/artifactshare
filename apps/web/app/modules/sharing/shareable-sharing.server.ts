@@ -1,3 +1,4 @@
+import { dropSlackNotificationQuery } from '~/services/slack/slack-notifications.server'
 import { type Kysely, sql, type Compilable, type RawBuilder } from 'kysely'
 import type { DB } from '~/types/db'
 import {
@@ -121,6 +122,7 @@ export interface CommitDialogChangesPayload {
   linkExpiresAt?: string | null
   addEmails?: ReadonlyArray<string>
   removeEmails?: ReadonlyArray<string>
+  slackNotify?: boolean
 }
 
 export async function listGrants(
@@ -191,7 +193,7 @@ export async function commitDialogChanges(
 function companyAudience(
   payload: CommitDialogChangesPayload,
 ): CompanyVisibility | null {
-  const { visibility, ...others } = payload
+  const { visibility, slackNotify: _slackNotify, ...others } = payload
   if (visibility !== 'project' && visibility !== 'workspace') return null
   return Object.values(others).every((value) => value === undefined)
     ? visibility
@@ -462,6 +464,9 @@ export async function commitSharingChanges(
             : {}),
         })
         .where(visibilityPredicate),
+      ...(payload.slackNotify === false
+        ? [dropSlackNotificationQuery(db, shareableId)]
+        : []),
     )
     if (attemptValues && writesLinkVisibility) {
       queries.push(

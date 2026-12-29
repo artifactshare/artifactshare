@@ -12,6 +12,10 @@ import { normalizeGrantEmail } from '~/lib/grant-emails'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { movableShareables, projectActionAllowedSql } from '~/modules/access'
 import { canPlaceIntoProject } from './project-placement.server'
+import {
+  getContainerSlackChannel,
+  newToProjectSql,
+} from '~/services/slack/slack-notifications.server'
 import { externalAudienceSql } from './project-share-defaults.server'
 import {
   adoptsProjectAudienceSql,
@@ -55,6 +59,7 @@ export async function previewMoveAudience(
         ? adoptsProjectAudienceSql(user, projectId)
         : sql<boolean>`0`
       ).as('adopts'),
+      newToProjectSql(sql`${projectId}`).as('new_there'),
     ])
     .where(sql<boolean>`shareables.id IN (SELECT value FROM json_each(${ids}))`)
     .execute()
@@ -69,7 +74,7 @@ export async function previewMoveAudience(
       ? [file.container_id]
       : [],
   )
-  const [audiences, grants, facts] = await Promise.all([
+  const [audiences, grants, facts, channel] = await Promise.all([
     loadProjectAudiences(db, user, [
       ...new Set([...sourceIds, ...(projectId ? [projectId] : [])]),
     ]),
@@ -81,6 +86,7 @@ export async function previewMoveAudience(
       )
       .execute(),
     projectId ? projectAudienceFacts(db, projectId) : null,
+    projectId ? getContainerSlackChannel(db, projectId) : undefined,
   ])
   const to = projectId ? (audiences.get(projectId) ?? null) : null
   const alwaysAllowed = new Map(
@@ -92,13 +98,17 @@ export async function previewMoveAudience(
   const following: FileMove[] = []
   const adopting: FileMove[] = []
   let staysPrivate = false
+  let newOnKeep = false
+  let newOnShare = false
   for (const file of files) {
     const allowed = alwaysAllowed.get(file.id)!
     if (file.visibility === 'project') {
       const from = audiences.get(file.container_id ?? '') ?? null
       following.push({ from, to, alwaysAllowed: allowed })
+      if (file.new_there) newOnKeep = true
     } else if (file.adopts) {
       adopting.push({ from: null, to, alwaysAllowed: allowed })
+      if (file.new_there) newOnShare = true
     } else if (file.visibility === 'private') {
       staysPrivate = true
     }
@@ -111,6 +121,13 @@ export async function previewMoveAudience(
     share:
       adopting.length > 0
         ? moveAudienceChanges([...following, ...adopting], mover)
+        : null,
+    slack:
+      channel && !channel.requiresReauthorization && (newOnKeep || newOnShare)
+        ? {
+            channel: channel.channelName.replace(/^#/, ''),
+            onKeep: newOnKeep,
+          }
         : null,
     keptPrivate: staysPrivate && facts ? projectAudienceBlocker(facts) : null,
   }

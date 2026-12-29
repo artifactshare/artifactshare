@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { describe, expect, test, vi } from 'vitest'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import {
+  firstShareSlackChannel,
   slackNotificationEnqueueQuery,
   processSlackNotificationOutbox,
 } from './slack-notifications.server'
@@ -229,6 +230,57 @@ describe('slackNotificationEnqueueQuery', () => {
       query: null,
       suppressed: true,
     })
+    await db.destroy()
+  })
+})
+
+describe('あとから共有したファイル', () => {
+  function world() {
+    const fixture = seedWorld()
+    const edit = (column: 'visibility' | 'container_id', value: string) =>
+      fixture.sqlite
+        .prepare(`UPDATE shareables SET ${column} = ? WHERE id = 's1'`)
+        .run(value)
+    const send = async () => {
+      const posts = await process(fixture.db, {
+        now: new Date(),
+        claimToken: crypto.randomUUID(),
+      })
+      return posts.map(({ url }) => url.split('/').at(-1))
+    }
+    return { ...fixture, edit, send }
+  }
+
+  test('プロジェクトの人が初めて見られるときに 1 回だけ流す', async () => {
+    const { db, sqlite, edit, send } = world()
+    seedShare(sqlite, { id: 's1', visibility: 'private' })
+    expect(await firstShareSlackChannel(db, 'owner', 's1')).toBe('project-a')
+    edit('visibility', 'project')
+    expect(await send()).toEqual(['project-a'])
+    edit('visibility', 'workspace')
+    edit('visibility', 'private')
+    expect(await firstShareSlackChannel(db, 'owner', 's1')).toBeNull()
+    edit('visibility', 'project')
+    expect(await send()).toEqual([])
+    edit('container_id', 'project-b')
+    expect(await send()).toEqual(['project-b'])
+    await db.destroy()
+  })
+
+  test('送る前に別のプロジェクトへ移すと、移した先にだけ流す', async () => {
+    const { db, sqlite, edit, send } = world()
+    seedShare(sqlite, { id: 's1', visibility: 'private' })
+    edit('visibility', 'project')
+    edit('container_id', 'project-b')
+    expect(await send()).toEqual(['project-b'])
+    await db.destroy()
+  })
+
+  test('社内の全員が見られるファイルの移動では流さない', async () => {
+    const { db, sqlite, edit, send } = world()
+    seedShare(sqlite, { id: 's1', visibility: 'workspace' })
+    edit('container_id', 'project-b')
+    expect(await send()).toEqual([])
     await db.destroy()
   })
 })

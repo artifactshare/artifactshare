@@ -15,10 +15,7 @@ import {
   DialogTitle,
 } from '@artifactshare/ui/dialog'
 import { Button } from '@artifactshare/ui/button'
-import { Checkbox } from '@artifactshare/ui/checkbox'
-import { Label } from '@artifactshare/ui/label'
-import { Inline } from '~/components/layout/inline'
-import { Stack } from '~/components/layout/stack'
+import { CheckboxCard } from '~/components/app/checkbox-card'
 import { useT } from '~/hooks/use-t'
 import {
   InputGroup,
@@ -29,6 +26,7 @@ import type {
   MoveAudienceChanges,
   MoveAudiencePreview,
 } from '~/lib/move-audience-delta'
+import { SlackOptOutField } from '~/components/app/slack-opt-out-field'
 import { responseJson } from '~/lib/response-json'
 import { MoveAudienceSummary } from './move-audience-summary'
 import {
@@ -142,6 +140,10 @@ export function MoveDialog({
   const preview = isMoveAudiencePreview(audience) ? audience : null
   const offersProjectShare = preview?.share != null
   const sharesWithProject = offersProjectShare && shareWithProject
+  const slackChannel =
+    preview?.slack && (sharesWithProject || preview.slack.onKeep)
+      ? preview.slack.channel
+      : null
 
   return (
     <Dialog
@@ -182,7 +184,9 @@ export function MoveDialog({
           />
 
           {offersProjectShare ? (
-            <ShareWithProjectField
+            <CheckboxCard
+              id="move-share-with-project"
+              description={t('move.shareWithProjectSub')}
               label={t(
                 files.length > 1
                   ? 'move.shareWithProjectFiles'
@@ -203,6 +207,16 @@ export function MoveDialog({
             onRetry={() => {
               if (destination) void checkAudience(destination)
             }}
+          />
+
+          <SlackOptOutField
+            channel={slackChannel}
+            notice="slackNotify.move"
+            checked={state.slackMuted}
+            locked={pending}
+            onCheckedChange={(value) =>
+              dispatch({ type: 'set-slack-muted', value })
+            }
           />
         </div>
 
@@ -228,7 +242,11 @@ export function MoveDialog({
               if (!destination || !preview) return
               onMove(
                 destination,
-                moveRequestBody(destination, !sharesWithProject),
+                moveRequestBody(
+                  destination,
+                  !sharesWithProject,
+                  slackChannel !== null && state.slackMuted,
+                ),
                 (sharesWithProject && preview.share) || preview.keep,
               )
             }}
@@ -283,39 +301,6 @@ async function fetchJson<T>(url: string): Promise<T | null> {
   } catch {
     return null
   }
-}
-
-function ShareWithProjectField({
-  label,
-  checked,
-  onCheckedChange,
-}: {
-  label: string
-  checked: boolean
-  onCheckedChange: (checked: boolean) => void
-}) {
-  const { t } = useT()
-  return (
-    <Label
-      htmlFor="move-share-with-project"
-      className="border-divider cursor-pointer rounded-[var(--r-md)] border p-[var(--spacing-2)] font-normal"
-    >
-      <Inline gap="2" align="start">
-        <Checkbox
-          id="move-share-with-project"
-          checked={checked}
-          onCheckedChange={(value) => onCheckedChange(value === true)}
-          className="mt-0.5"
-        />
-        <Stack gap="0.5">
-          <span className="text-foreground text-sm">{label}</span>
-          <small className="text-muted-foreground text-xs">
-            {t('move.shareWithProjectSub')}
-          </small>
-        </Stack>
-      </Inline>
-    </Label>
-  )
 }
 
 function MoveDestinationsLoadFailure({ onRetry }: { onRetry: () => void }) {

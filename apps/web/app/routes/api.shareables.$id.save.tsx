@@ -28,9 +28,11 @@ const SavePayloadSchema = z
     link_expires_at: z.string().nullable().optional(),
     addEmails: z.array(z.string()).optional(),
     removeEmails: z.array(z.string()).optional(),
+    slack_notify: z.boolean().optional(),
   })
-  .transform(({ link_expires_at, ...changes }) => ({
+  .transform(({ link_expires_at, slack_notify, ...changes }) => ({
     ...changes,
+    ...(slack_notify !== undefined ? { slackNotify: slack_notify } : {}),
     ...(link_expires_at !== undefined
       ? { linkExpiresAt: link_expires_at }
       : {}),

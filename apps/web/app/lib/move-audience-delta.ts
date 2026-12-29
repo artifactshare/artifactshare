@@ -25,6 +25,7 @@ export type MoveAudiencePreview = {
   alreadyThere: number
   keep: MoveAudienceChanges
   share: MoveAudienceChanges | null
+  slack: { channel: string; onKeep: boolean } | null
   keptPrivate: Exclude<KeptPrivateReason, 'requested'> | null
 }
 

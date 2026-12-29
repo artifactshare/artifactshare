@@ -15,6 +15,7 @@ export interface MoveShareableDialogState {
   selected: string | null
   loadFailed: boolean
   shareWithProject: boolean
+  slackMuted: boolean
   audiences: Record<string, MoveAudience>
 }
 
@@ -25,6 +26,7 @@ export type MoveShareableDialogAction =
   | { type: 'select'; value: string }
   | { type: 'set-query'; value: string }
   | { type: 'set-share-with-project'; value: boolean }
+  | { type: 'set-slack-muted'; value: boolean }
   | {
       type: 'set-audience'
       destination: string
@@ -39,10 +41,15 @@ function moveRequestDestination(
   return selected === INBOX_VALUE ? 'home' : { project_id: selected }
 }
 
-export function moveRequestBody(selected: string, keepVisibility: boolean) {
+export function moveRequestBody(
+  selected: string,
+  keepVisibility: boolean,
+  slackMuted = false,
+) {
   return {
     destination: moveRequestDestination(selected),
     ...(keepVisibility ? { keep_visibility: true } : {}),
+    ...(slackMuted ? { slack_notify: false } : {}),
   }
 }
 
@@ -53,6 +60,7 @@ export function createMoveShareableDialogState(): MoveShareableDialogState {
     selected: null,
     loadFailed: false,
     shareWithProject: true,
+    slackMuted: false,
     audiences: {},
   }
 }
@@ -78,6 +86,8 @@ export function moveShareableDialogReducer(
       return { ...state, query: action.value }
     case 'set-share-with-project':
       return { ...state, shareWithProject: action.value }
+    case 'set-slack-muted':
+      return { ...state, slackMuted: action.value }
     case 'set-audience':
       return {
         ...state,

@@ -1,3 +1,4 @@
+import { firstShareSlackChannel } from '~/services/slack/slack-notifications.server'
 import { loadRecordedMeeting } from '~/services/meeting/meetings.server'
 import { versionLogicalBytesSql } from '~/services/physical-storage.server'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
@@ -100,6 +101,7 @@ interface ArtifactSummary {
   ownerIsExternal: boolean
   ownerKind: 'human' | 'bot'
   viewCount: number
+  firstShareSlackChannel?: string | null
   canReplaceFile: boolean
   canChangeVisibility: boolean
   canMove: boolean
@@ -514,6 +516,7 @@ export async function loader({
     viewerListStats,
     bundleFiles,
     meeting,
+    slackChannel,
   ] = await Promise.all([
     loadHistoryVersions(
       db,
@@ -559,6 +562,9 @@ export async function loader({
     ownerManagementAccess &&
     (detectedRenderType === 'md' || detectedRenderType === 'html')
       ? loadRecordedMeeting(db, user, shareable.id)
+      : null,
+    isOwner && shareable.visibility === 'private'
+      ? firstShareSlackChannel(db, user.id, shareable.id)
       : null,
   ])
   const { canReplaceFile, grants, hasDirectGrants, retentionMetadata } =
@@ -650,6 +656,7 @@ export async function loader({
       shareable.return_project_kind === 'project'
         ? shareable.return_project_base_visibility
         : null,
+    firstShareSlackChannel: slackChannel,
     defaultReturnTo: canReturnToProject
       ? `/projects/${shareable.return_project_id}`
       : '/',
