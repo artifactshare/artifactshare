@@ -1,9 +1,17 @@
 import { Button } from '@artifactshare/ui/button'
 import { ArrowLeftIcon } from '@phosphor-icons/react'
-import { type ComponentProps, useRef, useState } from 'react'
+import {
+  type ComponentProps,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react'
 
 import {
   type Assistant,
+  type Meeting,
   type Minutes,
   type MinutesView,
   type Todo,
@@ -12,21 +20,28 @@ import {
   finishSignIn,
   loadAssistants,
   loadMinutes,
+  loadMinutesThere,
   openShared,
   saveMinutes,
   saveShared,
   startSignIn,
   stopMinutes,
+  takeMinutes,
   writeMinutes,
 } from './api'
-import { minutesRequest, tidied, writingRequest } from './format'
-import { useLoad, useOnLeave, usePolling } from './hooks'
+import {
+  minutesFrom,
+  minutesRequest,
+  pageOf,
+  tidied,
+  writingRequest,
+} from './format'
+import { useLoad, useOnLeave, usePolling, useStaysTrue } from './hooks'
 import { Confirm } from './confirm'
 import { EditedNotice } from './pages'
 import {
   CopyButton,
   ErrorNote,
-  Facts,
   Heading,
   Lead,
   Offer,
@@ -40,6 +55,10 @@ const NAMES: Record<Assistant, string> = {
   chatgpt: 'ChatGPT',
 }
 const POLL_MS = 1000
+const POLL_THERE_MS = 10_000
+const LATE_MS = 10 * 60_000
+
+const focusOnce = (element: HTMLElement | null) => element?.focus()
 
 export type Source = { transcript: string; carried: Todo[] }
 export type Request = { assistant: Assistant; prompt: string; opened: boolean }
@@ -97,6 +116,7 @@ export function useMinutes(id: number) {
     failed,
     unsaved: error !== undefined,
     change,
+    reload: load,
     write: (assistant: Assistant, { transcript, carried }: Source) =>
       act(() =>
         writeMinutes(
@@ -108,6 +128,70 @@ export function useMinutes(id: number) {
       ),
     stop: () => act(() => stopMinutes(id)),
   }
+}
+
+const requests = new Map<number, Request>()
+
+export function useRequest(id: number) {
+  const [request, setRequest] = useState(() => requests.get(id))
+  const change = (next: Request | undefined) => {
+    if (next) requests.set(id, next)
+    else requests.delete(id)
+    setRequest(next)
+  }
+  return [request, change] as const
+}
+
+export function useMinutesThere({
+  meeting,
+  source,
+  isAsked,
+  onTaken,
+  onUnreadable,
+}: {
+  meeting: Meeting
+  source: (() => Source) | undefined
+  isAsked: boolean
+  onTaken: () => Promise<void>
+  onUnreadable: () => void
+}): { isUnreadable: boolean; fails: boolean } {
+  const [unreadable, setUnreadable] = useState<string>()
+  const [fails, setFails] = useState(false)
+  const busy = useRef(false)
+  const look = async () => {
+    if (!source || busy.current) return
+    busy.current = true
+    try {
+      const written = await loadMinutesThere(meeting.id)
+      const minutes =
+        written && minutesFrom(written.text, meeting, source().carried)
+      const next = written && !minutes ? written.version : undefined
+      setUnreadable(next)
+      setFails(false)
+      if (next !== undefined && next !== unreadable) onUnreadable()
+      if (!written || !minutes) return
+      await takeMinutes(meeting.id, minutes, written)
+      await onTaken()
+    } catch (e) {
+      console.error(e)
+      setFails(true)
+    } finally {
+      busy.current = false
+    }
+  }
+  const isOn = source !== undefined
+  usePolling(look, isOn && isAsked ? POLL_THERE_MS : undefined)
+  const start = useEffectEvent(() => void look())
+  // agent-allow(effect): the assistant writes on the site, and the window tells only that the user is back
+  useEffect(() => {
+    if (!isOn) return
+    start()
+    const onFocus = () => start()
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [isOn])
+
+  return { isUnreadable: unreadable !== undefined, fails }
 }
 
 type Sharing =
@@ -267,14 +351,14 @@ export function SaveButton<T>({
 }
 
 export function MinutesMaker({
-  id,
+  meeting,
   title,
   minutes,
   sharing,
   source,
   onAsked,
 }: {
-  id: number
+  meeting: Meeting
   title: string
   minutes: ReturnType<typeof useMinutes>
   sharing: SharingWork
@@ -291,12 +375,15 @@ export function MinutesMaker({
   const askInBrowser = async (assistant: Assistant) => {
     if (!source) return
     const { transcript, carried } = source()
-    const saved = await sharing.share(() =>
-      saveShared(id, 'transcript', transcript),
-    )
-    if (!saved) return
-    const { url } = saved
-    const prompt = minutesRequest(title, url, carried)
+    const urls = await sharing.share(async () => {
+      const [read, write] = await Promise.all([
+        saveShared(meeting.id, 'transcript', transcript),
+        saveShared(meeting.id, 'minutes', pageOf(meeting, title)),
+      ])
+      return { transcript: read.url, minutes: write.url }
+    })
+    if (!urls) return
+    const prompt = minutesRequest(meeting, title, urls, carried)
     const opened = await askAssistant(assistant, prompt).then(
       () => true,
       () => false,
@@ -318,7 +405,7 @@ export function MinutesMaker({
       <Lead>
         決まったこと、やること、話したことにまとめます。
         {inBrowser
-          ? '文字起こしとメモを、自分だけが見られるファイルとして Artifact Share に保存し、ブラウザの AI に頼みます。'
+          ? '文字起こしとメモを、自分だけが見られるファイルとして Artifact Share に保存し、ブラウザの AI に頼みます。できた議事録は、ここに表示します。'
           : '文字起こしとメモを、この PC でログイン済みの AI に送ります。'}
         音声は送りません。
       </Lead>
@@ -443,11 +530,88 @@ function WriteError({ assistant }: { assistant: Assistant }) {
   )
 }
 
+function waitingText(name: string, fails: boolean, isLate: boolean): string {
+  if (fails)
+    return 'Artifact Share を確かめられませんでした。ネットワークを確かめてください。自動でやり直します'
+  return isLate
+    ? `まだ届いていません。${name} の画面で、依頼を送信したか、止まっていないかを確かめてください`
+    : 'できあがると、この会議に自動で表示します。ほかの画面に移ってもかまいません'
+}
+
+export function AskedNotice({
+  assistant,
+  fails,
+  action,
+}: {
+  assistant: Assistant
+  fails: boolean
+  action: ReactNode
+}) {
+  const isLate = useStaysTrue(true, LATE_MS)
+  const name = NAMES[assistant]
+  return (
+    <Offer
+      label="議事録の受け取り"
+      title={`${name} の議事録を待っています`}
+      live
+      action={action}
+    >
+      <span aria-live="polite">{waitingText(name, fails, isLate)}</span>
+    </Offer>
+  )
+}
+
+const REWRITE =
+  '議事録を、最初の依頼にある見出しと表の形のまま Markdown で書き直して、同じファイルに保存してください。'
+
+export function UnreadableNotice({ id }: { id: number }) {
+  return (
+    <div role="status">
+      <Offer
+        label="議事録の読み込み"
+        title="議事録を読み込めませんでした"
+        action={
+          <div className="flex flex-wrap gap-2">
+            <CopyButton label="書き直しの依頼をコピー" text={() => REWRITE} />
+            <Button
+              variant="ghost"
+              onClick={() =>
+                void openShared(id, 'minutes', true).catch(console.error)
+              }
+            >
+              Artifact Share で開く
+            </Button>
+          </div>
+        }
+      >
+        依頼と違う形で書かれていました。書き直しの依頼を同じチャットに貼り付けて送信すると、ここに表示します
+      </Offer>
+    </div>
+  )
+}
+
+function Prompt({ text, isMain }: { text: string; isMain: boolean }) {
+  return (
+    <div className="flex w-full flex-col items-start gap-3">
+      <CopyButton
+        variant={isMain ? 'default' : 'outline'}
+        label="依頼をコピー"
+        text={() => text}
+      />
+      <pre className="bg-muted max-h-60 w-full overflow-auto rounded-[var(--r-md)] p-4 font-sans text-sm leading-(--lh-prose) whitespace-pre-wrap">
+        {text}
+      </pre>
+    </div>
+  )
+}
+
 export function AskedScreen({
   request,
+  fails,
   onBack,
 }: {
   request: Request
+  fails: boolean
   onBack: () => void
 }) {
   const name = NAMES[request.assistant]
@@ -466,38 +630,50 @@ export function AskedScreen({
           <ArrowLeftIcon aria-hidden="true" />
           会議に戻る
         </Button>
-        <h1 className="text-2xl leading-(--lh-snug) font-semibold text-pretty">
+        <h1
+          ref={focusOnce}
+          tabIndex={-1}
+          className="text-2xl leading-(--lh-snug) font-semibold text-pretty outline-none"
+        >
           {opened
-            ? `${name} を開きました。依頼を送信してください`
+            ? `${name} で依頼を送信してください`
             : `依頼を ${name} に貼り付けてください`}
         </h1>
         {opened ? (
           <Lead>
-            入力欄に次の依頼が入っています。空のときは、コピーして貼り付けてください。
+            ブラウザで {name} を開き、入力欄に依頼を入れました。送信すると、
+            {name} が議事録を書きます。
           </Lead>
         ) : (
-          <ErrorNote>
-            ブラウザを開けませんでした。次の依頼をコピーして、{name}{' '}
-            に貼り付けてください
-          </ErrorNote>
+          <>
+            <ErrorNote>
+              ブラウザを開けませんでした。依頼をコピーして、{name}{' '}
+              に貼り付けて送信してください
+            </ErrorNote>
+            <Prompt text={request.prompt} isMain />
+          </>
         )}
-        <pre className="bg-muted max-h-72 w-full overflow-auto rounded-[var(--r-md)] p-4 font-sans text-sm leading-(--lh-prose) whitespace-pre-wrap">
-          {request.prompt}
-        </pre>
-        <div className="flex flex-wrap gap-2">
-          <CopyButton
-            variant="default"
-            label="依頼をコピー"
-            text={() => request.prompt}
-          />
-          <Button variant="outline" onClick={reopen}>
-            {name} をもう一度開く
-          </Button>
-        </div>
-        <Facts>
-          {name} が文字起こしを読めないときは、{name} の設定で Artifact Share
+        <p className="text-sm text-pretty">
+          初めて使うときは、先に {name} の設定で Artifact Share
           をコネクタに追加してください。
-        </Facts>
+        </p>
+        <AskedNotice
+          assistant={request.assistant}
+          fails={fails}
+          action={
+            <Button variant="outline" onClick={reopen}>
+              {name} をもう一度開く
+            </Button>
+          }
+        />
+        {opened && (
+          <details className="w-full">
+            <summary className="text-muted-foreground hover:text-foreground mb-3 w-fit cursor-pointer rounded-sm text-sm">
+              入力欄が空のときは、依頼をコピーして貼り付けてください
+            </summary>
+            <Prompt text={request.prompt} isMain={false} />
+          </details>
+        )}
       </Page>
     </>
   )

@@ -6,8 +6,8 @@
 - 会議に Bot を参加させたり、画面共有を操作したりする必要はありません。
 - 相手が何人かいるときは、声の違いで「相手 1」「相手 2」と分けます。名前も付けられます。
 - 音声認識も話者分離も PC の中で動きます。音声を外部に送ることはありません。
-- 文字起こしから、決まったこと、やること、話したことをまとめた議事録を作れます。PC に [Claude Code](https://code.claude.com/docs/ja/overview) か [Codex](https://developers.openai.com/codex/cli)（ChatGPT）が入っていて、ログインしてあれば、本人の契約のままアプリの中で作ります。どちらもなければ、ブラウザの Claude か ChatGPT に頼めます。
-- 文字起こしとメモが PC の外に出るのは、議事録を頼んだときと、[Artifact Share](https://artifactshare.com) に保存したときだけです。Artifact Share では、共有するまで自分だけが見られます。ブラウザの AI に頼むときは、AI が読めるように文字起こしを Artifact Share に保存します。Claude か ChatGPT に、Artifact Share をコネクタとして追加しておいてください。
+- 文字起こしから、決まったこと、やること、話したことをまとめた議事録を作れます。PC に [Claude Code](https://code.claude.com/docs/ja/overview) か [Codex](https://developers.openai.com/codex/cli)（ChatGPT）が入っていて、ログインしてあれば、本人の契約のままアプリの中で作ります。どちらもなければ、ブラウザの Claude か ChatGPT に頼めます。できた議事録は、自動でアプリに表示します。
+- 文字起こしとメモが PC の外に出るのは、議事録を頼んだときと、[Artifact Share](https://artifactshare.com) に保存したときだけです。Artifact Share では、共有するまで自分だけが見られます。ブラウザの AI に頼むときは、AI が読む文字起こしと、AI が議事録を書くファイルを Artifact Share に保存します。Claude か ChatGPT に、Artifact Share をコネクタとして追加しておいてください。
 - 試験中: 一部のワークスペースでは、会議が終わると、文字起こし、メモ、議事録を Artifact Share の自分だけのページに自動で保存します。会議ごとに止められます。この機能が来る前に録音した会議は、自動では保存しません。
 - このほかに通信するのは、文字起こし用のデータ（Hugging Face）と新しいバージョン（GitHub）をダウンロードするときだけです。
 

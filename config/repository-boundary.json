@@ -44,6 +44,7 @@
     "scripts/antigravity-plugin.test.mjs",
     "scripts/analytics-lint-plugin.mjs",
     "scripts/analytics-lint-plugin.test.mjs",
+    "scripts/meeting-minutes.test.mjs",
     "scripts/module-boundary-lint-plugin.mjs",
     "scripts/module-boundary-lint-plugin.test.mjs",
     "scripts/plan-tier-lint-plugin.mjs",

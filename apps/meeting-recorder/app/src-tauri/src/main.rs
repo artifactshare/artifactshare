@@ -27,7 +27,7 @@ use tauri::{
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_opener::open_url;
 
-use crate::artifact_share::{ArtifactShare, PageContent, Shared, SignIn};
+use crate::artifact_share::{ArtifactShare, PageContent, Shared, SignIn, Written};
 use crate::assistant::{Assistant, Desk, Work};
 use crate::calls::{Calls, Notice};
 use crate::finisher::Finisher;
@@ -469,17 +469,43 @@ fn look_for_page(app: State<Arc<App>>, id: MeetingId) -> Answer<()> {
     app.share.look_for_page(&app.library.shared_path(id, SharedText::Minutes)).map_err(text)
 }
 
+/// The minutes that an assistant in the browser wrote on Artifact Share, as Markdown.
+#[tauri::command(async)]
+fn minutes_there(app: State<Arc<App>>, id: MeetingId) -> Answer<Option<Written>> {
+    app.share.written_there(&app.library.shared_path(id, SharedText::Minutes)).map_err(text)
+}
+
+/// Keeps what `minutes_there` answered, as `minutes`, unless this PC has minutes by now.
+#[tauri::command(async)]
+fn take_minutes(
+    app: State<Arc<App>>,
+    id: MeetingId,
+    minutes: Minutes,
+    version: String,
+    markdown: String,
+) -> Answer<()> {
+    if matches!(app.desk.work(id), Work::Writing { .. }) || app.library.minutes(id).map_err(text)?.is_some() {
+        return Err("the meeting has minutes".into());
+    }
+    app.library.save_minutes(id, &minutes).map_err(text)?;
+    app.share.take_over(&app.library.shared_path(id, SharedText::Minutes), version, &markdown).map_err(text)
+}
+
 #[tauri::command(async)]
 fn page_stamp(app: State<Arc<App>>, id: MeetingId) -> Answer<String> {
     app.library.stamp(id).map_err(text)
 }
 
-/// Without minutes, the page of a meeting opens at its transcript.
+/// Without minutes, the page of a meeting opens at its transcript. `has_minutes` tells that there are
+/// some that this PC could not read.
 #[tauri::command(async)]
-fn open_shared(app: State<Arc<App>>, id: MeetingId, text: SharedText) -> Answer<()> {
+fn open_shared(app: State<Arc<App>>, id: MeetingId, text: SharedText, has_minutes: bool) -> Answer<()> {
     let shared = artifact_share::shared(&app.library.shared_path(id, text)).map_err(self::text)?;
     let mut url = shared.ok_or("the text was not saved")?.url;
-    if matches!(text, SharedText::Minutes) && app.library.minutes(id).map_err(self::text)?.is_none() {
+    if !has_minutes
+        && matches!(text, SharedText::Minutes)
+        && app.library.minutes(id).map_err(self::text)?.is_none()
+    {
         url += "?panel=transcript";
     }
     open(&url)
@@ -595,6 +621,8 @@ fn main() {
             finish_sign_in,
             cancel_sign_in,
             save_shared,
+            minutes_there,
+            take_minutes,
             save_page,
             look_for_page,
             page_stamp,

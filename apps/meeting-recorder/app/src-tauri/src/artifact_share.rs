@@ -110,7 +110,15 @@ struct Uploaded {
 /// What the file on Artifact Share holds now.
 struct Current {
     version: String,
+    text: String,
     sha256: String,
+}
+
+/// A text that someone else wrote into a file of this app.
+#[derive(Serialize)]
+pub struct Written {
+    version: String,
+    text: String,
 }
 
 impl ArtifactShare {
@@ -199,6 +207,28 @@ impl ArtifactShare {
         read_answer::<Value>(response).map(drop)
     }
 
+    /// What the file that `record` remembers holds, if this app did not send it.
+    pub fn written_there(&self, record: &Path) -> Result<Option<Written>> {
+        let Some(known) = read::<Shared>(record)?.filter(|known| !known.gone) else { return Ok(None) };
+        let client = self.client.lock().unwrap();
+        let token = self.access_token(&client)?;
+        let Some(Current { version, text, sha256 }) = self.current(&client, &token, &known.id)? else {
+            forget(record)?;
+            return Ok(None);
+        };
+        let is_ours = sha256 == known.sha256 || known.unanswered.contains(&sha256);
+        Ok((!is_ours).then_some(Written { version, text }))
+    }
+
+    /// Lets the next save replace what `written_there` found, now that this PC has it.
+    pub fn take_over(&self, record: &Path, version: String, text: &str) -> Result<()> {
+        let _client = self.client.lock().unwrap();
+        let known = read::<Shared>(record)?.context("the file is not known")?;
+        let sha256 = hex(&Sha256::digest(text));
+        let taken = Shared { version, sha256, edited: false, unanswered: Vec::new(), ..known };
+        write_whole(record, &serde_json::to_vec_pretty(&taken)?)
+    }
+
     pub fn is_signed_in(&self) -> bool {
         self.credential.exists()
     }
@@ -266,7 +296,10 @@ impl ArtifactShare {
 
     /// Puts `markdown` into the file that `record` remembers, or into a new one.
     pub fn save_file(&self, record: &Path, name: &str, markdown: &str) -> Result<Shared> {
-        if let Some(known) = read::<Shared>(record)?
+        let known = read::<Shared>(record)?;
+        if known.as_ref().is_some_and(|known| known.gone) {
+            remove(record)?;
+        } else if let Some(known) = known
             && known.sha256 == hex(&Sha256::digest(markdown))
             && known.unanswered.is_empty()
         {
@@ -414,7 +447,7 @@ impl ArtifactShare {
         }
         let mut offset = 0;
         let mut version = None;
-        let mut text = Sha256::new();
+        let mut text = String::new();
         loop {
             let request = client.get(self.url(&format!("/api/cli/artifacts/{id}")));
             let response = request.query(&[("offset", offset)]).bearer_auth(token).send()?;
@@ -425,10 +458,13 @@ impl ArtifactShare {
             if version.get_or_insert_with(|| part.version_id.clone()) != &part.version_id {
                 bail!("the file changed while it was read");
             }
-            text.update(&part.content);
+            text += &part.content;
             match part.next_offset {
                 Some(next) => offset = next,
-                None => return Ok(Some(Current { version: part.version_id, sha256: hex(&text.finalize()) })),
+                None => {
+                    let sha256 = hex(&Sha256::digest(&text));
+                    return Ok(Some(Current { version: part.version_id, text, sha256 }));
+                }
             }
         }
     }
@@ -832,6 +868,49 @@ mod tests {
         assert!(requests[6].contains("offset=3") && requests[7].starts_with("PUT /api/meetings/a1 "));
         assert!(requests[12].contains("expected_version=v3"));
         assert_eq!(requests.len(), 13);
+    }
+
+    #[test]
+    fn a_text_that_an_assistant_wrote_there_is_found_and_then_replaced() {
+        let temp = Temp::new("written-there");
+        let (server, requests) = serve(vec![
+            refreshed("b"),
+            uploaded("a1", "v1"),
+            refreshed("c"),
+            holds("v1", "empty"),
+            refreshed("d"),
+            holds("v2", "minutes"),
+            refreshed("e"),
+            uploaded("a1", "v3"),
+        ]);
+        let share = temp.signed_in(&server);
+        let record = temp.record();
+        share.save_file(&record, "minutes.md", "empty").unwrap();
+        assert!(share.written_there(&record).unwrap().is_none());
+        let written = share.written_there(&record).unwrap().unwrap();
+        assert_eq!(written.text, "minutes");
+        share.take_over(&record, written.version, &written.text).unwrap();
+        assert_eq!(share.save_file(&record, "minutes.md", "tidied").unwrap().version, "v3");
+        assert!(requests.lock().unwrap()[7].contains("expected_version=v2"));
+    }
+
+    #[test]
+    fn a_file_that_was_deleted_there_is_made_anew_when_asked_for() {
+        let temp = Temp::new("deleted-there");
+        let (server, _) = serve(vec![
+            refreshed("b"),
+            uploaded("a1", "v1"),
+            refreshed("c"),
+            ("404 Not Found", json!({})),
+            refreshed("d"),
+            uploaded("a2", "v1"),
+        ]);
+        let share = temp.signed_in(&server);
+        let record = temp.record();
+        share.save_file(&record, "minutes.md", "empty").unwrap();
+        assert!(share.written_there(&record).unwrap().is_none());
+        assert!(share.written_there(&record).unwrap().is_none());
+        assert_eq!(share.save_file(&record, "minutes.md", "empty").unwrap().id, "a2");
     }
 
     #[test]
