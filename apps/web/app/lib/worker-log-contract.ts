@@ -7,7 +7,12 @@ type LinkOpsSource<Kind extends 'judgment' | 'appeal'> = {
 }
 
 export interface WorkerLogContract {
-  artifactshare_auth_hang: { route: string; recovered: boolean }
+  artifactshare_auth_hang: {
+    route: string
+    recovered: boolean
+    initReady: boolean
+    firstSettledLate: boolean
+  }
   artifactshare_sandbox_block_report: {
     artifactId: string
     failureType: SandboxBlockFailureType

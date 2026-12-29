@@ -152,6 +152,8 @@ describe('authHandlerWithHangDetection', () => {
       expect(console.warn).toHaveBeenCalledWith('artifactshare_auth_hang', {
         route: 'auth.handler',
         recovered: false,
+        initReady: true,
+        firstSettledLate: false,
       })
     } finally {
       vi.useRealTimers()
@@ -191,6 +193,8 @@ describe('oauthAuthServerMetadataHandler', () => {
       expect(console.warn).toHaveBeenCalledWith('artifactshare_auth_hang', {
         route: 'oauth.metadata',
         recovered: true,
+        initReady: true,
+        firstSettledLate: false,
       })
     } finally {
       vi.useRealTimers()
@@ -224,6 +228,8 @@ describe('oauthAuthServerMetadataHandler', () => {
       expect(console.warn).toHaveBeenCalledWith('artifactshare_auth_hang', {
         route: 'oauth.metadata',
         recovered: false,
+        initReady: true,
+        firstSettledLate: false,
       })
     } finally {
       vi.useRealTimers()
@@ -251,6 +257,8 @@ describe('getLocalJwksWithHangDetection', () => {
       expect(console.warn).toHaveBeenCalledWith('artifactshare_auth_hang', {
         route: 'jwks',
         recovered: true,
+        initReady: true,
+        firstSettledLate: false,
       })
     } finally {
       vi.useRealTimers()
@@ -277,6 +285,56 @@ describe('getLocalJwksWithHangDetection', () => {
       expect(console.warn).toHaveBeenCalledWith('artifactshare_auth_hang', {
         route: 'jwks',
         recovered: false,
+        initReady: true,
+        firstSettledLate: false,
+      })
+    } finally {
+      vi.useRealTimers()
+      vi.restoreAllMocks()
+    }
+  })
+})
+
+describe('hang log', () => {
+  const pending = () => new Promise<never>(() => {})
+  test.each([
+    {
+      name: 'stuck initialization',
+      context: pending(),
+      firstDelay: null,
+      expected: { initReady: false, firstSettledLate: false },
+    },
+    {
+      name: 'a read that is only slow',
+      context: Promise.resolve({}),
+      firstDelay: 3500,
+      expected: { initReady: true, firstSettledLate: true },
+    },
+  ])('tells $name apart', async ({ context, firstDelay, expected }) => {
+    vi.useFakeTimers()
+    try {
+      const after = (ms: number) =>
+        new Promise((resolve) => setTimeout(() => resolve({ keys: [] }), ms))
+      authMocks.authQueue.push(
+        {
+          $context: context,
+          api: {
+            getJwks: () =>
+              firstDelay === null ? pending() : after(firstDelay),
+          },
+        },
+        { api: { getJwks: () => after(1000) } },
+      )
+      const { getLocalJwksWithHangDetection } = await loadAuthServer()
+
+      const jwks = getLocalJwksWithHangDetection()
+      await vi.advanceTimersByTimeAsync(4001)
+
+      await expect(jwks).resolves.toEqual({ keys: [] })
+      expect(console.warn).toHaveBeenCalledWith('artifactshare_auth_hang', {
+        route: 'jwks',
+        recovered: true,
+        ...expected,
       })
     } finally {
       vi.useRealTimers()

@@ -223,6 +223,7 @@ function buildAuth() {
     advanced: {
       database: {
         generateId: () => nanoid(),
+        validateSchema: false,
       },
     },
 
@@ -654,6 +655,13 @@ async function raceHang<T>(
   }
 }
 
+async function isSettled(promise: unknown): Promise<boolean> {
+  return await Promise.race([promise, HANG]).then(
+    (value) => value !== HANG,
+    () => true,
+  )
+}
+
 /**
  * A client abort can leave a lazily-cached promise inside the shared auth
  * instance permanently pending; awaiting it would hang every later call in
@@ -662,11 +670,10 @@ async function raceHang<T>(
 async function getSession(headers: Headers) {
   if (!env.BETTER_AUTH_SECRET) return null
   const auth = createAuth()
-  const first = await raceHang(
-    auth.api.getSession({ headers }),
-    GET_SESSION_HANG_MS,
-  )
+  const firstRead = auth.api.getSession({ headers })
+  const first = await raceHang(firstRead, GET_SESSION_HANG_MS)
   if (first !== HANG) return first
+  const initReady = await isSettled(auth.$context)
 
   if (cachedAuth === (auth as unknown as ReturnType<typeof buildAuth>)) {
     cachedAuth = undefined
@@ -677,7 +684,10 @@ async function getSession(headers: Headers) {
     fresh.api.getSession({ headers }),
     FRESH_GET_SESSION_HANG_MS,
   )
-  logAuthHang('getSession', second !== HANG)
+  logAuthHang('getSession', second !== HANG, {
+    initReady,
+    firstSettledLate: await isSettled(firstRead),
+  })
   if (second !== HANG) return second
   if (cachedAuth === fresh) {
     cachedAuth = undefined
@@ -696,10 +706,15 @@ function discardCachedAuthInstance(auth: ReturnType<typeof buildAuth>): void {
   lazyInitAnchored = false
 }
 
-function logAuthHang(route: string, recovered: boolean): void {
+function logAuthHang(
+  route: string,
+  recovered: boolean,
+  firstAttempt: { initReady: boolean; firstSettledLate: boolean },
+): void {
   warnWorkerLog('artifactshare_auth_hang', {
     route,
     recovered,
+    ...firstAttempt,
   })
 }
 
@@ -708,13 +723,18 @@ async function withDirectAuthReadHangDetection<T>(
   read: (auth: ReturnType<typeof buildAuth>) => Promise<T>,
 ): Promise<T | typeof HANG> {
   const auth = createAuth()
-  const first = await raceHang(read(auth), DIRECT_AUTH_HANG_MS)
+  const firstRead = read(auth)
+  const first = await raceHang(firstRead, DIRECT_AUTH_HANG_MS)
   if (first !== HANG) return first
+  const initReady = await isSettled(auth.$context)
 
   discardCachedAuthInstance(auth)
   const fresh = createAuth()
   const second = await raceHang(read(fresh), FRESH_DIRECT_AUTH_HANG_MS)
-  logAuthHang(route, second !== HANG)
+  logAuthHang(route, second !== HANG, {
+    initReady,
+    firstSettledLate: await isSettled(firstRead),
+  })
   if (second !== HANG) return second
 
   discardCachedAuthInstance(fresh)
@@ -744,7 +764,10 @@ export async function authHandlerWithHangDetection(
   if (response !== HANG) return response
 
   discardCachedAuthInstance(auth)
-  logAuthHang('auth.handler', false)
+  logAuthHang('auth.handler', false, {
+    initReady: await isSettled(auth.$context),
+    firstSettledLate: false,
+  })
   return new Response('Auth temporarily unavailable', { status: 503 })
 }
 
