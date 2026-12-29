@@ -1,4 +1,13 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  type Ref,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { flushSync } from 'react-dom'
 import { useSearchParams } from 'react-router'
 import { CheckCircleIcon, ProhibitIcon } from '@phosphor-icons/react'
@@ -9,29 +18,25 @@ import {
 } from '~/components/app/device-account'
 import {
   ConsentActions,
-  ConsentErrorAlert,
+  ConsentDetailList,
+  ConsentDetailTerm,
+  ConsentDetailValue,
+  ConsentScopeList,
   ConsentStatusText,
 } from '~/components/app/consent-panel'
 import { FocusedFlowBrand } from '~/components/app/focused-flow-brand'
 import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
 import { LandingHero, LandingShell } from '~/components/app/landing-shell'
-import { Inline } from '~/components/layout/inline'
 import { Stack } from '~/components/layout/stack'
 import {
   landingDeviceCodeCardSurfaceClassName,
   landingDeviceCodeClassName,
   landingDeviceCodeLabelClassName,
-  landingDeviceStepActiveClassName,
-  landingDeviceStepNumActiveClassName,
-  landingDeviceStepNumClassName,
-  landingDeviceStepsClassName,
-  landingDeviceStepSurfaceClassName,
   landingSubClassName,
   landingTitleClassName,
 } from '~/components/app/landing-styles'
 import { Alert, AlertDescription, AlertTitle } from '@artifactshare/ui/alert'
 import { Button } from '@artifactshare/ui/button'
-import { Checkbox } from '@artifactshare/ui/checkbox'
 import { Field, FieldError, FieldLabel } from '@artifactshare/ui/field'
 import { RadioGroup, RadioGroupItem } from '@artifactshare/ui/radio-group'
 import { Input } from '@artifactshare/ui/input'
@@ -60,7 +65,6 @@ import {
   deviceCodeFormSchema,
   formatDeviceUserCode,
   readPastedDeviceCode,
-  type PastedDeviceCode,
 } from '~/lib/device-code-form'
 import { useForm } from '~/lib/forms'
 import { userContext } from '~/middleware/context'
@@ -107,48 +111,17 @@ function DevicePreAuth({ initialCode }: { initialCode: string }) {
             className={landingDeviceCodeCardSurfaceClassName}
           >
             <span className={landingDeviceCodeLabelClassName}>
-              {t('device.preauth.codeLabel')}
+              {t('device.code_label')}
             </span>
             <span className={landingDeviceCodeClassName}>{displayCode}</span>
           </Stack>
         )}
 
-        <Inline gap="0" align="center" asChild>
-          <ol className={landingDeviceStepsClassName}>
-            <Inline gap="1.5" align="center" asChild>
-              <li
-                className={cn(
-                  landingDeviceStepSurfaceClassName,
-                  landingDeviceStepActiveClassName,
-                )}
-              >
-                <span
-                  className={cn(
-                    landingDeviceStepNumClassName,
-                    landingDeviceStepNumActiveClassName,
-                  )}
-                >
-                  1
-                </span>
-                {t('device.preauth.step1')}
-              </li>
-            </Inline>
-            <Inline gap="1.5" align="center" asChild>
-              <li className={landingDeviceStepSurfaceClassName}>
-                <span className={landingDeviceStepNumClassName}>2</span>
-                {t('device.preauth.step2')}
-              </li>
-            </Inline>
-            <Inline gap="1.5" align="center" asChild>
-              <li className={landingDeviceStepSurfaceClassName}>
-                <span className={landingDeviceStepNumClassName}>3</span>
-                {t('device.preauth.step3')}
-              </li>
-            </Inline>
-          </ol>
-        </Inline>
-
-        <Button type="button" onClick={signInToCurrentPage}>
+        <Button
+          type="button"
+          className="max-sm:min-h-11"
+          onClick={signInToCurrentPage}
+        >
           {t('signin.cta')}
         </Button>
       </LandingHero>
@@ -161,8 +134,108 @@ type PublisherChoice =
   | { mode: 'unchosen' | 'create-new' }
   | { mode: 'continue-existing'; clientId: string }
 
-function initialPublisherChoice(clientCount: number): PublisherChoice {
-  return { mode: clientCount === 0 ? 'create-new' : 'unchosen' }
+function sameNameClient({ clients, requestedName }: PublisherApproval) {
+  return clients.find((client) => client.name === requestedName)
+}
+
+function initialPublisherChoice(approval: DeviceApproval): PublisherChoice {
+  if (approval?.preset !== 'publisher') return { mode: 'unchosen' }
+  const same = sameNameClient(approval)
+  if (same) return { mode: 'continue-existing', clientId: same.id }
+  return { mode: approval.clients.length === 0 ? 'create-new' : 'unchosen' }
+}
+
+function choiceAfterRefresh(
+  choice: PublisherChoice,
+  approval: DeviceApproval,
+): PublisherChoice {
+  const initial = initialPublisherChoice(approval)
+  if (approval?.preset !== 'publisher') return initial
+  if (choice.mode === 'create-new')
+    return sameNameClient(approval) ? initial : choice
+  if (choice.mode !== 'continue-existing') return initial
+  if (approval.clients.some((client) => client.id === choice.clientId))
+    return choice
+  return approval.clients.length > 1
+    ? { mode: 'continue-existing', clientId: '' }
+    : initial
+}
+
+function continuesAs(
+  choice: PublisherChoice,
+  client: PublisherApproval['clients'][number] | undefined,
+) {
+  return choice.mode === 'continue-existing' && choice.clientId === client?.id
+}
+
+type RequestKind = 'cli' | 'agent' | 'app'
+
+const REQUEST_COPY: Record<
+  RequestKind,
+  { compare: TKey; title: TKey; can: TKey[]; cannot?: TKey }
+> = {
+  cli: {
+    compare: 'device.ask.cli',
+    title: 'device.review.cli',
+    can: [
+      'device.can.cli.all',
+      'device.can.cli.audience',
+      'device.can.cli.delete',
+    ],
+  },
+  agent: {
+    compare: 'device.ask.cli',
+    title: 'device.review.agent',
+    can: ['device.can.agent.post', 'device.can.agent.read'],
+    cannot: 'device.cannot.agent',
+  },
+  app: {
+    compare: 'device.ask.app',
+    title: 'device.review.app',
+    can: [
+      'device.can.app.create',
+      'device.can.app.own',
+      'device.can.app.delete',
+      'device.can.app.share',
+    ],
+    cannot: 'device.cannot.app',
+  },
+}
+
+const WIDEST_SCOPES: ReadonlySet<TKey> = new Set([
+  'device.can.cli.all',
+  'device.can.cli.delete',
+  'device.can.app.delete',
+])
+
+type Stage = 'code' | 'ask' | 'review' | 'unusable' | 'result'
+
+function stageOf(
+  state: VerifyState,
+  confirmed: boolean,
+  agentApproval: AgentApproval | null,
+): Stage {
+  if (state.kind === 'done') return 'result'
+  if (state.kind !== 'ready' && state.kind !== 'deciding') return 'code'
+  if (agentApproval?.projectSelector && !agentApproval.fixedProject)
+    return 'unusable'
+  return confirmed ? 'review' : 'ask'
+}
+
+function stageTitle(stage: Stage, state: VerifyState, kind: RequestKind): TKey {
+  switch (stage) {
+    case 'code':
+      return 'device.title'
+    case 'ask':
+      return 'device.ask.title'
+    case 'review':
+      return REQUEST_COPY[kind].title
+    case 'unusable':
+      return 'device.agent_project_unavailable.title'
+    case 'result':
+      return RESULT_COPY[state.kind === 'done' ? state.decision : 'denied']
+        .title
+  }
 }
 
 export function loader({ context, request }: Route.LoaderArgs) {
@@ -176,26 +249,14 @@ export function loader({ context, request }: Route.LoaderArgs) {
   }
 }
 
-type BlockedField =
-  | 'publisher-choice'
-  | 'publisher-client'
-  | 'agent-project'
-  | 'agent-project-unavailable'
-  | 'confirmation'
+type BlockedField = 'publisher-choice' | 'publisher-client' | 'agent-project'
 
-type Blocker = {
-  field: BlockedField
-  focus: string | null
-  problem: TKey
-  always: boolean
-}
+type Blocker = { field: BlockedField; focus: string; problem: TKey }
 
 const BLOCKER_ERROR_ID: Record<BlockedField, string> = {
   'publisher-choice': 'publisher-choice-error',
   'publisher-client': 'publisher-client-error',
   'agent-project': 'agent-project-error',
-  'agent-project-unavailable': 'agent-project-error',
-  confirmation: 'device-code-confirmation-error',
 }
 
 function problemFor(reason: Blocker | null, field: BlockedField) {
@@ -259,16 +320,16 @@ function withFocus(state: VerifyState): VerifyState {
     : state
 }
 
-function resultTitleKey(decision: Decision): TKey {
-  return decision === 'approved'
-    ? 'device.result.approved'
-    : 'device.result.denied'
+function withResultFocus(state: VerifyState): VerifyState {
+  return state.kind === 'done' ? withFocus(state) : state
 }
 
 function DeviceStatus({
+  stage,
   state,
   codeProblem,
 }: {
+  stage: Stage
   state: VerifyState
   codeProblem: number
 }) {
@@ -280,12 +341,25 @@ function DeviceStatus({
         state.kind !== 'checking' && 'sr-only',
       )}
     >
-      {deviceAnnouncement(state, codeProblem, t)}
+      {deviceAnnouncement(stage, state, codeProblem, t)}
     </ConsentStatusText>
   )
 }
 
+function readyAnnouncement(
+  stage: Stage,
+  notice: boolean,
+  t: ReturnType<typeof useT>['t'],
+): string | null {
+  if (notice) return t('device.retry')
+  if (stage === 'ask') return t('device.ready')
+  if (stage === 'unusable')
+    return `${t('device.agent_project_unavailable.title')} ${t('device.agent_project_unavailable')}`
+  return null
+}
+
 function deviceAnnouncement(
+  stage: Stage,
   state: VerifyState,
   codeProblem: number,
   t: ReturnType<typeof useT>['t'],
@@ -298,15 +372,13 @@ function deviceAnnouncement(
     case 'checking':
       return t('device.checking')
     case 'ready':
-      return t(state.notice ? 'device.retry' : 'device.ready')
+      return readyAnnouncement(stage, state.notice, t)
     case 'deciding':
       return t(
         state.decision === 'approved' ? 'device.approving' : 'device.denying',
       )
     case 'done':
-      return state.focused
-        ? null
-        : `${t(resultTitleKey(state.decision))} ${t('device.result.body')}`
+      return state.focused ? null : resultText(state.decision, t)
     case 'already':
     case 'expired':
     case 'invalid':
@@ -316,6 +388,19 @@ function deviceAnnouncement(
   }
 }
 
+const RESULT_COPY: Record<Decision, { title: TKey; body: TKey }> = {
+  approved: {
+    title: 'device.result.approved',
+    body: 'device.result.approved.body',
+  },
+  denied: { title: 'device.result.denied', body: 'device.result.denied.body' },
+}
+
+function resultText(decision: Decision, t: ReturnType<typeof useT>['t']) {
+  const { title, body } = RESULT_COPY[decision]
+  return `${t(title)} ${t(body)}`
+}
+
 function problemText(kind: Problem, t: ReturnType<typeof useT>['t']) {
   const keys = deviceErrorMessageKeys(kind)
   return keys ? `${t(keys.title)} ${t(keys.body)}` : t('device.code.notFound')
@@ -323,160 +408,349 @@ function problemText(kind: Problem, t: ReturnType<typeof useT>['t']) {
 
 function DeviceResult({
   decision,
-  resultRef,
   onStartOver,
 }: {
   decision: Decision
-  resultRef: React.RefObject<HTMLHeadingElement | null>
   onStartOver: () => void
 }) {
   const { t } = useT()
   const Icon = decision === 'approved' ? CheckCircleIcon : ProhibitIcon
   return (
-    <div className="mt-6 w-full max-w-80 text-left">
-      <Stack gap="3" align="start">
-        <Inline gap="2" align="center">
-          <Icon
-            aria-hidden
-            className={cn(
-              'size-5 shrink-0',
-              decision === 'approved'
-                ? 'text-success'
-                : 'text-muted-foreground',
-            )}
-          />
-          <h2
-            ref={resultRef}
-            tabIndex={-1}
-            aria-describedby={RESULT_BODY_ID}
-            className={cn(
-              'text-foreground m-0 text-lg font-semibold',
-              focusReturnTargetClassName,
-            )}
-          >
-            {t(resultTitleKey(decision))}
-          </h2>
-        </Inline>
-        <p id={RESULT_BODY_ID} className="text-muted-foreground m-0 text-sm">
-          {t('device.result.body')}
-        </p>
-        <Button type="button" variant="outline" onClick={onStartOver}>
-          {t('device.approveAnother')}
-        </Button>
-      </Stack>
+    <div className="mt-4 flex flex-col items-center gap-4">
+      <Icon
+        aria-hidden
+        className={cn(
+          'size-8',
+          decision === 'approved' ? 'text-success' : 'text-muted-foreground',
+        )}
+      />
+      <p id={RESULT_BODY_ID} className="text-muted-foreground m-0 text-sm">
+        {t(RESULT_COPY[decision].body)}
+        {decision === 'approved' ? ` ${t('device.can.revoke')}` : null}
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        className="max-sm:min-h-11"
+        onClick={onStartOver}
+      >
+        {t('device.approveAnother')}
+      </Button>
     </div>
   )
 }
 
-function PublisherApprovalFields({
+function DeviceQuestion({
+  deciding,
+  onConfirm,
+  onDeny,
+}: {
+  deciding: boolean
+  onConfirm: () => void
+  onDeny: () => void
+}) {
+  const { t } = useT()
+  return (
+    <>
+      <p
+        id="device-approval-warning"
+        role="note"
+        className={cn(noteClassName, 'mt-4 mb-0 w-full max-w-80 text-left')}
+      >
+        {t('device.approval_warning')}
+      </p>
+      <ConsentActions className="w-full max-w-80 flex-col items-stretch">
+        <Button
+          type="button"
+          aria-disabled={deciding || undefined}
+          aria-describedby="device-approval-warning"
+          className={heldButtonClassName}
+          onClick={() => {
+            if (!deciding) onConfirm()
+          }}
+        >
+          {t('device.ask.yes')}
+        </Button>
+        <DenyButton
+          label="device.ask.no"
+          deciding={deciding}
+          pending={deciding}
+          onDeny={onDeny}
+        />
+      </ConsentActions>
+    </>
+  )
+}
+
+function DenyButton({
+  label = 'device.deny',
+  deciding,
+  pending,
+  onDeny,
+}: {
+  label?: TKey
+  deciding: boolean
+  pending: boolean
+  onDeny: () => void
+}) {
+  const { t } = useT()
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      aria-disabled={deciding || undefined}
+      className={heldButtonClassName}
+      onClick={() => {
+        if (!deciding) onDeny()
+      }}
+      pending={pending}
+      pendingLabel={t('device.denying')}
+    >
+      {t(label)}
+    </Button>
+  )
+}
+
+const noteClassName =
+  'border-border bg-muted/30 rounded-md border px-3 py-2 text-sm font-medium'
+
+type StageProps = { stage: Stage; state: VerifyState; kind: RequestKind }
+
+function DeviceTitle({
+  ref,
+  stage,
+  state,
+  kind,
+}: StageProps & { ref: Ref<HTMLHeadingElement> }) {
+  const { t } = useT()
+  return (
+    <h1
+      ref={ref}
+      tabIndex={-1}
+      aria-describedby={stage === 'result' ? RESULT_BODY_ID : undefined}
+      className={cn(
+        landingTitleClassName,
+        focusReturnTargetClassName,
+        (stage === 'review' || isProblem(state)) && 'mb-3',
+      )}
+    >
+      {t(stageTitle(stage, state, kind))}
+    </h1>
+  )
+}
+
+function DeviceIntro({ stage, state, kind }: StageProps) {
+  const { t } = useT()
+  if (isProblem(state)) return null
+  return (
+    <p className={cn(landingSubClassName, 'mb-4')}>
+      {t(stage === 'ask' ? REQUEST_COPY[kind].compare : 'device.sub')}
+    </p>
+  )
+}
+
+function DeviceUnusable({
+  notice,
+  deciding,
+  onStop,
+}: {
+  notice: ReactNode
+  deciding: boolean
+  onStop: () => void
+}) {
+  const { t } = useT()
+  return (
+    <>
+      <p className={landingSubClassName}>
+        {t('device.agent_project_unavailable')}
+      </p>
+      {notice}
+      <DenyButton
+        label="device.stop"
+        deciding={deciding}
+        pending={deciding}
+        onDeny={onStop}
+      />
+    </>
+  )
+}
+
+function DeviceCapability({ kind }: { kind: RequestKind }) {
+  const { t } = useT()
+  const { can, cannot } = REQUEST_COPY[kind]
+  return (
+    <div id="device-capability" className="mt-1 w-full max-w-80 text-left">
+      <ConsentDetailList>
+        <ConsentDetailTerm>{t('device.can.label')}</ConsentDetailTerm>
+        <ConsentDetailValue>
+          <ConsentScopeList>
+            {can.map((key) => (
+              <li
+                key={key}
+                className={cn(
+                  'text-sm',
+                  WIDEST_SCOPES.has(key) && 'font-medium',
+                )}
+              >
+                {t(key)}
+              </li>
+            ))}
+          </ConsentScopeList>
+          {cannot ? <p className="mt-1.5 mb-0 text-sm">{t(cannot)}</p> : null}
+          <p className="text-muted-foreground mt-1.5 mb-0 text-sm">
+            {t('device.can.revoke')}
+          </p>
+        </ConsentDetailValue>
+      </ConsentDetailList>
+    </div>
+  )
+}
+
+function RequestedName({ name }: { name: string }) {
+  const { t } = useT()
+  return (
+    <div className="w-full max-w-80">
+      <ConsentDetailList>
+        <ConsentDetailTerm>
+          {t('device.publisher.requestedName')}
+        </ConsentDetailTerm>
+        <ConsentDetailValue>
+          <span className="text-sm font-medium wrap-anywhere">{name}</span>
+          <span className="text-muted-foreground block text-sm">
+            {t('device.publisher.nameSource')}
+          </span>
+        </ConsentDetailValue>
+      </ConsentDetailList>
+    </div>
+  )
+}
+
+function PublisherIdentity({
   publisherApproval,
   choice,
   onChoiceChange,
-  publisherDuplicate,
   reason,
   disabled,
 }: {
   publisherApproval: PublisherApproval
   choice: PublisherChoice
   onChoiceChange: (choice: PublisherChoice) => void
-  publisherDuplicate: boolean
   reason: Blocker | null
   disabled: boolean
 }) {
   const { t } = useT()
-  const choiceProblem = problemFor(reason, 'publisher-choice')
-  const choiceErrorId = choiceProblem
-    ? BLOCKER_ERROR_ID['publisher-choice']
-    : undefined
-  const hasClients = publisherApproval.clients.length > 0
+  const { clients } = publisherApproval
+  if (clients.length === 0) return null
+  const same = sameNameClient(publisherApproval)
+  const clientField =
+    choice.mode === 'continue-existing' && (!same || clients.length > 1) ? (
+      <PublisherClientField
+        clients={clients}
+        clientId={choice.clientId}
+        problem={problemFor(reason, 'publisher-client')}
+        disabled={disabled}
+        onChange={(clientId) =>
+          onChoiceChange({ mode: 'continue-existing', clientId })
+        }
+      />
+    ) : null
   return (
     <div className="mt-4 w-full max-w-80 text-left">
       <Stack gap="3">
-        <Stack gap="1.5">
-          <p id="publisher-name-label" className="text-sm font-medium">
-            {t('device.publisher.requestedName')}
+        {same ? (
+          <p id="publisher-same-name" className={cn(noteClassName, 'm-0')}>
+            {t(
+              continuesAs(choice, same)
+                ? 'device.publisher.sameName'
+                : 'device.publisher.continue.body',
+            )}
           </p>
-          <blockquote
-            aria-labelledby="publisher-name-label"
-            className="border-border bg-muted/30 rounded-md border px-3 py-2 text-sm break-words"
-          >
-            {publisherApproval.requestedName}
-          </blockquote>
-          <p className="text-muted-foreground text-sm">
-            {t('device.publisher.nameSource')}
-          </p>
-        </Stack>
-        <p id="publisher-capability" className="text-muted-foreground text-sm">
-          {t('device.publisher.capability')}
-        </p>
-        <Field>
-          <FieldLabel id="publisher-choice-label">
-            {t('device.publisher.choice')}
-          </FieldLabel>
-          <RadioGroup
-            aria-labelledby="publisher-choice-label"
-            aria-describedby={choiceErrorId}
-            aria-invalid={choiceProblem ? true : undefined}
+        ) : (
+          <PublisherModeField
+            choice={choice}
+            onChoiceChange={onChoiceChange}
+            problem={problemFor(reason, 'publisher-choice')}
             disabled={disabled}
-            value={choice.mode === 'unchosen' ? '' : choice.mode}
-            onValueChange={(mode) =>
-              onChoiceChange(
-                mode === 'continue-existing'
-                  ? { mode, clientId: '' }
-                  : { mode: mode === 'create-new' ? mode : 'unchosen' },
-              )
-            }
-          >
-            <Inline gap="2">
-              <RadioGroupItem
-                id="publisher-new"
-                value="create-new"
-                aria-describedby={choiceErrorId}
-              />
-              <FieldLabel htmlFor="publisher-new">
-                {t('device.publisher.new')}
-              </FieldLabel>
-            </Inline>
-            <Inline gap="2">
-              <RadioGroupItem
-                id="publisher-continue"
-                value="continue-existing"
-                disabled={!hasClients}
-                aria-describedby={choiceErrorId}
-              />
-              <FieldLabel htmlFor="publisher-continue">
-                {t('device.publisher.continue')}
-                {hasClients ? null : ` ${t('device.publisher.noneYet')}`}
-              </FieldLabel>
-            </Inline>
-          </RadioGroup>
-          {choiceProblem ? (
-            <FieldError
-              id={choiceErrorId}
-              announce={choiceProblem === 'device.publisher.duplicate'}
-            >
-              {t(choiceProblem)}
-            </FieldError>
-          ) : null}
-        </Field>
-        {choice.mode === 'continue-existing' ? (
-          <PublisherClientField
-            clients={publisherApproval.clients}
-            clientId={choice.clientId}
-            problem={problemFor(reason, 'publisher-client')}
-            disabled={disabled}
-            onChange={(clientId) =>
-              onChoiceChange({ mode: 'continue-existing', clientId })
-            }
           />
-        ) : null}
-        {hasClients && !(choice.mode === 'create-new' && publisherDuplicate) ? (
-          <p className="text-muted-foreground text-sm">
-            {t('device.publisher.nameHelp')}
-          </p>
-        ) : null}
+        )}
+        {clientField}
       </Stack>
     </div>
+  )
+}
+
+const PUBLISHER_MODES = [
+  {
+    mode: 'create-new',
+    label: 'device.publisher.new',
+    body: 'device.publisher.new.body',
+  },
+  {
+    mode: 'continue-existing',
+    label: 'device.publisher.continue',
+    body: 'device.publisher.continue.body',
+  },
+] as const satisfies { mode: string; label: TKey; body: TKey }[]
+
+function PublisherModeField({
+  choice,
+  onChoiceChange,
+  problem,
+  disabled,
+}: {
+  choice: PublisherChoice
+  onChoiceChange: (choice: PublisherChoice) => void
+  problem: TKey | null
+  disabled: boolean
+}) {
+  const { t } = useT()
+  const errorId = problem ? BLOCKER_ERROR_ID['publisher-choice'] : undefined
+  return (
+    <Field>
+      <FieldLabel id="publisher-choice-label">
+        {t('device.publisher.choice')}
+      </FieldLabel>
+      <RadioGroup
+        aria-labelledby="publisher-choice-label"
+        aria-describedby={errorId}
+        aria-invalid={problem ? true : undefined}
+        className="gap-3"
+        disabled={disabled}
+        value={choice.mode === 'unchosen' ? '' : choice.mode}
+        onValueChange={(mode) =>
+          onChoiceChange(
+            mode === 'continue-existing'
+              ? { mode, clientId: '' }
+              : { mode: 'create-new' },
+          )
+        }
+      >
+        {PUBLISHER_MODES.map(({ mode, label, body }) => (
+          <div key={mode} className="flex items-start gap-2">
+            <RadioGroupItem
+              id={`publisher-${mode}`}
+              value={mode}
+              aria-describedby={describedBy(`publisher-${mode}-body`, errorId)}
+              className="mt-0.5"
+            />
+            <div className="grid gap-0.5">
+              <FieldLabel htmlFor={`publisher-${mode}`}>{t(label)}</FieldLabel>
+              <p
+                id={`publisher-${mode}-body`}
+                className="text-muted-foreground m-0 text-sm"
+              >
+                {t(body)}
+              </p>
+            </div>
+          </div>
+        ))}
+      </RadioGroup>
+      {problem ? (
+        <FieldError id={errorId} announce={false}>
+          {t(problem)}
+        </FieldError>
+      ) : null}
+    </Field>
   )
 }
 
@@ -528,153 +802,84 @@ function PublisherClientField({
 }
 
 const heldButtonClassName =
-  'aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
+  'max-sm:min-h-11 aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
 
-function DeviceApprovalActions({
-  notice,
-  unrestricted,
-  requiresConfirmation,
-  confirmed,
-  onConfirm,
+function RetryNotice() {
+  const { t } = useT()
+  return (
+    <Alert
+      variant="destructive"
+      role={undefined}
+      className="mt-4 w-full max-w-80 text-left"
+    >
+      <AlertDescription>{t('device.retry')}</AlertDescription>
+    </Alert>
+  )
+}
+
+function DeviceDecisionActions({
+  approveLabel,
+  describedById,
   reason,
-  blocked,
-  hasProjectConsequence,
+  blocker,
   deciding,
   onHold,
   onDecision,
 }: {
-  notice: boolean
-  unrestricted: boolean
-  requiresConfirmation: boolean
-  confirmed: boolean
-  onConfirm: (confirmed: boolean) => void
+  approveLabel: TKey
+  describedById: string | undefined
   reason: Blocker | null
-  blocked: boolean
-  hasProjectConsequence: boolean
+  blocker: Blocker | null
   deciding: Decision | null
   onHold: () => void
-  onDecision: (decision: Decision) => Promise<void>
+  onDecision: (decision: Decision) => void
 }) {
   const { t } = useT()
+  const hint = reason ? null : blocker
   return (
     <>
-      {notice ? (
-        <Alert variant="destructive" role={undefined} className="mt-4 max-w-80">
-          <AlertDescription>{t('device.retry')}</AlertDescription>
-        </Alert>
+      {hint ? (
+        <p
+          id="device-approve-hint"
+          className="text-muted-foreground mt-4 mb-0 w-full max-w-80 text-left text-sm"
+        >
+          {t(hint.problem)}
+        </p>
       ) : null}
-      <DeviceApprovalSafety
-        unrestricted={unrestricted}
-        requiresConfirmation={requiresConfirmation}
-        confirmed={confirmed}
-        onConfirm={onConfirm}
-        problem={problemFor(reason, 'confirmation')}
-        disabled={deciding !== null}
-      />
-      <ConsentActions className="w-full max-w-80">
+      <ConsentActions className="w-full max-w-80 *:min-w-0 *:flex-1">
         <Button
           type="button"
-          aria-disabled={blocked || deciding !== null || undefined}
+          aria-disabled={blocker !== null || deciding !== null || undefined}
           className={heldButtonClassName}
           aria-describedby={describedBy(
-            'device-approval-warning',
-            unrestricted && 'device-unrestricted-disclosure',
-            hasProjectConsequence && 'agent-project-consequence',
-            reason && BLOCKER_ERROR_ID[reason.field],
+            'device-capability',
+            describedById,
+            reason
+              ? BLOCKER_ERROR_ID[reason.field]
+              : hint && 'device-approve-hint',
           )}
           onClick={() => {
             if (deciding) return
-            if (blocked) return onHold()
-            void onDecision('approved')
+            if (blocker) return onHold()
+            onDecision('approved')
           }}
           pending={deciding === 'approved'}
           pendingLabel={t('device.approving')}
         >
-          {t('device.approve')}
+          {t(approveLabel)}
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          aria-disabled={deciding !== null || undefined}
-          className={heldButtonClassName}
-          onClick={() => {
-            if (!deciding) void onDecision('denied')
-          }}
+        <DenyButton
+          deciding={deciding !== null}
           pending={deciding === 'denied'}
-          pendingLabel={t('device.denying')}
-        >
-          {t('device.deny')}
-        </Button>
+          onDeny={() => onDecision('denied')}
+        />
       </ConsentActions>
     </>
   )
 }
 
-function DeviceApprovalSafety({
-  unrestricted,
-  requiresConfirmation,
-  confirmed,
-  onConfirm,
-  problem,
-  disabled,
-}: {
-  unrestricted: boolean
-  requiresConfirmation: boolean
-  confirmed: boolean
-  onConfirm: (confirmed: boolean) => void
-  problem: TKey | null
-  disabled: boolean
-}) {
-  const { t } = useT()
-  const errorId = problem ? BLOCKER_ERROR_ID.confirmation : undefined
-  return (
-    <div className="mt-4 w-full max-w-80 text-left text-sm">
-      <Stack gap="3">
-        <p id="device-approval-warning" role="note" className="font-medium">
-          {t('device.approval_warning')}
-        </p>
-        {unrestricted ? (
-          <p id="device-unrestricted-disclosure">
-            {t('device.unrestricted_disclosure')}
-          </p>
-        ) : null}
-        {requiresConfirmation ? (
-          <div>
-            <label
-              htmlFor="device-code-confirmation"
-              className="flex min-h-11 cursor-pointer items-start gap-2 py-2"
-            >
-              <Checkbox
-                id="device-code-confirmation"
-                checked={confirmed}
-                disabled={disabled}
-                aria-invalid={problem ? true : undefined}
-                aria-describedby={errorId}
-                onCheckedChange={(checked) => onConfirm(checked === true)}
-                className="mt-0.5"
-              />
-              <span>{t('device.code_confirmation')}</span>
-            </label>
-            {problem ? (
-              <FieldError id={errorId} announce={false}>
-                {t(problem)}
-              </FieldError>
-            ) : null}
-          </div>
-        ) : null}
-      </Stack>
-    </div>
-  )
-}
-
-type CodeEntry = { value: string; linkCode: string; confirmed: boolean }
-
-function entryFromQuery(query: string): CodeEntry {
-  return {
-    value: formatDeviceUserCode(query),
-    linkCode: cleanDeviceUserCode(query).slice(0, DEVICE_USER_CODE_LENGTH),
-    confirmed: false,
-  }
+function entryFromQuery(query: string) {
+  return { value: formatDeviceUserCode(query), confirmed: false }
 }
 
 function useDeviceCodeInput(initialCode: string) {
@@ -682,37 +887,20 @@ function useDeviceCodeInput(initialCode: string) {
     sourceQuery: initialCode,
     ...entryFromQuery(initialCode),
   }))
-  if (stored.sourceQuery !== initialCode) {
-    setStored({ sourceQuery: initialCode, ...entryFromQuery(initialCode) })
-  }
-  const entry =
-    stored.sourceQuery === initialCode
-      ? stored
-      : { sourceQuery: initialCode, ...entryFromQuery(initialCode) }
-  const requiresConfirmation =
-    entry.linkCode.length > 0 &&
-    cleanDeviceUserCode(entry.value).startsWith(entry.linkCode)
+  const fresh = { sourceQuery: initialCode, ...entryFromQuery(initialCode) }
+  if (stored.sourceQuery !== initialCode) setStored(fresh)
+  const entry = stored.sourceQuery === initialCode ? stored : fresh
   return {
     userCode: entry.value,
-    requiresConfirmation,
-    codeConfirmed: entry.confirmed,
-    confirmationMissing: requiresConfirmation && !entry.confirmed,
-    confirmCode: (confirmed: boolean) => setStored({ ...entry, confirmed }),
+    confirmed: entry.confirmed,
+    confirmCode: () => setStored({ ...entry, confirmed: true }),
     editCode: (value: string) =>
       setStored({
         ...entry,
         value: formatDeviceUserCode(value),
         confirmed: false,
       }),
-    pasteCode: ({ code, fromLink }: PastedDeviceCode) =>
-      setStored({
-        ...entry,
-        value: formatDeviceUserCode(code),
-        linkCode: fromLink ? code : entry.linkCode,
-        confirmed: false,
-      }),
-    clearCode: () =>
-      setStored({ ...entry, value: '', linkCode: '', confirmed: false }),
+    clearCode: () => setStored({ ...entry, value: '', confirmed: false }),
   }
 }
 
@@ -734,6 +922,75 @@ export default function Device({ loaderData }: Route.ComponentProps) {
   )
 }
 
+function useCodeVerification({
+  cleanCode,
+  complete,
+  codeInputRef,
+  titleRef,
+  onVerified,
+}: {
+  cleanCode: string
+  complete: boolean
+  codeInputRef: RefObject<HTMLInputElement | null>
+  titleRef: RefObject<HTMLHeadingElement | null>
+  onVerified: (code: string, approval: DeviceApproval) => void
+}) {
+  const [state, dispatch] = useState<VerifyState>({ kind: 'idle' })
+  const [verifyRequest, setVerifyRequest] = useState(0)
+  const currentCleanCode = useRef(cleanCode)
+  const onVerifiedRef = useRef(onVerified)
+  useLayoutEffect(() => {
+    currentCleanCode.current = cleanCode
+    onVerifiedRef.current = onVerified
+  })
+
+  useEffect(() => {
+    if (!complete) {
+      dispatch({ kind: 'idle' })
+      return
+    }
+    const verificationCode = cleanCode
+    let cancelled = false
+    const dispatchIfCurrent = (next: VerifyState) => {
+      if (cancelled || currentCleanCode.current !== verificationCode) return
+      const leavesInput = document.activeElement === codeInputRef.current
+      flushSync(() => dispatch(leavesInput ? withResultFocus(next) : next))
+      if (leavesInput && !codeInputRef.current) titleRef.current?.focus()
+    }
+    dispatch({ kind: 'checking', code: verificationCode })
+    deviceVerify(verificationCode)
+      .then(async (res) => {
+        const next = verifyStateFrom(res, verificationCode)
+        if (next.kind === 'ready') {
+          let verifiedApproval
+          try {
+            verifiedApproval = await loadDeviceAgentApproval(verificationCode)
+          } catch {
+            dispatchIfCurrent(await reverifyMissingApproval(verificationCode))
+            return
+          }
+          if (!cancelled && currentCleanCode.current === verificationCode) {
+            onVerifiedRef.current(verificationCode, verifiedApproval)
+          }
+        }
+        dispatchIfCurrent(next)
+      })
+      .catch(() => {
+        dispatchIfCurrent({ kind: 'unavailable', code: verificationCode })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [cleanCode, complete, verifyRequest, codeInputRef, titleRef])
+
+  return {
+    state,
+    dispatch,
+    recheck: () => setVerifyRequest((request) => request + 1),
+    isCurrentCode: (code: string) => currentCleanCode.current === code,
+  }
+}
+
 function DeviceApproval({
   initialCode,
   account,
@@ -745,8 +1002,7 @@ function DeviceApproval({
 }) {
   const { t } = useT()
   const codeEntry = useDeviceCodeInput(initialCode)
-  const { userCode, requiresConfirmation, confirmationMissing } = codeEntry
-  const [state, dispatch] = useState<VerifyState>({ kind: 'idle' })
+  const { userCode, confirmed } = codeEntry
   const [codeProblem, setCodeProblem] = useState(0)
   const [heldCode, setHeldCode] = useState<string | null>(null)
   const [verifiedAgentApproval, setVerifiedAgentApproval] = useState<{
@@ -762,107 +1018,48 @@ function DeviceApproval({
   const [publisherChoice, setPublisherChoice] = useState<PublisherChoice>({
     mode: 'unchosen',
   })
-  const { publisherDuplicate, publisherChoiceValid } = publisherChoiceState(
-    publisherApproval,
-    publisherChoice,
-  )
   const [selectedProject, setSelectedProject] =
     useState<ProjectCandidateOption | null>(null)
-  const { fixedProject, effectiveProject, effectiveProjectId } =
-    deviceProjectSelection(agentApproval, selectedProject)
-  const cleanCode = useMemo(() => cleanDeviceUserCode(userCode), [userCode])
-  const currentCleanCode = useRef(cleanCode)
-  useLayoutEffect(() => {
-    currentCleanCode.current = cleanCode
-  }, [cleanCode])
-  const complete = cleanCode.length === DEVICE_USER_CODE_LENGTH
-  const [verifyRequest, setVerifyRequest] = useState(0)
-  const codeInputRef = useRef<HTMLInputElement>(null)
-  const resultRef = useRef<HTMLHeadingElement>(null)
-
-  useEffect(() => {
-    if (!complete) {
-      dispatch({ kind: 'idle' })
-      return
-    }
-    const verificationCode = cleanCode
-    let cancelled = false
-    const dispatchIfCurrent = (next: VerifyState) => {
-      if (cancelled || currentCleanCode.current !== verificationCode) return
-      dispatch(next)
-    }
-    dispatchIfCurrent({ kind: 'checking', code: verificationCode })
-    deviceVerify(verificationCode)
-      .then(async (res) => {
-        const next = verifyStateFrom(res, verificationCode)
-        if (next.kind === 'ready') {
-          let verifiedApproval
-          try {
-            verifiedApproval = await loadDeviceAgentApproval(verificationCode)
-          } catch {
-            dispatchIfCurrent(await reverifyMissingApproval(verificationCode))
-            return
-          }
-          if (!cancelled && currentCleanCode.current === verificationCode) {
-            setVerifiedAgentApproval({
-              code: verificationCode,
-              approval: verifiedApproval,
-            })
-            setSelectedProject(null)
-            setPublisherChoice(
-              initialPublisherChoice(
-                verifiedApproval?.preset === 'publisher'
-                  ? verifiedApproval.clients.length
-                  : 1,
-              ),
-            )
-          }
-        }
-        dispatchIfCurrent(next)
-      })
-      .catch(() => {
-        dispatchIfCurrent({ kind: 'unavailable', code: verificationCode })
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [cleanCode, complete, verifyRequest])
-
-  const approvalSafety = deviceApprovalSafety({
-    confirmationMissing,
+  const { fixedProject, effectiveProjectId } = deviceProjectSelection(
     agentApproval,
-    publisherApproval,
-    effectiveProjectId,
-    publisherChoiceValid,
-    requiresConfirmation,
-    fixedProject,
-    effectiveProject,
+    selectedProject,
+  )
+  const cleanCode = useMemo(() => cleanDeviceUserCode(userCode), [userCode])
+  const complete = cleanCode.length === DEVICE_USER_CODE_LENGTH
+  const codeInputRef = useRef<HTMLInputElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const { state, dispatch, recheck, isCurrentCode } = useCodeVerification({
+    cleanCode,
+    complete,
+    codeInputRef,
+    titleRef,
+    onVerified: (code, approval) => {
+      setVerifiedAgentApproval({ code, approval })
+      setSelectedProject(null)
+      setPublisherChoice(initialPublisherChoice(approval))
+    },
   })
+
   const blocker = approvalBlocker({
     publisherApproval,
     publisherChoice,
-    publisherChoiceValid,
-    publisherDuplicate,
     agentApproval,
     effectiveProjectId,
-    confirmationMissing,
-    showsConfirmation: approvalSafety.requiresConfirmation,
   })
-  const reason =
-    blocker && (blocker.always || heldCode === cleanCode) ? blocker : null
+  const reason = heldCode === cleanCode ? blocker : null
 
   const settle = (next: VerifyState) => {
     const focusMoves = next.kind !== 'ready'
     flushSync(() => dispatch(focusMoves ? withFocus(next) : next))
-    if (next.kind === 'done') resultRef.current?.focus()
+    if (next.kind === 'done') titleRef.current?.focus()
     else if (focusMoves) codeInputRef.current?.focus()
   }
 
   const decide = async (decision: Decision) => {
     if (!complete || state.kind !== 'ready' || state.code !== cleanCode) return
-    if (decision === 'approved' && approvalSafety.blocked) return
+    if (decision === 'approved' && (!confirmed || blocker)) return
     const code = cleanCode
-    const isCurrent = () => currentCleanCode.current === code
+    const isCurrent = () => isCurrentCode(code)
     if (!isCurrent()) return
     dispatch({ kind: 'deciding', code, decision })
     const outcome = await requestDecision({
@@ -877,11 +1074,14 @@ function DeviceApproval({
     if (outcome.kind === 'sign-in') return signInToCurrentPage()
     if (outcome.refreshed) {
       setVerifiedAgentApproval({ code, approval: outcome.refreshed })
-      setPublisherChoice(
-        initialPublisherChoice(outcome.refreshed.clients.length),
-      )
+      setPublisherChoice(choiceAfterRefresh(publisherChoice, outcome.refreshed))
     }
     settle(outcome.next)
+  }
+
+  const confirmCode = () => {
+    flushSync(codeEntry.confirmCode)
+    titleRef.current?.focus()
   }
 
   const holdApproval = () => {
@@ -903,96 +1103,193 @@ function DeviceApproval({
 
   const shownState = stateForCode(state, cleanCode)
   const deciding = decisionInFlight(shownState)
+  const kind = requestKind(publisherApproval, agentApproval)
+  const stage = stageOf(shownState, confirmed, agentApproval)
+  const notice =
+    shownState.kind === 'ready' && shownState.notice ? <RetryNotice /> : null
   return (
     <LandingShell>
       <LandingHero className="pb-6">
         <FocusedFlowBrand />
-        <h1 className={landingTitleClassName}>{t('device.title')}</h1>
-        <p className={landingSubClassName}>
-          {t(requiresConfirmation ? 'device.subPrefilled' : 'device.sub')}
-        </p>
-        {account && shownState.kind !== 'done' ? (
-          <DeviceAccount
+        <DeviceTitle
+          ref={titleRef}
+          stage={stage}
+          state={shownState}
+          kind={kind}
+        />
+        {stage === 'code' || stage === 'ask' ? (
+          <>
+            <DeviceIntro stage={stage} state={shownState} kind={kind} />
+            <DeviceCodeForm
+              userCode={userCode}
+              autoFocus={!initialCode}
+              state={shownState}
+              complete={complete}
+              codeProblem={codeProblem > 0}
+              inputRef={codeInputRef}
+              onEdit={(value) => {
+                setCodeProblem(0)
+                codeEntry.editCode(value)
+              }}
+              onPaste={(code) => {
+                setCodeProblem((count) => (code ? 0 : count + 1))
+                codeEntry.editCode(code)
+              }}
+              onIncomplete={() => setCodeProblem((count) => count + 1)}
+              onRecheck={recheck}
+              onRetry={() => {
+                codeInputRef.current?.focus()
+                recheck()
+              }}
+            />
+          </>
+        ) : null}
+
+        <DeviceStatus
+          stage={stage}
+          state={shownState}
+          codeProblem={codeProblem}
+        />
+
+        {stage === 'ask' ? (
+          <>
+            {notice}
+            <DeviceQuestion
+              deciding={deciding !== null}
+              onConfirm={confirmCode}
+              onDeny={() => void decide('denied')}
+            />
+          </>
+        ) : null}
+
+        {stage === 'review' ? (
+          <DeviceReview
+            kind={kind}
             account={account}
-            disabled={shownState.kind === 'deciding'}
+            code={cleanCode}
+            agentApproval={agentApproval}
+            fixedProject={fixedProject}
+            selectedProject={selectedProject}
+            onProjectChange={setSelectedProject}
+            publisherApproval={publisherApproval}
+            publisherChoice={publisherChoice}
+            onPublisherChoiceChange={setPublisherChoice}
+            notice={notice}
+            blocker={blocker}
+            reason={reason}
+            deciding={deciding}
+            onHold={holdApproval}
+            onDecision={(decision) => void decide(decision)}
           />
         ) : null}
 
-        <DeviceCodeForm
-          userCode={userCode}
-          autoFocus={!initialCode}
-          state={shownState}
-          complete={complete}
-          codeProblem={codeProblem > 0}
-          inputRef={codeInputRef}
-          onEdit={(value) => {
-            setCodeProblem(0)
-            codeEntry.editCode(value)
-          }}
-          onPaste={(pasted) => {
-            setCodeProblem((count) => (pasted.code ? 0 : count + 1))
-            codeEntry.pasteCode(pasted)
-          }}
-          onIncomplete={() => setCodeProblem((count) => count + 1)}
-          onRecheck={() => setVerifyRequest((request) => request + 1)}
-          onRetry={() => {
-            codeInputRef.current?.focus()
-            setVerifyRequest((request) => request + 1)
-          }}
-        />
-
-        <DeviceStatus state={shownState} codeProblem={codeProblem} />
+        {stage === 'unusable' ? (
+          <DeviceUnusable
+            notice={notice}
+            deciding={deciding !== null}
+            onStop={() => void decide('denied')}
+          />
+        ) : null}
 
         {shownState.kind === 'done' ? (
           <DeviceResult
             decision={shownState.decision}
-            resultRef={resultRef}
             onStartOver={startOver}
           />
-        ) : null}
-
-        {shownState.kind === 'ready' || shownState.kind === 'deciding' ? (
-          <>
-            {publisherApproval ? (
-              <PublisherApprovalFields
-                publisherApproval={publisherApproval}
-                choice={publisherChoice}
-                onChoiceChange={setPublisherChoice}
-                publisherDuplicate={publisherDuplicate}
-                reason={reason}
-                disabled={deciding !== null}
-              />
-            ) : null}
-            {agentApproval ? (
-              <AgentProjectField
-                agentApproval={agentApproval}
-                fixedProject={fixedProject}
-                effectiveProject={effectiveProject}
-                selectedProject={selectedProject}
-                cleanCode={cleanCode}
-                problem={problemFor(reason, 'agent-project')}
-                disabled={deciding !== null}
-                onSelect={setSelectedProject}
-              />
-            ) : null}
-            <DeviceApprovalActions
-              notice={shownState.kind === 'ready' && shownState.notice}
-              unrestricted={approvalSafety.unrestricted}
-              requiresConfirmation={approvalSafety.requiresConfirmation}
-              confirmed={codeEntry.codeConfirmed}
-              onConfirm={codeEntry.confirmCode}
-              reason={reason}
-              blocked={approvalSafety.blocked}
-              hasProjectConsequence={approvalSafety.hasProjectConsequence}
-              deciding={deciding}
-              onHold={holdApproval}
-              onDecision={decide}
-            />
-          </>
         ) : null}
       </LandingHero>
       <PublicFooter variant="minimal" />
     </LandingShell>
+  )
+}
+
+function requestKind(
+  publisherApproval: PublisherApproval | null,
+  agentApproval: AgentApproval | null,
+): RequestKind {
+  if (publisherApproval) return 'app'
+  return agentApproval ? 'agent' : 'cli'
+}
+
+function DeviceReview({
+  kind,
+  account,
+  code,
+  agentApproval,
+  fixedProject,
+  selectedProject,
+  onProjectChange,
+  publisherApproval,
+  publisherChoice,
+  onPublisherChoiceChange,
+  notice,
+  blocker,
+  reason,
+  deciding,
+  onHold,
+  onDecision,
+}: {
+  kind: RequestKind
+  account: Route.ComponentProps['loaderData']['account']
+  code: string
+  agentApproval: AgentApproval | null
+  fixedProject: ProjectCandidateOption | null
+  selectedProject: ProjectCandidateOption | null
+  onProjectChange: (project: ProjectCandidateOption | null) => void
+  publisherApproval: PublisherApproval | null
+  publisherChoice: PublisherChoice
+  onPublisherChoiceChange: (choice: PublisherChoice) => void
+  notice: ReactNode
+  blocker: Blocker | null
+  reason: Blocker | null
+  deciding: Decision | null
+  onHold: () => void
+  onDecision: (decision: Decision) => void
+}) {
+  const disabled = deciding !== null
+  const same = publisherApproval ? sameNameClient(publisherApproval) : undefined
+  return (
+    <>
+      {publisherApproval ? (
+        <RequestedName name={publisherApproval.requestedName} />
+      ) : null}
+      {account ? <DeviceAccount account={account} disabled={disabled} /> : null}
+      {publisherApproval ? (
+        <PublisherIdentity
+          publisherApproval={publisherApproval}
+          choice={publisherChoice}
+          onChoiceChange={onPublisherChoiceChange}
+          reason={reason}
+          disabled={disabled}
+        />
+      ) : null}
+      {agentApproval ? (
+        <AgentProjectField
+          agentApproval={agentApproval}
+          fixedProject={fixedProject}
+          selectedProject={selectedProject}
+          cleanCode={code}
+          problem={problemFor(reason, 'agent-project')}
+          disabled={disabled}
+          onSelect={onProjectChange}
+        />
+      ) : null}
+      <DeviceCapability kind={kind} />
+      {notice}
+      <DeviceDecisionActions
+        approveLabel={
+          continuesAs(publisherChoice, same)
+            ? 'device.approve.continue'
+            : 'device.approve'
+        }
+        describedById={same ? 'publisher-same-name' : undefined}
+        reason={reason}
+        blocker={blocker}
+        deciding={deciding}
+        onHold={onHold}
+        onDecision={onDecision}
+      />
+    </>
   )
 }
 
@@ -1016,7 +1313,7 @@ function DeviceCodeForm({
   codeProblem: boolean
   inputRef: React.RefObject<HTMLInputElement | null>
   onEdit: (value: string) => void
-  onPaste: (pasted: PastedDeviceCode) => void
+  onPaste: (code: string) => void
   onIncomplete: () => void
   onRecheck: () => void
   onRetry: () => void
@@ -1042,7 +1339,7 @@ function DeviceCodeForm({
       ? 'device.code.incomplete'
       : undefined
   const alertShown = deviceErrorMessageKeys(state.kind) !== null
-  const readOnly = state.kind === 'deciding' || state.kind === 'done'
+  const readOnly = state.kind === 'deciding'
   return (
     <form
       {...form.props}
@@ -1067,15 +1364,15 @@ function DeviceCodeForm({
             const pasted = value.includes('://')
               ? readPastedDeviceCode(value)
               : null
-            if (pasted) onPaste(pasted)
-            else onEdit(value)
+            if (pasted === null) onEdit(value)
+            else onPaste(pasted)
           }}
           onPaste={(event) => {
             if (readOnly) return
             const pasted = readPastedDeviceCode(
               event.clipboardData.getData('text'),
             )
-            if (!pasted) return
+            if (pasted === null) return
             event.preventDefault()
             onPaste(pasted)
           }}
@@ -1187,69 +1484,37 @@ function codeNotFound(state: VerifyState) {
 function approvalBlocker({
   publisherApproval,
   publisherChoice,
-  publisherChoiceValid,
-  publisherDuplicate,
   agentApproval,
   effectiveProjectId,
-  confirmationMissing,
-  showsConfirmation,
 }: {
   publisherApproval: PublisherApproval | null
   publisherChoice: PublisherChoice
-  publisherChoiceValid: boolean
-  publisherDuplicate: boolean
   agentApproval: AgentApproval | null
   effectiveProjectId: string
-  confirmationMissing: boolean
-  showsConfirmation: boolean
 }): Blocker | null {
-  if (publisherApproval && !publisherChoiceValid)
-    return publisherBlocker(publisherChoice, publisherDuplicate)
-  if (agentApproval && !effectiveProjectId) {
-    return agentApproval.projectSelector
-      ? {
-          field: 'agent-project-unavailable',
-          focus: null,
-          problem: 'device.agent_project_unavailable',
-          always: true,
-        }
-      : {
-          field: 'agent-project',
-          focus: 'agent-project',
-          problem: 'device.agent_project_required',
-          always: false,
-        }
-  }
-  return confirmationMissing && showsConfirmation
-    ? {
-        field: 'confirmation',
-        focus: 'device-code-confirmation',
-        problem: 'device.code_confirmation_required',
-        always: false,
-      }
-    : null
-}
-
-function publisherBlocker(
-  choice: PublisherChoice,
-  duplicate: boolean,
-): Blocker {
-  if (choice.mode === 'continue-existing')
+  if (publisherApproval && publisherChoice.mode === 'unchosen')
+    return {
+      field: 'publisher-choice',
+      focus: 'publisher-create-new',
+      problem: 'device.publisher.choiceRequired',
+    }
+  if (
+    publisherApproval &&
+    publisherChoice.mode === 'continue-existing' &&
+    !publisherChoice.clientId
+  )
     return {
       field: 'publisher-client',
       focus: 'publisher-client',
       problem: 'device.publisher.clientRequired',
-      always: false,
     }
-  const duplicateChosen = choice.mode === 'create-new' && duplicate
-  return {
-    field: 'publisher-choice',
-    focus: duplicate ? 'publisher-continue' : 'publisher-new',
-    problem: duplicateChosen
-      ? 'device.publisher.duplicate'
-      : 'device.publisher.choiceRequired',
-    always: duplicateChosen,
-  }
+  if (agentApproval && !effectiveProjectId)
+    return {
+      field: 'agent-project',
+      focus: 'agent-project',
+      problem: 'device.agent_project_required',
+    }
+  return null
 }
 
 async function reverifyMissingApproval(code: string): Promise<VerifyState> {
@@ -1353,30 +1618,9 @@ function deviceApprovalForCode(
   return { agentApproval, publisherApproval }
 }
 
-function publisherChoiceState(
-  publisherApproval: PublisherApproval | null,
-  choice: PublisherChoice,
-) {
-  const publisherDuplicate =
-    publisherApproval?.clients.some(
-      (client) => client.name === publisherApproval.requestedName,
-    ) ?? false
-  const publisherChoiceValid =
-    choice.mode === 'create-new'
-      ? !publisherDuplicate
-      : choice.mode === 'continue-existing' &&
-        Boolean(
-          publisherApproval?.clients.some(
-            (client) => client.id === choice.clientId,
-          ),
-        )
-  return { publisherDuplicate, publisherChoiceValid }
-}
-
 function AgentProjectField({
   agentApproval,
   fixedProject,
-  effectiveProject,
   selectedProject,
   cleanCode,
   problem,
@@ -1385,7 +1629,6 @@ function AgentProjectField({
 }: {
   agentApproval: AgentApproval
   fixedProject: ProjectCandidateOption | null
-  effectiveProject: ProjectCandidateOption | null
   selectedProject: ProjectCandidateOption | null
   cleanCode: string
   problem: TKey | null
@@ -1394,90 +1637,42 @@ function AgentProjectField({
 }) {
   const { t } = useT()
   const errorId = BLOCKER_ERROR_ID['agent-project']
+  if (agentApproval.projectSelector)
+    return (
+      <div className="w-full max-w-80">
+        <ConsentDetailList>
+          <ConsentDetailTerm>{t('device.agent_project')}</ConsentDetailTerm>
+          <ConsentDetailValue>
+            <span className="text-sm font-medium wrap-anywhere">
+              {fixedProject?.name}
+            </span>
+          </ConsentDetailValue>
+        </ConsentDetailList>
+      </div>
+    )
   return (
-    <Field className="mt-4 max-w-80">
-      <FieldLabel
-        id="agent-project-label"
-        htmlFor={agentApproval.projectSelector ? undefined : 'agent-project'}
-      >
-        {t('device.agent_project')}
+    <Field className="mt-2 max-w-80 text-left">
+      <FieldLabel id="agent-project-label" htmlFor="agent-project">
+        {t('device.agent_project.choose')}
       </FieldLabel>
-      {agentApproval.projectSelector ? (
-        fixedProject ? (
-          <div
-            id="agent-project"
-            aria-labelledby="agent-project-label"
-            className="border-border bg-muted/30 rounded-md border px-3 py-2 text-sm"
-          >
-            {fixedProject.name}
-          </div>
-        ) : (
-          <ConsentErrorAlert id={errorId}>
-            {t('device.agent_project_unavailable')}
-          </ConsentErrorAlert>
-        )
-      ) : (
-        <ProjectCandidatePicker
-          id="agent-project"
-          ariaLabelledBy="agent-project-label"
-          ariaDescribedBy={problem ? errorId : undefined}
-          invalid={problem ? true : undefined}
-          disabled={disabled}
-          purpose="agent-approval"
-          userCode={cleanCode}
-          value={selectedProject}
-          onChange={onSelect}
-        />
-      )}
+      <ProjectCandidatePicker
+        id="agent-project"
+        ariaLabelledBy="agent-project-label"
+        ariaDescribedBy={problem ? errorId : undefined}
+        invalid={problem ? true : undefined}
+        disabled={disabled}
+        purpose="agent-approval"
+        userCode={cleanCode}
+        value={selectedProject}
+        onChange={onSelect}
+      />
       {problem ? (
         <FieldError id={errorId} announce={false}>
           {t(problem)}
         </FieldError>
       ) : null}
-      {effectiveProject ? (
-        <p
-          id="agent-project-consequence"
-          className="text-muted-foreground text-sm"
-        >
-          {t('device.agent_project_consequence', {
-            project: effectiveProject.name,
-          })}
-        </p>
-      ) : null}
     </Field>
   )
-}
-
-function deviceApprovalSafety({
-  confirmationMissing,
-  agentApproval,
-  publisherApproval,
-  effectiveProjectId,
-  publisherChoiceValid,
-  requiresConfirmation,
-  fixedProject,
-  effectiveProject,
-}: {
-  confirmationMissing: boolean
-  agentApproval: AgentApproval | null
-  publisherApproval: PublisherApproval | null
-  effectiveProjectId: string
-  publisherChoiceValid: boolean
-  requiresConfirmation: boolean
-  fixedProject: ProjectCandidateOption | null
-  effectiveProject: ProjectCandidateOption | null
-}) {
-  return {
-    blocked:
-      confirmationMissing ||
-      (agentApproval !== null && !effectiveProjectId) ||
-      (publisherApproval !== null && !publisherChoiceValid),
-    unrestricted: !agentApproval && !publisherApproval,
-    requiresConfirmation:
-      requiresConfirmation &&
-      !(agentApproval?.projectSelector && !fixedProject),
-    hasProjectConsequence: Boolean(agentApproval && effectiveProject),
-  }
 }
 
 function deviceProjectSelection(
@@ -1488,8 +1683,7 @@ function deviceProjectSelection(
   const effectiveProject = agentApproval?.projectSelector
     ? fixedProject
     : selectedProject
-  const effectiveProjectId = effectiveProject?.id ?? ''
-  return { fixedProject, effectiveProject, effectiveProjectId }
+  return { fixedProject, effectiveProjectId: effectiveProject?.id ?? '' }
 }
 
 export const meta = pageTitleMeta('device.title')

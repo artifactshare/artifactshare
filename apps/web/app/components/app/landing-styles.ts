@@ -16,22 +16,3 @@ export const landingDeviceCodeLabelClassName =
 
 export const landingDeviceCodeClassName =
   'font-mono text-3xl font-semibold tracking-widest text-foreground'
-
-export const landingDeviceStepsClassName = cn(
-  'm-0 mb-[var(--spacing-8)] list-none p-0',
-  '[&>li+li]:before:block [&>li+li]:before:h-px [&>li+li]:before:w-6',
-  '[&>li+li]:before:bg-border-strong [&>li+li]:before:shrink-0',
-  '[&>li+li]:before:mx-[var(--spacing-2)] [&>li+li]:before:content-[""]',
-)
-
-export const landingDeviceStepSurfaceClassName =
-  'text-xs font-medium text-faint'
-
-export const landingDeviceStepActiveClassName = 'text-link'
-
-export const landingDeviceStepNumClassName = cn(
-  'inline-flex size-5 shrink-0 items-center justify-center rounded-full',
-  'bg-chip-muted text-faint text-xs font-semibold',
-)
-
-export const landingDeviceStepNumActiveClassName = 'bg-link-soft text-link'
