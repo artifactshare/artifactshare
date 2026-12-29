@@ -585,11 +585,10 @@ async function botShots(browser, state, run, projectUrl) {
     await around(544, 458),
   )
   await openMembers()
-  await members
-    .getByRole('button', {
-      name: t('team.bots.menu', { name: sample.bots[1] }),
-    })
-    .click()
+  const [oneMenu, otherMenu] = sample.bots.map((name) =>
+    members.getByRole('button', { name: t('team.bots.menu', { name }) }),
+  )
+  await oneMenu.or(otherMenu).first().click()
   await page.getByRole('menu').waitFor()
   await save(
     page,
