@@ -119,22 +119,18 @@ async function approveDevice(page, preset, fields = {}) {
     }),
   )
   await page.goto(`${run.appOrigin}/device?user_code=${code.user_code}`)
-  const approve = page.getByRole('button', {
+  const allow = page.getByRole('button', {
     name: t('device.approve'),
     exact: true,
   })
-  await page.getByRole('checkbox').first().waitFor()
-  await actUntil(
-    page,
-    async () => {
-      if (preset === 'publisher')
-        await page.getByText(t('device.publisher.new'), { exact: true }).click()
-      await page.getByRole('checkbox').first().check()
-    },
-    page.locator('[role="checkbox"][aria-checked="true"], input:checked'),
-  )
+  const question = page.getByRole('button', { name: t('device.ask.yes') })
+  await question.waitFor()
+  await capture(run, FEATURE, `question-${preset}`, page)
+  await actUntil(page, () => question.click(), allow)
+  const isNew = page.getByRole('radio', { name: t('device.publisher.new') })
+  if (await isNew.count()) await isNew.click()
   await capture(run, FEATURE, `consent-${preset}`, page)
-  await approve.click()
+  await allow.click()
   await page.getByText(t('device.result.approved')).first().waitFor()
   let token
   for (let attempt = 0; !token && attempt < 6; attempt += 1) {
@@ -492,17 +488,22 @@ try {
     }),
   )
   const approvalFor = `${run.appOrigin}/device?user_code=${asked.user_code}&account=`
-  const approveButton = member.page.getByRole('button', {
-    name: t('device.approve'),
+  const questionButton = member.page.getByRole('button', {
+    name: t('device.ask.yes'),
     exact: true,
   })
   await member.page.goto(`${approvalFor}another-account`)
   await member.page.getByText(t('device.otherAccount.title')).waitFor()
   await capture(run, FEATURE, 'consent-other-account', member.page)
-  if ((await approveButton.count()) > 0)
+  if ((await questionButton.count()) > 0)
     throw new Error('another account can approve the sign-in')
   await member.page.goto(approvalFor + user.id)
-  await approveButton.waitFor()
+  await questionButton.waitFor()
+  await actUntil(
+    member.page,
+    () => questionButton.click(),
+    member.page.getByRole('button', { name: t('device.approve'), exact: true }),
+  )
   await member.page.getByText(memberEmail, { exact: true }).waitFor()
   step('a sign-in for one account is not offered to another')
 

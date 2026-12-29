@@ -77,9 +77,9 @@ export function DeviceAccount({
         <AccountFacts label={t(label)} account={account} />
         <Button
           type="button"
-          variant="outline"
+          variant="link"
           size="sm"
-          className="mt-2 mb-1 max-sm:min-h-11"
+          className="px-0 max-sm:min-h-11"
           disabled={disabled}
           pending={state === 'busy'}
           onClick={change}

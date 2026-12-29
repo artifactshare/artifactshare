@@ -76,16 +76,18 @@ async function render(
 
 const approve = () =>
   page.getByRole('button', { name: en['device.approve'], exact: true })
-const confirmation = () =>
-  page.getByRole('checkbox', { name: en['device.code_confirmation'] })
+const yes = () =>
+  page.getByRole('button', { name: en['device.ask.yes'], exact: true })
+const no = () =>
+  page.getByRole('button', { name: en['device.ask.no'], exact: true })
 const deny = () =>
   page.getByRole('button', { name: en['device.deny'], exact: true })
+const title = () => page.getByRole('heading', { level: 1 })
 const codeInput = () =>
   page.getByRole('textbox', { name: en['device.code_label'] })
 const status = () => page.getByRole('status')
 const codeError = () =>
   document.getElementById('device-code-error')?.textContent ?? null
-const subtitle = () => page.getByText(/^(Enter the code|Check that the code)/)
 
 async function paste(text: string) {
   const source = document.createElement('textarea')
@@ -123,91 +125,119 @@ test.each([
     'user_code=AB12CD34&preset=agent&device_name=UntrustedSentinel',
     body,
   )
+  if (body.agentApproval) {
+    await expect
+      .element(title())
+      .toHaveTextContent(en['device.agent_project_unavailable.title'])
+    await expect.element(yes()).not.toBeInTheDocument()
+    expect(container!.textContent).not.toContain('UntrustedSentinel')
+    return
+  }
   await expect
     .element(page.getByText(en['device.approval_warning']))
     .toBeVisible()
-  if (body.agentApproval || body.publisherApproval) {
-    await expect
-      .element(page.getByText(en['device.unrestricted_disclosure']))
-      .not.toBeInTheDocument()
-  } else {
-    await expect
-      .element(page.getByText(en['device.unrestricted_disclosure']))
-      .toBeVisible()
-  }
+  await expect.element(approve()).not.toBeInTheDocument()
+  expect(container!.textContent).not.toContain('UntrustedSentinel')
+  await yes().click()
+  await expect
+    .element(title())
+    .toHaveTextContent(
+      en[body.publisherApproval ? 'device.review.app' : 'device.review.cli'],
+    )
+  await expect.element(title()).toHaveFocus()
+  await expect
+    .element(
+      page.getByText(
+        en[
+          body.publisherApproval ? 'device.can.app.own' : 'device.can.cli.all'
+        ],
+      ),
+    )
+    .toBeVisible()
   if (body.publisherApproval) {
     await expect
       .element(page.getByText('UntrustedSentinel', { exact: true }))
       .toBeVisible()
-    expect(container!.querySelector('blockquote')?.textContent).toBe(
-      'UntrustedSentinel',
-    )
     await expect
       .element(page.getByText(en['device.publisher.nameSource']))
       .toBeVisible()
   } else {
     expect(container!.textContent).not.toContain('UntrustedSentinel')
   }
-  await expect.element(approve()).toHaveAttribute('aria-disabled', 'true')
-  if (body.agentApproval) {
-    await expect.element(confirmation()).not.toBeInTheDocument()
-    return
-  }
-  await expect.element(confirmation()).not.toBeChecked()
-  await confirmation().click()
   await expect.element(approve()).not.toHaveAttribute('aria-disabled')
-  await confirmation().click()
-  await expect.element(approve()).toHaveAttribute('aria-disabled', 'true')
 })
 
-test('manual code entry approves without a checkbox', async () => {
+test('a typed code asks the same question as a link', async () => {
   await render('')
-  await page
-    .getByRole('textbox', { name: en['device.code_label'] })
-    .fill('ab12cd34')
+  await codeInput().fill('ab12cd34')
+  await expect.element(title()).toHaveTextContent(en['device.ask.title'])
   await expect
     .element(page.getByText(en['device.approval_warning']))
     .toBeVisible()
-  await expect
-    .element(page.getByText(en['device.unrestricted_disclosure']))
-    .toBeVisible()
-  await expect.element(confirmation()).not.toBeInTheDocument()
+  await yes().click()
   await approve().click()
   expect(transport.deviceApprove).toHaveBeenCalledWith('AB12CD34', undefined)
 })
 
-test('editing a checked prefill uses the new code without retaining confirmation', async () => {
-  await render('user_code=AB12CD34')
-  await confirmation().click()
-  await page
-    .getByRole('textbox', { name: en['device.code_label'] })
-    .fill('EF56GH78')
-  await expect.element(confirmation()).not.toBeInTheDocument()
-  await expect.element(approve()).not.toHaveAttribute('aria-disabled')
-  await approve().click()
-  expect(transport.deviceApprove).toHaveBeenCalledWith('EF56GH78', undefined)
-})
-
-test.each(['ab12-cd3', 'AB12CD34'])(
-  'completing or reformatting query prefill %s still requires confirmation',
-  async (prefill) => {
-    await render(`user_code=${prefill}`)
-    if (prefill === 'AB12CD34') {
-      await confirmation().click()
-      await expect.element(approve()).not.toHaveAttribute('aria-disabled')
-    }
-    await page
-      .getByRole('textbox', { name: en['device.code_label'] })
-      .fill('ab12cd34')
-    await expect.element(confirmation()).not.toBeChecked()
-    await expect.element(approve()).toHaveAttribute('aria-disabled', 'true')
-    expect(transport.deviceApprove).not.toHaveBeenCalled()
-    await confirmation().click()
-    await expect.element(approve()).not.toHaveAttribute('aria-disabled')
-    await approve().click()
-    expect(transport.deviceApprove).toHaveBeenCalledWith('AB12CD34', undefined)
+test.each([
+  {
+    heading: 'device.agent_project_unavailable.title',
+    body: {
+      agentApproval: {
+        preset: 'agent',
+        projectSelector: 'Reports',
+        fixedProject: null,
+        fixedProjectError: true,
+      },
+    },
+    verification: { data: { status: 'pending' } },
+  },
+  {
+    heading: 'device.result.approved',
+    body: {},
+    verification: { data: { status: 'approved' } },
+  },
+] as const)(
+  'a typed code that leaves the code field moves focus to $heading',
+  async ({ heading, body, verification }) => {
+    await render('', body, verification)
+    await codeInput().fill('ab12cd34')
+    await expect.element(title()).toHaveTextContent(en[heading])
+    await expect.element(codeInput()).not.toBeInTheDocument()
+    await expect.element(title()).toHaveFocus()
   },
 )
+
+test('an unusable project is announced when a link opens it', async () => {
+  await render('user_code=AB12CD34', {
+    agentApproval: {
+      preset: 'agent',
+      projectSelector: 'Reports',
+      fixedProject: null,
+      fixedProjectError: true,
+    },
+  })
+  await expect
+    .element(status())
+    .toHaveTextContent(
+      `${en['device.agent_project_unavailable.title']} ${en['device.agent_project_unavailable']}`,
+    )
+})
+
+test('a check that recovers after the question returns to the review with focus', async () => {
+  await render('user_code=AB12CD34')
+  await yes().click()
+  transport.deviceApprove.mockRejectedValueOnce(new Error('offline'))
+  transport.deviceVerify.mockRejectedValueOnce(new Error('offline'))
+  await approve().click()
+  const retry = page.getByRole('button', {
+    name: en['device.unavailable.retry'],
+  })
+  if (await retry.query()) await retry.click()
+  await expect.element(title()).toHaveTextContent(en['device.review.cli'])
+  await expect.element(approve()).toBeVisible()
+  expect(document.activeElement).not.toBe(document.body)
+})
 
 test('comparison code stays large on desktop', async () => {
   await page.viewport(1024, 768)
@@ -241,7 +271,7 @@ test('Enter with a short code explains the length without verifying', async () =
   expect(transport.deviceVerify).not.toHaveBeenCalled()
   await codeInput().fill('ab12cd34')
   await expect.poll(codeError).toBeNull()
-  await expect.element(approve()).toBeVisible()
+  await expect.element(yes()).toBeVisible()
 })
 
 test('Enter checks an unrecognised code again from the field', async () => {
@@ -255,25 +285,20 @@ test('Enter checks an unrecognised code again from the field', async () => {
   await expect.element(codeInput()).toHaveFocus()
 })
 
-test('a verification link typed into the field asks to confirm its code', async () => {
+test('a verification link typed into the field asks the question', async () => {
   await render('')
   await codeInput().fill('https://app.example/device?user_code=ab12-cd34')
   await expect.element(codeInput()).toHaveValue('AB12-CD34')
-  await expect.element(approve()).toBeVisible()
+  await expect.element(yes()).toBeVisible()
   expect(transport.deviceVerify).toHaveBeenCalledWith('AB12CD34')
-  await expect.element(confirmation()).not.toBeChecked()
-  await expect.element(approve()).toHaveAttribute('aria-disabled', 'true')
 })
 
-test('a pasted verification link asks to confirm its code', async () => {
+test('a pasted verification link asks the question', async () => {
   await render('')
-  await expect.element(subtitle()).toHaveTextContent(en['device.sub'])
+  await expect.element(page.getByText(en['device.sub'])).toBeVisible()
   await paste('https://other.example/device?user_code=ab12-cd34')
   await expect.element(codeInput()).toHaveValue('AB12-CD34')
-  await expect.element(confirmation()).not.toBeChecked()
-  await expect.element(approve()).toHaveAttribute('aria-disabled', 'true')
-  await expect.element(subtitle()).toHaveTextContent(en['device.subPrefilled'])
-  await confirmation().click()
+  await yes().click()
   await approve().click()
   expect(transport.deviceApprove).toHaveBeenCalledWith('AB12CD34', undefined)
 })
@@ -295,20 +320,14 @@ test('a labelled paste keeps the code, and typing past eight keeps the first eig
   await paste('Code: GEJT8JFA')
   await expect.element(codeInput()).toHaveValue('GEJT-8JFA')
   expect(transport.deviceVerify).toHaveBeenCalledWith('GEJT8JFA')
-  await expect.element(confirmation()).not.toBeInTheDocument()
   await codeInput().fill('')
   await userEvent.keyboard('ab12cd34x')
   await expect.element(codeInput()).toHaveValue('AB12-CD34')
 })
 
-test('a prefilled code gets its own subtitle', async () => {
-  await render('user_code=AB12CD34')
-  await expect.element(subtitle()).toHaveTextContent(en['device.subPrefilled'])
-})
-
 test('a found code is announced', async () => {
   await render('user_code=AB12CD34')
-  await expect.element(approve()).toBeVisible()
+  await expect.element(yes()).toBeVisible()
   await expect.element(status()).toHaveTextContent(en['device.ready'])
 })
 
@@ -344,7 +363,7 @@ test('a check that could not finish can be tried again', async () => {
   await expect.element(retry).toBeVisible()
   transport.deviceVerify.mockResolvedValue({ data: { status: 'pending' } })
   await retry.click()
-  await expect.element(approve()).toBeVisible()
+  await expect.element(yes()).toBeVisible()
   await expect.element(codeInput()).toHaveFocus()
   expect(transport.deviceVerify).toHaveBeenCalledTimes(2)
 })
@@ -355,6 +374,7 @@ test('an expired code refused on approval says it expired', async () => {
   transport.deviceApprove.mockResolvedValue({
     error: { status: 400, error: 'expired_token' },
   })
+  await yes().click()
   await approve().click()
   await expect.element(page.getByText(en['device.expired.title'])).toBeVisible()
   await expect
@@ -362,17 +382,20 @@ test('an expired code refused on approval says it expired', async () => {
     .not.toBeInTheDocument()
 })
 
-test('Approve and Deny hold the same way while deciding', async () => {
+test('both answers hold the same way while denying', async () => {
   await render('')
   await codeInput().fill('ab12cd34')
   transport.deviceDeny.mockReturnValue(new Promise(() => {}))
-  await deny().click()
+  await no().click()
   const denying = page.getByRole('button', {
     name: en['device.denying'],
     exact: true,
   })
   await expect.element(denying).toHaveAttribute('aria-disabled', 'true')
-  const held = [approve().element(), denying.element()].map((button) => {
+  await expect.element(denying).toHaveFocus()
+  await expect.element(status()).toHaveTextContent(en['device.denying'])
+  await expect.element(codeInput()).toHaveAttribute('readonly')
+  const held = [yes().element(), denying.element()].map((button) => {
     const style = getComputedStyle(button)
     return [style.pointerEvents, style.cursor, style.opacity]
   })
@@ -380,14 +403,14 @@ test('Approve and Deny hold the same way while deciding', async () => {
   expect(held[0]![0]).not.toBe('none')
 })
 
-test('Approve and Deny line up with the text above them on a phone', async () => {
+test('the answers line up with the text above them on a phone', async () => {
   await page.viewport(390, 844)
   try {
     await render('')
     await codeInput().fill('ab12cd34')
-    await expect.element(approve()).toBeVisible()
+    await expect.element(yes()).toBeVisible()
     const warning = page.getByText(en['device.approval_warning']).element()
-    expect(approve().element().getBoundingClientRect().left).toBeCloseTo(
+    expect(yes().element().getBoundingClientRect().left).toBeCloseTo(
       warning.getBoundingClientRect().left,
       0,
     )
@@ -444,13 +467,14 @@ test.each([
     } else {
       await expect.element(codeInput()).not.toHaveAttribute('aria-invalid')
     }
-    await expect.element(approve()).not.toBeInTheDocument()
+    await expect.element(yes()).not.toBeInTheDocument()
   },
 )
 
 test('approval stays in place while deciding, then focuses the result', async () => {
   await render('')
   await codeInput().fill('ab12cd34')
+  await yes().click()
   let finish!: (response: unknown) => void
   transport.deviceApprove.mockReturnValue(
     new Promise((resolve) => {
@@ -466,7 +490,6 @@ test('approval stays in place while deciding, then focuses the result', async ()
   await expect.element(approving).toHaveAttribute('aria-disabled', 'true')
   await expect.element(deny()).toHaveAttribute('aria-disabled', 'true')
   await expect.element(status()).toHaveTextContent(en['device.approving'])
-  await expect.element(codeInput()).toHaveAttribute('readonly')
   await approving.click({ force: true })
   expect(transport.deviceApprove).toHaveBeenCalledTimes(1)
   await act(async () => finish({ data: {} }))
@@ -474,61 +497,39 @@ test('approval stays in place while deciding, then focuses the result', async ()
     name: en['device.result.approved'],
   })
   await expect.element(result).toHaveFocus()
-  expect(describedText(result.element())).toBe(en['device.result.body'])
+  expect(describedText(result.element())).toBe(
+    `${en['device.result.approved.body']} ${en['device.can.revoke']}`,
+  )
   await expect.element(status()).toBeEmptyDOMElement()
-  await expect.element(codeInput()).toHaveAttribute('readonly')
+  await expect.element(codeInput()).not.toBeInTheDocument()
   await expect.element(approving).not.toBeInTheDocument()
-})
-
-test('deciding holds the confirmation', async () => {
-  await render('user_code=AB12CD34')
-  await confirmation().click()
-  transport.deviceApprove.mockReturnValue(new Promise(() => {}))
-  await approve().click()
-  await expect
-    .element(page.getByRole('button', { name: en['device.approving'] }))
-    .toBeVisible()
-  await expect.element(confirmation()).toBeDisabled()
-  await expect.element(confirmation()).toBeChecked()
 })
 
 test('a decision shows its result and can start over with another code', async () => {
   await render('user_code=AB12CD34')
   transport.deviceDeny.mockResolvedValue({ data: {} })
-  await deny().click()
+  await no().click()
   const result = page.getByRole('heading', { name: en['device.result.denied'] })
   await expect.element(result).toHaveFocus()
-  await expect.element(page.getByText(en['device.result.body'])).toBeVisible()
+  await expect
+    .element(page.getByText(en['device.result.denied.body']))
+    .toBeVisible()
   await page.getByRole('button', { name: en['device.approveAnother'] }).click()
   await expect.element(result).not.toBeInTheDocument()
   await expect.element(codeInput()).toHaveValue('')
   await expect.element(codeInput()).toHaveFocus()
   await expect.element(codeInput()).not.toHaveAttribute('readonly')
-  await expect.element(subtitle()).toHaveTextContent(en['device.sub'])
+  await expect.element(page.getByText(en['device.sub'])).toBeVisible()
   await userEvent.keyboard('ef56gh78')
-  await expect.element(approve()).toBeVisible()
-  await expect.element(confirmation()).not.toBeInTheDocument()
+  await expect.element(yes()).toBeVisible()
   expect(transport.deviceVerify).toHaveBeenLastCalledWith('EF56GH78')
-})
-
-test('denial shows its own pending label', async () => {
-  await render('')
-  await codeInput().fill('ab12cd34')
-  transport.deviceDeny.mockReturnValue(new Promise(() => {}))
-  await deny().click()
-  const denying = page.getByRole('button', {
-    name: en['device.denying'],
-    exact: true,
-  })
-  await expect.element(denying).toHaveFocus()
-  await expect.element(status()).toHaveTextContent(en['device.denying'])
-  await expect.element(approve()).toHaveAttribute('aria-disabled', 'true')
 })
 
 test('a refused approval returns focus to the code field with the reason', async () => {
   await render('')
   await codeInput().fill('ab12cd34')
   transport.deviceApprove.mockResolvedValue({ error: { status: 403 } })
+  await yes().click()
   await approve().click()
   await expect
     .element(page.getByText(en['device.already_handled.body']))
@@ -538,24 +539,6 @@ test('a refused approval returns focus to the code field with the reason', async
   await expect
     .element(codeInput())
     .toHaveAttribute('aria-describedby', 'device-code-alert')
-})
-
-test('a held approval explains the confirmation it needs', async () => {
-  await render('user_code=AB12CD34')
-  await expect.element(confirmation()).not.toBeChecked()
-  const required = en['device.code_confirmation_required']
-  await expect.element(page.getByText(required)).not.toBeInTheDocument()
-  await approve().click({ force: true })
-  await expect.element(confirmation()).toHaveFocus()
-  const error = page.getByText(required)
-  await expect.element(error).toBeVisible()
-  await expect.element(confirmation()).toHaveAttribute('aria-invalid', 'true')
-  expect(describedText(confirmation().element())).toBe(required)
-  expect(describedText(approve().element())).toContain(required)
-  expect(transport.deviceApprove).not.toHaveBeenCalled()
-  await confirmation().click()
-  await expect.element(error).not.toBeInTheDocument()
-  expect(describedText(approve().element())).not.toContain(required)
 })
 
 function describedText(element: Element) {

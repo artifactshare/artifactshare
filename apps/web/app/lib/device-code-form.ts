@@ -14,8 +14,6 @@ export function formatDeviceUserCode(input: string): string {
   return clean.length > 4 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : clean
 }
 
-export type PastedDeviceCode = { code: string; fromLink: boolean }
-
 const LINK = /https?:\/\/[^\s<>"']+/gi
 
 function linkCode(link: string): string {
@@ -37,15 +35,15 @@ function lastCodeRun(text: string): string {
   return cleanDeviceUserCode(shown.at(-1) ?? runs.at(-1) ?? '')
 }
 
-export function readPastedDeviceCode(text: string): PastedDeviceCode | null {
+export function readPastedDeviceCode(text: string): string | null {
   const links = text.match(LINK) ?? []
   const fromLink = links.length > 0
   const linked = links.map(linkCode).filter(Boolean).at(-1)
-  if (linked) return { code: linked, fromLink }
+  if (linked) return linked
   const bareLink = fromLink && text.trim() === links[0]
   if (!fromLink && cleanDeviceUserCode(text).length <= DEVICE_USER_CODE_LENGTH)
     return null
-  return { code: bareLink ? '' : lastCodeRun(text), fromLink }
+  return bareLink ? '' : lastCodeRun(text)
 }
 
 export const deviceCodeFormSchema = z.object({

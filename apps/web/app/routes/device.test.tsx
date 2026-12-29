@@ -34,35 +34,6 @@ vi.mock('~/lib/auth-client', () => ({
   loadDeviceAgentApproval: vi.fn().mockResolvedValue(null),
   signInToCurrentPage: vi.fn(),
 }))
-vi.mock('~/components/app/consent-panel', () => ({
-  ConsentActions: ({ children }: { children: ReactNode }) => (
-    <div>{children}</div>
-  ),
-  ConsentErrorAlert: ({
-    id,
-    children,
-  }: {
-    id?: string
-    children: ReactNode
-  }) => (
-    <div role="alert" id={id}>
-      {children}
-    </div>
-  ),
-  ConsentStatusText: ({
-    ref,
-    tabIndex,
-    children,
-  }: {
-    ref?: React.Ref<HTMLParagraphElement>
-    tabIndex?: number
-    children?: ReactNode
-  }) => (
-    <p role="status" ref={ref} tabIndex={tabIndex}>
-      {children}
-    </p>
-  ),
-}))
 vi.mock('~/components/app/focused-flow-brand', () => ({
   FocusedFlowBrand: () => <a href="/">Artifact Share</a>,
 }))
@@ -73,9 +44,6 @@ vi.mock('~/components/app/landing-shell', () => ({
   LandingShell: ({ children }: { children: ReactNode }) => (
     <div>{children}</div>
   ),
-}))
-vi.mock('~/components/layout/inline', () => ({
-  Inline: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }))
 vi.mock('~/components/layout/stack', () => ({
   Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -110,12 +78,30 @@ function namedButton(container: Element, label: string) {
   )!
 }
 
-function held(button: Element) {
-  return button.getAttribute('aria-disabled') === 'true'
+const YES = en['device.ask.yes']
+const NO = en['device.ask.no']
+const ALLOW = en['device.approve']
+
+function setInput(input: HTMLInputElement, value: string) {
+  Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    'value',
+  )!.set!.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
-function checked(checkbox: Element) {
-  return checkbox.getAttribute('aria-checked') === 'true'
+const confirmCode = (container: Element) =>
+  React.act(async () => namedButton(container, YES).click())
+
+function describedText(container: Element, element: Element) {
+  return (element.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => container.querySelector(`#${id}`)?.textContent)
+    .join(' ')
+}
+
+function held(button: Element) {
+  return button.getAttribute('aria-disabled') === 'true'
 }
 
 describe('/device', () => {
@@ -134,7 +120,7 @@ describe('/device', () => {
     document.body.innerHTML = ''
   })
 
-  test('prefilled confirmation toggles approval and resets on edits and query navigation', async () => {
+  test('allowing needs the code confirmed first, again after an edit or a new link', async () => {
     deviceParams = new URLSearchParams(
       'user_code=ab12-cd34&preset=agent&device_name=UntrustedSentinel',
     )
@@ -152,110 +138,38 @@ describe('/device', () => {
           />,
         ),
       )
-    const approve = () =>
-      Array.from(container.querySelectorAll('button')).find(
-        (b) => buttonLabel(b) === 'Approve',
-      )!
-    const confirmation = () =>
-      container.querySelector<HTMLInputElement>('#device-code-confirmation')!
     try {
       await render()
       expect(container.textContent).toContain(en['device.approval_warning'])
-      expect(container.textContent).toContain(
-        en['device.unrestricted_disclosure'],
-      )
       expect(container.textContent).not.toContain('UntrustedSentinel')
-      expect(checked(confirmation())).toBe(false)
-      expect(held(approve())).toBe(true)
-      expect(approve().getAttribute('aria-describedby')).toBe(
-        'device-approval-warning device-unrestricted-disclosure',
+      expect(namedButton(container, ALLOW)).toBeUndefined()
+      await confirmCode(container)
+      expect(container.textContent).toContain(en['device.can.cli.all'])
+      expect(container.textContent).not.toContain('UntrustedSentinel')
+      expect(held(namedButton(container, ALLOW))).toBe(false)
+      expect(describedText(container, namedButton(container, ALLOW))).toContain(
+        en['device.can.cli.all'],
       )
-      await React.act(async () => confirmation().click())
-      expect(held(approve())).toBe(false)
-      await React.act(async () => confirmation().click())
-      expect(held(approve())).toBe(true)
-      await React.act(async () => confirmation().click())
       deviceParams = new URLSearchParams('user_code=ef56-gh78')
       await render()
-      expect(checked(confirmation())).toBe(false)
-      expect(held(approve())).toBe(true)
-      await React.act(async () => confirmation().click())
+      expect(namedButton(container, ALLOW)).toBeUndefined()
+      await confirmCode(container)
       deviceParams = new URLSearchParams('user_code=ab12-cd34')
       await render()
-      expect(checked(confirmation())).toBe(false)
-      await React.act(async () => confirmation().click())
+      expect(namedButton(container, ALLOW)).toBeUndefined()
       const input = container.querySelector<HTMLInputElement>('#device-code')!
-      await React.act(async () => {
-        Object.getOwnPropertyDescriptor(
-          HTMLInputElement.prototype,
-          'value',
-        )!.set!.call(input, 'EF56GH78')
-        input.dispatchEvent(new Event('input', { bubbles: true }))
-      })
-      expect(confirmation()).toBeNull()
-      expect(held(approve())).toBe(false)
-      await React.act(async () => approve().click())
+      await React.act(async () => setInput(input, 'EF56GH78'))
+      expect(namedButton(container, ALLOW)).toBeUndefined()
+      await confirmCode(container)
+      await React.act(async () => namedButton(container, ALLOW).click())
       expect(auth.deviceApprove).toHaveBeenCalledWith('EF56GH78', undefined)
     } finally {
       await React.act(async () => root.unmount())
     }
   })
 
-  test.each(['ab12-cd3', 'AB12CD34', 'AB12CD34Z', ' ab12-cd34-z '])(
-    'editing query prefill %s into the same complete code still requires confirmation',
-    async (prefill) => {
-      deviceParams = new URLSearchParams({ user_code: prefill })
-      deviceVerifyMock.mockResolvedValue({ data: { status: 'pending' } })
-      const container = document.createElement('div')
-      const root = createRoot(container)
-      try {
-        await React.act(async () =>
-          root.render(
-            <Device
-              {...({ loaderData: { signedIn: true } } as Parameters<
-                typeof Device
-              >[0])}
-            />,
-          ),
-        )
-        const auth = await import('~/lib/auth-client')
-        const initialConfirmation = container.querySelector<HTMLInputElement>(
-          '#device-code-confirmation',
-        )
-        if (initialConfirmation) {
-          await React.act(async () => initialConfirmation.click())
-          expect(checked(initialConfirmation)).toBe(true)
-        }
-        const input = container.querySelector<HTMLInputElement>('#device-code')!
-        await React.act(async () => {
-          Object.getOwnPropertyDescriptor(
-            HTMLInputElement.prototype,
-            'value',
-          )!.set!.call(input, 'ab12cd34')
-          input.dispatchEvent(new Event('input', { bubbles: true }))
-        })
-        const confirmation = container.querySelector<HTMLInputElement>(
-          '#device-code-confirmation',
-        )!
-        expect(confirmation).not.toBeNull()
-        expect(checked(confirmation)).toBe(false)
-        const approve = namedButton(container, 'Approve')
-        expect(held(approve)).toBe(true)
-        await React.act(async () => approve.click())
-        expect(auth.deviceApprove).not.toHaveBeenCalled()
-        await React.act(async () => confirmation.click())
-        expect(held(approve)).toBe(false)
-        await React.act(async () => approve.click())
-        expect(auth.deviceApprove).toHaveBeenCalledWith('AB12CD34', undefined)
-        expect(deviceVerifyMock).toHaveBeenCalledTimes(1)
-      } finally {
-        await React.act(async () => root.unmount())
-      }
-    },
-  )
-
   test.each(['ab12-cd34', 'AB12CD34Z', ' ab12-cd34-z '])(
-    'prefilled unrestricted approval %s submits the normalized code only after confirmation',
+    'link code %s is sent normalized, only after it is confirmed',
     async (prefill) => {
       deviceParams = new URLSearchParams({ user_code: prefill })
       deviceVerifyMock.mockResolvedValue({ data: { status: 'pending' } })
@@ -272,29 +186,21 @@ describe('/device', () => {
             />,
           ),
         )
-        const approve = namedButton(container, 'Approve')
         expect(
           container.querySelector<HTMLInputElement>('#device-code')!.value,
         ).toBe('AB12-CD34')
         expect(deviceVerifyMock).toHaveBeenCalledWith('AB12CD34')
-        expect(held(approve)).toBe(true)
-        expect(
-          checked(container.querySelector('#device-code-confirmation')!),
-        ).toBe(false)
-        await React.act(async () => approve.click())
+        await confirmCode(container)
         expect(auth.deviceApprove).not.toHaveBeenCalled()
-        await React.act(async () =>
-          container
-            .querySelector<HTMLInputElement>('#device-code-confirmation')!
-            .click(),
-        )
-        await React.act(async () => approve.click())
+        await React.act(async () => namedButton(container, ALLOW).click())
         expect(auth.deviceApprove).toHaveBeenCalledWith('AB12CD34', undefined)
-        expect(container.textContent).toContain(en['device.result.approved'])
-        expect(container.textContent).toContain(en['device.result.body'])
-        expect(container.textContent).not.toContain(
-          en['device.approval_warning'],
+        expect(container.querySelector('h1')?.textContent).toBe(
+          en['device.result.approved'],
         )
+        expect(container.textContent).toContain(
+          en['device.result.approved.body'],
+        )
+        expect(container.querySelector('#device-code')).toBeNull()
       } finally {
         await React.act(async () => root.unmount())
       }
@@ -336,26 +242,11 @@ describe('/device', () => {
             />,
           ),
         )
-        expect(container.textContent).toContain(en['device.approval_warning'])
-        expect(
-          container.textContent?.includes(en['device.unrestricted_disclosure']),
-        ).toBe(preset === 'unrestricted')
-        if (preset === 'publisher') {
-          expect(container.querySelector('blockquote')?.textContent).toBe(
-            'UntrustedSentinel',
-          )
-          expect(container.textContent).toContain(
-            'The requesting client supplies this name.',
-          )
-        } else {
-          expect(container.textContent).not.toContain('UntrustedSentinel')
-        }
-        const buttons = Array.from(container.querySelectorAll('button'))
-        const approve = buttons.find((b) => buttonLabel(b) === 'Approve')!
-        for (const id of approve.getAttribute('aria-describedby')!.split(' ')) {
-          expect(container.querySelector(`#${id}`)?.textContent).toBeTruthy()
-        }
-        const deny = buttons.find((b) => buttonLabel(b) === 'Deny')!
+        expect(container.textContent).not.toContain('UntrustedSentinel')
+        const deny = namedButton(
+          container,
+          preset === 'agent' ? en['device.stop'] : NO,
+        )
         expect(held(deny)).toBe(false)
         await React.act(async () => deny.click())
         expect(auth.deviceDeny).toHaveBeenCalledWith('AB12CD34')
@@ -393,48 +284,33 @@ describe('/device', () => {
           />,
         ),
       )
-      await React.act(async () =>
-        container
-          .querySelector<HTMLButtonElement>('#device-code-confirmation')!
-          .click(),
-      )
-      const approve = Array.from(container.querySelectorAll('button')).find(
-        (b) => buttonLabel(b) === 'Approve',
-      )!
-      expect(held(approve)).toBe(false)
-      await React.act(async () => approve.click())
-      expect(container.textContent).toContain(
-        'Could not save your choice. Please try again.',
-      )
-      expect(container.textContent).toContain('Reports')
-      expect(container.textContent).not.toContain('Approval code expired')
+      await confirmCode(container)
+      await React.act(async () => namedButton(container, ALLOW).click())
+      expect(container.textContent).toContain(en['device.retry'])
+      expect(container.textContent).toContain(en['device.publisher.sameName'])
+      expect(container.textContent).not.toContain(en['device.expired.title'])
       expect(container.textContent).not.toContain(en['device.result.approved'])
-      expect(held(namedButton(container, 'Approve'))).toBe(true)
       expect(
-        checked(container.querySelector('#device-code-confirmation')!),
-      ).toBe(true)
+        namedButton(container, en['device.approve.continue']),
+      ).toBeDefined()
     } finally {
       await React.act(async () => root.unmount())
     }
   })
 
   test.each([
-    ['expired', { error: { status: 410 } }, 'Approval code expired'],
+    ['expired', { error: { status: 410 } }, en['device.expired.title']],
     [
       'handled',
       { data: { status: 'already_handled' } },
-      'Approval code already used',
+      en['device.already_handled.title'],
     ],
     [
       'pending',
       { data: { status: 'pending' } },
-      'Unable to verify this request',
+      en['device.unavailable.title'],
     ],
-    [
-      'unavailable',
-      { error: { status: 500 } },
-      'Unable to verify this request',
-    ],
+    ['unavailable', { error: { status: 500 } }, en['device.unavailable.title']],
   ] as const)(
     'rechecks %s status when context disappears after pending verification',
     async (_label, result, message) => {
@@ -463,7 +339,7 @@ describe('/device', () => {
         )
         expect(deviceVerifyMock).toHaveBeenCalledTimes(2)
         expect(container.textContent).toContain(message)
-        expect(container.textContent).not.toContain('Approve')
+        expect(namedButton(container, YES)).toBeUndefined()
       } finally {
         await React.act(async () => root.unmount())
       }
@@ -503,13 +379,8 @@ describe('/device', () => {
         )
       try {
         await render('initial')
-        const confirm = container.querySelector<HTMLButtonElement>(
-          '#device-code-confirmation',
-        )!
-        await React.act(async () => confirm.click())
-        const approve = Array.from(container.querySelectorAll('button')).find(
-          (b) => buttonLabel(b) === 'Approve',
-        )!
+        await confirmCode(container)
+        const approve = namedButton(container, ALLOW)
         expect(held(approve)).toBe(false)
         vi.mocked(auth.deviceApprove).mockResolvedValue({
           error: { status: 400 },
@@ -531,27 +402,24 @@ describe('/device', () => {
         await React.act(async () => approve.click())
         const message =
           fault === 'expired'
-            ? 'Approval code expired'
+            ? en['device.expired.title']
             : fault === 'unknown'
               ? en['device.code.notFound']
               : fault === 'handled'
-                ? 'Approval code already used'
-                : 'Unable to verify this request'
+                ? en['device.already_handled.title']
+                : en['device.unavailable.title']
         expect(container.textContent).toContain(message)
         expect(container.textContent).not.toContain(
           en['device.result.approved'],
         )
-        expect(container.textContent).not.toContain('Approve')
+        expect(namedButton(container, YES)).toBeUndefined()
         await render('reload')
         expect(container.textContent).toContain(message)
-        expect(container.textContent).not.toContain('Approve')
+        expect(namedButton(container, YES)).toBeUndefined()
         deviceVerifyMock.mockResolvedValue({ data: { status: 'pending' } })
         vi.mocked(auth.loadDeviceAgentApproval).mockResolvedValue(approval)
         await render('recovered')
-        expect(container.textContent).toContain(
-          en['device.publisher.capability'],
-        )
-        expect(held(namedButton(container, 'Approve'))).toBe(true)
+        expect(namedButton(container, YES)).toBeDefined()
       } finally {
         await React.act(async () => root.unmount())
       }
@@ -599,14 +467,12 @@ describe('/device', () => {
       const expected =
         locale === 'en'
           ? [
-              'Check that the code matches the one in your terminal or app.',
-              'To publish from there, sign in with Google or Microsoft.',
-              'Email-code sign-in is for viewing and commenting on shared files.',
+              'first sign in here with Google or Microsoft.',
+              'Email-code sign-in is only for viewing and commenting on shared files.',
             ]
           : [
-              '端末かアプリに表示されたコードと一致することを確認してください。',
-              'そこから投稿するには Google または Microsoft でログインしてください。',
-              'メールコードでのログインは、共有ファイルの閲覧とコメント用です。',
+              'Google または Microsoft でログインしてください。',
+              'メールのコードでログインすると、共有ファイルの閲覧とコメントだけができます。',
             ]
       for (const sentence of expected) expect(html).toContain(sentence)
     },
@@ -651,12 +517,10 @@ describe('/device', () => {
           } as Parameters<typeof Device>[0])}
         />,
       )
-    const own = render(false)
-    expect(own).toContain('dana@acme.example')
-    expect(own).toContain('Workspace: acme.example')
-    expect(own).toContain('<input')
+    expect(render(false)).toContain('<input')
     const other = render(true)
     expect(other).toContain('dana@acme.example')
+    expect(other).toContain('Workspace: acme.example')
     expect(other).toContain('The app is waiting for a different account')
     expect(other).toContain('Copy link')
     expect(other).not.toContain('<input')
@@ -703,24 +567,13 @@ describe('/device', () => {
       ),
     )
     const input = container.querySelector('input')!
-    await React.act(async () => {
-      Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        'value',
-      )!.set!.call(input, 'ab12-cd34')
-      input.dispatchEvent(new Event('input', { bubbles: true }))
-    })
-    await React.act(async () => {})
+    await React.act(async () => setInput(input, 'ab12-cd34'))
 
     expect(deviceVerifyMock).toHaveBeenCalledWith('AB12CD34')
     expect(container.textContent).toContain(en['device.approval_warning'])
-    expect(container.textContent).toContain(
-      en['device.unrestricted_disclosure'],
-    )
-    expect(container.querySelector('#device-code-confirmation')).toBeNull()
-    const approve = namedButton(container, 'Approve')
-    expect(held(approve)).toBe(false)
-    await React.act(async () => approve.click())
+    expect(namedButton(container, ALLOW)).toBeUndefined()
+    await confirmCode(container)
+    await React.act(async () => namedButton(container, ALLOW).click())
     expect(
       (await import('~/lib/auth-client')).deviceApprove,
     ).toHaveBeenCalledWith('AB12CD34', undefined)
@@ -742,20 +595,10 @@ describe('/device', () => {
         ),
       )
       const input = container.querySelector('input')!
-      await React.act(async () => {
-        const setter = Object.getOwnPropertyDescriptor(
-          HTMLInputElement.prototype,
-          'value',
-        )!.set!
-        setter.call(input, code)
-        input.dispatchEvent(new Event('input', { bubbles: true }))
-      })
+      await React.act(async () => setInput(input, code))
       await React.act(async () => {})
       expect(deviceVerifyMock).not.toHaveBeenCalled()
       expect(container.textContent).not.toContain(en['device.approval_warning'])
-      expect(container.textContent).not.toContain(
-        en['device.unrestricted_disclosure'],
-      )
       await React.act(async () => root.unmount())
     },
   )
@@ -778,69 +621,6 @@ describe('/device', () => {
     expect(deviceVerifyMock).toHaveBeenCalledWith('AB12CD34')
     await React.act(async () => root.unmount())
   })
-
-  test.each([
-    { clients: [] },
-    { clients: [{ id: 'client1', name: 'Other dashboard' }] },
-  ])(
-    'publisher defaults to create-new only without existing clients: %j',
-    async ({ clients }) => {
-      deviceParams = new URLSearchParams('user_code=ab12-cd34')
-      deviceVerifyMock.mockResolvedValue({ data: { status: 'pending' } })
-      const authClient = await import('~/lib/auth-client')
-      vi.mocked(authClient.loadDeviceAgentApproval).mockResolvedValue({
-        preset: 'publisher',
-        requestedName: 'Employee dashboard',
-        clients,
-      })
-      const container = document.createElement('div')
-      const root = createRoot(container)
-      try {
-        await React.act(async () =>
-          root.render(
-            <Device
-              {...({ loaderData: { signedIn: true } } as Parameters<
-                typeof Device
-              >[0])}
-            />,
-          ),
-        )
-        const approve = Array.from(container.querySelectorAll('button')).find(
-          (button) => buttonLabel(button) === 'Approve',
-        )!
-        expect(held(approve)).toBe(true)
-        expect(approve.getAttribute('aria-describedby')).toBe(
-          'device-approval-warning',
-        )
-        expect(container.textContent).toContain(en['device.approval_warning'])
-        expect(container.textContent).not.toContain(
-          en['device.unrestricted_disclosure'],
-        )
-        await React.act(async () =>
-          container
-            .querySelector<HTMLInputElement>('#device-code-confirmation')!
-            .click(),
-        )
-        expect(held(approve)).toBe(clients.length > 0)
-        expect(
-          container.textContent?.includes(en['device.publisher.nameHelp']),
-        ).toBe(clients.length > 0)
-        expect(container.textContent?.includes('(none yet)')).toBe(
-          clients.length === 0,
-        )
-        const name = container.querySelector('blockquote')!
-        expect(name.textContent).toBe('Employee dashboard')
-        expect(name.getAttribute('aria-labelledby')).toBe(
-          'publisher-name-label',
-        )
-        expect(container.textContent).toContain(
-          'The requesting client supplies this name.',
-        )
-      } finally {
-        await React.act(async () => root.unmount())
-      }
-    },
-  )
 
   test('shows a fixed requested project without the editable picker', async () => {
     deviceParams = new URLSearchParams('user_code=ab12-cd34')
@@ -869,27 +649,20 @@ describe('/device', () => {
         />,
       ),
     )
-    await React.act(async () => {})
+    await confirmCode(container)
 
+    expect(container.querySelector('h1')?.textContent).toBe(
+      en['device.review.agent'],
+    )
     expect(container.textContent).toContain('Reports')
     expect(container.querySelector('[data-testid="project-picker"]')).toBeNull()
-    const approve = Array.from(container.querySelectorAll('button')).find(
-      (button) => buttonLabel(button) === 'Approve',
-    )!
-    expect(held(approve)).toBe(true)
-    expect(approve.getAttribute('aria-describedby')).toBe(
-      'device-approval-warning agent-project-consequence',
-    )
     expect(container.textContent).not.toContain('UntrustedSentinel')
-    expect(container.textContent).not.toContain(
-      en['device.unrestricted_disclosure'],
+    expect(container.textContent).not.toContain(en['device.can.cli.all'])
+    const allow = namedButton(container, ALLOW)
+    expect(describedText(container, allow)).toContain(
+      en['device.can.agent.post'],
     )
-    await React.act(async () =>
-      container
-        .querySelector<HTMLInputElement>('#device-code-confirmation')!
-        .click(),
-    )
-    await React.act(async () => approve.click())
+    await React.act(async () => allow.click())
     expect(authClient.deviceApprove).toHaveBeenCalledWith(
       'AB12CD34',
       'project-1',
@@ -897,7 +670,7 @@ describe('/device', () => {
     await React.act(async () => root.unmount())
   })
 
-  test('uses one disabled fixed-project error without falling back to the picker', async () => {
+  test('a requested project that cannot be used offers only to stop', async () => {
     deviceParams = new URLSearchParams('user_code=ab12-cd34')
     deviceVerifyMock.mockResolvedValue({ data: { status: 'pending' } })
     const authClient = await import('~/lib/auth-client')
@@ -925,22 +698,9 @@ describe('/device', () => {
       en['device.agent_project_unavailable'],
     )
     expect(container.querySelector('[data-testid="project-picker"]')).toBeNull()
-    const approve = Array.from(container.querySelectorAll('button')).find(
-      (button) => buttonLabel(button) === 'Approve',
-    )!
-    expect(held(approve)).toBe(true)
-    expect(container.querySelector('#device-code-confirmation')).toBeNull()
-    expect(container.textContent).toContain(en['device.approval_warning'])
-    expect(approve.getAttribute('aria-describedby')).toBe(
-      'device-approval-warning agent-project-error',
-    )
-    expect(container.querySelector('#agent-project-error')?.textContent).toBe(
-      en['device.agent_project_unavailable'],
-    )
-    const deny = Array.from(container.querySelectorAll('button')).find(
-      (button) => buttonLabel(button) === 'Deny',
-    )!
-    expect(held(deny)).toBe(false)
+    expect(namedButton(container, YES)).toBeUndefined()
+    expect(namedButton(container, ALLOW)).toBeUndefined()
+    const deny = namedButton(container, en['device.stop'])
     await React.act(async () => deny.click())
     expect(authClient.deviceDeny).toHaveBeenCalledWith('AB12CD34')
     await React.act(async () => root.unmount())
@@ -1020,7 +780,7 @@ describe('/device', () => {
 
     await React.act(async () => root.render(<QueryChangeHarness />))
     await React.act(async () => {})
-    expect(container.textContent).toContain('Approve')
+    expect(namedButton(container, YES)).toBeDefined()
     deviceApproveMock.mockClear()
     deviceDenyMock.mockClear()
 
@@ -1069,7 +829,7 @@ describe('/device', () => {
         />,
       ),
     )
-    expect(container.textContent).not.toContain('Approve')
+    expect(namedButton(container, YES)).toBeUndefined()
 
     deviceParams = new URLSearchParams('user_code=ef56-gh78')
     await React.act(async () =>
@@ -1083,11 +843,11 @@ describe('/device', () => {
     )
     resolveOldVerification({ data: { status: 'pending' } })
     await React.act(async () => {})
-    expect(container.textContent).not.toContain('Approve')
+    expect(namedButton(container, YES)).toBeUndefined()
 
     resolveCurrentVerification({ data: { status: 'pending' } })
     await React.act(async () => {})
-    expect(container.textContent).toContain('Approve')
+    expect(namedButton(container, YES)).toBeDefined()
     await React.act(async () => root.unmount())
   })
 
@@ -1158,15 +918,11 @@ describe('/device', () => {
       ),
     )
     await React.act(async () => {})
-    expect(container.textContent).toContain('Approve')
+    expect(namedButton(container, YES)).toBeDefined()
 
-    await React.act(async () =>
-      container
-        .querySelector<HTMLInputElement>('#device-code-confirmation')!
-        .click(),
-    )
+    await confirmCode(container)
     await React.act(async () => {
-      namedButton(container, 'Approve').click()
+      namedButton(container, ALLOW).click()
     })
     deviceParams = new URLSearchParams('user_code=ef56-gh78')
     await React.act(async () =>
@@ -1184,8 +940,8 @@ describe('/device', () => {
     await React.act(async () => {})
 
     expect(container.querySelector('input')?.value).toBe('EF56-GH78')
-    expect(namedButton(container, 'Approve')).toBeDefined()
-    expect(namedButton(container, 'Deny')).toBeDefined()
+    expect(namedButton(container, YES)).toBeDefined()
+    expect(namedButton(container, NO)).toBeDefined()
     expect(container.textContent).not.toContain(en['device.result.approved'])
     await React.act(async () => root.unmount())
   })
@@ -1216,7 +972,7 @@ describe('/device', () => {
     await React.act(async () => {})
 
     await React.act(async () => {
-      namedButton(container, 'Deny').click()
+      namedButton(container, NO).click()
     })
     deviceParams = new URLSearchParams('user_code=ef56-gh78')
     await React.act(async () =>
@@ -1234,7 +990,7 @@ describe('/device', () => {
     await React.act(async () => {})
 
     expect(container.querySelector('input')?.value).toBe('EF56-GH78')
-    expect(container.textContent).toContain('Approve')
+    expect(namedButton(container, YES)).toBeDefined()
     expect(container.textContent).not.toContain('device.already_handled')
     expect(signInMock).not.toHaveBeenCalled()
     await React.act(async () => root.unmount())
@@ -1265,7 +1021,7 @@ describe('/device', () => {
     await React.act(async () => {})
 
     await React.act(async () => {
-      namedButton(container, 'Deny').click()
+      namedButton(container, NO).click()
     })
     deviceParams = new URLSearchParams('user_code=ef56-gh78')
     await React.act(async () =>
@@ -1283,52 +1039,39 @@ describe('/device', () => {
     await React.act(async () => {})
 
     expect(container.querySelector('input')?.value).toBe('EF56-GH78')
-    expect(namedButton(container, 'Approve')).toBeDefined()
-    expect(namedButton(container, 'Deny')).toBeDefined()
-    expect(container.textContent).not.toContain(
-      'Could not save your choice. Please try again.',
-    )
+    expect(namedButton(container, YES)).toBeDefined()
+    expect(namedButton(container, NO)).toBeDefined()
+    expect(container.textContent).not.toContain(en['device.retry'])
     await React.act(async () => root.unmount())
   })
 })
 
 test.each([
   [
-    'en',
     en,
-    'read, download and update files and sites',
-    'Access continues after you share or move them',
+    ['Read and update', 'you assigned to it'],
+    'even after you share or move it',
+    ['Permanently delete', 'older versions', 'cannot be undone'],
   ],
   [
-    'ja',
     ja,
-    '確認、ダウンロード、更新、削除、古いバージョンの削除',
-    '同じワークスペース内で共有や移動をしたあとも',
+    ['読み、更新する', '割り当てたもの'],
+    '共有や移動をしたあとも',
+    ['完全に削除する', '古いバージョン', '元に戻せません'],
   ],
 ] as const)(
-  'publisher consent explains ongoing access without API vocabulary in %s',
-  (_locale, messages, download, ongoing) => {
-    expect(messages['device.publisher.capability']).toContain(download)
-    expect(messages['device.publisher.capability']).toContain(ongoing)
-    expect(messages['device.publisher.duplicate']).not.toContain('device_name')
-    expect(messages['device.publisher.nameHelp']).not.toContain('device_name')
+  'app consent names permanent deletion and ongoing access',
+  (messages, facts, ongoing, deletion) => {
+    const own = messages['device.can.app.own']
+    for (const fact of [...facts, ongoing]) expect(own).toContain(fact)
+    for (const fact of deletion)
+      expect(messages['device.can.app.delete']).toContain(fact)
   },
 )
 
-test('Japanese unrestricted disclosure uses the settings session and revocation terms', () => {
-  expect(ja['device.unrestricted_disclosure']).toContain(
-    `設定の「${ja['settings.connections']}」でセッションを失効させるまで`,
+test('consent names the settings page that revokes it', () => {
+  expect(ja['device.can.revoke']).toContain(
+    `設定の「${ja['settings.connections']}」`,
   )
+  expect(en['device.can.revoke']).toContain(en['settings.connections'])
 })
-
-test.each([en, ja])(
-  'approval safety copy is present in both locales',
-  (messages) => {
-    for (const key of [
-      'device.approval_warning',
-      'device.unrestricted_disclosure',
-      'device.code_confirmation',
-    ] as const)
-      expect(messages[key].length).toBeGreaterThan(20)
-  },
-)

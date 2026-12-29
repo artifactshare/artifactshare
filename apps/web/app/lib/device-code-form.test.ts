@@ -40,7 +40,7 @@ describe('device user code', () => {
       'GEJT8JFA',
     ],
   ])('reads the code of the pasted link %j', (pasted, code) => {
-    expect(readPastedDeviceCode(pasted)).toEqual({ code, fromLink: true })
+    expect(readPastedDeviceCode(pasted)).toBe(code)
   })
 
   test.each([
@@ -48,7 +48,7 @@ describe('device user code', () => {
     'https://app.example/device?user_code=',
     'see https://app.example/device',
   ])('reads no code from the link %j', (pasted) => {
-    expect(readPastedDeviceCode(pasted)).toEqual({ code: '', fromLink: true })
+    expect(readPastedDeviceCode(pasted)).toBe('')
   })
 
   test.each([
@@ -58,7 +58,7 @@ describe('device user code', () => {
     ['Enter GEJT8JFA in your terminal', 'GEJT8JFA'],
     ['code: gejt8jfa', 'GEJT8JFA'],
   ])('reads the code from the labelled paste %j', (pasted, code) => {
-    expect(readPastedDeviceCode(pasted)).toEqual({ code, fromLink: false })
+    expect(readPastedDeviceCode(pasted)).toBe(code)
   })
 
   test.each(['GEJT8JFA', 'gejt-8jfa', 'GEJT 8JFA', 'AB12', ' ab12cd34 '])(
