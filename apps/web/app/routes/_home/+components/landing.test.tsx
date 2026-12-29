@@ -2,7 +2,7 @@ import { LocaleProvider } from '~/hooks/use-t'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { AnchorHTMLAttributes, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import { t, type Locale } from '~/lib/i18n'
 import { Landing } from './landing'
 

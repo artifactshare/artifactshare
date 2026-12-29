@@ -24,7 +24,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '~/components/ui/dialog'
+} from '@artifactshare/ui/dialog'
 import { useProblemFocus } from '~/hooks/use-problem-focus'
 import { useClientSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
@@ -195,6 +195,7 @@ function ScopedVisibilityDialog({
       }}
     >
       <DialogContent
+        closeLabel={t('common.close')}
         ref={contentRef}
         aria-modal="true"
         closeDisabled={saving}

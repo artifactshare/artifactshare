@@ -14,12 +14,12 @@ import {
 } from '@phosphor-icons/react'
 import { FileTypeIcon } from '~/components/app/file-type-icon'
 import type { MarkdownFieldProps } from '~/components/markdown-editor/markdown-editor'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { useT } from '~/hooks/use-t'
 import { detectArtifactType } from '~/lib/artifact-type'
 import { configureDirectoryInput } from '~/lib/directory-input'
 import { formatBytes } from '~/lib/format'
-import { lockedClassName } from '~/lib/locked-class-name'
+import { lockedClassName } from '@artifactshare/ui/locked-class-name'
 import type { ArtifactKind } from '~/lib/shareable-types'
 import {
   ACCEPTED_FILE_UPLOAD_TYPES,
@@ -28,7 +28,7 @@ import {
 } from '~/lib/upload-artifact-validation'
 import { filesFromDrop } from '~/lib/upload-drop-items'
 import { ACCEPTED_IMAGE_TYPES, imageMarkdown } from '~/lib/pasted-images'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 const loadMarkdownEditor = lazyModule(
   () => import('~/components/markdown-editor/markdown-editor'),

@@ -15,7 +15,7 @@ let commentPanelOpen = false
 const submit = vi.fn()
 let acceptClick: (() => void) | undefined
 
-vi.mock('~/components/ui/button', () => ({
+vi.mock('@artifactshare/ui/button', () => ({
   Button: ({
     onClick,
     children,

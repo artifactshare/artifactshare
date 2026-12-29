@@ -15,7 +15,7 @@ import ja from '~/i18n/ja.json'
 import { LocaleProvider } from '~/hooks/use-t'
 import type { Locale } from '~/i18n/messages'
 import { shortVisibilityLabelKey } from '~/lib/visibility-labels'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import {
   anonymousViewerSignInUrl,
   historicalViewerShareUrl,
@@ -80,7 +80,7 @@ vi.mock('~/components/app/avatar-menu', () => ({
   ),
 }))
 
-vi.mock('~/components/ui/dropdown-menu', () => ({
+vi.mock('@artifactshare/ui/dropdown-menu', () => ({
   DropdownMenu: ({ children }: { children: ReactNode }) => (
     <div>{children}</div>
   ),

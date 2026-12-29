@@ -4,7 +4,7 @@ import { PublicFooter } from './public-footer'
 import { GithubLogoIcon } from '@phosphor-icons/react'
 import { iconGlyph } from '~/test/icon-glyph'
 
-vi.mock('~/components/app/brand-mark', () => ({ BrandMark: () => <span /> }))
+vi.mock('@artifactshare/ui/brand-mark', () => ({ BrandMark: () => <span /> }))
 
 vi.mock('react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router')>()

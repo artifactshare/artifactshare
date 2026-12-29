@@ -1,5 +1,5 @@
 {
-  "projects": ["@artifactshare/web"],
+  "projects": ["@artifactshare/web", "@artifactshare/ui"],
   "ignore": {
     "rules": ["module-boundary/no-internal-imports"],
     "overrides": [
@@ -22,7 +22,7 @@
         "rules": ["react-doctor/dangerous-html-sink", "react-doctor/no-danger"]
       },
       {
-        "files": ["app/components/ui/**"],
+        "files": ["src/**"],
         "rules": ["react-doctor/no-multi-comp"]
       },
       {
@@ -34,10 +34,7 @@
         "rules": ["react-doctor/no-multi-comp"]
       },
       {
-        "files": [
-          "app/routes/_protected/settings/**",
-          "app/components/ui/input-group.tsx"
-        ],
+        "files": ["app/routes/_protected/settings/**", "src/input-group.tsx"],
         "rules": ["react-doctor/prefer-tag-over-role"]
       },
       {
@@ -74,8 +71,8 @@
       },
       {
         "files": [
-          "app/components/ui/input-group.tsx",
-          "app/components/ui/input.tsx",
+          "src/input-group.tsx",
+          "src/input.tsx",
           "app/services/preview-image.server.ts",
           "workers/og-image.ts"
         ],

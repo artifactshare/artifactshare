@@ -185,6 +185,7 @@
     "packages/cli/",
     "packages/contract/",
     "packages/npm-reserved/",
+    "packages/ui/",
     "packages/viewer-kit/",
     "plugins/antigravity/",
     "scripts/fixtures/agent-pattern-ratchet/",

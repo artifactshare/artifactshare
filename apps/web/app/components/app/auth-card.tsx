@@ -1,9 +1,9 @@
 import type { ComponentProps, ReactNode } from 'react'
-import { Alert, AlertDescription } from '~/components/ui/alert'
+import { Alert, AlertDescription } from '@artifactshare/ui/alert'
 import { FocusedFlowBrand } from '~/components/app/focused-flow-brand'
 import { Inline } from '~/components/layout/inline'
 import { Stack } from '~/components/layout/stack'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 export function AuthCard({
   mark = false,

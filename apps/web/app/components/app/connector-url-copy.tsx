@@ -2,7 +2,7 @@ import { useCopyState } from '~/hooks/use-copy-state'
 import { useT } from '~/hooks/use-t'
 import { Inline } from '~/components/layout/inline'
 import { guideFocusRingClassName } from '~/components/app/guide-styles'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { CheckIcon } from '@phosphor-icons/react'
 
 interface CopyLabels {

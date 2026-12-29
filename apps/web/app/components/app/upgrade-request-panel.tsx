@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Button } from '~/components/ui/button'
-import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
-import { Textarea } from '~/components/ui/textarea'
+import { Button } from '@artifactshare/ui/button'
+import { Alert, AlertDescription, AlertTitle } from '@artifactshare/ui/alert'
+import { Textarea } from '@artifactshare/ui/textarea'
 import { useT } from '~/hooks/use-t'
 
 export type UpgradeRequestView = {

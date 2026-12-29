@@ -1,8 +1,8 @@
 import { TextAlignLeftIcon, XIcon } from '@phosphor-icons/react'
 import { useRef, type RefObject } from 'react'
 import { AppSidePanel } from '~/components/app/app-side-panel'
-import { IconButton } from '~/components/app/icon-button'
-import { SheetClose, SheetHeader, SheetTitle } from '~/components/ui/sheet'
+import { IconButton } from '@artifactshare/ui/icon-button'
+import { SheetClose, SheetHeader, SheetTitle } from '@artifactshare/ui/sheet'
 import { useT } from '~/hooks/use-t'
 import { recordingClock, type MeetingRecord } from '~/lib/meeting'
 

@@ -17,7 +17,7 @@ import { PublicFooter } from '~/components/app/public-footer'
 import { PUBLIC_MAIN_ID, PublicHeader } from '~/components/app/public-header'
 import { Inline } from '~/components/layout/inline'
 import { Stack } from '~/components/layout/stack'
-import { Alert, AlertDescription } from '~/components/ui/alert'
+import { Alert, AlertDescription } from '@artifactshare/ui/alert'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -27,9 +27,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '~/components/ui/alert-dialog'
-import { Button } from '~/components/ui/button'
-import { Checkbox } from '~/components/ui/checkbox'
+} from '@artifactshare/ui/alert-dialog'
+import { Button } from '@artifactshare/ui/button'
+import { Checkbox } from '@artifactshare/ui/checkbox'
 import { FormProblem } from '~/components/form/form-problem'
 import { SubmitButton } from '~/components/form/submit-button'
 import {
@@ -40,15 +40,15 @@ import {
   FieldLegend,
   FieldSet,
   FieldTitle,
-} from '~/components/ui/field'
+} from '@artifactshare/ui/field'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '~/components/ui/select'
-import { Textarea } from '~/components/ui/textarea'
+} from '@artifactshare/ui/select'
+import { Textarea } from '@artifactshare/ui/textarea'
 import { useCopyState } from '~/hooks/use-copy-state'
 import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useSubmitLock } from '~/hooks/use-submit-lock'
@@ -62,7 +62,7 @@ import {
   EARLY_ACCESS_USE_CASES,
   earlyAccessFormSchema,
 } from '~/lib/skill-early-access'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import type {
   EarlyAccessFormModel,
   EarlyAccessPageModel,

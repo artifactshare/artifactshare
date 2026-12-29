@@ -2,8 +2,8 @@ import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import type { ComponentPropsWithRef } from 'react'
 import { NavLink } from 'react-router'
 
-import { Button } from '~/components/ui/button'
-import { cn } from '~/lib/utils'
+import { Button } from '@artifactshare/ui/button'
+import { cn } from '@artifactshare/ui/utils'
 
 export const topbarClassName =
   'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[var(--r-sm)] px-2 text-sm text-muted-foreground no-underline hover:bg-accent hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-nav:size-11 max-nav:justify-center max-nav:gap-0 max-nav:p-0'

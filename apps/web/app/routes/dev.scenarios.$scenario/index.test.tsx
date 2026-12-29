@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 
 const isViteDevMock = vi.hoisted(() => vi.fn(() => true))
 

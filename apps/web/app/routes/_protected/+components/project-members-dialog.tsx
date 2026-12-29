@@ -56,8 +56,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '~/components/ui/dialog'
-import { Button } from '~/components/ui/button'
+} from '@artifactshare/ui/dialog'
+import { Button } from '@artifactshare/ui/button'
 import { useT } from '~/hooks/use-t'
 import { readErrorTag } from '~/lib/api-errors'
 import { withLang } from '~/lib/connect-link'
@@ -392,7 +392,10 @@ export function ProjectMembersDialog(props: ProjectMembersDialogProps) {
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-[var(--breakpoint-phone)] sm:max-w-[var(--breakpoint-phone)]">
+        <DialogContent
+          closeLabel={t('common.close')}
+          className="max-w-[var(--breakpoint-phone)] sm:max-w-[var(--breakpoint-phone)]"
+        >
           <DialogHeader>
             <DialogTitle>{t('projectShareDefaults.title')}</DialogTitle>
             <DialogDescription>

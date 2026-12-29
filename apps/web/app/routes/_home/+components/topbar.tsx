@@ -1,6 +1,6 @@
 import { GearIcon } from '@phosphor-icons/react'
 import { useLocation } from 'react-router'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { useT } from '~/hooks/use-t'
 import type { UserInfo } from '~/lib/user'
 import { AppTopbar, TopbarBrand } from '~/components/app/app-topbar'
@@ -11,7 +11,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from '~/components/ui/tooltip'
+} from '@artifactshare/ui/tooltip'
 import { ProjectsDropdown } from './projects-dropdown'
 import {
   primaryNav,

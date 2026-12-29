@@ -8,7 +8,7 @@ import { DELIVERY_UNAVAILABLE_PATH } from '~/lib/hosts'
 import { VIEWER_FRAME_BOOTSTRAP_SCRIPT } from '~/lib/viewer-hash'
 import { externalNavigationDestination } from '~/lib/viewer-navigation'
 import { DeniedPanel } from '~/components/app/denied-panel'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -16,7 +16,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '~/components/ui/dialog'
+} from '@artifactshare/ui/dialog'
 import {
   useSandboxFrameController,
   type SandboxFrameController,

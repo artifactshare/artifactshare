@@ -41,9 +41,9 @@ test('interactive spacing annotation is restricted to shared UI components', asy
   const root = await mkdtemp(join(tmpdir(), 'design-tokens-'))
   try {
     const files = [
-      'apps/web/app/components/ui/input-group.tsx',
-      'apps/web/app/components/ui/input-group/index.tsx',
-      'apps/web/app/components/ui/other.tsx',
+      'packages/ui/src/input-group.tsx',
+      'packages/ui/src/input-group/index.tsx',
+      'packages/ui/src/other.tsx',
       'apps/web/app/routes/example.tsx',
       'apps/web/app/components/example.tsx',
     ]
@@ -987,7 +987,7 @@ export function Example() {
 test('check 5: detects responsive and cn() string literal violations', () => {
   const source = `
 import { Inline } from '~/components/layout/inline'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 export function Example() {
   return (
@@ -1344,7 +1344,7 @@ test('check 9: allows composites, named colors, shadow, and non-color heads', ()
 })
 
 test('check 9: scans ui files and honors only explicit path exceptions', () => {
-  assert.equal(isColorBracketScanPath('/app/components/ui/badge.tsx'), true)
+  assert.equal(isColorBracketScanPath('/packages/ui/src/badge.tsx'), true)
   assert.equal(isColorBracketScanPath('/app/lib/csp-reporter.ts'), false)
   assert.equal(isColorBracketScanPath('/app/emails/example.tsx'), false)
   assert.equal(isColorBracketScanPath('/app/routes/example.tsx'), true)

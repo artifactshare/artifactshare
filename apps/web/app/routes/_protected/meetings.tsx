@@ -12,7 +12,7 @@ import {
 } from '~/components/app/app-page-header'
 import { listMainClassName } from '~/components/app/page-shell-styles'
 import { VisibilityChip } from '~/components/app/visibility-chip'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { ArtifactRowSurface } from '~/components/app/page-transition'
 import { useReturnFocus } from '~/hooks/use-return-focus'
 import { useT } from '~/hooks/use-t'

@@ -1,17 +1,17 @@
 import type { ReactNode } from 'react'
 import { CaretUpDownIcon } from '@phosphor-icons/react'
-import { Badge } from '~/components/ui/badge'
-import { DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
+import { Badge } from '@artifactshare/ui/badge'
+import { DropdownMenuTrigger } from '@artifactshare/ui/dropdown-menu'
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from '~/components/ui/tooltip'
+} from '@artifactshare/ui/tooltip'
 import { AuthorAvatar } from './author-avatar'
 import { guideFocusRingClassName } from './guide-styles'
 import { useT } from '~/hooks/use-t'
 import type { UserInfo } from '~/lib/user'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 const roundTriggerClassName = cn(
   'relative inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 p-0 text-xs font-medium text-white shadow-[var(--shadow-inset-hairline)]',

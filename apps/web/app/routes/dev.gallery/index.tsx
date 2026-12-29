@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router'
 
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { Inline } from '~/components/layout/inline'
 import { Stack } from '~/components/layout/stack'
 import { useDocumentAttribute } from '~/hooks/use-document-attribute'

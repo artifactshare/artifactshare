@@ -5,16 +5,16 @@
  */
 @import 'tailwindcss' source(none);
 @source './';
-@source '../../components/ui/button.tsx';
-@source '../../components/ui/dropdown-menu.tsx';
-@source '../../components/ui/input.tsx';
-@source '../../components/ui/sheet.tsx';
+@source '../../../../../packages/ui/src/button.tsx';
+@source '../../../../../packages/ui/src/dropdown-menu.tsx';
+@source '../../../../../packages/ui/src/input.tsx';
+@source '../../../../../packages/ui/src/sheet.tsx';
 /* A variable name in the sources, not a utility the viewer uses. */
 @source not inline('container');
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '../../styles/tokens.css';
-@import '../../styles/theme.css';
+@import '../../../../../packages/ui/src/styles/tokens.css';
+@import '../../../../../packages/ui/src/styles/theme.css';
 
 @layer base {
   * {

@@ -1,6 +1,6 @@
 import { WarningIcon } from '@phosphor-icons/react'
 import { Link } from 'react-router'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { useT } from '~/hooks/use-t'
 import type { Locale, TKey } from '~/i18n/messages'
 import type { Translator } from '~/lib/i18n'

@@ -47,7 +47,7 @@ vi.mock('react-router', async (importOriginal) => {
   }
 })
 vi.mock('~/hooks/use-hydrated', () => ({ useHydrated: () => hydration.value }))
-vi.mock('~/components/ui/dropdown-menu', () => ({
+vi.mock('@artifactshare/ui/dropdown-menu', () => ({
   DropdownMenu: ({ children }: { children: ReactNode }) => <>{children}</>,
   DropdownMenuContent: ({ children }: { children: ReactNode }) => (
     <>{children}</>

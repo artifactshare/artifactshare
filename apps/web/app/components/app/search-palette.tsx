@@ -23,15 +23,19 @@ import {
   DialogContent,
   DialogTitle,
   DialogDescription,
-} from '~/components/ui/dialog'
-import { Popover, PopoverAnchor, PopoverContent } from '~/components/ui/popover'
-import { Command } from '~/components/ui/command'
-import { Avatar, AvatarFallback } from '~/components/ui/avatar'
+} from '@artifactshare/ui/dialog'
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+} from '@artifactshare/ui/popover'
+import { Command } from '@artifactshare/ui/command'
+import { Avatar, AvatarFallback } from '@artifactshare/ui/avatar'
 import { FileTypeIcon } from './file-type-icon'
 import { Highlight, type SearchResponse } from './search-results'
-import { Button } from '~/components/ui/button'
-import { cn } from '~/lib/utils'
-import { Input } from '~/components/ui/input'
+import { Button } from '@artifactshare/ui/button'
+import { cn } from '@artifactshare/ui/utils'
+import { Input } from '@artifactshare/ui/input'
 import { shortVisibilityLabelKey } from '~/lib/visibility-labels'
 import { useDebouncedRequest } from '~/hooks/use-debounced-request'
 import { useEventListener } from '~/hooks/use-event-listener'

@@ -13,7 +13,7 @@ import {
   type RecipientSuggestionContext,
 } from '~/lib/recipient-suggestions'
 import { getOwnerInitial } from '~/lib/user'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { BotBadge } from '~/components/app/user-kind-badge'
 
 type SearchState =

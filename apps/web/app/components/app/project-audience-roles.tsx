@@ -12,7 +12,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '~/components/ui/select'
+} from '@artifactshare/ui/select'
 import type { TKey } from '~/lib/i18n'
 import {
   PROJECT_SHARE_ROLES,

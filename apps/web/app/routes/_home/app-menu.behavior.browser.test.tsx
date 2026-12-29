@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { createRoot, type Root } from 'react-dom/client'
 import { createRoutesStub, useLocation, useNavigate } from 'react-router'
 import { page, userEvent } from 'vitest/browser'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import { AppShell } from '~/routes/_protected/+components/app-shell'
 import '~/app.css'
 

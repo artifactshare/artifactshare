@@ -1,4 +1,4 @@
-import { Badge } from '~/components/ui/badge'
+import { Badge } from '@artifactshare/ui/badge'
 import { useLastLoginMethod } from '~/hooks/use-last-login-method'
 import { useT } from '~/hooks/use-t'
 

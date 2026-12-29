@@ -3,21 +3,21 @@ import { Link, useLocation } from 'react-router'
 import { topbarClassName } from '~/components/app/navigation-link'
 import { ProjectMark } from '~/components/app/project-mark'
 import { ProjectNewBadge } from '~/components/app/project-new-badge'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
+} from '@artifactshare/ui/dropdown-menu'
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from '~/components/ui/tooltip'
+} from '@artifactshare/ui/tooltip'
 import { useT } from '~/hooks/use-t'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import {
   topbarNavIconClassName,
   topbarNavItemClassName,

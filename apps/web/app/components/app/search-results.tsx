@@ -12,7 +12,7 @@ import {
   useNavigation,
   useNavigationType,
 } from 'react-router'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   Empty,
   EmptyHeader,
@@ -20,7 +20,7 @@ import {
   EmptyTitle,
   EmptyDescription,
   EmptyContent,
-} from '~/components/ui/empty'
+} from '@artifactshare/ui/empty'
 import { CaretRightIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { ArtifactLink } from './artifact-link'
 import { FileTypeIcon } from './file-type-icon'

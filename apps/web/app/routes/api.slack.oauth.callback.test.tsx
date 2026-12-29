@@ -4,7 +4,7 @@ import SettingsLayout from './_protected/settings/_layout'
 import IntegrationsPage, {
   loader as integrationsLoader,
 } from './_protected/settings/_content/integrations'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import { bindI18n } from '~/lib/i18n'
 import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'

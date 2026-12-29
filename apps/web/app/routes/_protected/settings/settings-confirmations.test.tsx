@@ -18,7 +18,7 @@ import {
 } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import * as dom from '~/test/dom-actions'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import { bindI18n } from '~/lib/i18n'
 import * as members from './_content/index'
 import * as bots from './_content/bots'

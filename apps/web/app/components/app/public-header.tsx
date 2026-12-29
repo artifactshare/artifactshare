@@ -1,16 +1,16 @@
 import { ListIcon } from '@phosphor-icons/react'
 import { Link, useLocation, useRouteLoaderData } from 'react-router'
-import { BrandMark } from '~/components/app/brand-mark'
-import { Button } from '~/components/ui/button'
+import { BrandMark } from '@artifactshare/ui/brand-mark'
+import { Button } from '@artifactshare/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
+} from '@artifactshare/ui/dropdown-menu'
 import { useT } from '~/hooks/use-t'
 import { withLang } from '~/lib/connect-link'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 const PUBLIC_HEADER_ITEMS = [
   ['/about', 'lp.nav.product', ['/about']],

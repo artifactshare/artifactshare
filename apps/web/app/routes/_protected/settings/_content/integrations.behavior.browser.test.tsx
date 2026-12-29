@@ -11,7 +11,7 @@ import {
 } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { page } from 'vitest/browser'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import { bindI18n } from '~/lib/i18n'
 import IntegrationsPage, { action as disconnect } from './integrations'
 import '~/app.css'

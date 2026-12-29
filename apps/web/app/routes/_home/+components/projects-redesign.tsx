@@ -8,14 +8,14 @@ import { ProjectMark } from '~/components/app/project-mark'
 import { ProjectNewBadge } from '~/components/app/project-new-badge'
 import { ProjectScopeChip } from '~/components/app/visibility-chip'
 import { ExtTag } from '~/components/app/ext-tag'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { useRelativeTime } from '~/components/app/render-clock'
 import { useT } from '~/hooks/use-t'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { AppSectionHeader } from '~/components/app/app-section-header'
 import { AppDividerList } from '~/components/app/app-divider-list'
 import { AppMoreLink } from '~/components/app/app-more-link'
-import { Checkbox } from '~/components/ui/checkbox'
+import { Checkbox } from '@artifactshare/ui/checkbox'
 
 const SECTION_LIMIT = 10
 

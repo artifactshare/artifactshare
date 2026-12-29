@@ -19,15 +19,15 @@ import './app.css'
 import { useErrorDocument } from '~/lib/error-document'
 import { PreviousPathProvider } from '~/hooks/use-return-focus'
 import { PageTransition } from '~/components/app/page-transition'
-import { BrandMark } from '~/components/app/brand-mark'
+import { BrandMark } from '@artifactshare/ui/brand-mark'
 import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   Empty,
   EmptyHeader,
   EmptyTitle,
   EmptyDescription,
-} from '~/components/ui/empty'
+} from '@artifactshare/ui/empty'
 import { documentLocale } from '~/lib/document-locale.server'
 import { MESSAGES } from '~/i18n/messages'
 import { sandboxBlockReportMiddleware } from '~/middleware/sandbox-block-report.server'
@@ -35,8 +35,8 @@ import { sessionMiddleware } from '~/middleware/auth'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { linkDomainContext, userContext } from '~/middleware/context'
 import { LocaleProvider } from '~/hooks/use-t'
-import { Toaster } from '~/components/ui/sonner'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { AppToaster } from '~/components/app/app-toaster'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import { getAppTheme } from '~/lib/app-theme.server'
 import { DEFAULT_APP_THEME, type AppTheme } from '~/lib/app-theme'
 import { isMaintenanceRequest } from '~/lib/maintenance'
@@ -198,7 +198,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </RenderClockProvider>
               </TooltipProvider>
               <AnalyticsConsentBanner />
-              <Toaster
+              <AppToaster
                 position="bottom-center"
                 theme={appTheme}
                 locale={locale}

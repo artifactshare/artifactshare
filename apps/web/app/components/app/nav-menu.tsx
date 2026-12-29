@@ -1,5 +1,5 @@
 import { useLocation } from 'react-router'
-import { MenuRow } from '~/components/app/menu-row'
+import { AppMenuRow } from '~/components/app/menu-row'
 import { ProjectMark } from '~/components/app/project-mark'
 import { ProjectNewBadge } from '~/components/app/project-new-badge'
 import { useT } from '~/hooks/use-t'
@@ -29,7 +29,7 @@ export function NavMenuLink({
   const { t } = useT()
   const { pathname } = useLocation()
   return (
-    <MenuRow
+    <AppMenuRow
       to={item.to}
       icon={item.icon}
       label={t(item.label)}
@@ -59,7 +59,7 @@ export function NavMenu({
         </li>
       ))}
       <li className="mt-3">
-        <MenuRow
+        <AppMenuRow
           to={projectsNavItem.to}
           icon={projectsNavItem.icon}
           label={t(projectsNavItem.label)}
@@ -76,7 +76,7 @@ export function NavMenu({
           >
             {projects.map((project) => (
               <li key={project.id}>
-                <MenuRow
+                <AppMenuRow
                   to={project.to}
                   mark={<ProjectMark id={project.id} name={project.name} />}
                   label={project.name}
@@ -89,7 +89,7 @@ export function NavMenu({
             ))}
             {joinedProjects.length > PROJECTS_IN_MENU ? (
               <li>
-                <MenuRow
+                <AppMenuRow
                   to={projectsNavItem.to}
                   label={t('home.allProjects')}
                   current={false}

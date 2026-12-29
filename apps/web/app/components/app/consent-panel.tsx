@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react'
-import { Alert, AlertDescription } from '~/components/ui/alert'
-import { cn } from '~/lib/utils'
+import { Alert, AlertDescription } from '@artifactshare/ui/alert'
+import { cn } from '@artifactshare/ui/utils'
 
 export function ConsentDetailList({ children }: { children: ReactNode }) {
   return (

@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { Slot } from 'radix-ui'
 
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 import {
   stackLayoutVariants,

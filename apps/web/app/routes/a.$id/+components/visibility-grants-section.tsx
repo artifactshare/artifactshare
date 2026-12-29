@@ -18,7 +18,7 @@ import {
   type GrantEditorEntry,
 } from '~/components/app/grant-editor-state'
 import { useT } from '~/hooks/use-t'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import type { EditableVisibility } from '~/lib/shareable-types'
 
 export interface VisibilityDialogOwner {

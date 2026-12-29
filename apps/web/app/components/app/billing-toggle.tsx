@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { Button } from '~/components/ui/button'
-import { SegmentedControlGroup } from '~/components/ui/segmented-control'
+import { Button } from '@artifactshare/ui/button'
+import { SegmentedControlGroup } from '@artifactshare/ui/segmented-control'
 import type { BillingCurrency, PriceInterval } from '~/lib/billing-prices'
 import type { PricingCopy } from '~/lib/pricing-content'
 

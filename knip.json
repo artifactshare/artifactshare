@@ -6,7 +6,6 @@
   },
   "ignore": [
     ".claude/skills/impeccable/**",
-    "apps/web/app/components/ui/**",
     "docs/demo-samples/**",
     "scripts/fixtures/**",
     "tools/static-site-fixtures/builders/**"

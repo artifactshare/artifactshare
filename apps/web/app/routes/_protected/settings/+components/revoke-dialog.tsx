@@ -4,7 +4,7 @@ import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import type { RevokeCredentialAction } from '../_content/tokens'
 import { ConfirmActionDialog } from './confirm-action-dialog'
-import { SettingsBanner } from './settings-banner'
+import { NoticeBanner } from '@artifactshare/ui/notice-banner'
 
 export type RevokeTarget =
   | { intent: 'revoke'; tokenId: string; name: string }
@@ -78,20 +78,20 @@ export function RevokeDialog({
   if (unavailable) {
     actionLabel = null
     banner = (
-      <SettingsBanner kind="warning" urgent>
+      <NoticeBanner kind="warning" urgent>
         {t('team.tokens.revoke.unavailable')}
-      </SettingsBanner>
+      </NoticeBanner>
     )
   } else if (result && !fetcher.data?.ok) {
     actionLabel = t('dialog.retry')
     banner = (
-      <SettingsBanner kind="error">
+      <NoticeBanner kind="error">
         {t(
           result === 'submission-interrupted'
             ? 'settings.submissionInterrupted'
             : copy.failed,
         )}
-      </SettingsBanner>
+      </NoticeBanner>
     )
   }
   return (

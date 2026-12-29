@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { ViewerErrorShell } from '~/components/app/viewer-error-shell'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { WarningIcon, LockIcon } from '@phosphor-icons/react'
 
 export function ViewerErrorFixture({

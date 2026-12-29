@@ -72,7 +72,7 @@ import {
   type ExportSourceData,
 } from './export-actions'
 import { Link } from 'react-router'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import type { MeetingRecord } from '~/lib/meeting'
 import { TranscriptPanel } from './transcript-panel'
 

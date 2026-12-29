@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
 
 import { Stack } from '~/components/layout/stack'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import {
   statLabelClassName,
   statValueClassName,
 } from '~/components/form/settings-text-styles'
-import { Card } from '~/components/ui/card'
+import { Card } from '@artifactshare/ui/card'
 
 export function UsageStats({
   children,

@@ -14,7 +14,7 @@ import {
 import { expect, test, vi } from 'vitest'
 import { page, userEvent, commands } from 'vitest/browser'
 import '~/app.css'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import { bindI18n } from '~/lib/i18n'
 import { SettingsUnderAppShell } from '~/test/app-shell-page'
 import SettingsContent, { ErrorBoundary } from './_layout'

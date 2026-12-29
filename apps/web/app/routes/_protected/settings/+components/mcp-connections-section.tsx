@@ -3,16 +3,16 @@ import { useFetcher } from 'react-router'
 import { useRelativeTime } from '~/components/app/render-clock'
 import { SettingsSection } from '~/components/form/settings-section'
 import { TeamMuted } from '~/components/form/team-muted'
-import { Button } from '~/components/ui/button'
-import { FieldError } from '~/components/ui/field'
+import { Button } from '@artifactshare/ui/button'
+import { FieldError } from '@artifactshare/ui/field'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '~/components/ui/select'
-import { TableCell, TableRow } from '~/components/ui/table'
+} from '@artifactshare/ui/select'
+import { TableCell, TableRow } from '@artifactshare/ui/table'
 import { useT } from '~/hooks/use-t'
 import { mcpAccessSchema, type McpConnection } from '~/lib/mcp-connection'
 import type { ChangeMcpAccessAction } from '../_content/tokens'

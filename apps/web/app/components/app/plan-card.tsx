@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Badge } from '~/components/ui/badge'
+import { Badge } from '@artifactshare/ui/badge'
 import {
   BILLING_PRICES,
   formatPrice,

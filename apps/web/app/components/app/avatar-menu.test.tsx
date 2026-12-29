@@ -19,7 +19,7 @@ vi.mock('react-router', () => ({
   useRouteLoaderData: () => loaderData,
 }))
 
-vi.mock('~/components/ui/dropdown-menu', () => ({
+vi.mock('@artifactshare/ui/dropdown-menu', () => ({
   DropdownMenu: ({
     children,
     onOpenChange,
@@ -60,7 +60,7 @@ vi.mock('~/components/ui/dropdown-menu', () => ({
   DropdownMenuRadioItem: () => null,
 }))
 
-vi.mock('~/components/ui/tooltip', () => ({
+vi.mock('@artifactshare/ui/tooltip', () => ({
   Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   TooltipTrigger: ({ children }: { children: React.ReactNode }) => (
     <>{children}</>

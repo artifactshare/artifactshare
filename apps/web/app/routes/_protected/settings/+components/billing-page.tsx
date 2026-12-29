@@ -26,7 +26,8 @@ import { withLang } from '~/lib/connect-link'
 import { useHydrated } from '~/hooks/use-hydrated'
 import { PlanCard } from '~/components/app/plan-card'
 import { SettingsPage } from '~/components/form/settings-page'
-import { SettingsBanner, StatusBanner } from './settings-banner'
+import { NoticeBanner } from '@artifactshare/ui/notice-banner'
+import { StatusBanner } from './settings-banner'
 import { BillingPlanGrid } from './billing-plan-grid'
 import { BillingPlans } from './billing-plans'
 import { TeamMutedParagraph } from '~/components/form/team-muted'
@@ -37,7 +38,7 @@ import {
 } from '~/components/form/settings-text-styles'
 import { StorageMeter } from '~/components/form/storage-meter'
 import { UsageStat, UsageStats } from './usage-stats'
-import { Badge } from '~/components/ui/badge'
+import { Badge } from '@artifactshare/ui/badge'
 import {
   Card,
   CardContent,
@@ -45,8 +46,8 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from '~/components/ui/card'
-import { Button } from '~/components/ui/button'
+} from '@artifactshare/ui/card'
+import { Button } from '@artifactshare/ui/button'
 import { SettingsSection } from '~/components/form/settings-section'
 import { SettingsSubsection } from '~/components/form/settings-subsection'
 import { useT } from '~/hooks/use-t'
@@ -125,9 +126,9 @@ export default function BillingPage({
       <PlanChangeNotice kind="plan" />
       <PlanChangeNotice kind="interval" />
       {loaderData.stripeSubscriptionStatus === 'past_due' ? (
-        <SettingsBanner kind="warning" urgent data-billing-past-due>
+        <NoticeBanner kind="warning" urgent data-billing-past-due>
           {t('billing.pastDue.banner')}
-        </SettingsBanner>
+        </NoticeBanner>
       ) : null}
       {showStorageWarning ? (
         <StorageNearLimitBanner
@@ -193,7 +194,7 @@ function StorageNearLimitBanner({
 }) {
   const { t } = useT()
   return (
-    <SettingsBanner kind="warning" urgent>
+    <NoticeBanner kind="warning" urgent>
       <p className="font-medium">{t('team.usage.nearLimit')}</p>
       <p>
         {t('team.usage.nearLimitDetails', {
@@ -212,7 +213,7 @@ function StorageNearLimitBanner({
         billingConfigured={loaderData.billingConfigured}
         presentation={presentation}
       />
-    </SettingsBanner>
+    </NoticeBanner>
   )
 }
 

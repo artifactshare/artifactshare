@@ -1,7 +1,7 @@
 import { MicrophoneIcon } from '@phosphor-icons/react'
 import { useT } from '~/hooks/use-t'
-import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
-import { Button } from '~/components/ui/button'
+import { Alert, AlertDescription, AlertTitle } from '@artifactshare/ui/alert'
+import { Button } from '@artifactshare/ui/button'
 
 export function MediaPermissionNotice({
   onEnable,

@@ -10,18 +10,18 @@ import {
 } from '@phosphor-icons/react'
 import { Link, useRouteLoaderData } from 'react-router'
 import { PublicFooter } from '~/components/app/public-footer'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
+} from '@artifactshare/ui/dropdown-menu'
 import { useCopyState } from '~/hooks/use-copy-state'
 import { useT } from '~/hooks/use-t'
 import { withLang } from '~/lib/connect-link'
 import { guidePath } from '~/lib/guides'
 import { MCP_CONNECTOR_URL } from '~/lib/mcp-metadata'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { AiBrandMark } from './landing-icons'
 
 const SAMPLES = {

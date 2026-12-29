@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   Sheet,
   SheetClose,
@@ -8,11 +8,11 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from '~/components/ui/sheet'
+} from '@artifactshare/ui/sheet'
 import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
 import { useMediaQuery } from '~/hooks/use-media-query'
 import { useT } from '~/hooks/use-t'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import {
   NavMenu,
   NavMenuLink,

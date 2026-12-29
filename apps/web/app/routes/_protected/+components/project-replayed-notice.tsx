@@ -1,7 +1,7 @@
 import { InfoIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
-import { Alert, AlertTitle } from '~/components/ui/alert'
+import { Alert, AlertTitle } from '@artifactshare/ui/alert'
 import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
 import { useT } from '~/hooks/use-t'
 

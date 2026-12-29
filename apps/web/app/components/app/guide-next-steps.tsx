@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { Inline } from '~/components/layout/inline'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { useT } from '~/hooks/use-t'
 import { withLang } from '~/lib/connect-link'
 import { guideCopy, guidePath, type GuideSlug } from '~/lib/guides'

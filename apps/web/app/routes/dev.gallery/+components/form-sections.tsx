@@ -1,6 +1,6 @@
-import { Button } from '~/components/ui/button'
-import { Field, FieldLabel } from '~/components/ui/field'
-import { Input } from '~/components/ui/input'
+import { Button } from '@artifactshare/ui/button'
+import { Field, FieldLabel } from '@artifactshare/ui/field'
+import { Input } from '@artifactshare/ui/input'
 import { InlineFields } from '~/components/form/inline-fields'
 import { PageHeader } from '~/components/form/page-header'
 import { SettingsPage } from '~/components/form/settings-page'
@@ -13,7 +13,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '~/components/ui/select'
+} from '@artifactshare/ui/select'
 import {
   Table,
   TableBody,
@@ -21,7 +21,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '~/components/ui/table'
+} from '@artifactshare/ui/table'
 
 import type { GallerySection } from './kit'
 import { settingsSubheadingClassName } from '~/components/form/settings-text-styles'

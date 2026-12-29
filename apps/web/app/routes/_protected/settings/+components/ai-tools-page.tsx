@@ -7,10 +7,10 @@ import { SettingsPage } from '~/components/form/settings-page'
 import { SettingsSection } from '~/components/form/settings-section'
 import { SubmitButton } from '~/components/form/submit-button'
 import { TeamMuted } from '~/components/form/team-muted'
-import { Button } from '~/components/ui/button'
-import { Field, FieldError, FieldLabel } from '~/components/ui/field'
-import { Input } from '~/components/ui/input'
-import { TableCell, TableRow } from '~/components/ui/table'
+import { Button } from '@artifactshare/ui/button'
+import { Field, FieldError, FieldLabel } from '@artifactshare/ui/field'
+import { Input } from '@artifactshare/ui/input'
+import { TableCell, TableRow } from '@artifactshare/ui/table'
 import { useCreateRequestKey } from '~/hooks/use-create-request-key'
 import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useT } from '~/hooks/use-t'
@@ -28,7 +28,8 @@ import { MAX_TOKEN_NAME_LENGTH, tokenFormSchema } from '~/lib/token-form'
 import type { ApiTokenListItem } from '~/services/api-tokens.server'
 import type { CliRefreshCredentialFamily } from '~/services/cli/cli-refresh-credentials.server'
 import { CredentialTable } from './credential-table'
-import { SettingsBanner, StatusBanner } from './settings-banner'
+import { NoticeBanner } from '@artifactshare/ui/notice-banner'
+import { StatusBanner } from './settings-banner'
 import { CreatedTokenPanel, ExistingTokenPanel } from './created-token-panel'
 import { RevokeDialog } from './revoke-dialog'
 import { CliSessionsSection } from './cli-sessions-section'
@@ -60,9 +61,9 @@ export default function ApiTokensPage({
       {success.count === 0 ? null : success.restart === null ? (
         <StatusBanner key={success.count} status="ok" />
       ) : (
-        <SettingsBanner key={success.count} kind="success">
+        <NoticeBanner key={success.count} kind="success">
           {t('team.tokens.revokedRestart', { name: success.restart })}
-        </SettingsBanner>
+        </NoticeBanner>
       )}
       <SettingsSection description={t('settings.connections.body')} />
       <McpConnectionsSection

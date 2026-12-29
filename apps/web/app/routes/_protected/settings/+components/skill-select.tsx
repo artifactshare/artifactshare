@@ -10,7 +10,7 @@ import {
   SelectSeparator,
   SelectTrigger,
   SelectValue,
-} from '~/components/ui/select'
+} from '@artifactshare/ui/select'
 import { useT } from '~/hooks/use-t'
 import { NO_SKILL } from '~/lib/default-skill-form'
 import type { SkillStarterId } from '~/lib/skill-starters'

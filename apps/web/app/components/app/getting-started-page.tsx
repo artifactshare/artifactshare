@@ -16,7 +16,7 @@ import {
   guideLeadClassName,
 } from '~/components/app/guide-styles'
 import { PublicFooter } from '~/components/app/public-footer'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { useT } from '~/hooks/use-t'
 import type { Locale } from '~/i18n/messages'
 import { CONNECT_AI_AGENTS_ANCHOR, withLang } from '~/lib/connect-link'

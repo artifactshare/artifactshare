@@ -13,10 +13,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '~/components/ui/dialog'
-import { Button } from '~/components/ui/button'
-import { Checkbox } from '~/components/ui/checkbox'
-import { Label } from '~/components/ui/label'
+} from '@artifactshare/ui/dialog'
+import { Button } from '@artifactshare/ui/button'
+import { Checkbox } from '@artifactshare/ui/checkbox'
+import { Label } from '@artifactshare/ui/label'
 import { Inline } from '~/components/layout/inline'
 import { Stack } from '~/components/layout/stack'
 import { useT } from '~/hooks/use-t'
@@ -24,7 +24,7 @@ import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
-} from '~/components/ui/input-group'
+} from '@artifactshare/ui/input-group'
 import type {
   MoveAudienceChanges,
   MoveAudiencePreview,
@@ -151,6 +151,7 @@ export function MoveDialog({
       }}
     >
       <DialogContent
+        closeLabel={t('common.close')}
         aria-modal="true"
         closeDisabled={pending}
         className="top-4 flex max-h-(--height-move-dialog) translate-y-0 flex-col sm:top-(--spacing-move-dialog-top) sm:max-h-(--height-move-dialog-wide) sm:max-w-md"

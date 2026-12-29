@@ -6,11 +6,11 @@
 @import 'tailwindcss' source(none);
 @source './';
 @source '../shared/';
-@source '../../components/ui/button.tsx';
+@source '../../../../../packages/ui/src/button.tsx';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '../../styles/tokens.css';
-@import '../../styles/theme.css';
+@import '../../../../../packages/ui/src/styles/tokens.css';
+@import '../../../../../packages/ui/src/styles/theme.css';
 
 /* Phones in any orientation (touch without hover) use the device volume. */
 @custom-variant touch (@media (hover: none) and (pointer: coarse));

@@ -1,4 +1,4 @@
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 export const authProviderButtonClassName = cn(
   'text-foreground border-border bg-card h-10 w-full cursor-pointer gap-[var(--spacing-2)] rounded-[var(--r-md)] px-[var(--spacing-4)] text-sm font-medium shadow-none',

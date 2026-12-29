@@ -4,9 +4,9 @@ import { useCallback, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { CharacterCounter } from '~/components/form/character-counter'
 import { FormProblem } from '~/components/form/form-problem'
-import { Button } from '~/components/ui/button'
-import { FieldError } from '~/components/ui/field'
-import { Input } from '~/components/ui/input'
+import { Button } from '@artifactshare/ui/button'
+import { FieldError } from '@artifactshare/ui/field'
+import { Input } from '@artifactshare/ui/input'
 import { useProblemFocus } from '~/hooks/use-problem-focus'
 import { useClientSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
@@ -23,9 +23,9 @@ import {
   titleOverrideFormSchema,
   titleOverrideUnchanged,
 } from '~/lib/title-override'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import type { useEditTitle } from '../+hooks/use-edit-title'
-import { lockedClassName } from '~/lib/locked-class-name'
+import { lockedClassName } from '@artifactshare/ui/locked-class-name'
 
 const headingClassName =
   'm-0 min-w-0 flex-1 [font:inherit] max-phone:overflow-hidden'

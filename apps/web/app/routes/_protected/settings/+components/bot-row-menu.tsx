@@ -1,12 +1,12 @@
 import { DotsThreeIcon } from '@phosphor-icons/react'
-import { IconButton } from '~/components/app/icon-button'
+import { IconButton } from '@artifactshare/ui/icon-button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
+} from '@artifactshare/ui/dropdown-menu'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 

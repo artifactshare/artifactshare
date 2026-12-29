@@ -8,7 +8,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '~/components/ui/table'
+} from '@artifactshare/ui/table'
 import { Pager } from '~/components/form/pager'
 import { BotBadge, UserKindBadge } from '~/components/app/user-kind-badge'
 import { useT } from '~/hooks/use-t'

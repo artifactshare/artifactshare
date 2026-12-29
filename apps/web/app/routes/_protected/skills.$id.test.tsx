@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { expect, test, vi } from 'vitest'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import en from '~/i18n/en.json'
 import { SKILL_SHOWCASE_URLS } from './+lib/skill-starters'
 import type { SkillDetailPageData } from './+lib/skills.server'

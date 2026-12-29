@@ -1,5 +1,5 @@
 import { toast } from 'sonner'
-import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
+import { Alert, AlertDescription, AlertTitle } from '@artifactshare/ui/alert'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,7 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '~/components/ui/alert-dialog'
+} from '@artifactshare/ui/alert-dialog'
 import {
   Avatar,
   AvatarBadge,
@@ -18,8 +18,8 @@ import {
   AvatarGroup,
   AvatarGroupCount,
   AvatarImage,
-} from '~/components/ui/avatar'
-import { Badge } from '~/components/ui/badge'
+} from '@artifactshare/ui/avatar'
+import { Badge } from '@artifactshare/ui/badge'
 import {
   Breadcrumb,
   BreadcrumbEllipsis,
@@ -28,8 +28,8 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from '~/components/ui/breadcrumb'
-import { Button } from '~/components/ui/button'
+} from '@artifactshare/ui/breadcrumb'
+import { Button } from '@artifactshare/ui/button'
 import { Inline } from '~/components/layout/inline'
 import { Stack } from '~/components/layout/stack'
 import {
@@ -40,7 +40,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from '~/components/ui/card'
+} from '@artifactshare/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -49,7 +49,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '~/components/ui/dialog'
+} from '@artifactshare/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -57,7 +57,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
+} from '@artifactshare/ui/dropdown-menu'
 import {
   Empty,
   EmptyContent,
@@ -65,7 +65,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from '~/components/ui/empty'
+} from '@artifactshare/ui/empty'
 import {
   Field,
   FieldDescription,
@@ -75,33 +75,33 @@ import {
   FieldLegend,
   FieldSeparator,
   FieldSet,
-} from '~/components/ui/field'
+} from '@artifactshare/ui/field'
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
   InputGroupText,
-} from '~/components/ui/input-group'
-import { Input } from '~/components/ui/input'
-import { Label } from '~/components/ui/label'
-import { Progress } from '~/components/ui/progress'
-import { Checkbox } from '~/components/ui/checkbox'
+} from '@artifactshare/ui/input-group'
+import { Input } from '@artifactshare/ui/input'
+import { Label } from '@artifactshare/ui/label'
+import { Progress } from '@artifactshare/ui/progress'
+import { Checkbox } from '@artifactshare/ui/checkbox'
 import {
   Popover,
   PopoverTrigger,
   PopoverContent,
-} from '~/components/ui/popover'
-import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
-import { SegmentedControlGroup } from '~/components/ui/segmented-control'
+} from '@artifactshare/ui/popover'
+import { RadioGroup, RadioGroupItem } from '@artifactshare/ui/radio-group'
+import { SegmentedControlGroup } from '@artifactshare/ui/segmented-control'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '~/components/ui/select'
-import { Separator } from '~/components/ui/separator'
+} from '@artifactshare/ui/select'
+import { Separator } from '@artifactshare/ui/separator'
 import {
   Sheet,
   SheetContent,
@@ -109,7 +109,7 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from '~/components/ui/sheet'
+} from '@artifactshare/ui/sheet'
 import {
   Table,
   TableBody,
@@ -119,20 +119,25 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '~/components/ui/table'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
-import { Textarea } from '~/components/ui/textarea'
+} from '@artifactshare/ui/table'
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@artifactshare/ui/tabs'
+import { Textarea } from '@artifactshare/ui/textarea'
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '~/components/ui/tooltip'
+} from '@artifactshare/ui/tooltip'
 import {
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
-} from '~/components/ui/hover-card'
+} from '@artifactshare/ui/hover-card'
 import {
   Command,
   CommandEmpty,
@@ -140,7 +145,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from '~/components/ui/command'
+} from '@artifactshare/ui/command'
 
 import type { GallerySection } from './kit'
 import { Labeled, GalleryColumn } from './kit'
@@ -388,12 +393,12 @@ export const uiSections: GallerySection[] = [
         <DialogTrigger asChild>
           <Button variant="outline">ダイアログを開く</Button>
         </DialogTrigger>
-        <DialogContent>
+        <DialogContent closeLabel="閉じる">
           <DialogHeader>
             <DialogTitle>ダイアログのタイトル</DialogTitle>
             <DialogDescription>本文の説明テキスト。</DialogDescription>
           </DialogHeader>
-          <DialogFooter showCloseButton />
+          <DialogFooter closeLabel="閉じる" />
         </DialogContent>
       </Dialog>
     ),

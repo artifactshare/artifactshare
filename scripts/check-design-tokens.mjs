@@ -18,10 +18,12 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const APP_DIR = join(ROOT, 'apps/web/app')
 const STYLES_DIR = join(APP_DIR, 'styles')
 export const APP_CSS = join(APP_DIR, 'app.css')
-export const THEME_CSS = join(STYLES_DIR, 'theme.css')
+const UI_DIR = join(ROOT, 'packages/ui/src')
+const UI_STYLES_DIR = join(UI_DIR, 'styles')
+export const THEME_CSS = join(UI_STYLES_DIR, 'theme.css')
 const VIEWERS_DIR = join(APP_DIR, 'viewers')
 const CATALOG_TS = join(APP_DIR, 'components/catalog.ts')
-const TOKENS_CSS = join(STYLES_DIR, 'tokens.css')
+const TOKENS_CSS = join(UI_STYLES_DIR, 'tokens.css')
 const ROOT_TSX = join(APP_DIR, 'root.tsx')
 
 export function findInteractiveSpacingAnnotationViolations(files, root = ROOT) {
@@ -45,7 +47,7 @@ export function findInteractiveSpacingAnnotationViolationsInApp(
   root = ROOT,
 ) {
   return findInteractiveSpacingAnnotationViolations(
-    walkSourceFiles(appDir, false).filter(
+    walkSourceFiles(appDir).filter(
       (file) => !/\.(?:test|spec)\.tsx?$/.test(file),
     ),
     root,
@@ -971,23 +973,14 @@ export function findStylesheetViolations({
   return violations
 }
 
-function walkSourceFiles(dir, skipUi = false) {
+function walkSourceFiles(dir) {
   const files = []
   for (const entry of readdirSync(dir)) {
     const fullPath = join(dir, entry)
     const stat = statSync(fullPath)
     if (stat.isDirectory()) {
-      if (skipUi && entry === 'ui' && fullPath.includes('components/ui')) {
-        continue
-      }
-      if (skipUi && fullPath.endsWith('components/ui')) {
-        continue
-      }
-      files.push(...walkSourceFiles(fullPath, skipUi))
+      files.push(...walkSourceFiles(fullPath))
     } else if (/\.tsx?$/.test(entry)) {
-      if (skipUi && fullPath.includes('/components/ui/')) {
-        continue
-      }
       files.push(fullPath)
     }
   }
@@ -1137,11 +1130,6 @@ const SPACING_TOKEN_RE =
   /(?:^|[\s:])(-?m(?:[trblxyse]|x|y)?-(?:\[[^\]]+\]|[\w.]+)|-?m(?:-?\d+|auto))(?=$|[\s"'`}])/g
 const REPORT_EXCLUSIONS = [
   {
-    test: (file) => file.includes('/components/ui/'),
-    category: 'excluded-surface',
-    reason: 'shadcn/ui surface',
-  },
-  {
     test: (file, text) => /\bprose(?:[-\s]|$)/.test(text),
     category: 'excluded-surface',
     reason: 'prose surface',
@@ -1255,12 +1243,14 @@ export function findSettingsRouteSpacingViolationsFromReport(entries) {
 
 export function runAllChecks() {
   const violations = []
-  const styleCssEntries = readdirSync(STYLES_DIR)
-    .filter((name) => name.endsWith('.css'))
-    .map((name) => ({
-      path: join(STYLES_DIR, name),
-      content: readFileSync(join(STYLES_DIR, name), 'utf8'),
-    }))
+  const styleCssEntries = [STYLES_DIR, UI_STYLES_DIR].flatMap((dir) =>
+    readdirSync(dir)
+      .filter((name) => name.endsWith('.css'))
+      .map((name) => ({
+        path: join(dir, name),
+        content: readFileSync(join(dir, name), 'utf8'),
+      })),
+  )
   const styleCssContents = styleCssEntries.map((entry) => entry.content)
   const appCssContent = readFileSync(APP_CSS, 'utf8')
   const themeCssContent = readFileSync(THEME_CSS, 'utf8')
@@ -1287,7 +1277,7 @@ export function runAllChecks() {
   const themeBreakpointPixels = collectThemeBreakpointPixels(themeCssContent)
   const themeContainerNames = collectThemeContainerNames(themeCssContent)
 
-  const sourceFiles = walkSourceFiles(APP_DIR, true).filter(
+  const sourceFiles = walkSourceFiles(APP_DIR).filter(
     (file) => file !== CATALOG_TS,
   )
   for (const entry of findInteractiveSpacingAnnotationViolationsInApp(APP_DIR))
@@ -1339,9 +1329,10 @@ export function runAllChecks() {
     }
   }
 
-  const colorBracketSourceFiles = walkSourceFiles(APP_DIR, false).filter(
-    isColorBracketScanPath,
-  )
+  const colorBracketSourceFiles = [
+    ...walkSourceFiles(APP_DIR),
+    ...walkSourceFiles(UI_DIR),
+  ].filter(isColorBracketScanPath)
   for (const file of colorBracketSourceFiles) {
     const content = readFileSync(file, 'utf8')
     for (const match of findColorBracketViolations(content)) {

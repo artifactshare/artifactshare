@@ -7,7 +7,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import { waitForRealTaskCondition } from '~/test/wait-for-real-task-condition'
 import { ViewerShell, type ViewerShellArtifact } from './viewer-shell'
 

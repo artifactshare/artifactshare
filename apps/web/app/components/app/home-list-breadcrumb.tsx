@@ -6,7 +6,7 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from '~/components/ui/breadcrumb'
+} from '@artifactshare/ui/breadcrumb'
 import { useT } from '~/hooks/use-t'
 
 export function HomeListBreadcrumb({ title }: { title: ReactNode }) {

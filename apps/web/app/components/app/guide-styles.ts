@@ -1,4 +1,4 @@
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 export const guideFocusRingClassName =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'

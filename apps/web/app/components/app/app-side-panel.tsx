@@ -5,9 +5,9 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Sheet, SheetContent } from '~/components/ui/sheet'
+import { Sheet, SheetContent } from '@artifactshare/ui/sheet'
 import { useEventListener } from '~/hooks/use-event-listener'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 export type SidePanelTopbar = 'app' | 'shell' | 'viewer' | 'none'
 

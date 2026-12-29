@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef } from 'react'
 import { Link, useFetcher, useRouteLoaderData } from 'react-router'
-import { Alert, AlertDescription } from '~/components/ui/alert'
-import { Button } from '~/components/ui/button'
+import { Alert, AlertDescription } from '@artifactshare/ui/alert'
+import { Button } from '@artifactshare/ui/button'
 import { useT } from '~/hooks/use-t'
 import type { AnalyticsConsentResolution } from '~/lib/analytics-consent'
 import { withLang } from '~/lib/connect-link'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { useAnalyticsConsent } from './analytics-consent-provider'
 
 export function AnalyticsConsentBanner() {

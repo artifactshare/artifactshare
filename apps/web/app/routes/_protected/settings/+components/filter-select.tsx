@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { Field, FieldLabel } from '~/components/ui/field'
+import { Field, FieldLabel } from '@artifactshare/ui/field'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '~/components/ui/select'
+} from '@artifactshare/ui/select'
 
 export function FilterSelect({
   id,

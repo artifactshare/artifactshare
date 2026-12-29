@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react'
 
 import { Stack } from '~/components/layout/stack'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 const landingShellClassName =
   'bg-surface-warm flex min-h-screen flex-col text-center'

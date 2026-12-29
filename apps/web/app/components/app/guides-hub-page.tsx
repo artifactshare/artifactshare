@@ -16,7 +16,7 @@ import {
 import type { Locale } from '~/i18n/messages'
 import { withLang } from '~/lib/connect-link'
 import { guidesHubContent, type GuidesHubEntry } from '~/lib/guides-hub-content'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 function GuideEntryLink({
   entry,

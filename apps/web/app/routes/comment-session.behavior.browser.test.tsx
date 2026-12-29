@@ -11,7 +11,7 @@ import {
 import { expect, test, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import '~/app.css'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import { waitForRealTaskCondition } from '~/test/wait-for-real-task-condition'
 import { commentFixture } from '~/test/comment-fixtures'

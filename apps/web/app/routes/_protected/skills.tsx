@@ -10,9 +10,9 @@ import {
 } from '~/components/app/app-page-header'
 import { listMainClassName } from '~/components/app/page-shell-styles'
 import { Stack } from '~/components/layout/stack'
-import { Badge } from '~/components/ui/badge'
-import { Button } from '~/components/ui/button'
-import { Input } from '~/components/ui/input'
+import { Badge } from '@artifactshare/ui/badge'
+import { Button } from '@artifactshare/ui/button'
+import { Input } from '@artifactshare/ui/input'
 import {
   Table,
   TableBody,
@@ -20,7 +20,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '~/components/ui/table'
+} from '@artifactshare/ui/table'
 import { useT } from '~/hooks/use-t'
 import { pageTitleMeta } from '~/lib/page-title'
 import {
@@ -29,7 +29,7 @@ import {
 } from '~/lib/interrupted-submission'
 import { interruptedOutcome } from '~/lib/settings-confirmation'
 import { officialSkillPath, skillStarter } from '~/lib/skill-starters'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import type { SkillCatalogEntry } from '~/services/skill/skill-catalog.server'
 import type { OfficialSkill } from '~/services/skill/skill-official.server'
 import {

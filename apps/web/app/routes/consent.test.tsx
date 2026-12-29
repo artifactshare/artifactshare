@@ -34,7 +34,7 @@ vi.mock('~/components/app/landing-shell', () => ({
     <div>{children}</div>
   ),
 }))
-vi.mock('~/components/ui/button', () => ({
+vi.mock('@artifactshare/ui/button', () => ({
   Button: ({ children, ...props }: React.ComponentProps<'button'>) => (
     <button {...props}>{children}</button>
   ),

@@ -8,22 +8,22 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '~/components/ui/alert-dialog'
-import { Button } from '~/components/ui/button'
-import { IconButton } from '~/components/app/icon-button'
+} from '@artifactshare/ui/alert-dialog'
+import { Button } from '@artifactshare/ui/button'
+import { IconButton } from '@artifactshare/ui/icon-button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
-import { Textarea } from '~/components/ui/textarea'
+} from '@artifactshare/ui/dropdown-menu'
+import { Textarea } from '@artifactshare/ui/textarea'
 import { useT } from '~/hooks/use-t'
 import { MAX_COMMENT_BODY_LENGTH, quoteCommentText } from '~/lib/comments'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import type { CommentThreadView } from '~/lib/comments'
 import { DotsThreeIcon, TrashIcon } from '@phosphor-icons/react'
-import { lockedClassName } from '~/lib/locked-class-name'
+import { lockedClassName } from '@artifactshare/ui/locked-class-name'
 import { submitOnModEnter } from '~/lib/submit-on-mod-enter'
 
 type ThreadStatus = CommentThreadView['status']

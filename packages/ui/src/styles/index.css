@@ -1,0 +1,27 @@
+/*
+ * The one stylesheet an app outside this repository imports, after
+ * `@import 'tailwindcss'`. apps/web and its viewers import tokens.css and
+ * theme.css directly, because they place their own rules between the two.
+ */
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/geist';
+@import './tokens.css';
+@import './theme.css';
+@source '..';
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  html:lang(ja) {
+    line-break: strict;
+    word-break: auto-phrase;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}

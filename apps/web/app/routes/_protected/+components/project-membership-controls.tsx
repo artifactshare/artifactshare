@@ -1,14 +1,14 @@
 import { useFetcher } from 'react-router'
 import { DotsThreeIcon } from '@phosphor-icons/react'
 import { AuthorAvatar } from '~/components/app/author-avatar'
-import { IconButton } from '~/components/app/icon-button'
-import { Button } from '~/components/ui/button'
+import { IconButton } from '@artifactshare/ui/icon-button'
+import { Button } from '@artifactshare/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
+} from '@artifactshare/ui/dropdown-menu'
 import { useT } from '~/hooks/use-t'
 
 export type ParticipantsSummaryData = {

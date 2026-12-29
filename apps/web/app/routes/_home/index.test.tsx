@@ -7,7 +7,7 @@ import { data } from 'react-router'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { linkDomainContext, userContext } from '~/middleware/context'
 import type { SessionUser } from '~/lib/user'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import { t as translate } from '~/lib/i18n'
 import type { DB } from '~/types/db'
 

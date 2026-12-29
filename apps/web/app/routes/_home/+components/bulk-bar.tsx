@@ -10,8 +10,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '~/components/ui/alert-dialog'
-import { Button } from '~/components/ui/button'
+} from '@artifactshare/ui/alert-dialog'
+import { Button } from '@artifactshare/ui/button'
 import { useT } from '~/hooks/use-t'
 import { displayTitle } from '~/lib/display-title'
 import { BULK_ACTION_LIMIT } from '~/lib/bulk-action-limit'

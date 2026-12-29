@@ -6,10 +6,15 @@ import type {
 } from '~/modules/sharing'
 import { CaretLeftIcon, XIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Button } from '~/components/ui/button'
-import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
-import { SheetHeader, SheetTitle } from '~/components/ui/sheet'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
+import { Button } from '@artifactshare/ui/button'
+import { RadioGroup, RadioGroupItem } from '@artifactshare/ui/radio-group'
+import { SheetHeader, SheetTitle } from '@artifactshare/ui/sheet'
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@artifactshare/ui/tabs'
 import { useT } from '~/hooks/use-t'
 import {
   AppSidePanel,

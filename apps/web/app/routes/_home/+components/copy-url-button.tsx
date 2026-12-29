@@ -1,4 +1,4 @@
-import { IconButton } from '~/components/app/icon-button'
+import { IconButton } from '@artifactshare/ui/icon-button'
 import { useT } from '~/hooks/use-t'
 import { copyShareUrl } from '~/lib/clipboard'
 import { buildShareableUrl } from '~/lib/share-url'

@@ -5,8 +5,8 @@ import { toast } from 'sonner'
 import { OfficialSkillBadge } from '~/components/app/official-skill-badge'
 import { Inline } from '~/components/layout/inline'
 import { Stack } from '~/components/layout/stack'
-import { Alert, AlertDescription } from '~/components/ui/alert'
-import { Button } from '~/components/ui/button'
+import { Alert, AlertDescription } from '@artifactshare/ui/alert'
+import { Button } from '@artifactshare/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -14,14 +14,14 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '~/components/ui/dialog'
-import { Label } from '~/components/ui/label'
+} from '@artifactshare/ui/dialog'
+import { Label } from '@artifactshare/ui/label'
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from '~/components/ui/popover'
-import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
+} from '@artifactshare/ui/popover'
+import { RadioGroup, RadioGroupItem } from '@artifactshare/ui/radio-group'
 import {
   Sheet,
   SheetClose,
@@ -29,7 +29,7 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from '~/components/ui/sheet'
+} from '@artifactshare/ui/sheet'
 import { useMediaQuery } from '~/hooks/use-media-query'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
@@ -39,7 +39,7 @@ import {
   shownSkillTitle,
   starterOfId,
 } from '~/lib/skill-starters'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import type { SkillDefaultChain } from '~/services/skill/skill-default-chain.server'
 import type { ProjectSkillChoice } from '~/services/skill/skill-defaults.server'
 
@@ -135,7 +135,7 @@ function ProjectDefaultSkillDialogContent({
 
   return (
     <Dialog open onOpenChange={(value) => !saving && onOpenChange(value)}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent closeLabel={t('common.close')} className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t('project.defaultSkill.label')}</DialogTitle>
           <DialogDescription>

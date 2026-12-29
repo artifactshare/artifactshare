@@ -1,7 +1,7 @@
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import type { ComponentPropsWithRef, ReactNode } from 'react'
 import { NavLink } from 'react-router'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 const linkClassName =
   'relative inline-flex items-center gap-[var(--spacing-2)] whitespace-nowrap text-sm text-muted-foreground no-underline hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring after:absolute after:bg-foreground after:opacity-0 after:transition-opacity aria-[current=page]:font-medium aria-[current=page]:text-foreground aria-[current=page]:after:opacity-100'

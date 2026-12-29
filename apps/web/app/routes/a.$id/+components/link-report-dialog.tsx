@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom'
 import { CharacterCounter } from '~/components/form/character-counter'
 import { FormProblem } from '~/components/form/form-problem'
 import { SubmitButton } from '~/components/form/submit-button'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -13,21 +13,21 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '~/components/ui/dialog'
+} from '@artifactshare/ui/dialog'
 import {
   Field,
   FieldDescription,
   FieldError,
   FieldLabel,
-} from '~/components/ui/field'
+} from '@artifactshare/ui/field'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '~/components/ui/select'
-import { Textarea } from '~/components/ui/textarea'
+} from '@artifactshare/ui/select'
+import { Textarea } from '@artifactshare/ui/textarea'
 import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
 import { useProblemFocus } from '~/hooks/use-problem-focus'
 import { useClientSubmitLock } from '~/hooks/use-submit-lock'
@@ -43,7 +43,7 @@ import {
   linkReportNoteLength,
   sendLinkReport,
 } from '~/lib/link-report'
-import { lockedClassName } from '~/lib/locked-class-name'
+import { lockedClassName } from '@artifactshare/ui/locked-class-name'
 
 type SubmitLock = ReturnType<typeof useClientSubmitLock<'send'>>
 
@@ -77,6 +77,7 @@ export function LinkReportDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : close())}>
       <DialogContent
+        closeLabel={t('common.close')}
         showCloseButton={!sent}
         closeDisabled={pending}
         onCloseAutoFocus={(event) => {

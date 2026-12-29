@@ -5,7 +5,7 @@
 //
 //   node apps/web/scripts/check-viewer-app-css.mjs --base <commit>
 //
-// The base commit's apps/web/app is extracted into a temporary directory
+// The base commit's apps/web/app and packages/ui are extracted into a temporary directory
 // inside apps/web, so its stylesheet resolves the same installed packages,
 // and both stylesheets are built with the same Vite and Tailwind CSS
 // pipeline. Nothing in the checkout changes and no server is needed.
@@ -82,6 +82,15 @@ export async function buildAppCss(appRoot) {
   return String(css[0].source)
 }
 
+async function uiPackageAt(commit) {
+  try {
+    await run('git', ['cat-file', '-e', `${commit}:packages/ui/src`])
+    return ['packages/ui']
+  } catch {
+    return []
+  }
+}
+
 // Runs `use` with the given commit's apps/web/app extracted into a
 // temporary directory, removed afterwards.
 export async function withCommitApp(commit, use) {
@@ -94,6 +103,7 @@ export async function withCommitApp(commit, use) {
       `--output=${archive}`,
       commit,
       'apps/web/app',
+      ...(await uiPackageAt(commit)),
     ])
     await run('tar', ['-xf', archive, '-C', directory])
     await rm(archive)

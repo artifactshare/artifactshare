@@ -23,14 +23,14 @@ import {
 } from '~/components/app/app-page-header'
 import { AppDividerList } from '~/components/app/app-divider-list'
 import { AppMoreLink } from '~/components/app/app-more-link'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
 import {
   fileDateHeadingClassName,
   fileTableColumnsActions,
 } from './file-list-styles'
 import { recentUrl } from '~/lib/recent-query'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { useViewerCalendar } from '~/hooks/use-viewer-calendar'
 import {
   groupByDay,

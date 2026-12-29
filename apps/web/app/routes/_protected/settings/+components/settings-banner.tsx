@@ -1,16 +1,8 @@
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import type { TeamMutationResult } from '~/lib/team-management'
-import type { ComponentProps } from 'react'
-import {
-  CheckIcon,
-  WarningIcon,
-  WarningCircleIcon,
-} from '@phosphor-icons/react'
-import { Alert } from '~/components/ui/alert'
-import { cn } from '~/lib/utils'
-
-export type SettingsNoticeKind = 'success' | 'warning' | 'error'
+import { CheckIcon } from '@phosphor-icons/react'
+import { NoticeBanner, type NoticeKind } from '@artifactshare/ui/notice-banner'
 
 export function SavedStatus() {
   const { t } = useT()
@@ -23,51 +15,6 @@ export function SavedStatus() {
       <CheckIcon size={14} aria-hidden="true" className="self-center" />
       {t('settings.saved')}
     </span>
-  )
-}
-
-export function SettingsBanner({
-  className,
-  kind,
-  urgent = false,
-  announce = true,
-  children,
-  ...props
-}: Omit<ComponentProps<typeof Alert>, 'role'> & {
-  kind: SettingsNoticeKind
-  urgent?: boolean
-  announce?: boolean
-}) {
-  const Icon =
-    kind === 'success'
-      ? CheckIcon
-      : kind === 'warning'
-        ? WarningIcon
-        : WarningCircleIcon
-  return (
-    <Alert
-      {...props}
-      role={
-        !announce
-          ? undefined
-          : kind === 'error' || (kind === 'warning' && urgent)
-            ? 'alert'
-            : 'status'
-      }
-      className={cn(
-        'text-foreground rounded-[var(--r-md)] px-[var(--spacing-4)] py-[var(--spacing-3)]',
-        kind === 'success' &&
-          'border-success/30 bg-success-soft [&>svg]:text-success',
-        kind === 'warning' &&
-          'border-warning/30 bg-warning-soft [&>svg]:text-warning',
-        kind === 'error' &&
-          'border-destructive/30 bg-destructive/10 [&>svg]:text-destructive',
-        className,
-      )}
-    >
-      <Icon size={16} aria-hidden="true" />
-      <div className="min-w-0 space-y-2">{children}</div>
-    </Alert>
   )
 }
 
@@ -104,15 +51,15 @@ export function StatusBanner({ status }: { status: string }) {
   const notice = settingsNotice(status)
   const { t } = useT()
   return (
-    <SettingsBanner kind={notice.kind} data-settings-status={status}>
+    <NoticeBanner kind={notice.kind} data-settings-status={status}>
       {t(notice.message)}
-    </SettingsBanner>
+    </NoticeBanner>
   )
 }
 
 const SETTINGS_STATUS_NOTICES: Record<
   SettingsStatusKey,
-  { message: TKey; kind: SettingsNoticeKind }
+  { message: TKey; kind: NoticeKind }
 > = {
   'submission-interrupted': {
     message: 'settings.submissionInterrupted',
@@ -212,7 +159,7 @@ const SETTINGS_STATUS_NOTICES: Record<
 
 export function settingsNotice(status: string): {
   message: TKey
-  kind: SettingsNoticeKind
+  kind: NoticeKind
 } {
   return (
     Object.entries(SETTINGS_STATUS_NOTICES).find(

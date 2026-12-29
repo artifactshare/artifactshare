@@ -6,7 +6,7 @@ import {
   SunIcon,
 } from '@phosphor-icons/react'
 import { Link, useFetcher, useLocation, useRouteLoaderData } from 'react-router'
-import { BrandMark } from '~/components/app/brand-mark'
+import { BrandMark } from '@artifactshare/ui/brand-mark'
 import { useAnalyticsConsent } from '~/components/app/analytics-consent-provider'
 import {
   DropdownMenu,
@@ -14,13 +14,13 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
+} from '@artifactshare/ui/dropdown-menu'
 import { useT } from '~/hooks/use-t'
 import { LOCALE_LABEL, SUPPORTED_LOCALES, type Locale } from '~/i18n/messages'
 import { DEFAULT_APP_THEME, isAppTheme, type AppTheme } from '~/lib/app-theme'
 import { withLang } from '~/lib/connect-link'
 import { isPublicPagePath } from '~/lib/guide-locale'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 export function PublicFooter({
   variant = 'full',

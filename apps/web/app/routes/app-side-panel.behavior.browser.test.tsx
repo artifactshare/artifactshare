@@ -7,14 +7,14 @@ import {
   AppSidePanel,
   type SidePanelTopbar,
 } from '~/components/app/app-side-panel'
-import { SheetTitle } from '~/components/ui/sheet'
+import { SheetTitle } from '@artifactshare/ui/sheet'
 import { HistoryPanel } from '~/routes/a.$id/+components/history-panel'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
+} from '@artifactshare/ui/dropdown-menu'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 
 function Harness({ topbar }: { topbar: SidePanelTopbar }) {

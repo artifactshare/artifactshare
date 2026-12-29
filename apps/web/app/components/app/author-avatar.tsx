@@ -1,6 +1,6 @@
-import { Avatar, AvatarFallback } from '~/components/ui/avatar'
+import { Avatar, AvatarFallback } from '@artifactshare/ui/avatar'
 import { avatarSlotFor } from '~/lib/user'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 const sizeClassName = {
   xs: 'size-3.5',

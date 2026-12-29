@@ -3,17 +3,17 @@ import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { StackIcon } from '@phosphor-icons/react'
 import { describe, expect, test } from 'vitest'
-import { MenuRow } from './menu-row'
+import { AppMenuRow } from './menu-row'
 import { iconGlyph } from '~/test/icon-glyph'
 
 function render(node: ReactNode) {
   return renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>)
 }
 
-describe('MenuRow', () => {
+describe('AppMenuRow', () => {
   test('renders its label as text in a link to its destination', () => {
     const html = render(
-      <MenuRow
+      <AppMenuRow
         to="/projects"
         icon={StackIcon}
         label="Projects"
@@ -31,7 +31,7 @@ describe('MenuRow', () => {
     [false, 'regular'],
   ] as const)('current=%s draws the icon %s', (current, weight) => {
     const html = render(
-      <MenuRow
+      <AppMenuRow
         to="/projects"
         icon={StackIcon}
         label="Projects"
@@ -45,7 +45,7 @@ describe('MenuRow', () => {
 
   test('a row without an icon shows its mark, detail and count', () => {
     const html = render(
-      <MenuRow
+      <AppMenuRow
         to="/projects/p1"
         mark={<i>P</i>}
         label="Plan"

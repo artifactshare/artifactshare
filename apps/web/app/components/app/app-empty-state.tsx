@@ -6,7 +6,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from '~/components/ui/empty'
+} from '@artifactshare/ui/empty'
 
 export function AppEmptyState({
   icon,

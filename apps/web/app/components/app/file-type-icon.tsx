@@ -9,7 +9,7 @@ import {
   type Icon as PhosphorIcon,
 } from '@phosphor-icons/react'
 import type { ArtifactKind } from '~/lib/shareable-types'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 const ICON: Record<ArtifactKind, PhosphorIcon> = {
   html_page: FileHtmlIcon,

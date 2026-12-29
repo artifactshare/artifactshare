@@ -37,7 +37,7 @@ import {
 import { createDb } from '~/services/db.server'
 import { visibleFiles, workspaceAccessRevokedSql } from '~/modules/access'
 import { recentQuery } from '~/lib/recent-query'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { PlusIcon } from '@phosphor-icons/react'
 import {
   AppPageHeader,

@@ -7,14 +7,14 @@ import { useRelativeTime } from '~/components/app/render-clock'
 import { CharacterCounter } from '~/components/form/character-counter'
 import { FormProblem } from '~/components/form/form-problem'
 import { SubmitButton } from '~/components/form/submit-button'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   Field,
   FieldDescription,
   FieldError,
   FieldLabel,
-} from '~/components/ui/field'
-import { Textarea } from '~/components/ui/textarea'
+} from '@artifactshare/ui/field'
+import { Textarea } from '@artifactshare/ui/textarea'
 import { useProblemFocus } from '~/hooks/use-problem-focus'
 import { useClientSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
@@ -31,8 +31,8 @@ import {
   type LinkAppealState,
   sendLinkAppeal,
 } from '~/lib/link-appeal'
-import { cn } from '~/lib/utils'
-import { lockedClassName } from '~/lib/locked-class-name'
+import { cn } from '@artifactshare/ui/utils'
+import { lockedClassName } from '@artifactshare/ui/locked-class-name'
 import { submitOnModEnter } from '~/lib/submit-on-mod-enter'
 
 type BannerProps = {

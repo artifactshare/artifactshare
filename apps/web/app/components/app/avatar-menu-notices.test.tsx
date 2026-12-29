@@ -25,7 +25,7 @@ vi.mock('~/components/app/access-requests-sheet', () => ({
   AccessRequestsSheet: () => null,
 }))
 
-vi.mock('~/components/ui/dropdown-menu', () => {
+vi.mock('@artifactshare/ui/dropdown-menu', () => {
   const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>
   return {
     DropdownMenu: ({
@@ -51,7 +51,7 @@ vi.mock('~/components/ui/dropdown-menu', () => {
   }
 })
 
-vi.mock('~/components/ui/tooltip', () => ({
+vi.mock('@artifactshare/ui/tooltip', () => ({
   Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
   TooltipTrigger: ({ children }: { children: ReactNode }) => <>{children}</>,
   TooltipContent: () => null,

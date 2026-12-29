@@ -1,7 +1,7 @@
 import { InfoIcon } from '@phosphor-icons/react'
 import { useRef, useState } from 'react'
 import { Popover as PopoverPrimitive } from 'radix-ui'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   Sheet,
   SheetClose,
@@ -10,12 +10,12 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from '~/components/ui/sheet'
+} from '@artifactshare/ui/sheet'
 import { useMediaQuery } from '~/hooks/use-media-query'
 import { useT } from '~/hooks/use-t'
 import { LinkReportDialog } from './link-report-dialog'
 
-// The edge below --breakpoint-phone in app/styles/theme.css. A media query
+// The edge below --breakpoint-phone in packages/ui/src/styles/theme.css. A media query
 // cannot read a custom property, so the number is written out here;
 // scripts/check-design-tokens.mjs fails if it stops sitting below that
 // breakpoint.

@@ -1,6 +1,6 @@
 import { viewerReturnPath } from '~/lib/viewer-hash'
 import { useFetcher } from 'react-router'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { useT } from '~/hooks/use-t'
 import type { Visibility } from '~/lib/shareable-types'
 import type { UserInfo } from '~/lib/user'

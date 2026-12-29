@@ -20,7 +20,7 @@ import {
   type RefObject,
 } from 'react'
 import { flushSync } from 'react-dom'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { useEventListener } from '~/hooks/use-event-listener'
 import {
   DropdownMenu,
@@ -30,14 +30,14 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
-import { Input } from '~/components/ui/input'
+} from '@artifactshare/ui/dropdown-menu'
+import { Input } from '@artifactshare/ui/input'
 import {
   Sheet,
   SheetClose,
   SheetContent,
   SheetTitle,
-} from '~/components/ui/sheet'
+} from '@artifactshare/ui/sheet'
 import { t, type TKey } from '~/lib/i18n'
 import type { PreferencesStore } from '../shared/preferences-store'
 import { useViewerPreferences } from '../shared/use-viewer-preferences'

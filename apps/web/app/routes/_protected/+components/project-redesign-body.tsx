@@ -17,8 +17,8 @@ import { FeedItem } from '../../_home/+components/feed-item'
 import { fileTableListClassName } from '../../_home/+components/file-list-styles'
 import { FileTypeIcon } from '~/components/app/file-type-icon'
 import { AuthorAvatar } from '~/components/app/author-avatar'
-import { IconButton } from '~/components/app/icon-button'
-import { Button } from '~/components/ui/button'
+import { IconButton } from '@artifactshare/ui/icon-button'
+import { Button } from '@artifactshare/ui/button'
 import { AppEmptyState } from '~/components/app/app-empty-state'
 import { AppSectionHeader } from '~/components/app/app-section-header'
 import { AppDividerList } from '~/components/app/app-divider-list'
@@ -29,7 +29,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
+} from '@artifactshare/ui/dropdown-menu'
 import { displayTitle } from '~/lib/display-title'
 import { groupByDay } from '~/lib/datetime'
 import { useRelativeTime } from '~/components/app/render-clock'

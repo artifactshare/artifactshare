@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router'
 import { useT } from '~/hooks/use-t'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { primaryNav } from './primary-nav'
 
 export function BottomTabBar({ skills = false }: { skills?: boolean }) {

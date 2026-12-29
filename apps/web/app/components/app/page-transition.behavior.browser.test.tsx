@@ -10,7 +10,7 @@ import {
 } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import { PreviousPathProvider, useReturnFocus } from '~/hooks/use-return-focus'
-import '~/styles/tokens.css'
+import '../../../../../packages/ui/src/styles/tokens.css'
 import '~/styles/view-transitions.css'
 import { ArtifactLink } from './artifact-link'
 import {

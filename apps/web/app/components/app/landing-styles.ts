@@ -1,4 +1,4 @@
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 export const landingTitleClassName =
   'm-0 text-balance text-xl font-semibold text-foreground'

@@ -9,7 +9,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '~/components/ui/alert-dialog'
+} from '@artifactshare/ui/alert-dialog'
 import { useT } from '~/hooks/use-t'
 
 export function ConfirmActionDialog({

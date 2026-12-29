@@ -17,18 +17,18 @@ import { UpgradeNotice } from './upgrade-notice'
 import type { SettingsLayoutContext } from '../_layout'
 import { SettingsPage } from '~/components/form/settings-page'
 import { SettingsSection } from '~/components/form/settings-section'
-import { Badge } from '~/components/ui/badge'
-import { Button } from '~/components/ui/button'
-import { Field, FieldLabel } from '~/components/ui/field'
-import { Input } from '~/components/ui/input'
-import { IconButton } from '~/components/app/icon-button'
+import { Badge } from '@artifactshare/ui/badge'
+import { Button } from '@artifactshare/ui/button'
+import { Field, FieldLabel } from '@artifactshare/ui/field'
+import { Input } from '@artifactshare/ui/input'
+import { IconButton } from '@artifactshare/ui/icon-button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
+} from '@artifactshare/ui/dropdown-menu'
 import { FilterSelect } from './filter-select'
 import {
   Table,
@@ -37,7 +37,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '~/components/ui/table'
+} from '@artifactshare/ui/table'
 import { TableEmptyRow } from '~/components/form/table-empty-row'
 import { useFetcherResult } from '~/hooks/use-fetcher-result'
 import { useT } from '~/hooks/use-t'

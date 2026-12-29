@@ -20,9 +20,9 @@ import {
   landingSubClassName,
   landingTitleClassName,
 } from '~/components/app/landing-styles'
-import { Button } from '~/components/ui/button'
-import { FieldLabel } from '~/components/ui/field'
-import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
+import { Button } from '@artifactshare/ui/button'
+import { FieldLabel } from '@artifactshare/ui/field'
+import { RadioGroup, RadioGroupItem } from '@artifactshare/ui/radio-group'
 import { useT } from '~/hooks/use-t'
 import { FocusedFlowBrand } from '~/components/app/focused-flow-brand'
 import type { TKey } from '~/i18n/messages'

@@ -14,15 +14,15 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '~/components/ui/dialog'
-import { Button } from '~/components/ui/button'
+} from '@artifactshare/ui/dialog'
+import { Button } from '@artifactshare/ui/button'
 import {
   Field,
   FieldDescription,
   FieldError,
   FieldLabel,
-} from '~/components/ui/field'
-import { Input } from '~/components/ui/input'
+} from '@artifactshare/ui/field'
+import { Input } from '@artifactshare/ui/input'
 import { useProblemFocus } from '~/hooks/use-problem-focus'
 import { useClientSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
@@ -49,7 +49,7 @@ import {
   titleOverrideFormSchema,
   titleOverrideUnchanged,
 } from '~/lib/title-override'
-import { lockedClassName } from '~/lib/locked-class-name'
+import { lockedClassName } from '@artifactshare/ui/locked-class-name'
 
 export type FileRowAction = 'rename' | 'move' | 'visibility' | 'remove'
 
@@ -220,6 +220,7 @@ export function RenameDialog({
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : close())}>
       <DialogContent
+        closeLabel={t('common.close')}
         aria-modal="true"
         className="sm:max-w-md"
         closeDisabled={pending}
@@ -359,7 +360,11 @@ function ListVisibilityDialog({
   if (failed) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent aria-modal="true" className="sm:max-w-md">
+        <DialogContent
+          closeLabel={t('common.close')}
+          aria-modal="true"
+          className="sm:max-w-md"
+        >
           <DialogHeader>
             <DialogTitle>{t('vw.changeVisibility')}</DialogTitle>
           </DialogHeader>

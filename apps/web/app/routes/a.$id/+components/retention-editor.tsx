@@ -20,8 +20,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '~/components/ui/alert-dialog'
-import { Button } from '~/components/ui/button'
+} from '@artifactshare/ui/alert-dialog'
+import { Button } from '@artifactshare/ui/button'
 import {
   Field,
   FieldDescription,
@@ -29,16 +29,16 @@ import {
   FieldLabel,
   FieldLegend,
   FieldSet,
-} from '~/components/ui/field'
-import { Input } from '~/components/ui/input'
-import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
+} from '@artifactshare/ui/field'
+import { Input } from '@artifactshare/ui/input'
+import { RadioGroup, RadioGroupItem } from '@artifactshare/ui/radio-group'
 import { useProblemFocus } from '~/hooks/use-problem-focus'
 import { useClientSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import { describedBy } from '~/lib/described-by'
 import { useForm } from '~/lib/forms'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { retentionSummary } from './retention-copy'
 import {
   RETENTION_CHANGED,
@@ -50,7 +50,7 @@ import {
   retentionFormSchema,
   saveRetention,
 } from './retention-request'
-import { lockedClassName } from '~/lib/locked-class-name'
+import { lockedClassName } from '@artifactshare/ui/locked-class-name'
 
 type Problem = ReturnType<typeof useProblemFocus>
 

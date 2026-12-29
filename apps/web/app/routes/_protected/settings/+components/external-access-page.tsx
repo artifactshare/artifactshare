@@ -20,12 +20,8 @@ import type { clientAction } from '../_content/external-access'
 import type { SettingsLayoutContext } from '../_layout'
 import { useSettingsFormResult } from '../+lib/settings-form-result'
 import { ConfirmActionDialog } from './confirm-action-dialog'
-import {
-  SavedStatus,
-  SettingsBanner,
-  StatusBanner,
-  settingsNotice,
-} from './settings-banner'
+import { NoticeBanner } from '@artifactshare/ui/notice-banner'
+import { SavedStatus, StatusBanner, settingsNotice } from './settings-banner'
 import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
 import { FormProblem } from '~/components/form/form-problem'
 import { SettingsPage } from '~/components/form/settings-page'
@@ -34,10 +30,10 @@ import { SettingsSubsection } from '~/components/form/settings-subsection'
 import { SubmitButton } from '~/components/form/submit-button'
 import { TeamMutedParagraph } from '~/components/form/team-muted'
 import { Stack } from '~/components/layout/stack'
-import { Button } from '~/components/ui/button'
-import { Checkbox } from '~/components/ui/checkbox'
-import { FieldError } from '~/components/ui/field'
-import { Input } from '~/components/ui/input'
+import { Button } from '@artifactshare/ui/button'
+import { Checkbox } from '@artifactshare/ui/checkbox'
+import { FieldError } from '@artifactshare/ui/field'
+import { Input } from '@artifactshare/ui/input'
 import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
 import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useSubmitLock } from '~/hooks/use-submit-lock'
@@ -52,9 +48,9 @@ import {
 import { useForm } from '~/lib/forms'
 import type { WorkspaceLinkPolicy } from '~/lib/link-sharing-policy'
 import { isPlanInTier, planTier } from '~/lib/plan-tier'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { describedBy } from '~/lib/described-by'
-import { lockedClassName } from '~/lib/locked-class-name'
+import { lockedClassName } from '@artifactshare/ui/locked-class-name'
 
 export interface ExternalAccessLoaderData {
   policy: WorkspaceLinkPolicy
@@ -475,9 +471,9 @@ function ExpiryConfirmation({
       pending={submission.pending}
       result={
         failure ? (
-          <SettingsBanner kind="error">
+          <NoticeBanner kind="error">
             {t(settingsNotice(failure).message)}
-          </SettingsBanner>
+          </NoticeBanner>
         ) : null
       }
       onConfirm={submission.confirm}

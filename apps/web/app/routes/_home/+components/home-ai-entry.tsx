@@ -7,12 +7,12 @@ import {
   CheckCircleIcon,
   TerminalWindowIcon,
 } from '@phosphor-icons/react'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from '~/components/ui/popover'
+} from '@artifactshare/ui/popover'
 import { ArtifactLink } from '~/components/app/artifact-link'
 import { ConnectorUrlCopy } from '~/components/app/connector-url-copy'
 import { CopyableCodeBlock } from '~/components/app/copyable-code-block'
@@ -24,7 +24,7 @@ import { CONNECT_CHATGPT_ANCHOR, withLang } from '~/lib/connect-link'
 import { CLAUDE_INSTALL_URL } from '~/lib/connect-content'
 import { MCP_CONNECTOR_URL } from '~/lib/mcp-metadata'
 import type { HomeAiEntry } from '~/lib/home-ai-entry'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 const CLI_INIT_COMMAND = `${CLI_INVOCATION} init`
 
