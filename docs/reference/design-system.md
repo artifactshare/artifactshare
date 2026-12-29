@@ -55,7 +55,7 @@ packages/ui/src/          # @artifactshare/ui: ほかのアプリとも共有す
 └── styles/
     ├── theme.css         # dark variant, @theme, @theme inline, light / dark / system 値 (トークン値の正本)
     ├── tokens.css        # design tokens (light :root ＋ dark)
-    └── index.css         # ほかのリポジトリのアプリ用の CSS 入口
+    └── index.css         # apps/web 以外のアプリ用の CSS 入口
 
 apps/web/app/
 ├── app.css               # アプリの CSS 入口: body reset, base, theme.css の取り込み

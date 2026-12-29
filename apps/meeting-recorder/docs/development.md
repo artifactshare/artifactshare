@@ -1,0 +1,92 @@
+# 開発とリリースの手順
+
+## 構成
+
+| 場所 | 中身 |
+| --- | --- |
+| `src/` | `meeting-recorder` コマンド。録音、文字起こし、話者分離、会議の読み出しをする |
+| `app/src-tauri/` | アプリの本体（Tauri）。録音と文字起こしは `meeting-recorder` を別のプログラムとして起動する。アプリが落ちても録音は続く |
+| `app/src/` | アプリの画面（React）。ボタンなどの部品、色、文字は Artifact Share のウェブと同じ `packages/ui` を使い、会議だけの部品をここに置く |
+| `macos/speech.swift` | macOS 標準の音声認識を呼ぶ補助プログラム |
+| `scripts/` | 配布物の準備と確認 |
+| `actions/` | インストーラーを作る手順。CI と配布用リポジトリの両方が使う |
+
+AI エージェントに入れるスキルの文面は `app/src-tauri/src/skill.md` にあります。アプリが起動のたびに、入れてあるスキルを今の文面に合わせます。
+
+会議の状態は、会議ごとのフォルダのファイルだけで決まります。ファイルの意味は `src/folder.rs` の先頭にあります。
+
+| 処理 | 使うもの | 動かす順番 |
+| --- | --- | --- |
+| 文字起こし | Haas-ja-v1.5（`haas-gguf`） | Windows は Vulkan、CPU の順。Mac は Metal、macOS 標準の音声認識の順 |
+| 話者分離 | Nemotron 3 Diarization（NeMo-Speech.cpp） | Windows は Vulkan、CPU の順。Mac は Metal、CPU の順。どれも動かなければ、分けずに文字起こしだけ残す |
+| 議事録 | 利用者の PC にある Claude Code か Codex | 画面で選んだほう |
+
+モデルの取得元とチェックサムは `app/src-tauri/src/model.rs` にあります。
+
+## 手元で動かす
+
+コマンドは、書いてなければ `apps/meeting-recorder/` で実行します。
+
+Rust の安定版が必要です。Linux では `libasound2-dev` も入れてください。Linux で動くのは音声認識の計測（`check --no-record`）だけで、相手の音声の録音には対応していません。
+
+```bash
+cargo test
+cargo run --release -- record --out results/audio   # 別の端末で stop results/audio を実行すると止まる
+cargo run --release -- transcribe results/audio --engine cpu=<haas-gguf のフォルダ> --speakers cpu=<NeMo-Speech.cpp のフォルダ> --models <モデルのフォルダ>
+```
+
+アプリの画面は `app/` にあります。Node.js と pnpm が必要です。録音と文字起こしは、同じフォルダに置いた `meeting-recorder` を起動して行います。
+
+```bash
+pnpm install --frozen-lockfile
+cd app
+cargo build --workspace   # app/src-tauri と meeting-recorder を target/debug に作る
+pnpm tauri dev
+```
+
+Mac で macOS 標準の音声認識を使うとき（`--engine macos`）や測るときは、補助プログラムを同じフォルダに作ります。Xcode 26 以降が必要です。
+
+```bash
+xcrun swiftc -O -parse-as-library -swift-version 5 -target arm64-apple-macos14.6 macos/speech.swift -o target/release/macos-speech
+```
+
+`haas-gguf` は `scripts/haas.sh` が、NeMo-Speech.cpp は `scripts/speakers.sh` が用意します。どちらも GitHub Actions の Windows と Mac で動かす前提です。
+
+## ブラウザから開く
+
+`artifact-share://record` というリンクで、アプリの「会議を録音する」の画面が開きます。どのウェブページからも開けるので、リンクだけで録音は始めません。
+
+## 確認
+
+変更を出す前に、次を通します。
+
+```bash
+cargo fmt --all --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+(cd app && pnpm build)
+```
+
+画面を変えたときは、リポジトリのルートで `pnpm lint`、`pnpm typecheck`、`pnpm check:doctor` も通します。
+
+会議アプリか `packages/ui` を変える PR では、`.github/workflows/meeting-recorder.yml` が Windows、Mac、Linux で同じ確認をし、Windows と Mac のインストーラーも作ります。Windows ではインストールして、サンプルの文字起こしまで試します。Mac のテストは Intel 機で動くので、Apple シリコン用のアプリは作れても起動はできません。Mac 向けのコードの clippy は Linux で動かします。依存ライブラリのビルド結果は main で保存し、PR ではそれを読むだけです。
+
+## リリース
+
+配布は [artifactshare/meeting-recorder](https://github.com/artifactshare/meeting-recorder) から行います。入っているアプリは、そこの preview リリースへ新しい版を見に行きます。署名の鍵もそこにあります。
+
+main にマージして `meeting-recorder.yml` が通ると、配布用リポジトリの `watch.yml` が 1 時間以内に気づき、そのコミットから `installers.yml` を動かします。版は `0.1.<installers.yml の実行番号>` です。急ぐときは、配布用リポジトリで `gh workflow run watch.yml` を実行します。README、`PRODUCT.md`、`docs/` だけの変更では動きません。
+
+- **Windows:** 自動で [preview リリース](https://github.com/artifactshare/meeting-recorder/releases/tag/preview)に置かれます。1 つ前の版からの更新も、その場で試します。
+- **Mac:** 候補の `macos-candidate` ができるだけで、まだ配られません。Apple シリコンの Mac で確かめてから公開します。
+
+```bash
+gh run download <実行の id> -R artifactshare/meeting-recorder --name macos-candidate --dir candidate
+git checkout <実行の名前にあるコミット>
+scripts/try-app.sh candidate/meeting-recorder.dmg   # 最後に The app works. と出れば成功
+gh workflow run publish-macos.yml -R artifactshare/meeting-recorder -f run=<実行の id>
+```
+
+`try-app.sh` のサンプルは 1 分ほどです。文字起こしか話者分離を変えたときは、10 分ほどの音声でも、抜けた文がないか確かめてください。0.1.12 の「発言が消える」不具合は、短いサンプルでは見つかりませんでした。
+
+入っているアプリは、起動したときと 1 時間ごとに新しい版を探します。

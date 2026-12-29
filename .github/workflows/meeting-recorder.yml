@@ -1,0 +1,106 @@
+name: Meeting recorder
+
+# Builds and tests the desktop app, and only when a change touches it. The merge
+# queue does not wait for it, because hosted Macs are often short. A release is
+# made from a commit of main for which this run passed: see
+# apps/meeting-recorder/docs/development.md.
+on:
+  pull_request:
+    paths: &app-paths
+      - apps/meeting-recorder/**
+      - '!apps/meeting-recorder/README.md'
+      - '!apps/meeting-recorder/PRODUCT.md'
+      - '!apps/meeting-recorder/docs/**'
+      - packages/ui/**
+      - .github/workflows/meeting-recorder.yml
+  # Pull requests read only the caches of main, so the runs on main fill them.
+  push:
+    branches: [main]
+    paths: *app-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: meeting-recorder-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The Mac is an Intel one, because GitHub runs out of Macs with Apple chips for
+# hours. It builds the app for Apple chips, but cannot start it.
+# scripts/try-app.sh does that on a real Mac before a release.
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-26-intel, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/meeting-recorder
+    env:
+      # Nobody debugs these builds, and without it they build faster and the
+      # cache is smaller.
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libwebkit2gtk-4.1-dev
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/meeting-recorder
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo fmt --all --check
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile --ignore-scripts --filter "@artifactshare/meeting-recorder..."
+      - run: pnpm build
+        working-directory: apps/meeting-recorder/app
+      # A Mac from GitHub can freeze. Without limits, that takes six hours to show.
+      # Linux checks the code for the Mac too, in a fraction of the time and for
+      # the chip that ships.
+      - if: runner.os != 'macOS'
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+        timeout-minutes: 15
+      - if: runner.os == 'Linux'
+        run: cargo clippy --locked --workspace --all-targets --target aarch64-apple-darwin -- -D warnings
+        env:
+          CC_aarch64_apple_darwin: clang
+        timeout-minutes: 15
+      - run: cargo test --locked --workspace
+        timeout-minutes: 15
+      - if: runner.os == 'Linux'
+        run: shellcheck scripts/*.sh
+      - if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $errors = $null
+          $source = Get-Content -Raw -Encoding UTF8 scripts/check.ps1
+          [Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { $errors; exit 1 }
+
+  installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+        working-directory: apps/meeting-recorder
+      - if: runner.os == 'Windows'
+        uses: ./apps/meeting-recorder/actions/installer-windows
+      - if: runner.os == 'macOS'
+        uses: ./apps/meeting-recorder/actions/installer-macos

@@ -1,0 +1,19 @@
+{
+  "bundle": {
+    "targets": ["app", "dmg"],
+    "externalBin": [
+      "binaries/meeting-recorder",
+      "binaries/macos-speech",
+      "binaries/haas-gguf"
+    ],
+    "resources": {
+      "binaries/speakers/": "speakers/",
+      "binaries/notices/": "notices/"
+    },
+    "macOS": {
+      "minimumSystemVersion": "26.0",
+      "signingIdentity": "-",
+      "hardenedRuntime": false
+    }
+  }
+}

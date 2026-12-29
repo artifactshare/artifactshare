@@ -109,6 +109,11 @@
 - **人が判断する現行規則**: 本文には、一般化した利用場面、解消する課題、利用者に起きる変化を書きます。外部へ出せない内部文脈は書かず、形式の詳細はパーサーとテストに任せてここへ重複記載しません。
 - **復元しない事項**: 機械検査へ置き換わった frontmatter 全項目の一覧は復元しません。
 
+## 会議アプリ
+
+- **機械検査で強制済み**: `apps/meeting-recorder` の Rust、Windows、Mac の検査は `.github/workflows/meeting-recorder.yml` が、会議アプリか `packages/ui` を変える PR と main でだけ実行します。マージキューは待たないので、PR でこの検査が通ってからマージします。
+- **人が判断する現行規則**: インストール済みのアプリは `apps/meeting-recorder/app/src-tauri/tauri.conf.json` の `updater` にある公開鍵と URL で更新を受け取ります。どちらかを変えると更新が届かなくなるので、変えません。
+
 ## CLI
 
 - **機械検査で強制済み（リリース）**: main へのマージで `packages/cli/package.json` の版が npm にまだなければ、`.github/workflows/release-cli.yml` が公開します。タグは使いません。npm の tarball に入る CLI の変更は、`scripts/check-cli-version-bump.mjs` が PR の base より版を上げることを求めます。変更履歴に足すのは、上げた版の節です。

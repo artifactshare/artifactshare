@@ -172,6 +172,7 @@
     ".claude/skills/verify-artifact-access/",
     ".claude/skills/impeccable/",
     ".claude/agents/",
+    "apps/meeting-recorder/",
     "apps/web/app/",
     "apps/web/containers/",
     "apps/web/db/",
@@ -216,6 +217,7 @@
     "public-only": [
       ".github/PULL_REQUEST_TEMPLATE.md",
       ".github/workflows/deploy-production.yml",
+      ".github/workflows/meeting-recorder.yml",
       ".github/workflows/observability-token-probe.yml",
       ".github/workflows/public-ci.yml",
       ".github/workflows/release-cli.yml",

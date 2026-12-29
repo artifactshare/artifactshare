@@ -1,0 +1,104 @@
+name: Windows installer
+description: Builds meeting-recorder-setup.exe, installs it and transcribes the samples with it.
+inputs:
+  release:
+    description: Settings of a release for `tauri build --config`. Without them, the app cannot be updated to this build.
+    # Packing the installer tightly takes a minute, and nobody downloads this one.
+    default: '{ "bundle": { "windows": { "nsis": { "compression": "none" } } } }'
+  signing-key:
+    description: The private key by which installed apps recognize an update.
+runs:
+  using: composite
+  steps:
+    # The runs on main fill it, and pull requests only read it.
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        workspaces: apps/meeting-recorder
+        shared-key: installer
+        save-if: ${{ github.ref == 'refs/heads/main' }}
+    - run: cargo build --release --locked
+      shell: bash
+      working-directory: apps/meeting-recorder
+    - id: runtimes
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: apps/meeting-recorder/app/src-tauri/binaries/runtimes
+        key: haas-${{ hashFiles('apps/meeting-recorder/scripts/haas.sh', 'apps/meeting-recorder/packaging/utf8.manifest') }}
+    - if: steps.runtimes.outputs.cache-hit != 'true'
+      run: scripts/haas.sh app/src-tauri/binaries/runtimes
+      shell: bash
+      working-directory: apps/meeting-recorder
+    - run: scripts/speakers.sh app/src-tauri/binaries/speakers
+      shell: bash
+      working-directory: apps/meeting-recorder
+    - run: cp target/release/meeting-recorder.exe app/src-tauri/binaries/meeting-recorder-x86_64-pc-windows-msvc.exe
+      shell: bash
+      working-directory: apps/meeting-recorder
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 24.22.3
+        package-manager-cache: false
+    - run: pnpm install --frozen-lockfile --ignore-scripts --filter "@artifactshare/meeting-recorder..."
+      shell: bash
+    - run: pnpm build
+      working-directory: apps/meeting-recorder/app
+      shell: bash
+    - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: apps/meeting-recorder/app/src-tauri/binaries/notices/rust-crates.md
+        key: notices-${{ runner.os }}-${{ hashFiles('apps/meeting-recorder/Cargo.lock', 'apps/meeting-recorder/Cargo.toml', 'apps/meeting-recorder/app/src-tauri/Cargo.toml', 'apps/meeting-recorder/about.*', 'apps/meeting-recorder/scripts/notices.sh') }}
+    - run: scripts/notices.sh
+      shell: bash
+      working-directory: apps/meeting-recorder
+    - run: pnpm tauri build --config src-tauri/installer.windows.json --config "$RELEASE" -- --locked
+      working-directory: apps/meeting-recorder/app
+      shell: bash
+      env:
+        RELEASE: ${{ inputs.release }}
+        TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.signing-key }}
+        TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+    - run: mv target/release/bundle/nsis/*-setup.exe meeting-recorder-setup.exe
+      shell: bash
+      working-directory: apps/meeting-recorder
+    - name: Install it and transcribe the samples
+      shell: pwsh
+      working-directory: apps/meeting-recorder
+      run: |
+        Start-Process -Wait ./meeting-recorder-setup.exe /S
+        $app = "$env:LOCALAPPDATA/Meeting Recorder"
+        Get-ChildItem $app, $app/notices
+        # User names, and so the paths of the app's data, can be Japanese.
+        New-Item -ItemType Directory モデル, 会議 | Out-Null
+        $sources = Select-String '^ +(?:url|sha256): "(.+)",' app/src-tauri/src/model.rs | ForEach-Object { $_.Matches[0].Groups[1].Value }
+        for ($i = 0; $i -lt $sources.Count; $i += 2) {
+          $model = "モデル/$(Split-Path $sources[$i] -Leaf)"
+          curl.exe -fsSL --retry 3 -o $model $sources[$i]
+          if ((Get-FileHash $model).Hash -ne $sources[$i + 1]) { throw "$model has changed" }
+        }
+        Copy-Item samples/mic.wav 会議/mic.wav
+        Copy-Item samples/remote.wav 会議/system.wav
+        New-Item 会議/recording.lock | Out-Null
+        & "$app/meeting-recorder.exe" recover 会議
+        & "$app/meeting-recorder.exe" transcribe 会議 --models モデル --engine "vulkan=$app/runtimes/vulkan" --engine "cpu=$app/runtimes/cpu" --speakers "vulkan=$app/speakers/vulkan" --speakers "cpu=$app/speakers/cpu"
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        if (-not (Select-String '"speaker": 0' 会議/transcript.json)) { throw 'the voices were not told apart' }
+        New-Item -ItemType Directory -Force "$HOME/.claude" | Out-Null
+        $running = Start-Process -PassThru "$app/meeting-recorder-app.exe"
+        ./scripts/press.ps1 読めるようにする -Press
+        # Takes its place once the skill is there.
+        ./scripts/press.ps1 読めないようにする
+        $skill = Get-Content -Raw -Encoding UTF8 "$HOME/.claude/skills/meeting-recorder/SKILL.md"
+        $lines = Invoke-Expression ([regex]::Match($skill, 'PowerShell: `(.+?)`').Groups[1].Value + ' meetings --json')
+        if ($LASTEXITCODE -ne 0) { throw 'the command in the skill for AI agents does not work' }
+        $lines
+        ./scripts/press.ps1 録音を始める
+        # A link on a web page shows the running app, and starts it when it is closed.
+        Start-Process artifact-share://record
+        Start-Sleep 5
+        $apps = @(Get-Process meeting-recorder-app)
+        if ($apps.Count -ne 1 -or $apps[0].Id -ne $running.Id) { throw "the link left $($apps.Count) apps running" }
+        Stop-Process -PassThru $running | Wait-Process
+        Start-Process artifact-share://record
+        ./scripts/press.ps1 録音を始める
+        Stop-Process -Name meeting-recorder-app

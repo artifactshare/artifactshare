@@ -1,0 +1,13 @@
+# Rust crates in this app
+{{#each licenses}}
+
+## {{{name}}}
+
+{{#each used_by}}
+- {{{crate.name}}} {{{crate.version}}}{{#if crate.repository}} <{{{crate.repository}}}>{{/if}}
+{{/each}}
+
+```text
+{{{text}}}
+```
+{{/each}}

@@ -1,0 +1,155 @@
+import { useEffect, useRef, useState } from 'react'
+
+import {
+  type Meeting,
+  type Setup,
+  type Upload,
+  loadDetail,
+  loadMinutes,
+  loadPageStamp,
+  lookForPage,
+  savePage,
+} from './api'
+import { minutesMarkdown, namer, pageOf, titleOf } from './format'
+
+const QUIET_MS = 10_000
+const RETRY_MS = 30_000
+const MAX_RETRY_MS = 30 * 60_000
+
+export async function updatePage(
+  meeting: Meeting,
+  again: boolean,
+): Promise<boolean> {
+  const stamp = await loadPageStamp(meeting.id)
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- the stamp is read first, so that a change during the upload leads to another one
+  const [{ notes, segments }, { minutes }] = await Promise.all([
+    loadDetail(meeting.id),
+    loadMinutes(meeting.id),
+  ])
+  if (segments.length === 0 && !minutes && !notes.memo.trim()) return false
+  const nameOf = namer(segments, notes.speakers)
+  const title = titleOf({ id: meeting.id, title: notes.title })
+  await savePage({
+    id: meeting.id,
+    markdown: minutes
+      ? minutesMarkdown(meeting, title, minutes)
+      : pageOf(meeting, title),
+    meeting: {
+      started_at: new Date(meeting.id).toISOString(),
+      seconds: Math.round(meeting.seconds ?? 0),
+      transcript: segments.map((s) => ({
+        start: s.start,
+        speaker: nameOf(s).slice(0, 80),
+        text: s.text,
+      })),
+      notes: notes.memo,
+      app_data: { version: 1, follows: notes.follows, minutes },
+    },
+    stamp,
+    again,
+  })
+  return true
+}
+
+type Try = { stamp: string; at: number; wait: number }
+
+export function usePages() {
+  const [failing, setFailing] = useState<ReadonlySet<number>>(new Set())
+  const tries = useRef(new Map<number, Try>())
+  const busy = useRef(false)
+
+  const isDue = ({ id, status, upload }: Meeting) => {
+    if (
+      status.state !== 'transcribed' ||
+      !upload?.on ||
+      ['current', 'edited', 'gone'].includes(upload.page)
+    )
+      return false
+    const last = tries.current.get(id)
+    if (last?.stamp === upload.stamp) return Date.now() >= last.at + last.wait
+    if (upload.page === 'none' || upload.page === 'unsure') return true
+    tries.current.set(id, {
+      stamp: upload.stamp,
+      at: Date.now(),
+      wait: QUIET_MS,
+    })
+    return false
+  }
+  const update = async (meeting: Meeting, stamp: string) => {
+    busy.current = true
+    const { id } = meeting
+    const isKnown = failing.has(id)
+    try {
+      if (await updatePage(meeting, false)) tries.current.delete(id)
+      else tries.current.set(id, { stamp, at: Date.now(), wait: Infinity })
+      if (isKnown)
+        setFailing((ids) => new Set([...ids].filter((other) => other !== id)))
+    } catch (e) {
+      console.error(e)
+      const last = tries.current.get(id)?.wait ?? 0
+      tries.current.set(id, {
+        stamp,
+        at: Date.now(),
+        wait: Math.min(Math.max(last * 2, RETRY_MS), MAX_RETRY_MS),
+      })
+      if (!isKnown) setFailing((ids) => new Set([...ids, id]))
+    } finally {
+      busy.current = false
+    }
+  }
+
+  const updatePages = (meetings: Meeting[], setup: Setup) => {
+    if (!setup.has_pages || !setup.signed_in || busy.current) return
+    const meeting = meetings.find(isDue)
+    if (meeting?.upload) void update(meeting, meeting.upload.stamp)
+  }
+
+  return { failingPages: failing, updatePages }
+}
+
+export function useLookForPage(id: number, isOn: boolean) {
+  // agent-allow(effect): the user can delete the page in the browser, and the window tells only that it is back
+  useEffect(() => {
+    if (!isOn) return
+    const look = () => void lookForPage(id).catch(console.error)
+    look()
+    window.addEventListener('focus', look)
+    return () => window.removeEventListener('focus', look)
+  }, [id, isOn])
+}
+
+export const hasPage = (upload: Upload | null) =>
+  upload !== null && ['old', 'current', 'edited'].includes(upload.page)
+
+export function pageState(
+  { on, page }: Upload,
+  fails: boolean,
+  signedIn: boolean,
+): string {
+  if (!on && (page === 'none' || page === 'gone')) return '自動では保存しません'
+  if (!on)
+    return page === 'unsure'
+      ? 'Artifact Share に保存できたか確認できていません'
+      : '今後の変更は Artifact Share に保存しません'
+  if (page === 'current') return 'Artifact Share に保存済み'
+  if (page === 'edited') return 'サイトで直した議事録を残しています'
+  if (page === 'gone') return 'ページが見つかりません。自動では保存しません'
+  if (page === 'none' || page === 'unsure') {
+    if (!signedIn) return 'ログインすると、自動で保存します'
+    return fails
+      ? 'まだ保存できていません。自動でやり直します'
+      : '保存しています'
+  }
+  if (!signedIn) return '変更を保存するには、ログインが必要です'
+  return fails
+    ? '最新の変更をまだ保存できていません。自動でやり直します'
+    : '変更を保存しています'
+}
+
+export function pageLabel({ on, page }: Upload, signedIn: boolean): string {
+  if (page === 'old' || page === 'current' || page === 'edited')
+    return 'Artifact Share で開く'
+  if (page === 'gone') return 'もう一度保存'
+  if (!on) return 'Artifact Share に保存'
+  return signedIn ? '今すぐ保存' : 'ログインして保存'
+}
