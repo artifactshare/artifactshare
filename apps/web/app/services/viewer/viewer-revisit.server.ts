@@ -1,3 +1,4 @@
+import { visibleVersionSql } from '~/modules/access'
 import { sql, type Kysely } from 'kysely'
 import type { DB } from '~/types/db'
 import { commentThreadWindowExpression } from '~/modules/comment'
@@ -23,6 +24,7 @@ export async function loadViewerRevisitContext(
         SELECT 1 FROM versions v
         WHERE v.shareable_id = ${input.shareableId}
           AND v.status = 'published'
+          AND ${visibleVersionSql(input.viewerUserId, 'v')}
           AND v.created_by_publisher_client_id IS NOT NULL
           AND (recency.version_seen_through_at IS NULL OR v.published_at > recency.version_seen_through_at)
       )`.as('hasUnseenScheduledVersions'),
@@ -30,6 +32,7 @@ export async function loadViewerRevisitContext(
         SELECT COUNT(*) FROM versions v
         WHERE v.shareable_id = ${input.shareableId}
           AND v.status = 'published'
+          AND ${visibleVersionSql(input.viewerUserId, 'v')}
           AND v.created_by_publisher_client_id IS NULL
           AND v.created_by_id <> ${input.viewerUserId}
           AND (recency.version_seen_through_at IS NULL OR v.published_at > recency.version_seen_through_at)

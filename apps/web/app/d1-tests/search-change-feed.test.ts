@@ -839,7 +839,7 @@ test('visibility and project policy converge from durable events without child f
   // Permissive local metadata cannot authorize before the alarm catches up.
   expect(await ids()).toEqual([])
   await run(
-    `INSERT INTO shareable_grants VALUES('${workspace}-001','READER@example.test','${now}','${workspace}-user')`,
+    `INSERT INTO shareable_grants (shareable_id, granted_email, granted_at, granted_by) VALUES('${workspace}-001','READER@example.test','${now}','${workspace}-user')`,
   )
   expect(await ids()).toEqual([`${workspace}-001`])
   await run(

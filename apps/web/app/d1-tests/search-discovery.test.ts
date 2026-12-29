@@ -132,7 +132,7 @@ it('bounds real D1 reads for 2000 ownership, direct/project, link and denied can
           "UPDATE shareables SET owner_user_id='owner' WHERE id LIKE 'candidate-%'",
         ),
         binding.prepare(
-          `INSERT INTO shareable_grants SELECT id,'VIEWER@example.com','${now}','owner' FROM shareables WHERE id LIKE 'candidate-%'`,
+          `INSERT INTO shareable_grants (shareable_id, granted_email, granted_at, granted_by) SELECT id,'VIEWER@example.com','${now}','owner' FROM shareables WHERE id LIKE 'candidate-%'`,
         ),
       ])
     } else if (workload === 'project') {
@@ -259,7 +259,7 @@ it('bounds typeahead source reads before ranking as the discoverable domain grow
       `INSERT OR IGNORE INTO project_share_defaults (id,project_container_id,email,created_at,updated_at) VALUES ('suggest-default','project','viewer@example.com','${now}','${now}')`,
     ),
     binding.prepare(
-      `INSERT OR IGNORE INTO shareable_grants SELECT id,'viewer@example.com','${now}','viewer' FROM shareables`,
+      `INSERT OR IGNORE INTO shareable_grants (shareable_id, granted_email, granted_at, granted_by) SELECT id,'viewer@example.com','${now}','viewer' FROM shareables`,
     ),
     binding.prepare(
       `INSERT OR IGNORE INTO shareable_viewer_recency (shareable_id,viewer_user_id,first_viewed_at,last_viewed_at) SELECT id,'viewer','${now}','${now}' FROM shareables`,
@@ -281,7 +281,7 @@ it('bounds typeahead source reads before ranking as the discoverable domain grow
       INSERT INTO shareables (id,workspace_id,owner_user_id,name,artifact_kind,visibility,container_id,created_at,updated_at,activity_at)
       SELECT 'suggest-growth-'||x,'source','viewer','File','html_page','project','project','${now}','${now}','${now}' FROM n`),
     binding.prepare(
-      `INSERT OR IGNORE INTO shareable_grants SELECT id,'viewer@example.com','${now}','viewer' FROM shareables`,
+      `INSERT OR IGNORE INTO shareable_grants (shareable_id, granted_email, granted_at, granted_by) SELECT id,'viewer@example.com','${now}','viewer' FROM shareables`,
     ),
     binding.prepare(
       `INSERT OR IGNORE INTO shareable_viewer_recency (shareable_id,viewer_user_id,first_viewed_at,last_viewed_at) SELECT id,'viewer','${now}','${now}' FROM shareables`,
@@ -361,7 +361,7 @@ it('owner-name suggestions stop after three findable owners without sorting all 
       binding.prepare(`INSERT INTO shareables(id,workspace_id,owner_user_id,name,artifact_kind,visibility,container_id,created_at,updated_at)
         SELECT id,'source',id,'File','html_page','private','project','${now}','${now}' FROM users WHERE id LIKE 'z-owner-%' AND id NOT IN (SELECT id FROM shareables)`),
       binding.prepare(
-        `INSERT OR IGNORE INTO shareable_grants SELECT id,'viewer@example.com','${now}','viewer' FROM shareables WHERE id LIKE 'z-owner-%'`,
+        `INSERT OR IGNORE INTO shareable_grants (shareable_id, granted_email, granted_at, granted_by) SELECT id,'viewer@example.com','${now}','viewer' FROM shareables WHERE id LIKE 'z-owner-%'`,
       ),
     ])
   }

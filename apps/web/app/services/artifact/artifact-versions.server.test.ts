@@ -63,6 +63,7 @@ afterEach(async () => {
 test('summaries filter static publication status and preserve unlimited policies and empty histories', async () => {
   const summary = await loadArtifactVersionSummaries(
     fixture.db,
+    'u1',
     await fixture.db
       .selectFrom('shareables')
       .select(['id', 'artifact_kind', 'retain_versions'])
@@ -224,7 +225,8 @@ test('shared viewers can read history with creator emails redacted', async () =>
   fixture.sqlite
     .exec(`INSERT INTO workspaces (id,name,created_at) VALUES ('ws2','Two','2026-01-01');
     INSERT INTO users (id,email,email_verified,name,workspace_id,created_at,updated_at) VALUES ('u2','u2@example.com',1,'Reader','ws2','2026-01-01','2026-01-01');
-    INSERT INTO shareable_grants (shareable_id,granted_email,granted_at,granted_by) VALUES ('site','u2@example.com','2026-01-01','u1');`)
+    INSERT INTO shareable_grants (shareable_id,granted_email,granted_at,granted_by) VALUES ('site','u2@example.com','2026-01-01','u1');
+    UPDATE shareable_grants SET from_version = 0;`)
   fixture.sqlite.exec(`
     INSERT INTO publisher_clients (id,user_id,workspace_id,name,created_at)
     VALUES ('pub1','u1','ws1','Publisher','2026-01-01');
@@ -366,6 +368,7 @@ test('shared single-file readback redacts creator email fallback names', async (
     INSERT INTO workspaces (id,name,created_at) VALUES ('ws2','Two','2026-01-01');
     INSERT INTO users (id,email,email_verified,name,workspace_id,created_at,updated_at) VALUES ('u2','u2@example.com',1,'Reader','ws2','2026-01-01','2026-01-01');
     INSERT INTO shareable_grants (shareable_id,granted_email,granted_at,granted_by) VALUES ('html','u2@example.com','2026-01-01','u1');
+    UPDATE shareable_grants SET from_version = 0;
     UPDATE users SET name = NULL WHERE id = 'u1';
   `)
   const result = await getCliArtifactReadback(

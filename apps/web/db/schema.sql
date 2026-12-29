@@ -555,7 +555,7 @@ CREATE TABLE shareables (
   updated_at                 TEXT NOT NULL,
   last_accessed_at           TEXT,
   container_id               TEXT NOT NULL REFERENCES artifact_containers(id) ON DELETE SET NULL -- artifact_containers_no_delete_with_shareables prevents the SET NULL path
-, link_expires_at TEXT, created_by_agent_profile_id TEXT REFERENCES agent_profiles(id) ON DELETE RESTRICT, link_suspended_at TEXT, link_suspended_reason TEXT, retain_versions INTEGER CHECK (retain_versions IS NULL OR (typeof(retain_versions) = 'integer' AND retain_versions >= 1)), version_sequence INTEGER NOT NULL DEFAULT 0, created_by_publisher_client_id TEXT REFERENCES publisher_clients(id) ON DELETE RESTRICT, assigned_publisher_client_id TEXT REFERENCES publisher_clients(id) ON DELETE RESTRICT, activity_at TEXT NOT NULL DEFAULT '', created_via TEXT CHECK (created_via IS NULL OR created_via IN ('web', 'cli', 'mcp')));
+, link_expires_at TEXT, created_by_agent_profile_id TEXT REFERENCES agent_profiles(id) ON DELETE RESTRICT, link_suspended_at TEXT, link_suspended_reason TEXT, retain_versions INTEGER CHECK (retain_versions IS NULL OR (typeof(retain_versions) = 'integer' AND retain_versions >= 1)), version_sequence INTEGER NOT NULL DEFAULT 0, created_by_publisher_client_id TEXT REFERENCES publisher_clients(id) ON DELETE RESTRICT, assigned_publisher_client_id TEXT REFERENCES publisher_clients(id) ON DELETE RESTRICT, activity_at TEXT NOT NULL DEFAULT '', created_via TEXT CHECK (created_via IS NULL OR created_via IN ('web', 'cli', 'mcp')), project_from_version INTEGER, workspace_from_version INTEGER, link_from_version INTEGER);
 CREATE INDEX shareables_workspace_owner_created
   ON shareables(workspace_id, owner_user_id, created_at DESC);
 CREATE UNIQUE INDEX shareables_workspace_slug
@@ -627,7 +627,7 @@ CREATE TABLE shareable_grants (
   shareable_id  TEXT NOT NULL REFERENCES shareables(id) ON DELETE CASCADE,
   granted_email TEXT NOT NULL,
   granted_at    TEXT NOT NULL,
-  granted_by    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  granted_by    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, from_version INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (shareable_id, granted_email)
 );
 CREATE INDEX idx_shareable_grants_email ON shareable_grants(granted_email);
@@ -2209,3 +2209,49 @@ CREATE TRIGGER search_policy_grant_delete AFTER DELETE ON shareable_grants BEGIN
   INSERT INTO search_index_changes(workspace_id,shareable_id) SELECT workspace_id,id FROM shareables WHERE id=OLD.shareable_id ON CONFLICT(workspace_id,shareable_id) DO UPDATE SET id=excluded.id,recorded_at=excluded.recorded_at;
 END;
 INSERT INTO search_index_rebuilds(target) VALUES(13);
+
+CREATE TRIGGER shareables_audience_start_insert
+AFTER INSERT ON shareables
+WHEN NEW.visibility <> 'private'
+BEGIN
+  UPDATE shareables SET
+    project_from_version = 0,
+    workspace_from_version = CASE WHEN NEW.visibility IN ('workspace', 'link') THEN 0 END,
+    link_from_version = CASE WHEN NEW.visibility = 'link' THEN 0 END
+  WHERE id = NEW.id;
+END;
+
+CREATE TRIGGER shareables_audience_start_update
+AFTER UPDATE OF visibility, container_id ON shareables
+WHEN OLD.visibility <> NEW.visibility OR OLD.container_id IS NOT NEW.container_id
+BEGIN
+  UPDATE shareables SET
+    project_from_version = CASE
+      WHEN NEW.visibility = 'private' THEN NULL
+      WHEN OLD.visibility <> 'private' AND OLD.container_id IS NEW.container_id
+        THEN OLD.project_from_version
+      ELSE COALESCE((SELECT number FROM versions WHERE id = NEW.current_version_id), 0)
+    END,
+    workspace_from_version = CASE
+      WHEN NEW.visibility NOT IN ('workspace', 'link') THEN NULL
+      WHEN OLD.visibility IN ('workspace', 'link') THEN OLD.workspace_from_version
+      ELSE COALESCE((SELECT number FROM versions WHERE id = NEW.current_version_id), 0)
+    END,
+    link_from_version = CASE
+      WHEN NEW.visibility <> 'link' THEN NULL
+      WHEN OLD.visibility = 'link' THEN OLD.link_from_version
+      ELSE COALESCE((SELECT number FROM versions WHERE id = NEW.current_version_id), 0)
+    END
+  WHERE id = NEW.id;
+END;
+
+CREATE TRIGGER shareable_grants_audience_start
+AFTER INSERT ON shareable_grants
+BEGIN
+  UPDATE shareable_grants SET from_version = COALESCE((
+    SELECT versions.number FROM shareables
+    JOIN versions ON versions.id = shareables.current_version_id
+    WHERE shareables.id = NEW.shareable_id
+  ), 0)
+  WHERE shareable_id = NEW.shareable_id AND granted_email = NEW.granted_email;
+END;

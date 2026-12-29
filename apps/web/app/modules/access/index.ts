@@ -57,6 +57,7 @@ export {
   viewerAccessAllowed,
 } from './facts'
 export { workspaceAccessRevokedSql } from './revocation'
+export { visibleVersionSql } from './version-access'
 export {
   viewedShareables,
   visibleFiles,

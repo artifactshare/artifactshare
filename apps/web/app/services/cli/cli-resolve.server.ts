@@ -5,7 +5,7 @@ import { displayTitle } from '~/lib/display-title'
 import type { ArtifactKind, Visibility } from '~/lib/shareable-types'
 import { listWorkspaceProjects } from '~/modules/organize'
 import { nowIso } from '~/lib/datetime'
-import { visibleFiles } from '~/modules/access'
+import { visibleVersionSql, visibleFiles } from '~/modules/access'
 import type { DB } from '~/types/db'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
 
@@ -259,6 +259,7 @@ async function versionCandidates(
       ))`.as('ordinal'),
     ])
     .where('versions.id', '=', versionId)
+    .where(visibleVersionSql(user.id))
     .limit(RESOLVE_LIMIT + 1)
     .execute()
 

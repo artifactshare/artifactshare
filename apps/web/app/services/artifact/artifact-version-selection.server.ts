@@ -1,3 +1,4 @@
+import { visibleVersionSql } from '~/modules/access'
 import type { Kysely } from 'kysely'
 import type { DB } from '~/types/db'
 
@@ -5,6 +6,7 @@ export async function selectArtifactVersion(
   db: Kysely<DB>,
   artifactId: string,
   versionId: string,
+  viewerUserId: string | null,
 ) {
   const version = await db
     .selectFrom('versions')
@@ -19,6 +21,7 @@ export async function selectArtifactVersion(
     .where('id', '=', versionId.trim())
     .where('status', '=', 'published')
     .where('published_at', 'is not', null)
+    .where(visibleVersionSql(viewerUserId))
     .executeTakeFirst()
   if (version) return { kind: 'ok' as const, version }
   return {

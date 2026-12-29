@@ -2070,7 +2070,7 @@ test.each(['search', 'groupMembers', 'details'] as const)(
   'stale verified email after %s cannot leak a granted sentinel or counts',
   async (phase) => {
     fixture.sqlite.exec(
-      `INSERT INTO shareable_grants VALUES('denied','VIEWER@example.com','${now}','owner')`,
+      `INSERT INTO shareable_grants (shareable_id, granted_email, granted_at, granted_by) VALUES('denied','VIEWER@example.com','${now}','owner')`,
     )
     const stub = index()
     const original = stub[phase]
@@ -2151,7 +2151,7 @@ test('unsupported candidate reader fails with capacity; unfinished cutover never
 test('a revoked first representative refills page one without losing a cursor slot', async () => {
   fixture.sqlite.exec(`
     UPDATE shareables SET owner_user_id='owner', name='First' WHERE id='a';
-    INSERT INTO shareable_grants VALUES('a','viewer@example.com','${now}','owner');
+    INSERT INTO shareable_grants (shareable_id, granted_email, granted_at, granted_by) VALUES('a','viewer@example.com','${now}','owner');
   `)
   const stub = index()
   const details = stub.details

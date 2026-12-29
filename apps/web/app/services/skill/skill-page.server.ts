@@ -17,6 +17,7 @@ import type { StoredTitle } from '~/lib/title-override'
 import { getOwnerInitial, isOrgWorkspace, type SessionUser } from '~/lib/user'
 import { nowIso } from '~/lib/datetime'
 import {
+  visibleVersionSql,
   findWritableShareable,
   isHomeWorkspaceAdmin,
   openShareable,
@@ -256,6 +257,7 @@ export async function skillPageDetails(
       .where('versions.shareable_id', '=', skill.id)
       .where('versions.status', '=', 'published')
       .where('versions.number', 'is not', null)
+      .where(visibleVersionSql(user.id))
       .orderBy('versions.number', 'desc')
       .limit(VERSIONS_SHOWN)
       .execute(),

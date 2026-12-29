@@ -567,6 +567,7 @@ test.each(['created_by_publisher_client_id', 'assigned_publisher_client_id'])(
       (
         await loadArtifactVersionSummaries(
           db,
+          'u1',
           await db
             .selectFrom('shareables')
             .select(['id', 'artifact_kind', 'retain_versions'])
@@ -869,6 +870,7 @@ for (const kind of ['html_page', 'static_site'])
     const summary = (
       await loadArtifactVersionSummaries(
         db,
+        'u1',
         await db
           .selectFrom('shareables')
           .select(['id', 'artifact_kind', 'retain_versions'])

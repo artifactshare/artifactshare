@@ -16,6 +16,7 @@ import {
 } from '~/lib/skill-starters'
 import type { SessionUser } from '~/lib/user'
 import {
+  visibleVersionSql,
   authorizeAgentArtifactRead,
   openShareable,
   visibleShareables,
@@ -615,6 +616,7 @@ async function loadSkill(
         ? eb('versions.id', '=', currentVersionId!)
         : eb('versions.number', '=', versionNumber),
     )
+    .where(visibleVersionSql(reader.user.id))
     .orderBy('version_files.path')
     .execute()
   const first = rows[0]

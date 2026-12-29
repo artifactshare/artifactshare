@@ -4981,6 +4981,7 @@ describe('StaticSiteBundleVersionUploadSession', () => {
       (
         await loadArtifactVersionSummaries(
           db,
+          OWNER.id,
           await db
             .selectFrom('shareables')
             .select(['id', 'artifact_kind', 'retain_versions'])

@@ -127,7 +127,7 @@ export async function listCliArtifacts(
     const hasMore = rows.length > CLI_ARTIFACTS_LIST_LIMIT
     const shown = hasMore ? rows.slice(0, CLI_ARTIFACTS_LIST_LIMIT) : rows
     const summaries = args.includeVersionSummaries
-      ? await loadArtifactVersionSummaries(db, shown)
+      ? await loadArtifactVersionSummaries(db, user.id, shown)
       : new Map()
     const last = shown.at(-1)
     return {
@@ -178,6 +178,7 @@ export async function listCliArtifacts(
   const summaries = args.includeVersionSummaries
     ? await loadArtifactVersionSummaries(
         db,
+        user.id,
         shown.map((item) => item.versionSummarySource),
       )
     : new Map()
@@ -312,7 +313,7 @@ export async function listAgentReadableArtifacts(
   )
   const hasMore = rows.length > CLI_ARTIFACTS_LIST_LIMIT
   const shown = rows.slice(0, CLI_ARTIFACTS_LIST_LIMIT)
-  const summaries = await loadArtifactVersionSummaries(db, shown)
+  const summaries = await loadArtifactVersionSummaries(db, user.id, shown)
   const last = shown.at(-1)
   return {
     kind: 'ok',
@@ -434,7 +435,7 @@ export async function searchCliArtifacts(
   const metadata = new Map(rows.map((row) => [row.id, row]))
   const summaries =
     args.includeVersionSummaries && !args.authority
-      ? await loadArtifactVersionSummaries(db, rows)
+      ? await loadArtifactVersionSummaries(db, user.id, rows)
       : new Map()
   return {
     kind: 'ok',

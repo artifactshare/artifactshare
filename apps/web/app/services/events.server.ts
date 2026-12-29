@@ -10,6 +10,7 @@ import {
 import type { DB } from '~/types/db'
 import type { Visibility } from '~/lib/shareable-types'
 import {
+  visibleVersionSql,
   visibleFiles,
   workspaceAccessRevokedSql,
   type ProjectAccess,
@@ -360,6 +361,7 @@ async function readActivityRows(
         eb.and([
           eb('subject_versions.id', 'is not', null),
           eb('subject_versions.created_by_publisher_client_id', 'is', null),
+          visibleVersionSql(user.id, 'subject_versions'),
         ]),
       ]),
     )
@@ -730,6 +732,7 @@ async function readVersionRunCandidates(
       .where('activities.type', '=', 'version_published')
       .$narrowType<{ shareableId: string }>()
       .where('versions.created_by_publisher_client_id', 'is', null)
+      .where(visibleVersionSql(user.id))
       .where('shareables.owner_user_id', '<>', user.id)
       .where((eb) =>
         eb.exists(

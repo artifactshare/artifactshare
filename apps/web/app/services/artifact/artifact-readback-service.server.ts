@@ -108,7 +108,12 @@ async function readArtifactWithAccess(
   let versionId = access.currentVersionId
   let r2Key = access.r2Key
   if (args.version_id !== undefined) {
-    const selected = await selectArtifactVersion(db, args.id, args.version_id)
+    const selected = await selectArtifactVersion(
+      db,
+      args.id,
+      args.version_id,
+      user.id,
+    )
     if (selected.kind !== 'ok') return selected
     versionId = selected.version.id
     r2Key = selected.version.r2_key
@@ -162,7 +167,7 @@ async function readArtifactWithAccess(
             access.currentVersionId,
             undefined,
             false,
-            { maySeeEmail },
+            { maySeeEmail, viewerUserId: user.id },
           )
       data.versions = (history?.versions ?? []).map((version) => ({
         version_id: version.versionId,
@@ -274,7 +279,7 @@ export async function getCliArtifactReadback(
   if (access.artifactKind !== 'static_site') {
     const result = await readArtifactWithAccess(db, user, args, access)
     if (result.kind !== 'ok') return result
-    const summaries = await loadArtifactVersionSummaries(db, [
+    const summaries = await loadArtifactVersionSummaries(db, user.id, [
       access.versionSummarySource,
     ])
     return { kind: 'ok', data: { ...result.data, ...summaries.get(args.id)! } }
@@ -287,7 +292,7 @@ export async function getCliArtifactReadback(
     return { kind: 'unsupported-kind', artifactKind: access.artifactKind }
   if (args.offset !== undefined) return { kind: 'invalid-offset' }
   if (!access.currentVersionId) return { kind: 'source-unavailable' }
-  const summaries = await loadArtifactVersionSummaries(db, [
+  const summaries = await loadArtifactVersionSummaries(db, user.id, [
     access.versionSummarySource,
   ])
   return {

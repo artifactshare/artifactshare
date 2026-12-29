@@ -608,6 +608,9 @@ interface ShareablesTable {
   created_by_publisher_client_id: Generated<string | null>
   retain_versions: Generated<number | null>
   version_sequence: Generated<number>
+  project_from_version: Generated<number | null>
+  workspace_from_version: Generated<number | null>
+  link_from_version: Generated<number | null>
   id: string
   workspace_id: string
   owner_user_id: string
@@ -635,6 +638,7 @@ interface ShareableGrantsTable {
   granted_email: string
   granted_at: string
   granted_by: string
+  from_version: Generated<number>
 }
 
 interface LinkPublicationAttemptsTable {
