@@ -50,7 +50,7 @@ UX Bar の「原則」にある「驚かせない」「速く感じさせる」�
 ## 2. ファイル構成
 
 ```
-packages/ui/src/          # @artifactshare/ui: ほかのアプリとも共有する部品とトークン (npm でも配る)
+packages/ui/src/          # @artifactshare/ui: ほかのアプリとも共有する部品とトークン
 ├── *.tsx                 # 汎用 UI primitives (shadcn 系) と、アプリに依存しない Artifact Share の部品
 └── styles/
     ├── theme.css         # dark variant, @theme, @theme inline, light / dark / system 値 (トークン値の正本)

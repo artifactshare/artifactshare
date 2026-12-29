@@ -858,70 +858,64 @@ test('standalone CLI validation builds contracts and CI/release smoke-test the p
   )
 })
 
-for (const [name, checks] of [
-  ['cli', [/pnpm check:cli-release/, /pnpm check:contract-surfaces/]],
-  ['ui', [/pnpm --filter @artifactshare\/ui test:package/]],
-]) {
-  test(`${name} release publishes an unpublished main version, preflighted and OIDC-only`, () => {
-    const releaseWorkflow = YAML.parse(
-      fs.readFileSync(`.github/workflows/release-${name}.yml`, 'utf8'),
-    )
-    assert.deepEqual(releaseWorkflow.on.push, {
-      branches: ['main'],
-      paths: [`packages/${name}/package.json`],
-    })
-    assert.deepEqual(Object.keys(releaseWorkflow.on).sort(), [
-      'push',
-      'workflow_dispatch',
-    ])
-    assert.equal(releaseWorkflow.on.workflow_dispatch, null)
-    assert.deepEqual(releaseWorkflow.permissions, {})
-    assert.equal(releaseWorkflow.concurrency['cancel-in-progress'], false)
-
-    const plan = releaseWorkflow.jobs.plan
-    const planRuns = plan.steps.map((step) => step.run ?? '').join('\n')
-    assert.deepEqual(plan.permissions, { contents: 'read' })
-    assert.equal(plan.environment, undefined)
-    assert.match(planRuns, /test "\$GITHUB_REF_NAME" = "main"/)
-    assert.match(planRuns, /npm view "\$PKG_NAME@\$PKG_VERSION" version/)
-    assert.match(planRuns, /grep -q E404/)
-    assert.doesNotMatch(JSON.stringify(plan), /secrets\./)
-
-    const pack = releaseWorkflow.jobs.pack
-    const packText = JSON.stringify(pack)
-    const packRuns = pack.steps.map((step) => step.run ?? '').join('\n')
-    assert.equal(pack.permissions.contents, 'read')
-    assert.equal(pack.permissions['id-token'], undefined)
-    assert.equal(pack.environment, undefined)
-    assert.equal(pack.needs, 'plan')
-    assert.equal(pack.if, "needs.plan.outputs.release == 'true'")
-    for (const check of checks) assert.match(packRuns, check)
-    assert.ok(
-      packRuns.includes(`@artifactshare/${name} pack --pack-destination`),
-    )
-    assert.match(packRuns, /startsWith\("workspace:"\)/)
-    assert.match(packRuns, /sha256sum "\$\(basename "\$TGZ"\)" > SHA256SUMS/)
-    assert.match(packText, /actions\/upload-artifact@[0-9a-f]{40}/)
-    assert.doesNotMatch(packRuns, /^\s*(?:npm|pnpm)(?:\s+\S+)*\s+publish\b/mu)
-    assert.doesNotMatch(packText, /secrets\./)
-
-    const publish = releaseWorkflow.jobs.publish
-    const publishRuns = publish.steps.map((step) => step.run ?? '').join('\n')
-    assert.equal(publish.needs, 'pack')
-    assert.equal(publish.environment, 'production')
-    assert.equal(publish.permissions['id-token'], 'write')
-    assert.match(publishRuns, /sha256sum --check SHA256SUMS/)
-    assert.match(publishRuns, /test "\$\{#tarballs\[@\]\}" -eq 1/)
-    assert.match(
-      publishRuns,
-      /pnpm publish "\$\{tarballs\[0\]\}" --no-git-checks --access public --provenance/,
-    )
-    assert.doesNotMatch(JSON.stringify(publish), /secrets\./)
-    assert.doesNotMatch(publishRuns, /pnpm install/)
-
-    assert.equal(releaseWorkflow.jobs.tag, undefined)
+test('CLI release publishes an unpublished main version, preflighted and OIDC-only', () => {
+  const releaseWorkflow = YAML.parse(
+    fs.readFileSync('.github/workflows/release-cli.yml', 'utf8'),
+  )
+  assert.deepEqual(releaseWorkflow.on.push, {
+    branches: ['main'],
+    paths: ['packages/cli/package.json'],
   })
-}
+  assert.deepEqual(Object.keys(releaseWorkflow.on).sort(), [
+    'push',
+    'workflow_dispatch',
+  ])
+  assert.equal(releaseWorkflow.on.workflow_dispatch, null)
+  assert.deepEqual(releaseWorkflow.permissions, {})
+  assert.equal(releaseWorkflow.concurrency['cancel-in-progress'], false)
+
+  const plan = releaseWorkflow.jobs.plan
+  const planRuns = plan.steps.map((step) => step.run ?? '').join('\n')
+  assert.deepEqual(plan.permissions, { contents: 'read' })
+  assert.equal(plan.environment, undefined)
+  assert.match(planRuns, /test "\$GITHUB_REF_NAME" = "main"/)
+  assert.match(planRuns, /npm view "\$PKG_NAME@\$PKG_VERSION" version/)
+  assert.match(planRuns, /grep -q E404/)
+  assert.doesNotMatch(JSON.stringify(plan), /secrets\./)
+
+  const pack = releaseWorkflow.jobs.pack
+  const packText = JSON.stringify(pack)
+  const packRuns = pack.steps.map((step) => step.run ?? '').join('\n')
+  assert.equal(pack.permissions.contents, 'read')
+  assert.equal(pack.permissions['id-token'], undefined)
+  assert.equal(pack.environment, undefined)
+  assert.equal(pack.needs, 'plan')
+  assert.equal(pack.if, "needs.plan.outputs.release == 'true'")
+  assert.match(packRuns, /pnpm check:cli-release/)
+  assert.match(packRuns, /pnpm check:contract-surfaces/)
+  assert.match(packRuns, /@artifactshare\/cli pack --pack-destination/)
+  assert.match(packRuns, /startsWith\("workspace:"\)/)
+  assert.match(packRuns, /sha256sum "\$\(basename "\$TGZ"\)" > SHA256SUMS/)
+  assert.match(packText, /actions\/upload-artifact@[0-9a-f]{40}/)
+  assert.doesNotMatch(packRuns, /^\s*(?:npm|pnpm)(?:\s+\S+)*\s+publish\b/mu)
+  assert.doesNotMatch(packText, /secrets\./)
+
+  const publish = releaseWorkflow.jobs.publish
+  const publishRuns = publish.steps.map((step) => step.run ?? '').join('\n')
+  assert.equal(publish.needs, 'pack')
+  assert.equal(publish.environment, 'production')
+  assert.equal(publish.permissions['id-token'], 'write')
+  assert.match(publishRuns, /sha256sum --check SHA256SUMS/)
+  assert.match(publishRuns, /test "\$\{#tarballs\[@\]\}" -eq 1/)
+  assert.match(
+    publishRuns,
+    /pnpm publish "\$\{tarballs\[0\]\}" --no-git-checks --access public --provenance/,
+  )
+  assert.doesNotMatch(JSON.stringify(publish), /secrets\./)
+  assert.doesNotMatch(publishRuns, /pnpm install/)
+
+  assert.equal(releaseWorkflow.jobs.tag, undefined)
+})
 
 test('reserved package release is protected, tag-only, and OIDC-only', () => {
   const releaseWorkflow = YAML.parse(

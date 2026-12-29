@@ -75,7 +75,7 @@
     "validate:checks": "pnpm format && pnpm lint && pnpm check:public-development-guard && pnpm check:public-hook && pnpm check:design-tokens && pnpm check:migrations && pnpm check:schema && pnpm check:d1-compatibility && pnpm check:dependency-overrides && pnpm check:contract-surfaces && pnpm check:cli-release && pnpm check:cli-version-bump && pnpm check:npm-reserved && pnpm typecheck && pnpm check:doctor && pnpm public:scan .",
     "validate:cli": "pnpm --filter @artifactshare/cli test && pnpm --filter @artifactshare/cli test:package",
     "validate:build": "pnpm validate:build:artifacts && pnpm integration:test:run",
-    "validate:build:artifacts": "pnpm build && pnpm --filter @artifactshare/ui test:package && pnpm build:skill-runner && pnpm test:runtime",
+    "validate:build:artifacts": "pnpm build && pnpm build:skill-runner && pnpm test:runtime",
     "test:runtime": "node scripts/public-runtime-smoke.mjs",
     "visual:compose": "docker compose -f compose.playwright.yml run --rm visual",
     "visual:compose:update": "docker compose -f compose.playwright.yml run --rm visual-update",
