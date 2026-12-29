@@ -38,7 +38,7 @@ export function useSignIn() {
     const givenUp = () => turn.current !== mine
     setState({ step: 'opening' })
     try {
-      const code = await startSignIn()
+      const code = await startSignIn(own?.id)
       if (givenUp()) return
       setState({ step: 'signing-in', code })
       const company = await finishSignIn()

@@ -170,6 +170,13 @@ export async function loadDeviceAgentApproval(
   return approval as AgentApproval
 }
 
+export async function switchAccountOnCurrentPage(): Promise<boolean> {
+  const { error } = (await signOut()) as AuthFetchResult
+  if (error) return false
+  signInToCurrentPage()
+  return true
+}
+
 export function signInToCurrentPage(): void {
   const next =
     typeof window !== 'undefined'

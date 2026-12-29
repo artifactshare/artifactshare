@@ -4,6 +4,10 @@ import { useSearchParams } from 'react-router'
 import { CheckCircleIcon, ProhibitIcon } from '@phosphor-icons/react'
 import { PublicFooter } from '~/components/app/public-footer'
 import {
+  DeviceAccount,
+  DeviceOtherAccount,
+} from '~/components/app/device-account'
+import {
   ConsentActions,
   ConsentErrorAlert,
   ConsentStatusText,
@@ -161,10 +165,13 @@ function initialPublisherChoice(clientCount: number): PublisherChoice {
   return { mode: clientCount === 0 ? 'create-new' : 'unchosen' }
 }
 
-export function loader({ context }: Route.LoaderArgs) {
+export function loader({ context, request }: Route.LoaderArgs) {
   const user = context.get(userContext)
+  const expected = new URL(request.url).searchParams.get('account')
   return {
     signedIn: Boolean(user),
+    account: user && { email: user.email, workspace: user.hd },
+    isOtherAccount: Boolean(user && expected && expected !== user.id),
     agentApproval: null,
   }
 }
@@ -710,9 +717,33 @@ function useDeviceCodeInput(initialCode: string) {
 }
 
 export default function Device({ loaderData }: Route.ComponentProps) {
-  const { t } = useT()
   const [params] = useSearchParams()
   const initialCode = params.get('user_code') ?? ''
+  const { account, isOtherAccount } = loaderData
+
+  if (!loaderData.signedIn) {
+    return <DevicePreAuth initialCode={initialCode} />
+  }
+  if (account && isOtherAccount) return <DeviceOtherAccount account={account} />
+  return (
+    <DeviceApproval
+      initialCode={initialCode}
+      account={account}
+      loadedApproval={loaderData.agentApproval}
+    />
+  )
+}
+
+function DeviceApproval({
+  initialCode,
+  account,
+  loadedApproval,
+}: {
+  initialCode: string
+  account: Route.ComponentProps['loaderData']['account']
+  loadedApproval: Route.ComponentProps['loaderData']['agentApproval']
+}) {
+  const { t } = useT()
   const codeEntry = useDeviceCodeInput(initialCode)
   const { userCode, requiresConfirmation, confirmationMissing } = codeEntry
   const [state, dispatch] = useState<VerifyState>({ kind: 'idle' })
@@ -726,7 +757,7 @@ export default function Device({ loaderData }: Route.ComponentProps) {
     userCode,
     initialCode,
     verifiedAgentApproval,
-    loaderData.agentApproval,
+    loadedApproval,
   )
   const [publisherChoice, setPublisherChoice] = useState<PublisherChoice>({
     mode: 'unchosen',
@@ -750,7 +781,7 @@ export default function Device({ loaderData }: Route.ComponentProps) {
   const resultRef = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
-    if (!loaderData.signedIn || !complete) {
+    if (!complete) {
       dispatch({ kind: 'idle' })
       return
     }
@@ -795,7 +826,7 @@ export default function Device({ loaderData }: Route.ComponentProps) {
     return () => {
       cancelled = true
     }
-  }, [loaderData.signedIn, cleanCode, complete, verifyRequest])
+  }, [cleanCode, complete, verifyRequest])
 
   const approvalSafety = deviceApprovalSafety({
     confirmationMissing,
@@ -871,11 +902,6 @@ export default function Device({ loaderData }: Route.ComponentProps) {
   }
 
   const shownState = stateForCode(state, cleanCode)
-
-  if (!loaderData.signedIn) {
-    return <DevicePreAuth initialCode={initialCode} />
-  }
-
   const deciding = decisionInFlight(shownState)
   return (
     <LandingShell>
@@ -885,6 +911,12 @@ export default function Device({ loaderData }: Route.ComponentProps) {
         <p className={landingSubClassName}>
           {t(requiresConfirmation ? 'device.subPrefilled' : 'device.sub')}
         </p>
+        {account && shownState.kind !== 'done' ? (
+          <DeviceAccount
+            account={account}
+            disabled={shownState.kind === 'deciding'}
+          />
+        ) : null}
 
         <DeviceCodeForm
           userCode={userCode}

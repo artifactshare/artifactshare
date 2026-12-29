@@ -1,5 +1,6 @@
 import en from '~/i18n/en.json'
 import { Stack } from '~/components/layout/stack'
+import { DeviceAccount } from '~/components/app/device-account'
 import { FocusedFlowBrand } from '~/components/app/focused-flow-brand'
 import { LandingHero, LandingShell } from '~/components/app/landing-shell'
 import { ConsentActions } from '~/components/app/consent-panel'
@@ -18,8 +19,12 @@ export function FocusedDeviceFixture() {
     <LandingShell data-regression-region="main">
       <LandingHero className="pb-6">
         <FocusedFlowBrand />
-        <h1 className={landingTitleClassName}>CLI sign-in</h1>
+        <h1 className={landingTitleClassName}>{en['device.title']}</h1>
         <p className={landingSubClassName}>{en['device.subPrefilled']}</p>
+        <DeviceAccount
+          account={{ email: 'dana@example.com', workspace: 'example.com' }}
+          disabled={false}
+        />
         <Field className="max-w-80">
           <FieldLabel htmlFor="fixture-device-code">Code</FieldLabel>
           <Input

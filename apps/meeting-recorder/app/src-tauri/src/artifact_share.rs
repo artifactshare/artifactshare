@@ -379,10 +379,19 @@ impl ArtifactShare {
         write_whole(record, &serde_json::to_vec_pretty(&taken)?)
     }
 
-    pub fn start_sign_in(&self, computer: &str) -> Result<SignIn> {
+    /// With an `account`, the browser agrees only as that one.
+    pub fn start_sign_in(&self, computer: &str, account: Option<&str>) -> Result<SignIn> {
         let request = self.client.lock().unwrap().post(self.url("/api/auth/device/code"));
         let name = client_name(computer);
-        answer(request.json(&json!({ "client_id": CLIENT_ID, "preset": "publisher", "device_name": name })))
+        let request =
+            request.json(&json!({ "client_id": CLIENT_ID, "preset": "publisher", "device_name": name }));
+        let mut sign_in: SignIn = answer(request)?;
+        if let Some(account) = account {
+            let page = &sign_in.verification_uri_complete;
+            sign_in.verification_uri_complete =
+                reqwest::Url::parse_with_params(page, [("account", account)])?.into();
+        }
+        Ok(sign_in)
     }
 
     /// Returns once the user has agreed in the browser. `cancelled` is asked again and again.
@@ -1372,7 +1381,7 @@ mod tests {
     fn a_sign_in_waits_for_the_browser() {
         let temp = Temp::new("sign-in");
         let code = json!({
-            "device_code": "d", "user_code": "ABCD", "verification_uri_complete": "https://as.test/device",
+            "device_code": "d", "user_code": "ABCD", "verification_uri_complete": "https://as.test/device?user_code=ABCD",
             "expires_in": 60, "interval": 1,
         });
         let (server, requests) = serve(vec![
@@ -1383,7 +1392,8 @@ mod tests {
             ("200 OK", json!({ "refresh_token": "first" })),
         ]);
         let share = ArtifactShare::new(&server, temp.0.join("accounts"));
-        let sign_in = share.start_sign_in("Dana’s PC/1").unwrap();
+        let sign_in = share.start_sign_in("Dana’s PC/1", Some("a")).unwrap();
+        assert_eq!(sign_in.verification_uri_complete, "https://as.test/device?user_code=ABCD&account=a");
         assert!(share.finish_sign_in(&sign_in, "PC", || true).is_err());
         assert!(share.companies().unwrap().is_empty());
         let company = share.finish_sign_in(&sign_in, "PC", || false).unwrap();
