@@ -484,6 +484,11 @@ export interface SchemaColumns {
     user_id: 'notnull'
     workspace_created: 'notnull'
   }
+  project_arrivals: {
+    arrived_at: 'notnull'
+    container_id: 'notnull'
+    shareable_id: 'notnull'
+  }
   project_default_skills: {
     project_container_id: 'notnull'
     set_at: 'notnull'

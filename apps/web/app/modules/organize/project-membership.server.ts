@@ -82,7 +82,9 @@ function projectFileCounts(
     files.select(sql<number>`count(*)`.as('count')).as('fileCount'),
     files
       .select(sql<number>`count(*)`.as('count'))
-      .where(sql<boolean>`shareables.created_at > ${lastSeenAt}`)
+      .where(
+        sql<boolean>`coalesce((select pa.arrived_at from project_arrivals pa where pa.container_id = shareables.container_id and pa.shareable_id = shareables.id), shareables.created_at) > ${lastSeenAt}`,
+      )
       .where('shareables.owner_user_id', '<>', viewerUserId)
       .as('newCount'),
   ] as const
