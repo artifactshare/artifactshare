@@ -7,6 +7,7 @@ A person can let a program act for them: a personal API token, a CLI sign-in, an
 - Approve each kind of credential on its own screen.
 - Refuse every operation and target outside the credential's row, and leave the file unchanged.
 - Allow every operation and target inside it.
+- Let a publisher app share its own files with the projects the person allows, and take them back.
 
 ## How to get to it (user POV)
 
@@ -20,6 +21,7 @@ A person can let a program act for them: a personal API token, a CLI sign-in, an
 - `scripts/journeys/delegated-access.mjs` approves every credential in the browser, then calls the REST API and the MCP endpoint with each one. The credential is the subject here, so direct calls are the proof, unlike in the other features.
 - Every difference from the table is one line, such as `publisher read own-private: the table says refused, the app answered 200`.
 - A program can add `&account=<user id>` to the `/device` address. The page then offers approval only to that account, and shows any other how to switch or copy the link.
+- A publisher app reads `GET /api/cli/destinations` and sends the person to its `choose_url`, `/destinations/<client id>`, to allow or remove a project. `Settings > MCP and CLI` links to the same page from the app's row.
 - After a deliberate change to what a credential may do, change the table in the same commit.
 - **End everything at once.** No journey drives it. `Revoke all CLI sessions` › `Revoke all` makes the next call with a publisher's token answer 401. `Disconnect all` › `Disconnect all` empties the list of connections.
 

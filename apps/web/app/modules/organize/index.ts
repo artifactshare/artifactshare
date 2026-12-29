@@ -28,6 +28,14 @@ export {
   suggestProjects,
   touchProjectSeen,
 } from './project-membership.server'
+export {
+  allowPublisherDestination,
+  findPublisherClient,
+  listPublisherDestinations,
+  type PublisherDestination,
+  removePublisherDestination,
+  setPublisherArtifactDestination,
+} from './publisher-destinations.server'
 export { previewMoveAudience } from './move-audience-preview.server'
 export { listProjectPins, setProjectPin } from './project-pins.server'
 export {

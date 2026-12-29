@@ -43,6 +43,7 @@ export type RefreshedCliSession =
 
 export type CliRefreshCredentialFamily = {
   preset?: 'unrestricted' | 'agent' | 'publisher'
+  publisherClientId?: string | null
   publisherClientName?: string | null
   familyId: string
   deviceName: string | null
@@ -1005,6 +1006,7 @@ export async function listCliRefreshCredentialFamilies(
       sql<
         'unrestricted' | 'agent' | 'publisher'
       >`coalesce(max(fa.preset), 'unrestricted')`.as('preset'),
+      sql<string | null>`max(pc.id)`.as('publisherClientId'),
       sql<string | null>`max(pc.name)`.as('publisherClientName'),
       sql<string | null>`max(credential.device_name)`.as('deviceName'),
       sql<string>`min(credential.created_at)`.as('createdAt'),

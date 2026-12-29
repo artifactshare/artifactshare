@@ -988,6 +988,30 @@ export const PublisherRetentionRequestSchema = z
     retain_versions: z.number().int().min(1).nullable(),
   })
   .strict()
+export const PublisherDestinationRequestSchema = z
+  .object({
+    project_id: stringId.nullable(),
+    notify: z.boolean().optional(),
+  })
+  .strict()
+export const PublisherDestinationResponseSchema = z.object({
+  id: stringId,
+  project_id: stringId.nullable(),
+  visibility: z.enum(['private', 'project']),
+})
+export const PublisherDestinationListResponseSchema = z.object({
+  choose_url: url,
+  destinations: z.array(
+    z.object({
+      project_id: stringId,
+      name: z.string(),
+      base_visibility: ProjectBaseVisibilitySchema,
+      has_guests: z.boolean(),
+      slack_channel: z.string().nullable(),
+      can_post: z.boolean(),
+    }),
+  ),
+})
 export const PublisherAdoptRequestSchema = z
   .object({
     publisher_client_id: stringId,
@@ -1589,6 +1613,20 @@ export const CLI_API_ENDPOINTS = {
     auth: 'bearer' as const,
     successStatus: 200,
     errorStatuses: [400, 401, 403, 404, 405] as const,
+  },
+  publisherDestinationsList: {
+    path: '/api/cli/destinations',
+    method: 'GET',
+    auth: 'bearer' as const,
+    successStatus: 200,
+    errorStatuses: [401, 403] as const,
+  },
+  publisherDestinationSet: {
+    path: '/api/cli/shareables/:id/destination',
+    method: 'PUT',
+    auth: 'bearer' as const,
+    successStatus: 200,
+    errorStatuses: [400, 401, 403, 404, 405, 409] as const,
   },
   artifactDelete: {
     path: '/api/cli/artifacts/:id',

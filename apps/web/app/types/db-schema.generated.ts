@@ -525,6 +525,11 @@ export interface SchemaColumns {
     user_id: 'notnull'
     workspace_id: 'notnull'
   }
+  publisher_destinations: {
+    created_at: 'notnull'
+    project_id: 'notnull'
+    publisher_client_id: 'notnull'
+  }
   sandbox_token_uses: {
     expires_at: 'notnull'
     jti: 'notnull'

@@ -32,6 +32,9 @@ const expectedMiddleware: Record<string, AuthMiddleware> = {
   'api.cli.projects.tsx': 'requireUserApiWithBearerMiddleware',
   'api.cli.resolve.tsx': 'requireUserApiWithBearerMiddleware',
   'api.shareables.$id.retention.tsx': 'requireUserApiMiddleware',
+  'api.cli.destinations.tsx': 'requireUserApiWithBearerMiddleware',
+  'api.cli.shareables.$id.destination.tsx':
+    'requireUserApiWithBearerMiddleware',
   'api.cli.shareables.$id.edit.tsx': 'requireUserApiWithBearerMiddleware',
   'api.cli.shareables.$id.move.tsx': 'requireUserApiWithBearerMiddleware',
   'api.cli.skills.$id.details.tsx': 'requireUserApiWithBearerMiddleware',
@@ -78,6 +81,7 @@ const expectedMiddleware: Record<string, AuthMiddleware> = {
   // Slack notify callback は cookie セッションのブラウザ遷移で戻るため
   // bearer なしの requireUserMiddleware を使う。
   'api.slack.notify.callback.tsx': 'requireUserMiddleware',
+  'destinations.$clientId.tsx': 'requireUserMiddleware',
 }
 
 const routeSources = import.meta.glob(

@@ -427,6 +427,14 @@ CREATE TABLE publisher_clients (
   UNIQUE (user_id, workspace_id, name)
 );
 CREATE INDEX publisher_clients_workspace_id ON publisher_clients(workspace_id);
+
+CREATE TABLE publisher_destinations (
+  publisher_client_id TEXT NOT NULL REFERENCES publisher_clients(id) ON DELETE CASCADE,
+  project_id TEXT NOT NULL REFERENCES artifact_containers(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (publisher_client_id, project_id)
+);
+CREATE INDEX publisher_destinations_project_id ON publisher_destinations(project_id);
 CREATE TABLE cli_family_authorities (
   family_id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

@@ -125,6 +125,11 @@ export interface DB {
     name: string
     created_at: string
   }
+  publisher_destinations: {
+    publisher_client_id: string
+    project_id: string
+    created_at: string
+  }
   agent_profiles: AgentProfilesTable
   bot_inventory: {
     bot_user_id: string

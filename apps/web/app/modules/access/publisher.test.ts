@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
-import { beforeAll, expect, test, vi } from 'vitest'
+import { beforeAll, describe, expect, test, vi } from 'vitest'
 
 vi.mock('cloudflare:workers', () => ({ env: { BUCKET: {} } }))
 vi.mock('~/services/storage.server', () => ({
@@ -15,10 +15,19 @@ import {
   beginStaticSiteBundleUploadSession,
   beginStaticSiteBundleVersionUploadSession,
 } from '~/services/static-site/static-site-upload-session.server'
-import { deleteShareable } from '~/modules/organize'
+import {
+  allowPublisherDestination,
+  deleteShareable,
+  listPublisherDestinations,
+  removePublisherDestination,
+  setPublisherArtifactDestination,
+} from '~/modules/organize'
 import { publisherArtifactSql } from './publisher'
 import { d1OnSqlite } from '~/test/d1-on-sqlite'
-import { applyMigrations } from '~/test/sqlite-fixture'
+import {
+  applyMigrations,
+  createMigratedInMemoryDb,
+} from '~/test/sqlite-fixture'
 
 let database: D1Database
 beforeAll(() => {
@@ -357,4 +366,203 @@ test('publisher bundle, assignment, guarded retention and delete batches', async
   } finally {
     await db.destroy()
   }
+})
+
+describe('the projects an app may share with', () => {
+  const TS = '2026-01-01T00:00:00.000Z'
+  const user = {
+    id: 'u1',
+    email: 'u1@example.test',
+    emailVerified: true,
+    workspaceId: 'ws1',
+  }
+  const authority = {
+    kind: 'publisher' as const,
+    familyId: 'family',
+    workspaceId: 'ws1',
+    publisherClientId: 'app',
+    publisherClientName: 'Recorder',
+  }
+
+  function setUp() {
+    const { sqlite } = createMigratedInMemoryDb()
+    sqlite.exec(`
+      INSERT INTO workspaces (id, name, created_at) VALUES ('ws1', 'One', '${TS}');
+      INSERT INTO users (id, email, workspace_id, created_at, updated_at) VALUES
+        ('u1', 'u1@example.test', 'ws1', '${TS}', '${TS}'),
+        ('u2', 'u2@example.test', 'ws1', '${TS}', '${TS}');
+      INSERT INTO publisher_clients (id, user_id, workspace_id, name, created_at) VALUES
+        ('app', 'u1', 'ws1', 'Recorder', '${TS}'), ('other-app', 'u1', 'ws1', 'Other', '${TS}');
+      INSERT INTO cli_family_authorities (family_id, user_id, preset, workspace_id, publisher_client_id, status, created_at, updated_at)
+        VALUES ('family', 'u1', 'publisher', 'ws1', 'app', 'active', '${TS}', '${TS}');
+      INSERT INTO cli_refresh_credentials (id, user_id, token_hash, family_id, expires_at, created_at)
+        VALUES ('refresh', 'u1', 'hash', 'family', '2099-01-01', '${TS}');
+      INSERT INTO artifact_containers (id, workspace_id, kind, owner_user_id, created_by_id, name, base_visibility, created_at, updated_at) VALUES
+        ('home', 'ws1', 'inbox', 'u1', 'u1', 'Home', 'workspace', '${TS}', '${TS}'),
+        ('weekly', 'ws1', 'project', NULL, 'u1', 'Weekly', 'private', '${TS}', '${TS}'),
+        ('sales', 'ws1', 'project', NULL, 'u1', 'Sales', 'private', '${TS}', '${TS}'),
+        ('hidden', 'ws1', 'project', NULL, 'u2', 'Hidden', 'private', '${TS}', '${TS}');
+      INSERT INTO container_slack_channels (container_id, webhook_url, channel_id, channel_name, slack_team_id, slack_team_name, created_at, updated_at)
+        VALUES ('weekly', 'https://hooks.example.test/x', 'C1', '#weekly', 'T1', 'Team', '${TS}', '${TS}');
+      INSERT INTO shareables (id, workspace_id, owner_user_id, name, artifact_kind, visibility, container_id, created_by_publisher_client_id, created_at, updated_at) VALUES
+        ('mine', 'ws1', 'u1', 'Minutes', 'html_page', 'private', 'home', 'app', '${TS}', '${TS}'),
+        ('by-hand', 'ws1', 'u1', 'By hand', 'html_page', 'private', 'home', NULL, '${TS}', '${TS}'),
+        ('by-other', 'ws1', 'u1', 'By other', 'html_page', 'private', 'home', 'other-app', '${TS}', '${TS}');
+    `)
+    const db = createDb(d1OnSqlite(sqlite))
+    const place = (id: string) =>
+      sqlite
+        .prepare('SELECT container_id, visibility FROM shareables WHERE id = ?')
+        .get(id)
+    const queued = () =>
+      sqlite
+        .prepare(
+          'SELECT container_id, shareable_id FROM slack_notification_outbox',
+        )
+        .all()
+    const share = (id: string, project: string | null, slackNotify = true) =>
+      setPublisherArtifactDestination(db, user, authority, id, project, {
+        slackNotify,
+      })
+    const allow = (project: string) =>
+      allowPublisherDestination(db, user, 'app', project)
+    return { sqlite, db, place, queued, share, allow }
+  }
+
+  test('shares only with a project the person allowed, and takes it back', async () => {
+    const { db, place, queued, share, allow, sqlite } = setUp()
+    expect(await share('mine', 'weekly')).toEqual({
+      kind: 'invalid-destination',
+    })
+    expect(place('mine')).toEqual({
+      container_id: 'home',
+      visibility: 'private',
+    })
+
+    expect(await allow('weekly')).toBe(true)
+    expect(await listPublisherDestinations(db, user, 'app')).toEqual([
+      {
+        projectId: 'weekly',
+        name: 'Weekly',
+        baseVisibility: 'private',
+        hasGuests: false,
+        slackChannel: 'weekly',
+        canPost: true,
+      },
+    ])
+    expect(await share('mine', 'weekly')).toEqual({
+      kind: 'ok',
+      projectId: 'weekly',
+      visibility: 'project',
+    })
+    expect(place('mine')).toEqual({
+      container_id: 'weekly',
+      visibility: 'project',
+    })
+    expect(queued()).toEqual([{ container_id: 'weekly', shareable_id: 'mine' }])
+    expect(await share('mine', null)).toEqual({
+      kind: 'ok',
+      projectId: null,
+      visibility: 'private',
+    })
+    expect(place('mine')).toEqual({
+      container_id: 'home',
+      visibility: 'private',
+    })
+    expect(
+      sqlite
+        .prepare(
+          "SELECT payload FROM activities WHERE type = 'visibility_changed' ORDER BY rowid",
+        )
+        .all(),
+    ).toEqual([
+      { payload: '{"from":"private","to":"project"}' },
+      { payload: '{"from":"project","to":"private"}' },
+    ])
+  })
+
+  test('tells when a project has members outside the workspace', async () => {
+    const { db, sqlite, allow } = setUp()
+    sqlite.exec(`
+      UPDATE workspaces SET hd = 'example.test' WHERE id = 'ws1';
+      INSERT INTO project_share_defaults (project_container_id, email, created_at, updated_at) VALUES
+        ('weekly', 'guest@example.org', '${TS}', '${TS}'), ('sales', 'u2@example.test', '${TS}', '${TS}');
+    `)
+    await allow('weekly')
+    await allow('sales')
+    expect(await listPublisherDestinations(db, user, 'app')).toMatchObject([
+      { projectId: 'sales', hasGuests: false },
+      { projectId: 'weekly', hasGuests: true },
+    ])
+  })
+
+  test('skips the Slack post when asked', async () => {
+    const { queued, share, allow } = setUp()
+    await allow('weekly')
+    expect(await share('mine', 'weekly', false)).toMatchObject({ kind: 'ok' })
+    expect(queued()).toEqual([])
+  })
+
+  test.each(['by-hand', 'by-other', 'missing'])(
+    'does not reach %s, a file the app did not make',
+    async (id) => {
+      const { place, share, allow } = setUp()
+      await allow('weekly')
+      const before = place(id)
+      expect(await share(id, 'weekly')).toEqual({ kind: 'not-found' })
+      expect(place(id)).toEqual(before)
+    },
+  )
+
+  test.each([
+    ["visibility = 'workspace'", 'opened to the workspace'],
+    ["visibility = 'project', container_id = 'sales'", 'shared elsewhere'],
+    ["container_id = 'sales'", 'filed privately in another project'],
+  ])('leaves a file alone after a person set %s', async (change) => {
+    const { sqlite, place, share, allow } = setUp()
+    await allow('weekly')
+    sqlite.exec(`UPDATE shareables SET ${change} WHERE id = 'mine'`)
+    const before = place('mine')
+    expect(await share('mine', 'weekly')).toEqual({ kind: 'shared-elsewhere' })
+    expect(await share('mine', null)).toEqual({ kind: 'shared-elsewhere' })
+    expect(place('mine')).toEqual(before)
+  })
+
+  test('cannot be given a project the person cannot post to', async () => {
+    const { db, allow } = setUp()
+    expect(await allow('hidden')).toBe(false)
+    expect(
+      await allowPublisherDestination(
+        db,
+        { id: 'u2', workspaceId: 'ws1' },
+        'app',
+        'hidden',
+      ),
+    ).toBe(false)
+    expect(await listPublisherDestinations(db, user, 'app')).toEqual([])
+  })
+
+  test('stops when the project is archived or the permission is removed', async () => {
+    const { db, sqlite, place, share, allow } = setUp()
+    await allow('weekly')
+    sqlite.exec(
+      `UPDATE artifact_containers SET archived_at = '${TS}' WHERE id = 'weekly'`,
+    )
+    expect(await listPublisherDestinations(db, user, 'app')).toMatchObject([
+      { projectId: 'weekly', canPost: false },
+    ])
+    expect(await share('mine', 'weekly')).toEqual({
+      kind: 'invalid-destination',
+    })
+    sqlite.exec(
+      "UPDATE artifact_containers SET archived_at = NULL WHERE id = 'weekly'",
+    )
+    await share('mine', 'weekly')
+    await removePublisherDestination(db, user, 'app', 'weekly')
+    expect(await share('mine', null)).toEqual({ kind: 'shared-elsewhere' })
+    expect(place('mine')).toEqual({
+      container_id: 'weekly',
+      visibility: 'project',
+    })
+  })
 })

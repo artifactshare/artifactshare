@@ -30,6 +30,8 @@ export {
   publisherArtifactSql,
   publisherArtifacts,
   publisherAuthoritySql,
+  publisherDestinationSql,
+  publisherShareableArtifactSql,
 } from './publisher'
 export type { PublisherAuthority } from './publisher'
 export {

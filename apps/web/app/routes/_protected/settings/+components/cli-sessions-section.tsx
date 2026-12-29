@@ -1,6 +1,7 @@
 import { useSettingsEntryChangeIgnoringReplace } from '~/hooks/use-settings-entry-change-ignoring-replace'
 import { CredentialTable } from './credential-table'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { SettingsSection } from '~/components/form/settings-section'
 import { TeamMuted } from '~/components/form/team-muted'
 import { Button } from '@artifactshare/ui/button'
@@ -132,6 +133,14 @@ function CliFamilyRow({
             {t('team.tokens.cli.preset')}:{' '}
             {t(`team.tokens.cli.preset.${family.preset ?? 'unrestricted'}`)}
           </TeamMuted>
+          {family.publisherClientId ? (
+            <Link
+              to={`/destinations/${encodeURIComponent(family.publisherClientId)}`}
+              className="text-sm underline underline-offset-4 max-sm:py-2"
+            >
+              {t('destinations.settingsLink')}
+            </Link>
+          ) : null}
         </div>
       </TableCell>
       <TableCell className="max-phone:hidden">
