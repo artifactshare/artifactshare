@@ -8,7 +8,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { LocaleProvider } from '~/hooks/use-t'
-import Device, { verifyStateFrom } from './device'
+import { RouterContextProvider } from 'react-router'
+import type { SessionUser } from '~/lib/user'
+import { userContext } from '~/middleware/context'
+import Device, { loader, verifyStateFrom } from './device'
 
 vi.mock('~/services/cli/cli-device-authority.server', () => ({
   loadAgentApprovalContext: vi.fn(),
@@ -596,18 +599,68 @@ describe('/device', () => {
       const expected =
         locale === 'en'
           ? [
-              'Check that the code matches your terminal.',
-              'To publish with the CLI, sign in with Google or Microsoft.',
+              'Check that the code matches the one in your terminal or app.',
+              'To publish from there, sign in with Google or Microsoft.',
               'Email-code sign-in is for viewing and commenting on shared files.',
             ]
           : [
-              '端末に表示されたコードと一致することを確認してください。',
-              'CLI から投稿するには Google または Microsoft でログインしてください。',
+              '端末かアプリに表示されたコードと一致することを確認してください。',
+              'そこから投稿するには Google または Microsoft でログインしてください。',
               'メールコードでのログインは、共有ファイルの閲覧とコメント用です。',
             ]
       for (const sentence of expected) expect(html).toContain(sentence)
     },
   )
+
+  test.each([
+    ['', false],
+    ['&account=user-a', false],
+    ['&account=user-b', true],
+  ])('compares the account an app asked for: "%s"', (query, isOtherAccount) => {
+    const context = new RouterContextProvider()
+    context.set(userContext, {
+      id: 'user-a',
+      email: 'dana@acme.example',
+      hd: 'acme.example',
+    } as SessionUser)
+    const request = new Request(
+      `https://as.test/device?user_code=AB12CD34${query}`,
+    )
+    expect(
+      loader({ context, request } as unknown as Parameters<typeof loader>[0]),
+    ).toMatchObject({
+      signedIn: true,
+      account: { email: 'dana@acme.example', workspace: 'acme.example' },
+      isOtherAccount,
+    })
+  })
+
+  test('names the account and offers no approval for another one', () => {
+    const render = (isOtherAccount: boolean) =>
+      renderToStaticMarkup(
+        <Device
+          {...({
+            loaderData: {
+              signedIn: true,
+              account: {
+                email: 'dana@acme.example',
+                workspace: 'acme.example',
+              },
+              isOtherAccount,
+            },
+          } as Parameters<typeof Device>[0])}
+        />,
+      )
+    const own = render(false)
+    expect(own).toContain('dana@acme.example')
+    expect(own).toContain('Workspace: acme.example')
+    expect(own).toContain('<input')
+    const other = render(true)
+    expect(other).toContain('dana@acme.example')
+    expect(other).toContain('The app is waiting for a different account')
+    expect(other).toContain('Copy link')
+    expect(other).not.toContain('<input')
+  })
 
   test('unauthenticated branch renders the minimal public footer', () => {
     const html = renderToStaticMarkup(
@@ -619,7 +672,7 @@ describe('/device', () => {
     )
     expect(html).toContain('data-slot="public-footer" data-variant="minimal"')
     expect(html).toContain('<h1')
-    expect(html).toContain('Approve CLI login</h1>')
+    expect(html).toContain('Confirm a sign-in</h1>')
   })
 
   test('signed-in approval branch renders the minimal public footer', () => {
@@ -632,7 +685,7 @@ describe('/device', () => {
     )
     expect(html).toContain('data-slot="public-footer" data-variant="minimal"')
     expect(html).toContain('<h1')
-    expect(html).toContain('CLI sign-in</h1>')
+    expect(html).toContain('Confirm a sign-in</h1>')
   })
 
   test('verifies a manually entered complete code when signed in', async () => {

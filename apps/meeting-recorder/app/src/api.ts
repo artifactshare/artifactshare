@@ -125,7 +125,8 @@ export const takeBackTranscript = (id: number) =>
   invoke<void>('go_back', { id })
 export const deleteMeeting = (id: number) => invoke<void>('delete', { id })
 
-export const startSignIn = () => invoke<string>('start_sign_in')
+export const startSignIn = (account?: string) =>
+  invoke<string>('start_sign_in', { account })
 export const finishSignIn = () => invoke<Company>('finish_sign_in')
 export const cancelSignIn = () => invoke<void>('cancel_sign_in')
 export const signOut = (company: string) =>

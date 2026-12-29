@@ -462,8 +462,8 @@ fn delete(app: State<Arc<App>>, id: MeetingId) -> Answer<()> {
 
 /// Opens the browser, where the user signs in to Artifact Share. Answers the code to compare there.
 #[tauri::command(async)]
-fn start_sign_in(app: State<Arc<App>>) -> Answer<String> {
-    let sign_in = app.share.start_sign_in(&computer_name()).map_err(text)?;
+fn start_sign_in(app: State<Arc<App>>, account: Option<String>) -> Answer<String> {
+    let sign_in = app.share.start_sign_in(&computer_name(), account.as_deref()).map_err(text)?;
     open(&sign_in.verification_uri_complete)?;
     let code = sign_in.user_code.clone();
     app.sign_ins.fetch_add(1, Ordering::Relaxed);

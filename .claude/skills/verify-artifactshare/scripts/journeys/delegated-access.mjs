@@ -485,6 +485,27 @@ try {
   )
   step('the member and the owner have projects of every audience')
 
+  const asked = await must(
+    'device code for an account',
+    call(null, 'POST', '/api/auth/device/code', {
+      json: { client_id: CLIENT_ID, preset: 'publisher', device_name: stamp },
+    }),
+  )
+  const approvalFor = `${run.appOrigin}/device?user_code=${asked.user_code}&account=`
+  const approveButton = member.page.getByRole('button', {
+    name: t('device.approve'),
+    exact: true,
+  })
+  await member.page.goto(`${approvalFor}another-account`)
+  await member.page.getByText(t('device.otherAccount.title')).waitFor()
+  await capture(run, FEATURE, 'consent-other-account', member.page)
+  if ((await approveButton.count()) > 0)
+    throw new Error('another account can approve the sign-in')
+  await member.page.goto(approvalFor + user.id)
+  await approveButton.waitFor()
+  await member.page.getByText(memberEmail, { exact: true }).waitFor()
+  step('a sign-in for one account is not offered to another')
+
   const tokens = { token: memberToken }
   tokens.cli = await approveDevice(member.page, 'unrestricted')
   tokens.agent = await approveDevice(member.page, 'agent', {
