@@ -81,7 +81,7 @@ main にマージして `meeting-recorder.yml` が通ると、`release-meeting-r
 ```bash
 gh run download <実行の id> --name installer-macOS --dir release
 git checkout <その実行のコミット>
-scripts/try-app.sh release/meeting-recorder.dmg   # 最後に The app works. と出れば成功
+scripts/try-app.sh release/ArtifactShareMeetings.dmg   # 最後に The app works. と出れば成功
 gh workflow run release-meeting-recorder.yml -f run=<実行の id>
 ```
 

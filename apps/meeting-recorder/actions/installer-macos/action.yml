@@ -1,5 +1,5 @@
 name: macOS installer
-description: Builds meeting-recorder.dmg and the archive that updates an installed app, for Apple chips, on a Mac of either kind.
+description: Builds ArtifactShareMeetings.dmg and the archive that updates an installed app, for Apple chips, on a Mac of either kind.
 inputs:
   version:
     description: The version of the app.
@@ -72,14 +72,14 @@ runs:
         SETTINGS: '{ "version": "${{ inputs.version }}" }'
         MACOSX_DEPLOYMENT_TARGET: '26.0'
     - run: |
-        mv target/aarch64-apple-darwin/release/bundle/dmg/*.dmg meeting-recorder.dmg
-        tar czf meeting-recorder.app.tar.gz --no-mac-metadata -C target/aarch64-apple-darwin/release/bundle/macos "Meeting Recorder.app"
+        mv target/aarch64-apple-darwin/release/bundle/dmg/*.dmg ArtifactShareMeetings.dmg
+        tar czf ArtifactShareMeetings.app.tar.gz --no-mac-metadata -C target/aarch64-apple-darwin/release/bundle/macos "Artifact Share Meetings.app"
       shell: bash
       working-directory: apps/meeting-recorder
     - name: Check the app inside
       run: |
-        hdiutil attach -nobrowse -mountpoint /tmp/dmg meeting-recorder.dmg
-        app="/tmp/dmg/Meeting Recorder.app"
+        hdiutil attach -nobrowse -mountpoint /tmp/dmg ArtifactShareMeetings.dmg
+        app="/tmp/dmg/Artifact Share Meetings.app"
         codesign --verify --deep --strict "$app"
         plutil -p "$app/Contents/Info.plist" | grep UsageDescription
         plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$app/Contents/Info.plist" | grep -x artifact-share
@@ -88,9 +88,9 @@ runs:
         ls -l "$app/Contents/Resources/notices"
         # An installed app replaces itself with this one.
         mkdir /tmp/update
-        tar xzf meeting-recorder.app.tar.gz -C /tmp/update
-        diff -r "$app" "/tmp/update/Meeting Recorder.app"
-        codesign --verify --deep --strict "/tmp/update/Meeting Recorder.app"
+        tar xzf ArtifactShareMeetings.app.tar.gz -C /tmp/update
+        diff -r "$app" "/tmp/update/Artifact Share Meetings.app"
+        codesign --verify --deep --strict "/tmp/update/Artifact Share Meetings.app"
         hdiutil detach /tmp/dmg
       shell: bash
       working-directory: apps/meeting-recorder

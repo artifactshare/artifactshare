@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tries the app in $1, a meeting-recorder.dmg, on a Mac with an Apple chip, before it is published.
+# Tries the app in $1, a ArtifactShareMeetings.dmg, on a Mac with an Apple chip, before it is published.
 # Run it from the repository. It reads the sample meeting on the GPU and on the CPU, then opens the
 # app for a moment. Everything happens in a temporary folder, away from an installed app and its
 # meetings.
@@ -18,7 +18,7 @@ trap clean_up EXIT
 
 mkdir "$work/dmg"
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$work/dmg" "$dmg"
-app="$work/dmg/Meeting Recorder.app"
+app="$work/dmg/Artifact Share Meetings.app"
 programs="$app/Contents/MacOS"
 codesign --verify --deep --strict "$app"
 plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist"

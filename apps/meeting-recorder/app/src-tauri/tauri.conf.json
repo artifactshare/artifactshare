@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Meeting Recorder",
+  "productName": "Artifact Share Meetings",
   "mainBinaryName": "meeting-recorder-app",
   "identifier": "com.artifactshare.meeting-recorder",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "議事録",
+        "title": "Artifact Share Meetings",
         "width": 1080,
         "height": 720,
         "minWidth": 720,

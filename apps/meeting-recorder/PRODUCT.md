@@ -1,4 +1,4 @@
-# Meeting Recorder
+# Artifact Share Meetings
 
 会議を録音し、PC の中だけで文字起こしして、議事録にするデスクトップアプリ。議事録は、本人が契約している Claude か ChatGPT に作ってもらう。Windows 11 と、Apple Silicon の macOS 26 以降で動かす。
 

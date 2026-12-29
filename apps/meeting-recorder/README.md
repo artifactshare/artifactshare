@@ -1,4 +1,4 @@
-# meeting-recorder
+# Artifact Share Meetings
 
 **実験段階です。** オンライン会議を録音し、PC の中だけで文字起こしするアプリです。議事録は、ふだん使っている Claude や ChatGPT に頼んで作ります。
 
@@ -13,10 +13,10 @@
 
 ## アプリを試す
 
-|         | 動く PC                       | インストーラー                                                                                                                                     |
-| ------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows | Windows 11                    | [meeting-recorder-setup.exe](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/meeting-recorder-setup.exe) |
-| Mac     | Apple シリコン、macOS 26 以降 | [meeting-recorder.dmg](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/meeting-recorder.dmg)             |
+|         | 動く PC                       | インストーラー                                                                                                                                               |
+| ------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Windows | Windows 11                    | [ArtifactShareMeetings-Setup.exe](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/ArtifactShareMeetings-Setup.exe) |
+| Mac     | Apple シリコン、macOS 26 以降 | [ArtifactShareMeetings.dmg](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/ArtifactShareMeetings.dmg)             |
 
 まだ署名していないので、最初に開くときに警告が出ます。
 
@@ -79,8 +79,8 @@ PC で動く AI エージェント（Claude Code、Codex、Antigravity）に、�
 
 `meetings` と `read <id>` に `--json` を付けると、プログラム用の JSON になります。コマンドは次の場所にあります。
 
-- Windows: `%LOCALAPPDATA%\Meeting Recorder\meeting-recorder.exe`
-- Mac: `/Applications/Meeting Recorder.app/Contents/MacOS/meeting-recorder`
+- Windows: `%LOCALAPPDATA%\Artifact Share Meetings\meeting-recorder.exe`
+- Mac: `/Applications/Artifact Share Meetings.app/Contents/MacOS/meeting-recorder`
 
 ## 開発する人へ
 

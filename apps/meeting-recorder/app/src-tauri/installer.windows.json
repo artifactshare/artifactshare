@@ -1,4 +1,5 @@
 {
+  "mainBinaryName": "ArtifactShareMeetings",
   "bundle": {
     "targets": ["nsis"],
     "externalBin": ["binaries/meeting-recorder"],

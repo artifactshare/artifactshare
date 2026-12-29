@@ -568,8 +568,8 @@ impl ArtifactShare {
 /// How the browser and the settings of Artifact Share name this app. Only some characters are allowed.
 fn client_name(computer: &str) -> String {
     let computer: String =
-        computer.chars().filter(|c| c.is_alphanumeric() || " ._-".contains(*c)).take(80).collect();
-    format!("議事録アプリ {}", computer.trim()).trim_end().into()
+        computer.chars().filter(|c| c.is_alphanumeric() || " ._-".contains(*c)).take(70).collect();
+    format!("Artifact Share Meetings {}", computer.trim()).trim_end().into()
 }
 
 fn file(name: &str, markdown: &str) -> Result<Form> {
@@ -1162,6 +1162,6 @@ mod tests {
         assert!(!share.is_signed_in());
         share.finish_sign_in(&sign_in, "PC", || false).unwrap();
         assert!(share.is_signed_in());
-        assert!(requests.lock().unwrap()[0].contains("議事録アプリ Danas PC1"));
+        assert!(requests.lock().unwrap()[0].contains("Artifact Share Meetings Danas PC1"));
     }
 }

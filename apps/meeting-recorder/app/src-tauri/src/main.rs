@@ -5,6 +5,8 @@ mod assistant;
 mod calls;
 mod finisher;
 mod model;
+#[cfg(any(target_os = "macos", test))]
+mod old_name;
 mod skill;
 mod tools;
 mod updates;
@@ -190,7 +192,7 @@ fn show_notice(tauri: &AppHandle) -> tauri::Result<()> {
     const HEIGHT: f64 = 168.0;
     const MARGIN: f64 = 16.0;
     let window = WebviewWindowBuilder::new(tauri, NOTICE, WebviewUrl::App("index.html#notice".into()))
-        .title("議事録からのお知らせ")
+        .title("Artifact Share Meetings からのお知らせ")
         .inner_size(WIDTH, HEIGHT)
         .decorations(false)
         .resizable(false)
@@ -620,6 +622,10 @@ fn computer_name() -> String {
 }
 
 fn main() {
+    #[cfg(target_os = "macos")]
+    if old_name::reopen_as_new() {
+        return;
+    }
     let builder = tauri::Builder::default();
     // Has to come first. A second start, such as by a link, ends there and shows the first app.
     #[cfg(not(target_os = "macos"))]
