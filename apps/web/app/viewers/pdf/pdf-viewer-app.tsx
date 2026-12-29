@@ -505,6 +505,10 @@ function SearchBar({
   onQuery: (query: string) => void
   onClose: () => void
 }) {
+  const search = (value: string) => {
+    onQuery(value)
+    runtime.find(value, '', false)
+  }
   const searchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (
       event.key !== 'Enter' ||
@@ -530,14 +534,12 @@ function SearchBar({
         placeholder={text('pdfViewer.search')}
         value={query}
         onChange={(event) => {
-          onQuery(event.target.value)
           const native = event.nativeEvent
-          if (!(native instanceof InputEvent && native.isComposing))
-            runtime.find(event.target.value, '', false)
+          if (native instanceof InputEvent && native.isComposing)
+            onQuery(event.target.value)
+          else search(event.target.value)
         }}
-        onCompositionEnd={(event) =>
-          runtime.find(event.currentTarget.value, '', false)
-        }
+        onCompositionEnd={(event) => search(event.currentTarget.value)}
         onKeyDown={searchKeyDown}
         className="max-stack:w-0 max-stack:min-w-24 max-stack:flex-1 max-stack:text-base h-9 w-65 shrink text-sm"
       />
