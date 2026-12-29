@@ -9,7 +9,7 @@
 | `app/src/` | アプリの画面（React）。ボタンなどの部品、色、文字は Artifact Share のウェブと同じ `packages/ui` を使い、会議だけの部品をここに置く |
 | `macos/speech.swift` | macOS 標準の音声認識を呼ぶ補助プログラム |
 | `scripts/` | 配布物の準備と確認 |
-| `actions/` | インストーラーを作る手順。CI と配布用リポジトリの両方が使う |
+| `actions/` | インストーラーを作る手順。`meeting-recorder.yml` が使う |
 
 AI エージェントに入れるスキルの文面は `app/src-tauri/src/skill.md` にあります。アプリが起動のたびに、入れてあるスキルを今の文面に合わせます。
 
@@ -73,20 +73,18 @@ cargo test --locked --workspace
 
 ## リリース
 
-配布は [artifactshare/meeting-recorder](https://github.com/artifactshare/meeting-recorder) から行います。入っているアプリは、そこの preview リリースへ新しい版を見に行きます。署名の鍵もそこにあります。
+main にマージして `meeting-recorder.yml` が通ると、`release-meeting-recorder.yml` がそのインストーラーを [preview リリース](https://github.com/artifactshare/artifactshare/releases/tag/meeting-recorder-preview)に出します。版は `0.2.<meeting-recorder.yml の実行番号>` です。README、`PRODUCT.md`、`docs/` だけの変更では動きません。
 
-main にマージして `meeting-recorder.yml` が通ると、配布用リポジトリの `watch.yml` が 1 時間以内に気づき、そのコミットから `installers.yml` を動かします。版は `0.1.<installers.yml の実行番号>` です。急ぐときは、配布用リポジトリで `gh workflow run watch.yml` を実行します。README、`PRODUCT.md`、`docs/` だけの変更では動きません。
-
-- **Windows:** 自動で [preview リリース](https://github.com/artifactshare/meeting-recorder/releases/tag/preview)に置かれます。1 つ前の版からの更新も、その場で試します。
-- **Mac:** 候補の `macos-candidate` ができるだけで、まだ配られません。Apple シリコンの Mac で確かめてから公開します。
+- **Windows:** 自動で公開します。1 つ前の版からの更新も、その場で試します。
+- **Mac:** 自動では公開しません。Apple シリコンの Mac で確かめてから、`meeting-recorder.yml` の実行の id を渡して公開します。
 
 ```bash
-gh run download <実行の id> -R artifactshare/meeting-recorder --name macos-candidate --dir candidate
-git checkout <実行の名前にあるコミット>
-scripts/try-app.sh candidate/meeting-recorder.dmg   # 最後に The app works. と出れば成功
-gh workflow run publish-macos.yml -R artifactshare/meeting-recorder -f run=<実行の id>
+gh run download <実行の id> --name installer-macOS --dir release
+git checkout <その実行のコミット>
+scripts/try-app.sh release/meeting-recorder.dmg   # 最後に The app works. と出れば成功
+gh workflow run release-meeting-recorder.yml -f run=<実行の id>
 ```
 
 `try-app.sh` のサンプルは 1 分ほどです。文字起こしか話者分離を変えたときは、10 分ほどの音声でも、抜けた文がないか確かめてください。0.1.12 の「発言が消える」不具合は、短いサンプルでは見つかりませんでした。
 
-入っているアプリは、起動したときと 1 時間ごとに新しい版を探します。
+入っているアプリは、起動したときと 1 時間ごとに新しい版を探し、`TAURI_SIGNING_PRIVATE_KEY` で署名した更新だけを受け取ります。この鍵は GitHub の `production` Environment にあります。なくすと更新を届けられなくなり、入れ直してもらうことになるので、控えを取っておきます。

@@ -1,0 +1,157 @@
+name: Release meeting recorder
+
+# Offers what meeting-recorder.yml built on main to everyone who has the app.
+# Windows goes out by itself. The Mac app waits until someone has tried it with
+# scripts/try-app.sh and starts this workflow with the id of that run. The build
+# never sees the signing key: it is only here.
+on:
+  workflow_run:
+    workflows: [Meeting recorder]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Id of the Meeting recorder run on main whose Mac app was tried
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: release-meeting-recorder
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  DOWNLOADS: https://github.com/${{ github.repository }}/releases/download/meeting-recorder-preview
+
+jobs:
+  publish:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event != 'pull_request'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      actions: read
+      contents: write
+    env:
+      RUN: ${{ inputs.run || github.event.workflow_run.id }}
+      GH_REPO: ${{ github.repository }}
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+      updates: ${{ steps.last.outputs.updates }}
+    steps:
+      - name: Accept only a build of main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GH_REPO/actions/runs/$RUN" \
+            --jq '"\(.path) \(.head_repository.full_name) \(.head_branch) \(.event)"' | tee run.txt
+          grep -Eqx "\.github/workflows/meeting-recorder\.yml $GH_REPO main (push|workflow_dispatch)" run.txt
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer-${{ github.event_name == 'workflow_dispatch' && 'macOS' || 'Windows' }}
+          run-id: ${{ env.RUN }}
+          github-token: ${{ github.token }}
+          path: release
+      - id: build
+        run: |
+          echo "version=$(cat release/version)" >> "$GITHUB_OUTPUT"
+          if [ -f release/meeting-recorder-setup.exe ]; then
+            echo "system=windows target=windows-x86_64 update=meeting-recorder-setup.exe" | tr ' ' '\n' >> "$GITHUB_OUTPUT"
+          else
+            echo "system=darwin target=darwin-aarch64 update=meeting-recorder.app.tar.gz" | tr ' ' '\n' >> "$GITHUB_OUTPUT"
+          fi
+      - id: last
+        name: Stop unless this version is newer than the last one
+        env:
+          SYSTEM: ${{ steps.build.outputs.system }}
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          status=$(curl -sSL --retry 3 -o last.json -w '%{http_code}' "$DOWNLOADS/update-$SYSTEM.json")
+          if [ "$status" = 404 ]; then echo 'This is the first release.'; exit 0; fi
+          [ "$status" = 200 ]
+          last=$(jq -er .version last.json)
+          echo "$last -> $VERSION"
+          [ "$last" != "$VERSION" ]
+          [ "$(printf '%s\n' "$last" "$VERSION" | sort -V | tail -1)" = "$VERSION" ]
+          if [ "$SYSTEM" = windows ]; then
+            mkdir last
+            curl -fsSL --retry 3 -o last/setup.exe "$DOWNLOADS/meeting-recorder-setup.exe"
+            echo 'updates=true' >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.last.outputs.updates
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: last-installer
+          path: last/
+          if-no-files-found: error
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile --ignore-scripts --filter "@artifactshare/meeting-recorder"
+      - name: Sign
+        working-directory: apps/meeting-recorder/app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+          FILE: ${{ github.workspace }}/release/${{ steps.build.outputs.update }}
+          VERSION: ${{ steps.build.outputs.version }}
+        run: pnpm tauri signer sign --app-version "$VERSION" "$FILE"
+      - name: Describe the update
+        env:
+          SYSTEM: ${{ steps.build.outputs.system }}
+          TARGET: ${{ steps.build.outputs.target }}
+          UPDATE: ${{ steps.build.outputs.update }}
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          node apps/meeting-recorder/scripts/update-manifest.mjs \
+            "$VERSION" "$TARGET" "$DOWNLOADS/$UPDATE" "release/$UPDATE" > "update-$SYSTEM.json"
+          rm release/version "release/$UPDATE.sig"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYSTEM: ${{ steps.build.outputs.system }}
+        run: |
+          gh release view meeting-recorder-preview > /dev/null 2>&1 ||
+            gh release create meeting-recorder-preview --prerelease --target "$GITHUB_SHA" \
+              --title 'Meeting Recorder (preview)' --notes-file apps/meeting-recorder/docs/release-page.md
+          gh release upload meeting-recorder-preview release/* --clobber
+          # Installed apps look at this one, so it comes last.
+          gh release upload meeting-recorder-preview "update-$SYSTEM.json" --clobber
+
+  update:
+    name: Update the last release to this one
+    needs: publish
+    if: needs.publish.outputs.updates
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: last-installer
+          path: last
+      - run: apps/meeting-recorder/scripts/try-update.ps1 last/setup.exe $env:VERSION
+        env:
+          VERSION: ${{ needs.publish.outputs.version }}

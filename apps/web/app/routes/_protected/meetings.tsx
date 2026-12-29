@@ -32,7 +32,7 @@ import {
 
 const RECORDER_LINK = 'artifact-share://record'
 const RECORDER_INSTALL_URL =
-  'https://github.com/artifactshare/meeting-recorder#アプリを試す'
+  'https://github.com/artifactshare/artifactshare/tree/main/apps/meeting-recorder#アプリを試す'
 
 export async function loader({ url, context }: Route.LoaderArgs) {
   const user = requireUser(context)

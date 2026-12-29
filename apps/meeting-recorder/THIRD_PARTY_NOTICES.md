@@ -29,4 +29,4 @@
 | parakeet-tdt_ctc-0.6b-ja-dialogue           | [DeNA](https://huggingface.co/dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue), based on NVIDIA Parakeet TDT-CTC 0.6B Japanese | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Nemotron-3-Diarization                      | [NVIDIA](https://huggingface.co/nvidia/Nemotron-3-Diarization)                                                           | OpenMDW-1.1, `licenses/OpenMDW-1.1.txt`                   |
 
-The two DeNA models were converted from `.nemo` to GGUF and quantized to 8 bits by `.github/workflows/models.yml` of [artifactshare/meeting-recorder](https://github.com/artifactshare/meeting-recorder). Nothing else was changed.
+The two DeNA models were converted from `.nemo` to GGUF and quantized to 8 bits by `.github/workflows/meeting-recorder-models.yml` of [artifactshare/artifactshare](https://github.com/artifactshare/artifactshare). Nothing else was changed.

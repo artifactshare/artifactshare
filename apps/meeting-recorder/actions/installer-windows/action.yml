@@ -1,12 +1,12 @@
 name: Windows installer
 description: Builds meeting-recorder-setup.exe, installs it and transcribes the samples with it.
 inputs:
-  release:
-    description: Settings of a release for `tauri build --config`. Without them, the app cannot be updated to this build.
-    # Packing the installer tightly takes a minute, and nobody downloads this one.
-    default: '{ "bundle": { "windows": { "nsis": { "compression": "none" } } } }'
-  signing-key:
-    description: The private key by which installed apps recognize an update.
+  version:
+    description: The version of the app.
+    required: true
+  compression:
+    description: How tightly to pack the installer, as NSIS calls it.
+    default: lzma
 runs:
   using: composite
   steps:
@@ -51,13 +51,11 @@ runs:
     - run: scripts/notices.sh
       shell: bash
       working-directory: apps/meeting-recorder
-    - run: pnpm tauri build --config src-tauri/installer.windows.json --config "$RELEASE" -- --locked
+    - run: pnpm tauri build --config src-tauri/installer.windows.json --config "$SETTINGS" -- --locked
       working-directory: apps/meeting-recorder/app
       shell: bash
       env:
-        RELEASE: ${{ inputs.release }}
-        TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.signing-key }}
-        TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        SETTINGS: '{ "version": "${{ inputs.version }}", "bundle": { "windows": { "nsis": { "compression": "${{ inputs.compression }}" } } } }'
     - run: mv target/release/bundle/nsis/*-setup.exe meeting-recorder-setup.exe
       shell: bash
       working-directory: apps/meeting-recorder

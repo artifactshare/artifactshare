@@ -11,6 +11,15 @@ const secretOwners = new Map([
     'CLOUDFLARE_API_TOKEN',
     ['deploy-production.yml', 'observability-token-probe.yml'],
   ],
+  ['TAURI_SIGNING_PRIVATE_KEY', ['release-meeting-recorder.yml']],
+])
+
+// These put files on a GitHub release, which takes `contents: write`. Only their
+// jobs in the production environment get it.
+const releaseWorkflows = new Set([
+  'release-meeting-recorder.yml',
+  'meeting-recorder-kit.yml',
+  'meeting-recorder-models.yml',
 ])
 
 // npm provenance needs an OIDC token, and only in the job that publishes.
@@ -98,7 +107,12 @@ function checkPin(uses, where, report) {
     report('pinned-action', where, uses)
 }
 
-function checkPermissions(permissions, where, report, { required }) {
+function checkPermissions(
+  permissions,
+  where,
+  report,
+  { required = false, releases = false } = {},
+) {
   if (permissions === undefined) {
     if (required) report('read-only-permissions', where, 'not declared')
     return
@@ -112,7 +126,8 @@ function checkPermissions(permissions, where, report, { required }) {
     if (
       level !== 'read' &&
       level !== 'none' &&
-      !(level === 'write' && writableScopes.has(scope))
+      !(level === 'write' && writableScopes.has(scope)) &&
+      !(level === 'write' && scope === 'contents' && releases)
     )
       report('read-only-permissions', where, `${scope}: ${level}`)
 }
@@ -189,7 +204,11 @@ export function inspectWorkflow({ file, text, data }) {
 
   for (const [jobName, job] of Object.entries(data.jobs ?? {})) {
     const where = `job ${jobName}`
-    checkPermissions(job.permissions, where, report, { required: false })
+    checkPermissions(job.permissions, where, report, {
+      releases:
+        releaseWorkflows.has(path.basename(file)) &&
+        environmentName(job) === 'production',
+    })
     checkFailureVisibility(job, where, report)
 
     if (job['timeout-minutes'] === undefined)
@@ -385,7 +404,7 @@ test('no checkout keeps credentials in the workspace', () => {
   assert.deepEqual(offenders('checkout-credentials'), [])
 })
 
-test('every permission stays read-only apart from OIDC tokens', () => {
+test('every permission stays read-only apart from OIDC tokens and releases', () => {
   assert.deepEqual(offenders('read-only-permissions'), [])
 })
 
@@ -704,6 +723,32 @@ for (const [name, overrides, expected, file] of [
   [
     'rejects a write permission on a job',
     withJob({ permissions: { contents: 'write' } }),
+    ['read-only-permissions'],
+  ],
+  [
+    'accepts a release from the production environment',
+    withJob({ environment: 'production', permissions: { contents: 'write' } }),
+    [],
+    'release-meeting-recorder.yml',
+  ],
+  [
+    'rejects a release outside the production environment',
+    withJob({ permissions: { contents: 'write' } }),
+    ['read-only-permissions'],
+    'release-meeting-recorder.yml',
+  ],
+  [
+    'rejects a release that every job of the workflow could make',
+    {
+      permissions: { contents: 'write' },
+      ...withJob({ environment: 'production' }),
+    },
+    ['read-only-permissions'],
+    'release-meeting-recorder.yml',
+  ],
+  [
+    'rejects a release from another workflow',
+    withJob({ environment: 'production', permissions: { contents: 'write' } }),
     ['read-only-permissions'],
   ],
   [

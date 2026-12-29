@@ -41,7 +41,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY0NDA4ODM5ODhFNkNEREEKUldUYXplYUlPWWhBWkExdGlza3VXQ1V6TWZldC91WkgyMmUwTFU5dUVZcGc5dnlOMEphUUlxb0IK",
       "endpoints": [
-        "https://github.com/artifactshare/meeting-recorder/releases/download/preview/update-{{target}}.json"
+        "https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/update-{{target}}.json"
       ]
     }
   }
