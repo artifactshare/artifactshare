@@ -229,10 +229,14 @@ async function alertFromTrace(
     return {
       key: `auth-hang:${authHang.recovered}`,
       title: 'Artifact Share auth hang recovery',
-      summary: 'getSession hung and the auth instance was rebuilt.',
+      summary:
+        'An auth call took too long and was retried on a rebuilt auth instance.',
       fields: [
         `worker: ${safeScriptName(item)}`,
+        `route: ${authHang.route}`,
         `recovered: ${authHang.recovered}`,
+        `auth init finished: ${authHang.initReady}`,
+        `first attempt finished late: ${authHang.firstSettledLate}`,
       ],
       cooldownSeconds: immediateCooldownSeconds,
     }
@@ -376,9 +380,17 @@ function fiveXxBucketKey(item: TraceItem, bucket: number): string {
   return `${alertPrefix}/5xx/${safeScriptName(item)}/${bucket}`
 }
 
-function authHangFromLogs(item: TraceItem): { recovered: string } | null {
+function authHangFromLogs(
+  item: TraceItem,
+): Record<keyof WorkerLogContract['artifactshare_auth_hang'], string> | null {
   for (const raw of workerLogDetails(item.logs, 'artifactshare_auth_hang')) {
-    return { recovered: escapeSlackText(String(raw.recovered ?? '?')) }
+    const text = (value: unknown) => escapeSlackText(String(value ?? '?'))
+    return {
+      route: text(raw.route),
+      recovered: text(raw.recovered),
+      initReady: text(raw.initReady),
+      firstSettledLate: text(raw.firstSettledLate),
+    }
   }
   return null
 }

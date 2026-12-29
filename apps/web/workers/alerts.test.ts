@@ -545,7 +545,15 @@ describe('alerts tail worker', () => {
       'https://artifactshare.com/api/shareables/abc/comments',
     )
     trace.logs.push({
-      message: ['artifactshare_auth_hang', { recovered: true }],
+      message: [
+        'artifactshare_auth_hang',
+        {
+          route: 'getSession',
+          recovered: true,
+          initReady: false,
+          firstSettledLate: true,
+        },
+      ],
       level: 'warn',
       timestamp: Date.parse('2026-07-05T00:00:00Z'),
     })
@@ -556,7 +564,10 @@ describe('alerts tail worker', () => {
     const [, init] = vi.mocked(fetch).mock.calls[0]!
     const body = JSON.stringify(JSON.parse(String(init?.body)))
     expect(body).toContain('auth hang')
+    expect(body).toContain('route: getSession')
     expect(body).toContain('recovered: true')
+    expect(body).toContain('auth init finished: false')
+    expect(body).toContain('first attempt finished late: true')
   })
 
   test('keeps processing later events when one alert event fails', async () => {
