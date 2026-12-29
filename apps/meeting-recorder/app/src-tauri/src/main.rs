@@ -29,7 +29,7 @@ use tauri::{
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_opener::open_url;
 
-use crate::artifact_share::{ArtifactShare, Company, PageContent, Shared, SignIn, Written};
+use crate::artifact_share::{ArtifactShare, Company, Moved, PageContent, Places, Shared, SignIn, Written};
 use crate::assistant::{Assistant, Desk, Work};
 use crate::calls::{Calls, Notice};
 use crate::finisher::Finisher;
@@ -530,7 +530,7 @@ fn choose_company(app: State<Arc<App>>, id: MeetingId, company: String) -> Answe
 #[tauri::command(async)]
 fn series(app: State<Arc<App>>) -> Answer<Vec<SeriesView>> {
     let companies = app.companies();
-    let view = |Series { id, name, account }| SeriesView {
+    let view = |Series { id, name, account, .. }| SeriesView {
         id,
         name,
         company: account.map(|account| company_of(account, &companies)),
@@ -624,6 +624,41 @@ fn save_page(
 #[tauri::command(async)]
 fn look_for_page(app: State<Arc<App>>, id: MeetingId) -> Answer<()> {
     app.share.look_for_page(&app.minutes_record(id)).map_err(text)
+}
+
+#[derive(Serialize)]
+struct PlacesView {
+    #[serde(flatten)]
+    places: Places,
+    /// The project that the previous meeting of the series was shared with.
+    usual: Option<String>,
+}
+
+/// Where the minutes of a meeting can be shared, and where they are now.
+#[tauri::command(async)]
+fn places(app: State<Arc<App>>, id: MeetingId) -> Answer<PlacesView> {
+    let usual = app.series_of(id).map_err(text)?.and_then(|series| series.project);
+    Ok(PlacesView { places: app.share.places(&app.minutes_record(id)).map_err(text)?, usual })
+}
+
+/// Opens the browser, where the user chooses the projects that the app can share with.
+#[tauri::command(async)]
+fn choose_projects(app: State<Arc<App>>, id: MeetingId) -> Answer<()> {
+    open(&app.share.choose_url(&app.minutes_record(id)).map_err(text)?)
+}
+
+/// Shares the minutes with a project, which the next meeting of the series then offers. Without a
+/// project, only the user can open them again.
+#[tauri::command(async)]
+fn share_with(app: State<Arc<App>>, id: MeetingId, project: Option<String>, notify: bool) -> Answer<Moved> {
+    let moved = app.share.share_with(&app.minutes_record(id), project.as_deref(), notify).map_err(text)?;
+    if moved == Moved::Done
+        && let (Some(project), Some(series)) = (project, app.series_of(id).map_err(text)?)
+        && let Err(error) = app.library.remember_project(series.id, &project)
+    {
+        eprintln!("cannot keep the project of the series: {error:#}");
+    }
+    Ok(moved)
 }
 
 /// The minutes that an assistant in the browser wrote on Artifact Share, as Markdown.
@@ -793,6 +828,9 @@ fn main() {
             take_minutes,
             save_page,
             look_for_page,
+            places,
+            choose_projects,
+            share_with,
             page_stamp,
             open_shared,
             assistants,

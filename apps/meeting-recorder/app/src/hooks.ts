@@ -42,6 +42,21 @@ export function useLoad<T>(
   }, [key])
 }
 
+export function useOnReturn(
+  key: number | string | undefined,
+  look: () => unknown,
+) {
+  const run = useEffectEvent(() => void look())
+  // agent-allow(effect): the user changes things in the browser, and the window tells only that it is back
+  useEffect(() => {
+    if (key === undefined) return
+    const onFocus = () => run()
+    onFocus()
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [key])
+}
+
 export function useOnLeave(leave: () => void) {
   const run = useEffectEvent(leave)
   // agent-allow(effect): only an unmount tells that the user left the screen

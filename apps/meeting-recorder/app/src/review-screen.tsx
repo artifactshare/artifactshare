@@ -74,6 +74,7 @@ import {
 } from './parts'
 import { PlayerBar, usePlayer } from './player'
 import { SeriesField } from './series-field'
+import { ShareField } from './share-field'
 import { SaveButton, SharingNotice } from './sharing'
 import { MeetingBar } from './sidebar'
 import { Transcript, VoiceNames } from './transcript'
@@ -386,6 +387,15 @@ export function ReviewScreen({
             await Promise.all([review.onBelongs(), onChanged()])
           }}
         />
+        {access.signedIn && hasPage(upload) && (
+          <ShareField
+            key={access.own?.id}
+            meeting={meeting}
+            series={notes?.series ?? null}
+            hasMinutes={written !== undefined}
+            beforeShare={review.beforeBelongs}
+          />
+        )}
         <Tabs
           value={tab}
           onValueChange={(name) => setTab(name as Tab)}
