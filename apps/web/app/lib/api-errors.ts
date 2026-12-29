@@ -23,6 +23,9 @@ export const LINK_SHARING_DISABLED = {
   message: 'Link sharing is disabled for this workspace.',
 } as const
 
+export const AUDIENCE_CHANGE_NOT_ALLOWED =
+  'This move changes who can view the file. Ask its owner, a manager of its project, or a workspace admin to move it.'
+
 const REFUSALS = {
   'artifact-not-found': ['not-found', 'Artifact not found.', 404],
   'project-not-found': ['not-found', 'Project not found.', 404],
@@ -36,6 +39,11 @@ const REFUSALS = {
     'expected-version-required',
     'Agent updates require the current version id.',
     400,
+  ],
+  'audience-change-not-allowed': [
+    'forbidden',
+    AUDIENCE_CHANGE_NOT_ALLOWED,
+    403,
   ],
   'invalid-destination': ['invalid-destination', 'Invalid destination.', 400],
   'skill-link-unavailable': [

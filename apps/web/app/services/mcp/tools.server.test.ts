@@ -5294,12 +5294,12 @@ describe('headless publish wiring', () => {
   }
 
   test.each([
-    ['viewer', false],
-    ['contributor', true],
-    ['manager', true],
+    ['viewer', false, false],
+    ['contributor', true, false],
+    ['manager', true, true],
   ] as const)(
-    "a %s in a private project may replace, rename and move another poster's file: %s",
-    async (role, writes) => {
+    "a %s in a private project may replace and rename another poster's file: %s, and move it where others can view it: %s",
+    async (role, writes, moves) => {
       await joinWorkspaceA('owner-1')
       const projectId = await seedProjectWithCallerRole(role)
       const destination = await createTestProject(db, 'ws-a', 'creator-2', {
@@ -5310,10 +5310,19 @@ describe('headless publish wiring', () => {
       const id = await postIntoProject(projectId, 'creator-2')
       const before = await fileState(id)
 
-      for (const body of await replaceRenameAndMove(id, destination)) {
+      const [replaced, renamed, moved] = await replaceRenameAndMove(
+        id,
+        destination,
+      )
+      for (const body of [replaced!, renamed!]) {
         if (writes) expect(body.result?.isError).toBeFalsy()
         else expect(errorPayload(body).code).toBe('not-found')
       }
+      if (moves) expect(moved!.result?.isError).toBeFalsy()
+      else
+        expect(errorPayload(moved!).code).toBe(
+          writes ? 'forbidden' : 'not-found',
+        )
 
       const after = await fileState(id)
       if (!writes) {
@@ -5322,7 +5331,7 @@ describe('headless publish wiring', () => {
       }
       expect(after).toMatchObject({
         title_override: 'Renamed',
-        container_id: destination,
+        container_id: moves ? destination : projectId,
       })
       expect(after.current_version_id).not.toBe(before.current_version_id)
     },

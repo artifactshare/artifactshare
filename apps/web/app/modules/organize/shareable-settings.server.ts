@@ -90,6 +90,7 @@ export type EditShareableSettingsResult =
   | { kind: 'invalid-destination' }
   | { kind: 'invalid-visibility' }
   | { kind: 'skill-link-unavailable' }
+  | { kind: 'audience-change-not-allowed' }
   | { kind: 'bot-home-unavailable' }
   | { kind: 'workspace-unavailable' }
   | { kind: 'too-many-grants'; limit: number }

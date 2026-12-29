@@ -1,6 +1,9 @@
 import { missingImagesField } from '~/lib/image-parts'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
-import { LINK_SHARING_DISABLED } from '~/lib/api-errors'
+import {
+  AUDIENCE_CHANGE_NOT_ALLOWED,
+  LINK_SHARING_DISABLED,
+} from '~/lib/api-errors'
 import { registerProjectTools } from './project-tools.server'
 import { registerSkillTools } from './skill-tools.server'
 import {
@@ -1175,7 +1178,7 @@ export function registerArtifactTools(
     {
       title: 'Edit artifact settings',
       description: toolDescription(
-        'Change an artifact\'s settings in one call: rename it, change who can view it, set or clear a link expiry, add or remove specific viewers, and file it under a project or back to the unfiled inbox. Pass only the fields you want to change; omitted fields are left as-is. The share link and version history stay the same — use update_artifact instead to replace the content. visibility "workspace" = everyone in the company, "project" = members of the artifact\'s project, "private" = only the people you share with, and "link" = anyone with the URL. For an existing link, omitted link_expires_at preserves its current expiry; null requests unlimited expiry when allowed. To change the location, set project_id to a project id (from list_projects), or to "" (empty string) to return it to the unfiled inbox; omit project_id to leave the location unchanged. Moving a "private" artifact into a project that only its members can view, with no members outside your organization, also shares it with those members (visibility becomes "project"); pass visibility "private" in the same call to keep it private. Any other move never widens who can view it. After a move into a project, audience reports whether the visibility changed and, when it stayed private, how to share it with the project.',
+        'Change an artifact\'s settings in one call: rename it, change who can view it, set or clear a link expiry, add or remove specific viewers, and file it under a project or back to the unfiled inbox. Pass only the fields you want to change; omitted fields are left as-is. The share link and version history stay the same — use update_artifact instead to replace the content. visibility "workspace" = everyone in the company, "project" = members of the artifact\'s project, "private" = only the people you share with, and "link" = anyone with the URL. For an existing link, omitted link_expires_at preserves its current expiry; null requests unlimited expiry when allowed. To change the location, set project_id to a project id (from list_projects), or to "" (empty string) to return it to the unfiled inbox; omit project_id to leave the location unchanged. Moving a "private" artifact into a project that only its members can view, with no members outside your organization, also shares it with those members (visibility becomes "project"); pass visibility "private" in the same call to keep it private. Moving a "project" artifact makes it follow the new project, so who can view it can change; only its owner, a manager of its current project, or a workspace admin can make such a move. An artifact with any other visibility keeps its viewers when it moves. After a move into a project, audience reports whether the visibility changed and, when it stayed private, how to share it with the project.',
       ),
       outputSchema: z.object(EDIT_OUTPUT_SCHEMA),
       annotations: PUBLIC_IDEMPOTENT_DESTRUCTIVE_ANNOTATIONS,
@@ -1353,6 +1356,12 @@ export function editShareError(
         message: 'Bots cannot receive artifact-level grants.',
         recoverable_by: 'agent',
         hint: "Share the bot's project audience instead of the single artifact.",
+      })
+    case 'audience-change-not-allowed':
+      return toolError({
+        code: 'forbidden',
+        message: AUDIENCE_CHANGE_NOT_ALLOWED,
+        recoverable_by: 'human',
       })
     case 'bot-home-unavailable':
       return toolError({

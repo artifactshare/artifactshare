@@ -170,6 +170,8 @@ export function cliEditErrorResponse(
       )
     case 'invalid-destination':
       return refusalResponse('invalid-destination')
+    case 'audience-change-not-allowed':
+      return refusalResponse('audience-change-not-allowed')
     case 'skill-link-unavailable':
       return refusalResponse('skill-link-unavailable')
     case 'bot-home-unavailable':
@@ -219,6 +221,8 @@ export function cliMoveErrorResponse(
       return refusalResponse('artifact-not-found')
     case 'invalid-destination':
       return refusalResponse('invalid-destination')
+    case 'audience-change-not-allowed':
+      return refusalResponse('audience-change-not-allowed')
     case 'bot-home-unavailable':
       return errorResponse(
         'bot-home-unavailable',

@@ -65,6 +65,9 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   if (result.kind === 'invalid-destination') {
     return refusalResponse('invalid-destination')
   }
+  if (result.kind === 'audience-change-not-allowed') {
+    return refusalResponse('audience-change-not-allowed')
+  }
   if (result.kind === 'bot-home-unavailable') {
     return errorResponse(
       'bot-home-unavailable',

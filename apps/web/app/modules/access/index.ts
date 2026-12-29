@@ -6,6 +6,7 @@ export {
   workspaceAdminQuery,
 } from './workspace-admin'
 export {
+  audienceManageableSql,
   findWritableShareable,
   hasShareableOwnerAuthority,
   heldShareable,

@@ -25,6 +25,7 @@ const PROJECT_ACTION_MIN_ROLE = {
   'project.archive': 'manager',
   'project.delete': 'manager',
   'project.deleteOthersArtifact': 'manager',
+  'project.changeOthersAudience': 'manager',
   'project.approveAccessRequest': 'manager',
   'project.bots.manage': 'manager',
 } as const satisfies Record<string, ProjectShareRole>

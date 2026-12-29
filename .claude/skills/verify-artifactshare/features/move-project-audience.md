@@ -11,6 +11,7 @@ An owner moves a private file into a project from the viewer or the CLI. Moving 
 - `move-external`: the dialog into a members-only project with a member from outside the workspace. It shows no checkbox, says who can view stays the same, and the file stays private.
 - `move-cli`: `move <id> --project-id <id>` reports `share.audience`, and `--keep-visibility` keeps the file private.
 - `move-member-opens`: a project member who holds no grant opens the moved file.
+- `move-member-refused`: a project member who may post but not manage cannot move a colleague's file where other people can view it. The CLI answers `forbidden`, and the file stays.
 
 ## How to get to it (user POV)
 
@@ -32,6 +33,7 @@ The journey is `scripts/journeys/move-project-audience.mjs`. It signs in as `Tea
 - **CLI.** `move` into the members-only project returns `share.audience.kind = adopted_project` and `share.visibility = project`. With `--keep-visibility` it returns `kept_private` with `reason = requested`. Into the Everyone project it returns `kept_private` with `reason = workspace_project`. `edit --project-id <id> --visibility private` leaves it private.
 - **Outside member.** The journey does not drive this. Sign in once as `Plus owner`, add that address to a members-only project with `projects edit <id> --add-email`, then move a private file there. The dialog shows `move.audienceKeptExternalMembers` and no checkbox, the toast reads `Moved to <project>`, and the CLI returns `kept_private` with `reason = external_members` and a `hint`.
 - **Member.** Add `Team member` with `projects edit <id> --add-email <member>`, sign in as `Team member` at `/a/<id>`, and the iframe heading shows the marker.
+- **Refused member.** With a token of `Team member`, `move` a file that `Team owner` shared with the Everyone project into the members-only project. The CLI exits with `forbidden`, and `artifacts get` as `Team owner` still names the Everyone project.
 
 ## Gotchas
 

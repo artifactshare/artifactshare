@@ -4,7 +4,8 @@
 // project members" (checked), and the move makes the file visible to the
 // project; unchecked, it stays private. The dialog names who gains access.
 // Into an "Everyone in this workspace" project the dialog says sharing stays as is. A project member who is not a
-// grantee opens the adopted file. The CLI `move` reports the same outcome.
+// grantee opens the adopted file, and may not move a colleague's file where
+// other people can view it. The CLI `move` reports the same outcome.
 //
 //   node .claude/skills/verify-artifactshare/scripts/journeys/move-project-audience.mjs [--run <id>] [--captures-only]
 //
@@ -51,6 +52,10 @@ const htmlFile = (name, heading) => {
   return path
 }
 
+// Signing in creates the member, whose name the dialogs list.
+await (
+  await signIn(run, { persona: 'Team member', next: '/' })
+).browser.close()
 const { browser, context, page } = await signIn(run, {
   persona: 'Team owner',
   next: '/settings/tokens',
@@ -297,8 +302,41 @@ try {
       .getByRole('heading', { name: `Move dialog ${stamp}` })
       .waitFor()
     await capture(run, FEATURE, 'member-opens-adopted', member.page)
-    await member.browser.close()
     step('project member opens the adopted file')
+
+    // The same member may not move a colleague's file to other viewers.
+    const colleagueFile = cli('17-share-colleague', [
+      'share',
+      htmlFile('17-share-colleague.html', `Colleague ${stamp}`),
+      '--project-id',
+      everyoneId,
+      '--visibility',
+      'project',
+    ]).artifact.id
+    await member.page.goto(`${run.appOrigin}/settings/tokens`)
+    const memberToken = await createApiToken(
+      member.page,
+      run,
+      `verify-move-member-${stamp}`,
+    )
+    const refused = runCli(
+      run,
+      FEATURE,
+      '18-member-move',
+      ['move', colleagueFile, '--project-id', membersId, '--json'],
+      { token: memberToken },
+    )
+    assert(
+      refused.exitCode !== 0 && refused.stderr.includes('who can view'),
+      `member move should be refused: ${refused.stdout}${refused.stderr}`,
+    )
+    await member.browser.close()
+    const unmoved = cli('19-get-colleague', ['artifacts', 'get', colleagueFile])
+    assert(
+      JSON.stringify(unmoved).includes(everyoneId),
+      `expected the file to stay: ${JSON.stringify(unmoved)}`,
+    )
+    step('a member may not move a colleague’s file to other viewers')
     console.log(`PASS ${FEATURE}`)
   }
 } finally {

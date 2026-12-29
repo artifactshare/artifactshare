@@ -355,6 +355,35 @@ export function movableShareableSql(user: Writer): RawBuilder<boolean> {
   )`
 }
 
+export function audienceManageableSql(user: Writer): RawBuilder<boolean> {
+  const actor = {
+    id: user.id,
+    email: user.email ?? '',
+    emailVerified: user.emailVerified ?? false,
+  }
+  return sql<boolean>`(
+    (shareables.artifact_kind = 'skill' AND ${skillWriterSql(user)})
+    OR (shareables.artifact_kind <> 'skill' AND (
+      (shareables.owner_user_id = ${user.id}
+        AND NOT ${workspaceAccessRevokedSql(
+          sql.ref('shareables.workspace_id'),
+          user.id,
+        )})
+      OR ${activeWorkspaceAdminSql({
+        workspaceId: sql.ref('shareables.workspace_id'),
+        userId: user.id,
+      })}
+      OR (shareables.visibility IN ('project', 'workspace') AND EXISTS (
+        SELECT 1 FROM artifact_containers audience_project
+        WHERE audience_project.id = shareables.container_id
+          AND audience_project.kind = 'project'
+          AND audience_project.archived_at IS NULL
+          AND ${projectActionAllowedSql('audience_project', actor, 'project.changeOthersAudience')}
+      ))
+    ))
+  )`
+}
+
 export function movableShareables(db: Kysely<DB>, user: Writer) {
   return db
     .selectFrom('shareables')
