@@ -10,7 +10,7 @@ vi.mock('~/lib/is-vite-dev', () => ({
 }))
 
 vi.mock('~/services/auth/auth.server', () => ({
-  authHandlerWithHangDetection: authHandlerMock,
+  handleAuthRequest: authHandlerMock,
 }))
 
 import { renderToStaticMarkup } from 'react-dom/server'

@@ -223,20 +223,16 @@ async function alertFromTrace(
     }
   }
 
-  const authHang =
-    fetchInfo && (!status || status < 500) ? authHangFromLogs(item) : null
+  const authHang = authHangFromLogs(item)
   if (authHang) {
     return {
-      key: `auth-hang:${authHang.recovered}`,
-      title: 'Artifact Share auth hang recovery',
-      summary:
-        'An auth call took too long and was retried on a rebuilt auth instance.',
+      key: 'auth-hang',
+      title: 'Artifact Share auth hang',
+      summary: 'An auth call never answered, and the request failed.',
       fields: [
         `worker: ${safeScriptName(item)}`,
         `route: ${authHang.route}`,
-        `recovered: ${authHang.recovered}`,
         `auth init finished: ${authHang.initReady}`,
-        `first attempt finished late: ${authHang.firstSettledLate}`,
       ],
       cooldownSeconds: immediateCooldownSeconds,
     }
@@ -387,9 +383,7 @@ function authHangFromLogs(
     const text = (value: unknown) => escapeSlackText(String(value ?? '?'))
     return {
       route: text(raw.route),
-      recovered: text(raw.recovered),
       initReady: text(raw.initReady),
-      firstSettledLate: text(raw.firstSettledLate),
     }
   }
   return null

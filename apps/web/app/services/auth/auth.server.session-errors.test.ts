@@ -60,7 +60,7 @@ async function readSession() {
   )
 }
 
-test('logs only the event, error name and message once and returns null', async () => {
+test('logs only the event, error name and message once and answers 503', async () => {
   const error = Object.assign(new Error('Session lookup failed'), {
     name: 'SessionLookupError',
     cause: { token: 'test-secret' },
@@ -68,7 +68,7 @@ test('logs only the event, error name and message once and returns null', async 
     headers: { cookie: 'test-secret' },
   })
   mocks.getSession.mockRejectedValue(error)
-  await expect(readSession()).resolves.toBeNull()
+  await expect(readSession()).rejects.toMatchObject({ status: 503 })
   expect(loggedSessionError()).toEqual({
     errorName: 'SessionLookupError',
     errorMessage: 'Session lookup failed',
@@ -77,7 +77,7 @@ test('logs only the event, error name and message once and returns null', async 
 
 test('uses fixed fallback fields for a non-Error rejection', async () => {
   mocks.getSession.mockRejectedValue({ token: 'test-secret', user: 'u1' })
-  await expect(readSession()).resolves.toBeNull()
+  await expect(readSession()).rejects.toMatchObject({ status: 503 })
   expect(loggedSessionError()).toEqual({
     errorName: 'UnknownError',
     errorMessage: 'Unexpected session lookup failure',
@@ -112,7 +112,7 @@ test.each([true, false])(
         { 'set-cookie': 'better-auth.session_token=test-secret' },
       ),
     )
-    await expect(readSession()).resolves.toBeNull()
+    await expect(readSession()).rejects.toMatchObject({ status: 503 })
     expect(loggedSessionError()).toEqual({
       errorName: 'APIError',
       errorMessage: 'Failed to get session',

@@ -241,6 +241,28 @@ test('refuses a live path that is not a websocket upgrade', async () => {
   expect(roomFetch).not.toHaveBeenCalled()
 })
 
+test('answers 503, not a missing room, when the session cannot be read', async () => {
+  const owner = await viewer()
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const roomFetch = vi.fn(async () => new Response('live'))
+  run('ALTER TABLE sessions RENAME TO sessions_away')
+  try {
+    const response = await app.fetch(
+      upgradeRequest(liveUrl(owner.shareableId), {
+        cookie: owner.uncachedCookie,
+      }),
+      liveEnv({ fetch: roomFetch }),
+      executionContext(),
+    )
+
+    expect(response.status).toBe(503)
+    expect(roomFetch).not.toHaveBeenCalled()
+  } finally {
+    run('ALTER TABLE sessions_away RENAME TO sessions')
+  }
+})
+
 test('proxies an authorized upgrade with server-derived presence only', async () => {
   const owner = await viewer({ image: 'https://example.com/avatar.png' })
   const roomFetch = vi.fn(async (_request: Request) => new Response('live'))

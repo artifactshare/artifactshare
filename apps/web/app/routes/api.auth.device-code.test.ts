@@ -2,10 +2,10 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/services/auth/auth.server', () => ({
-  authHandlerWithHangDetection: vi.fn(),
+  handleAuthRequest: vi.fn(),
   getSessionUser: vi.fn(),
 }))
-import { authHandlerWithHangDetection } from '~/services/auth/auth.server'
+import { handleAuthRequest } from '~/services/auth/auth.server'
 import { action } from './api.auth.$'
 
 beforeEach(() => vi.clearAllMocks())
@@ -39,7 +39,7 @@ test.each([
       error_description:
         'Device name must contain 1–100 characters of letters, marks, numbers, spaces and ._-().',
     })
-    expect(authHandlerWithHangDetection).not.toHaveBeenCalled()
+    expect(handleAuthRequest).not.toHaveBeenCalled()
   },
 )
 
@@ -48,7 +48,7 @@ test.each([
   '/api/auth/email-otp/check-verification-otp',
 ])('%s keeps running past a client abort', async (path) => {
   let finish = (_response: Response) => {}
-  vi.mocked(authHandlerWithHangDetection).mockReturnValue(
+  vi.mocked(handleAuthRequest).mockReturnValue(
     new Promise((resolve) => (finish = resolve)),
   )
   const anchored: Promise<unknown>[] = []
@@ -74,7 +74,7 @@ test.each([
 })
 
 test('other auth posts are not anchored', async () => {
-  vi.mocked(authHandlerWithHangDetection).mockResolvedValue(new Response('ok'))
+  vi.mocked(handleAuthRequest).mockResolvedValue(new Response('ok'))
   const waitUntil = vi.fn()
   const url = new URL('https://example.test/api/auth/sign-in/social')
   await action({

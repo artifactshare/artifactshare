@@ -82,7 +82,8 @@
 ## Workers
 
 - **機械検査で強制済み**: リクエストのエントリポイントの契約は `apps/web/workers/app.test.ts`、遅延初期化の anchoring は `apps/web/workers/app-lazy-init.test.ts`、認証がリクエストを待たずに初期化を終えることは `apps/web/app/d1-tests/better-auth-schema.test.ts`、ビルドした Worker が最初の認証リクエストに答えることは `apps/web/integration/auth-startup.test.ts`、live websocket の入場判定は `apps/web/workers/app-live-admission.test.ts`、cron の振り分けと各 job は `apps/web/workers/scheduled-jobs.test.ts` が検査します。いずれも `cloudflare:workers` の `env.DB` にインメモリ SQLite の D1 binding を差し、アプリ側のモジュールは実物を動かします。
-- **人が判断する現行規則**: リクエスト内で作った Promise を、isolate の生存期間にわたるキャッシュへ保存しません。認証のインスタンスは `apps/web/app/services/auth/auth.server.ts` のモジュールスコープで作り、リクエストの中で作ったものは応答を返した後にだけ共有します。`apps/web/workers/app.ts` の `anchorServerBuild` と、認証処理のハング復旧を維持します。途中で中断されたリクエストの Promise を isolate 全体で使い回すと、未解決状態が後続のリクエストへ引き継がれてしまうためです。
+- **人が判断する現行規則**: リクエスト内で作った Promise を、isolate の生存期間にわたるキャッシュへ保存しません。認証のインスタンスは `apps/web/app/services/auth/auth.server.ts` のモジュールスコープで 1 度だけ作り、リクエストの中では作り直しません。`apps/web/workers/app.ts` の `anchorServerBuild` を維持します。途中で中断されたリクエストの Promise を isolate 全体で使い回すと、未解決状態が後続のリクエストへ引き継がれてしまうためです。
+- **機械検査で強制済み**: 認証の読み取りが遅いだけなら記録して待ちます。D1 の失敗や無応答でセッションを読めないときは 503 を返し、未サインインとして扱いません。`apps/web/app/services/auth/auth.server.slow-calls.test.ts` と `apps/web/app/services/auth/auth.server.session-errors.test.ts` が検査します。
 - **復元しない事項**: 公開範囲外の運用設定は復元しません。
 
 ## i18n

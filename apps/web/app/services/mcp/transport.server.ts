@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers'
 import { methodNotAllowed } from '~/lib/api-errors'
 import { isProduction } from '~/lib/hosts'
 import { mcpResourceUrl } from '~/lib/mcp-metadata'
-import { getLocalJwksWithHangDetection } from '~/services/auth/auth.server'
+import { getLocalJwks } from '~/services/auth/auth.server'
 import { withDb } from '~/services/db.server'
 import { mcpSkillsFlags, type McpIdentity } from './identity.server'
 import { serveMcpRequest } from './server.server'
@@ -35,7 +35,7 @@ function runMcp(
         if (!binding) return unauthorized(token.resource)
         readOnly = binding.readOnly
       } catch {
-        return new Response('Service unavailable', { status: 503 })
+        return serviceUnavailable()
       }
     }
     return await serveMcpRequest(request, {
@@ -79,6 +79,10 @@ function unauthorized(resource: string): Response {
   })
 }
 
+function serviceUnavailable(): Response {
+  return new Response('Service unavailable', { status: 503 })
+}
+
 function insufficientScope(resource: string): Response {
   return new Response('Forbidden', {
     status: 403,
@@ -117,12 +121,9 @@ export async function handleMcpRequest(
   const token = bearerToken(request)
   if (!token) return unauthorized(resource)
 
-  const verified = await verifyOAuthJwt(
-    token,
-    baseUrl,
-    getLocalJwksWithHangDetection,
-  )
+  const verified = await verifyOAuthJwt(token, baseUrl, getLocalJwks)
   if (verified.kind === 'scope') return insufficientScope(resource)
+  if (verified.kind === 'unavailable') return serviceUnavailable()
   if (verified.kind !== 'verified') return unauthorized(resource)
   return runMcp(request, verified.identity, executionContext, {
     claim: verified.claim,

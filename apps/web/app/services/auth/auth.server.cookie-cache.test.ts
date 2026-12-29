@@ -30,6 +30,8 @@ import {
   normalizeBrowserSessionExpiry,
 } from './auth.server'
 
+const signedToken = `session_token=${signedCookieValue('unknown-session')}`
+
 describe('getSessionUser cookie cache', () => {
   let sqlite: DatabaseSync
   let db: Kysely<DB>
@@ -210,6 +212,42 @@ describe('getSessionUser cookie cache', () => {
     await expect(getSessionUser(request())).resolves.toMatchObject({
       hd: 'second.example',
     })
+  })
+
+  // A lookup that throws answers 503, so a damaged cookie must not make it throw.
+  test.each([
+    ['a session token with a bad signature', 'session_token=x.y'],
+    ['a session token that is not decodable', 'session_token=%E0%A4%A'],
+    ['session data that is not base64', `${signedToken}; %session_data=%%%`],
+    [
+      'session data that is not JSON',
+      `${signedToken}; %session_data=bm90IGpzb24`,
+    ],
+    ['session data of another shape', `${signedToken}; %session_data=e30`],
+  ])('reads %s as no session', async (_name, cookie) => {
+    await expect(
+      getSessionUser(
+        new Request('https://example.com/projects', {
+          headers: {
+            cookie: `__Secure-better-auth.${cookie.replace('%session_data', '__Secure-better-auth.session_data')}`,
+          },
+        }),
+      ),
+    ).resolves.toBeNull()
+  })
+
+  test('a damaged session data cookie does not sign the user out', async () => {
+    seedSession(sqlite, 'u1', 'sess_cookie_cache')
+
+    await expect(
+      getSessionUser(
+        new Request('https://example.com/projects', {
+          headers: {
+            cookie: `__Secure-better-auth.session_token=${signedCookieValue('sess_cookie_cache')}; __Secure-better-auth.session_data=%%%`,
+          },
+        }),
+      ),
+    ).resolves.toMatchObject({ id: 'u1' })
   })
 
   test('returns null when the cookie user is missing from the source tables', async () => {

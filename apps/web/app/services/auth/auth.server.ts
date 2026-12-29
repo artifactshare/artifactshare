@@ -570,87 +570,61 @@ async function syncMicrosoftAvatar(
  * `cloudflare:workers` env (and its D1 binding) is stable for the isolate's
  * lifetime, and better-auth resolves request context per call.
  */
-let sharedAuth = buildAuth()
+const sharedAuth = buildAuth()
 
-const HANG = Symbol('promise hang')
-const AUTH_READ_HANG_MS = 3000
-const FRESH_AUTH_READ_HANG_MS = 5000
-const AUTH_HANDLER_HANG_MS = 30_000
+const AUTH_CALL_SLOW_MS = 3000
+const AUTH_CALL_LIMIT_MS = 30_000
+const UNANSWERED = Symbol('unanswered auth call')
 
-/**
- * Resolve to HANG when `promise` stays pending past `ms`, without cancelling
- * it (better-auth calls expose no abort signal).
- */
-async function raceHang<T>(
-  promise: Promise<T>,
+async function answerWithin<T>(
+  call: Promise<T>,
   ms: number,
-): Promise<T | typeof HANG> {
+): Promise<T | typeof UNANSWERED> {
   let timer: ReturnType<typeof setTimeout> | undefined
-  const timeout = new Promise<typeof HANG>((resolve) => {
-    timer = setTimeout(() => resolve(HANG), ms)
+  const timeout = new Promise<typeof UNANSWERED>((resolve) => {
+    timer = setTimeout(() => resolve(UNANSWERED), ms)
   })
   try {
-    return await Promise.race([promise, timeout])
+    return await Promise.race([call, timeout])
   } finally {
     clearTimeout(timer)
-    promise.catch(() => {})
+    call.catch(() => {})
   }
 }
 
+/** Keeps waiting for a slow call: asking D1 again would only add to its load. */
+async function awaitAuthCall<T>(
+  route: string,
+  call: Promise<T>,
+): Promise<T | typeof UNANSWERED> {
+  const prompt = await answerWithin(call, AUTH_CALL_SLOW_MS)
+  if (prompt !== UNANSWERED) return prompt
+  warnWorkerLog('artifactshare_auth_slow', { route })
+  const late = await answerWithin(call, AUTH_CALL_LIMIT_MS - AUTH_CALL_SLOW_MS)
+  if (late === UNANSWERED)
+    warnWorkerLog('artifactshare_auth_hang', {
+      route,
+      initReady: await isSettled(sharedAuth.$context),
+    })
+  return late
+}
+
 async function isSettled(promise: unknown): Promise<boolean> {
-  return await Promise.race([promise, HANG]).then(
-    (value) => value !== HANG,
+  return await Promise.race([promise, UNANSWERED]).then(
+    (value) => value !== UNANSWERED,
     () => true,
   )
 }
 
-async function getSession(headers: Headers) {
-  if (!env.BETTER_AUTH_SECRET) return null
-  const session = await withHangRecovery('getSession', (auth) =>
-    auth.api.getSession({ headers }),
-  )
-  return session === HANG ? null : session
+function authUnavailableResponse(): Response {
+  return new Response('Auth temporarily unavailable', {
+    status: 503,
+    headers: { 'Cache-Control': 'no-store', 'Retry-After': '5' },
+  })
 }
 
 export function createAuth() {
   return sharedAuth
-}
-
-function logAuthHang(
-  route: string,
-  recovered: boolean,
-  firstAttempt: { initReady: boolean; firstSettledLate: boolean },
-): void {
-  warnWorkerLog('artifactshare_auth_hang', {
-    route,
-    recovered,
-    ...firstAttempt,
-  })
-}
-
-/**
- * Retries a stuck read on a new instance. That instance replaces the shared one
- * only after it answered: its initialization belongs to this request, so before
- * that a client abort could leave it pending for every later request.
- */
-async function withHangRecovery<T>(
-  route: string,
-  read: (auth: ReturnType<typeof buildAuth>) => Promise<T>,
-): Promise<T | typeof HANG> {
-  const auth = createAuth()
-  const firstRead = read(auth)
-  const first = await raceHang(firstRead, AUTH_READ_HANG_MS)
-  if (first !== HANG) return first
-  const initReady = await isSettled(auth.$context)
-
-  const fresh = buildAuth()
-  const second = await raceHang(read(fresh), FRESH_AUTH_READ_HANG_MS)
-  if (second !== HANG) sharedAuth = fresh
-  logAuthHang(route, second !== HANG, {
-    initReady,
-    firstSettledLate: await isSettled(firstRead),
-  })
-  return second
 }
 
 function withDefaultMcpResource(request: Request): Request {
@@ -665,55 +639,38 @@ function withDefaultMcpResource(request: Request): Request {
   return new Request(url, request)
 }
 
-export async function authHandlerWithHangDetection(
-  request: Request,
-): Promise<Response> {
-  const auth = createAuth()
-  const response = await raceHang(
-    auth.handler(withDefaultMcpResource(request)),
-    AUTH_HANDLER_HANG_MS,
+export async function handleAuthRequest(request: Request): Promise<Response> {
+  const response = await awaitAuthCall(
+    'auth.handler',
+    sharedAuth.handler(withDefaultMcpResource(request)),
   )
-  if (response !== HANG) return response
-
-  logAuthHang('auth.handler', false, {
-    initReady: await isSettled(auth.$context),
-    firstSettledLate: false,
-  })
-  return new Response('Auth temporarily unavailable', { status: 503 })
+  return response === UNANSWERED ? authUnavailableResponse() : response
 }
 
-export async function getLocalJwksWithHangDetection(): Promise<unknown> {
-  const jwks = await withHangRecovery('jwks', async (auth) => {
-    const api = auth.api as unknown as { getJwks: () => Promise<unknown> }
-    return await api.getJwks()
-  })
-  if (jwks !== HANG) return jwks
-  throw new Error('auth jwks hang')
+export async function getLocalJwks(): Promise<unknown> {
+  const api = sharedAuth.api as unknown as { getJwks: () => Promise<unknown> }
+  const jwks = await awaitAuthCall('jwks', api.getJwks())
+  if (jwks === UNANSWERED) throw new Error('auth jwks unanswered')
+  return jwks
 }
 
 /**
  * Root-level `/.well-known/oauth-authorization-server` handler. The plugin
  * serves it under `/api/auth`, but MCP clients look for it at the site root.
  */
-export function oauthAuthServerMetadataHandler(
+export async function oauthAuthServerMetadataHandler(
   request: Request,
 ): Promise<Response> {
-  return oauthAuthServerMetadataWithHangDetection(request)
-}
-
-async function oauthAuthServerMetadataWithHangDetection(
-  request: Request,
-): Promise<Response> {
-  const response = await withHangRecovery('oauth.metadata', async (auth) => {
-    const typedAuth = auth as unknown as {
-      api: { getOAuthServerConfig: (...args: unknown[]) => unknown }
-    }
-    return await oauthProviderAuthServerMetadata(typedAuth, {
+  const typedAuth = sharedAuth as unknown as {
+    api: { getOAuthServerConfig: (...args: unknown[]) => unknown }
+  }
+  const response = await awaitAuthCall(
+    'oauth.metadata',
+    oauthProviderAuthServerMetadata(typedAuth, {
       headers: PUBLIC_CACHEABLE_CORS_HEADERS,
-    })(request)
-  })
-  if (response !== HANG) return response
-  return new Response('Auth temporarily unavailable', { status: 503 })
+    })(request),
+  )
+  return response === UNANSWERED ? authUnavailableResponse() : response
 }
 
 function tryDecodeBearerToken(value: string): string {
@@ -755,10 +712,25 @@ export function normalizeBrowserSessionExpiry(value: unknown): number | null {
   return Number.isFinite(time) ? Math.trunc(time) : null
 }
 
-async function resolveBrowserSessionContext(
-  headers: Headers,
-): Promise<BrowserSessionContext | null> {
-  const session = await getSession(headers).catch((error: unknown) => {
+// quirk(better-auth): an undecodable session data cookie makes getSession throw.
+async function lookUpSession(headers: Headers) {
+  try {
+    return await sharedAuth.api.getSession({ headers })
+  } catch (error) {
+    if (!headers.get('cookie')?.includes('.session_data')) throw error
+    return await sharedAuth.api.getSession({
+      headers,
+      query: { disableCookieCache: true },
+    })
+  }
+}
+
+async function readSessionOrThrowUnavailable(headers: Headers) {
+  if (!env.BETTER_AUTH_SECRET) return null
+  const session = await awaitAuthCall(
+    'getSession',
+    lookUpSession(headers),
+  ).catch((error: unknown) => {
     if (error instanceof APIError && error.status === 'UNAUTHORIZED')
       return null
     console.warn('artifactshare_auth_session_error', {
@@ -776,8 +748,16 @@ async function resolveBrowserSessionContext(
           }
         : {}),
     })
-    return null
+    return UNANSWERED
   })
+  if (session === UNANSWERED) throw authUnavailableResponse()
+  return session
+}
+
+async function resolveBrowserSessionContext(
+  headers: Headers,
+): Promise<BrowserSessionContext | null> {
+  const session = await readSessionOrThrowUnavailable(headers)
   if (!session) return null
   const sessionExpiresAtMs = normalizeBrowserSessionExpiry(
     (session.session as { expiresAt?: unknown } | undefined)?.expiresAt,

@@ -23,7 +23,7 @@ vi.mock('cloudflare:workers', () => ({
 }))
 
 import {
-  authHandlerWithHangDetection,
+  handleAuthRequest,
   createAuth,
   oauthAuthServerMetadataHandler,
 } from './auth.server'
@@ -267,7 +267,7 @@ describe('OAuth scope configuration and compatibility', () => {
     )
     expect(signInUrl.pathname).toBe('/sign-in')
 
-    const resumed = await authHandlerWithHangDetection(
+    const resumed = await handleAuthRequest(
       new Request(
         `https://example.com/api/auth/oauth2/authorize${signInUrl.search}`,
         {
@@ -375,7 +375,7 @@ describe('OAuth scope configuration and compatibility', () => {
       ...fields,
       ...(resource === null ? {} : { resource }),
     })
-    return authHandlerWithHangDetection(
+    return handleAuthRequest(
       new Request(`https://example.com/api/auth/oauth2/authorize?${query}`, {
         headers: cookie === null ? {} : { cookie },
       }),
