@@ -7,7 +7,7 @@ use anyhow::{Result, ensure};
 use serde::Serialize;
 
 use crate::folder::{Source, Status};
-use crate::library::{Library, Meeting, MeetingId, Minutes, Notes, Todo};
+use crate::library::{Account, Library, Meeting, MeetingId, Minutes, Notes, Todo};
 use crate::transcript::Segment;
 
 #[derive(Serialize, Debug)]
@@ -18,6 +18,8 @@ pub struct Document {
     pub seconds: Option<f64>,
     /// Empty until the user gives one.
     pub title: String,
+    /// The one that the meeting belongs to on Artifact Share, if that is known.
+    pub company: Option<String>,
     pub memo: String,
     /// Written by an assistant, if the user asked for it.
     pub minutes: Option<Minutes>,
@@ -55,6 +57,7 @@ pub struct Entry {
     started: String,
     seconds: Option<f64>,
     title: String,
+    company: Option<String>,
     status: Status,
 }
 
@@ -70,6 +73,7 @@ impl Document {
             started: started(id)?,
             seconds,
             title,
+            company: company(library, id)?,
             memo,
             minutes: library.minutes(id)?,
             transcript,
@@ -83,11 +87,12 @@ impl Document {
 
     pub fn text(&self, part: &Part) -> String {
         let mut blocks = vec![format!(
-            "# {}\nid: {}\n開始: {}\n長さ: {}",
+            "# {}\nid: {}\n開始: {}\n長さ: {}\n会社: {}",
             titled(&self.title),
             self.id,
             self.started,
-            length(self.seconds)
+            length(self.seconds),
+            named(&self.company)
         )];
         if !matches!(part, Part::Span(..)) {
             blocks.push(match &self.minutes {
@@ -117,12 +122,15 @@ impl Document {
 }
 
 impl Overview {
-    pub fn read(library: &Library) -> Result<Self> {
+    /// Only the meetings of `of`, if it is given.
+    pub fn read(library: &Library, of: Option<&str>) -> Result<Self> {
         library.ensure_visible()?;
         let entry = |Meeting { id, title, seconds, status }| {
-            Ok(Entry { id, started: started(id)?, seconds, title, status })
+            Ok(Entry { id, started: started(id)?, seconds, title, company: company(library, id)?, status })
         };
-        Ok(Self(library.meetings()?.into_iter().map(entry).collect::<Result<_>>()?))
+        let mut entries: Vec<Entry> = library.meetings()?.into_iter().map(entry).collect::<Result<_>>()?;
+        entries.retain(|entry| of.is_none() || entry.company.as_deref() == of);
+        Ok(Self(entries))
     }
 }
 
@@ -131,14 +139,15 @@ impl Display for Overview {
         if self.0.is_empty() {
             return writeln!(out, "録音した会議は 0 件");
         }
-        writeln!(out, "id\t開始\t長さ\t状態\t題名")?;
-        for Entry { id, started, seconds, title, status } in &self.0 {
+        writeln!(out, "id\t開始\t長さ\t状態\t会社\t題名")?;
+        for Entry { id, started, seconds, title, company, status } in &self.0 {
             let state = match status {
                 Status::Transcribed => "読める",
                 Status::Recording { .. } => "録音中",
                 _ => "文字起こし待ち",
             };
-            writeln!(out, "{id}\t{started}\t{}\t{state}\t{}", length(*seconds), titled(title))?;
+            let (length, company, title) = (length(*seconds), named(company), titled(title));
+            writeln!(out, "{id}\t{started}\t{length}\t{state}\t{company}\t{title}")?;
         }
         Ok(())
     }
@@ -207,6 +216,14 @@ fn titled(title: &str) -> &str {
     if title.trim().is_empty() { "（題名なし）" } else { title.trim() }
 }
 
+fn company(library: &Library, id: MeetingId) -> Result<Option<String>> {
+    Ok(library.account(id)?.as_ref().map(Account::name).map(Into::into))
+}
+
+fn named(company: &Option<String>) -> &str {
+    company.as_deref().unwrap_or("（未設定）")
+}
+
 fn length(seconds: Option<f64>) -> String {
     seconds.map_or("不明".into(), |seconds| Clock(seconds as u64).to_string())
 }
@@ -260,6 +277,7 @@ mod tests {
             started: "2026-12-25T10:00:00+09:00".into(),
             seconds: Some(3760.0),
             title: "定例".into(),
+            company: Some("example.com".into()),
             memo: "議題\n".into(),
             minutes: None,
             transcript: lines(&segments, &[]),
@@ -285,7 +303,7 @@ mod tests {
 
     #[test]
     fn a_meeting_reads_as_short_text() {
-        let head = "# 定例\nid: 1\n開始: 2026-12-25T10:00:00+09:00\n長さ: 1:02:40\n\n";
+        let head = "# 定例\nid: 1\n開始: 2026-12-25T10:00:00+09:00\n長さ: 1:02:40\n会社: example.com\n\n";
         let memo = "## 議事録\nまだ作られていない\n\n## メモ\n議題\n";
         assert_eq!(document().text(&Part::Minutes), format!("{head}{memo}"));
         assert_eq!(

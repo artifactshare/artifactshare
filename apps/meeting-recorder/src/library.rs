@@ -1,7 +1,7 @@
 //! The meetings on this PC, one folder each. The files hold all there is to know, so the app shows
 //! the right state after a crash or a restart.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::folder::{RecordingFolder, Status, write_whole};
@@ -24,6 +24,28 @@ pub struct Meeting {
     /// Known once the recording is complete.
     pub seconds: Option<f64>,
     pub status: Status,
+}
+
+/// An account of one company on Artifact Share. A person has one for each company they work with.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Account {
+    pub id: String,
+    pub email: String,
+    /// The one of the company, if the workspace belongs to one.
+    #[serde(default)]
+    pub domain: Option<String>,
+}
+
+impl Account {
+    /// How the user tells the companies apart.
+    pub fn name(&self) -> &str {
+        self.domain.as_ref().unwrap_or(&self.email)
+    }
+}
+
+/// Holds the account that a meeting belongs to. `file` is any file of its folder.
+pub fn account_path(file: &Path) -> PathBuf {
+    file.with_file_name("account.json")
 }
 
 /// What the user wrote.
@@ -177,6 +199,31 @@ impl Library {
 
     pub fn save_notes(&self, id: MeetingId, notes: &Notes) -> Result<()> {
         write_whole(&self.notes_path(id), &serde_json::to_vec_pretty(notes)?)
+    }
+
+    /// The account that the meeting belongs to, once that is known.
+    pub fn account(&self, id: MeetingId) -> Result<Option<Account>> {
+        match std::fs::read(account_path(&self.notes_path(id))) {
+            Ok(json) => Ok(Some(serde_json::from_slice(&json)?)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// Forgets the earlier meeting and what was carried over from it, because that belongs to another
+    /// company.
+    pub fn leave_series(&self, id: MeetingId) -> Result<()> {
+        let mut notes = self.notes(id)?;
+        if notes.follows.take().is_some() {
+            self.save_notes(id, &notes)?;
+        }
+        if let Some(mut minutes) = self.minutes(id)?
+            && minutes.todos.iter().any(|todo| todo.since.is_some())
+        {
+            minutes.todos.retain(|todo| todo.since.is_none());
+            self.save_minutes(id, &minutes)?;
+        }
+        Ok(())
     }
 
     pub fn segments(&self, id: MeetingId) -> Result<Vec<Segment>> {
@@ -333,6 +380,22 @@ mod tests {
         let open = library.open_todos(id).unwrap();
         let facts: Vec<_> = open.iter().map(|t| (t.what.as_str(), t.at.as_deref(), t.since)).collect();
         assert_eq!(facts, [("送る", None, Some(id)), ("古い", None, Some(5))]);
+    }
+
+    #[test]
+    fn a_meeting_that_leaves_its_company_takes_nothing_of_the_earlier_ones_along() {
+        let Temp(library) = &Temp::new("leave");
+        let id = library.create().unwrap();
+        library.save_notes(id, &Notes { memo: "議題".into(), follows: Some(5), ..Notes::default() }).unwrap();
+        let written = r#"{"overview":"","decisions":[],"topics":[],"todos":[
+            {"what":"送る","who":"自分","due":"未定","at":null},
+            {"what":"古い","who":"相手","due":"未定","at":null,"since":5}]}"#;
+        std::fs::write(library.minutes_path(id), written).unwrap();
+        library.leave_series(id).unwrap();
+        let notes = library.notes(id).unwrap();
+        assert_eq!((notes.memo.as_str(), notes.follows), ("議題", None));
+        let todos = library.minutes(id).unwrap().unwrap().todos;
+        assert_eq!(todos.iter().map(|todo| todo.what.as_str()).collect::<Vec<_>>(), ["送る"]);
     }
 
     #[test]

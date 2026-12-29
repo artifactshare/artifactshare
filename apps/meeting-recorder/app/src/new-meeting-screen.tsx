@@ -3,7 +3,8 @@ import { MicrophoneIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 
 import { AgentSkillSection } from './agent-skill'
-import { type Setup, startMeeting } from './api'
+import { Accounts } from './accounts'
+import { type Company, type Meeting, type Setup, startMeeting } from './api'
 import { CopyButton, ErrorNote, Facts, Lead, Page } from './parts'
 import { SetupSteps } from './setup-steps'
 import { MeetingBar } from './sidebar'
@@ -16,11 +17,15 @@ const consentRequest = (hasPages: boolean) =>
 
 export function NewMeetingScreen({
   setup,
+  meetings,
+  companies,
   error,
   onStarted,
   onTried,
 }: {
   setup: Setup | undefined
+  meetings: Meeting[]
+  companies: Company[]
   error: boolean
   onStarted: () => Promise<void>
   onTried: () => Promise<void>
@@ -65,7 +70,10 @@ export function NewMeetingScreen({
               <MicrophoneIcon weight="fill" aria-hidden="true" />
               録音を始める
             </Button>
-            <ConsentButton size="lg" hasPages={setup?.has_pages ?? false} />
+            <ConsentButton
+              size="lg"
+              hasPages={companies.some((company) => company.has_pages)}
+            />
           </div>
           <Facts className="mt-3">
             このアプリを開いておくと、Zoom、Teams、ブラウザの会議が始まったときに、録音するかを聞きます。会議が終わると、録音は自動で止まります
@@ -83,6 +91,13 @@ export function NewMeetingScreen({
         </div>
         {setup?.update_ready && <UpdateNotice />}
         {setup && <SetupSteps setup={setup} onTried={onTried} />}
+        {setup && (
+          <Accounts
+            companies={companies}
+            meetings={meetings}
+            onChanged={onTried}
+          />
+        )}
         <AgentSkillSection />
       </Page>
     </>

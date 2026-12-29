@@ -28,6 +28,8 @@ import {
   redoTranscript,
   saveShared,
 } from './api'
+import type { Access } from './companies'
+import { CompanyField } from './company-field'
 import { Confirm } from './confirm'
 import { FollowField, useFollowed } from './follow'
 import {
@@ -46,17 +48,20 @@ import {
   AskedScreen,
   MinutesMaker,
   MinutesRedo,
-  SaveButton,
-  SharingNotice,
   type Source,
   UnreadableNotice,
   useMinutes,
   useMinutesThere,
   useRequest,
-  useSharing,
 } from './minutes'
 import { MinutesEditor } from './minutes-editor'
-import { hasPage, pageLabel, updatePage, useLookForPage } from './page-sync'
+import {
+  hasPage,
+  pageLabel,
+  pageUpload,
+  updatePage,
+  useLookForPage,
+} from './page-sync'
 import { EditedNotice, PageState, UploadField } from './pages'
 import {
   CopyButton,
@@ -69,14 +74,16 @@ import {
   useNotes,
 } from './parts'
 import { PlayerBar, usePlayer } from './player'
+import { SaveButton, SharingNotice } from './sharing'
 import { MeetingBar } from './sidebar'
 import { Transcript, VoiceNames } from './transcript'
+import { useSharing } from './use-sharing'
 
 const TABS = { minutes: '議事録', transcript: '文字起こし', memo: 'メモ' }
 type Tab = keyof typeof TABS
 
-function useReview(meeting: Meeting, hasPages: boolean) {
-  const { notes, change, error } = useNotes(meeting.id)
+function useReview(meeting: Meeting, access: Access) {
+  const { notes, change, flush, reload, error } = useNotes(meeting.id)
   const followed = useFollowed(notes)
   const [detail, setDetail] = useState<Detail>()
   const [failed, setFailed] = useState(false)
@@ -118,11 +125,23 @@ function useReview(meeting: Meeting, hasPages: boolean) {
   }
   const hasWords =
     segments.length > 0 || written !== undefined || !!notes?.memo.trim()
-  const goesThere = hasPages || !!meeting.upload?.other_account
-  const upload = goesThere && hasWords ? meeting.upload : null
+  const upload = hasWords ? pageUpload(meeting, access) : null
+  const beforeCompany = async () => {
+    await Promise.all([flush(), minutes.flush()])
+  }
+  const onCompany = async () => {
+    const [next] = await Promise.all([
+      loadDetail(meeting.id),
+      reload(),
+      minutes.reload(),
+    ])
+    setDetail(next)
+  }
   return {
     notes,
     change,
+    beforeCompany,
+    onCompany,
     error,
     people: [
       '自分',
@@ -250,21 +269,19 @@ function MinutesToCome({
 export function ReviewScreen({
   meeting,
   meetings,
-  signedIn,
-  hasPages,
+  access,
   pageFails,
   onDeleted,
-  onRedone,
+  onChanged,
 }: {
   meeting: Meeting
   meetings: Meeting[]
-  signedIn: boolean
-  hasPages: boolean
+  access: Access
   pageFails: boolean
   onDeleted: () => void
-  onRedone: () => Promise<void>
+  onChanged: () => Promise<void>
 }) {
-  const review = useReview(meeting, hasPages)
+  const review = useReview(meeting, access)
   const {
     notes,
     change,
@@ -284,10 +301,12 @@ export function ReviewScreen({
     upload,
   } = review
   const [tab, setTab] = useState<Tab>('minutes')
-  const sharing = useSharing(signedIn)
+  const sharing = useSharing(meeting.id, access)
   const player = usePlayer(detail?.audio)
 
-  const asking = useAsk(meeting, review, signedIn, () => setTab('minutes'))
+  const asking = useAsk(meeting, review, access.signedIn, () =>
+    setTab('minutes'),
+  )
   if (asking.request && asking.isShown)
     return (
       <AskedScreen
@@ -305,11 +324,12 @@ export function ReviewScreen({
           <PageState
             upload={upload}
             fails={pageFails}
-            signedIn={signedIn}
+            access={access}
             onSave={() => sharing.share(() => updatePage(meeting, true))}
           >
             <UploadField
-              upload={meeting.upload}
+              meeting={meeting}
+              access={access}
               notes={notes}
               onChange={change}
             />
@@ -322,7 +342,7 @@ export function ReviewScreen({
             tab={tab}
             review={review}
             id={meeting.id}
-            onRedone={onRedone}
+            onRedone={onChanged}
           />
           <DeleteButton
             meeting={meeting}
@@ -336,7 +356,6 @@ export function ReviewScreen({
             document={document}
             detail={detail}
             sharing={sharing}
-            signedIn={signedIn}
             onPageSaved={() => !notes?.uploads && change({ uploads: true })}
             onMinutesSaved={() =>
               setDetail(
@@ -349,7 +368,6 @@ export function ReviewScreen({
       <PageNotices
         sharing={sharing}
         upload={upload}
-        otherAccount={meeting.upload?.other_account ?? null}
         written={written !== undefined}
       />
       <Page className="@container">
@@ -362,9 +380,19 @@ export function ReviewScreen({
           {startedAt(meeting.id)}
           {meeting.seconds !== null && `、${duration(meeting.seconds)}`}
         </Facts>
+        <CompanyField
+          meeting={meeting}
+          access={access}
+          beforeChange={review.beforeCompany}
+          onChanged={async () => {
+            asking.giveUp()
+            await Promise.all([review.onCompany(), onChanged()])
+          }}
+        />
         <FollowField
           meeting={meeting}
           meetings={meetings}
+          access={access}
           notes={notes}
           onChange={follow}
         />
@@ -388,7 +416,7 @@ export function ReviewScreen({
                 written={written}
                 people={people}
                 source={source}
-                uploads={hasPages && notes?.uploads === true}
+                uploads={access.hasPages && notes?.uploads === true}
                 onPlay={player.playFrom}
               />
             )}
@@ -601,17 +629,16 @@ function SavePageButton({
   meeting,
   upload,
   sharing,
-  signedIn,
   isMain,
   onSaved,
 }: {
   meeting: Meeting
   upload: Upload
   sharing: ReturnType<typeof useSharing>
-  signedIn: boolean
   isMain: boolean
   onSaved: () => void
 }) {
+  const { signedIn, mustChoose } = sharing.access
   const isKept = hasPage(upload) && !upload.on
   const isThere =
     isKept ||
@@ -622,8 +649,8 @@ function SavePageButton({
       id={meeting.id}
       sharing={sharing}
       variant={isMain ? 'default' : 'outline'}
-      label={pageLabel(upload, signedIn)}
-      needsSignIn={!signedIn && !isThere}
+      label={pageLabel(upload, sharing.access)}
+      needsSignIn={!signedIn && !mustChoose && !isThere}
       save={() => (isThere ? Promise.resolve(true) : updatePage(meeting, true))}
       onSaved={() => !isKept && onSaved()}
     />
@@ -699,7 +726,6 @@ function ShareButton({
   document,
   detail,
   sharing,
-  signedIn,
   onPageSaved,
   onMinutesSaved,
 }: {
@@ -708,7 +734,6 @@ function ShareButton({
   document: (() => string) | undefined
   detail: Detail | undefined
   sharing: ReturnType<typeof useSharing>
-  signedIn: boolean
   onPageSaved: () => void
   onMinutesSaved: () => void
 }) {
@@ -718,7 +743,6 @@ function ShareButton({
         meeting={meeting}
         upload={upload}
         sharing={sharing}
-        signedIn={signedIn}
         isMain={document !== undefined}
         onSaved={onPageSaved}
       />
@@ -765,17 +789,15 @@ function TabActions({
 function PageNotices({
   sharing,
   upload,
-  otherAccount,
   written,
 }: {
   sharing: ReturnType<typeof useSharing>
   upload: Upload | null
-  otherAccount: string | null
   written: boolean
 }) {
   return (
     <div className="flex shrink-0 flex-col gap-2 px-3 not-empty:py-3">
-      <SharingNotice sharing={sharing} otherAccount={otherAccount} />
+      <SharingNotice sharing={sharing} />
       {written && upload?.on && upload.page === 'edited' && <EditedNotice />}
     </div>
   )

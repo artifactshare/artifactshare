@@ -28,7 +28,16 @@ export type Upload = {
   // site, which keeps its text. `gone`: deleted there or given away. `unsure`: sent, but no answer came.
   page: 'none' | 'unsure' | 'old' | 'current' | 'edited' | 'gone'
   stamp: string
-  other_account: string | null
+  has_files: boolean
+  company: Company | null
+}
+
+export type Company = {
+  id: string
+  name: string
+  email: string
+  signed_in: boolean
+  has_pages: boolean
 }
 
 export type Setup = {
@@ -37,8 +46,7 @@ export type Setup = {
     | { state: 'ready' }
   mic_heard: boolean
   update_ready: boolean
-  signed_in: boolean
-  has_pages: boolean
+  companies: Company[]
 }
 
 export type Notes = {
@@ -118,8 +126,14 @@ export const takeBackTranscript = (id: number) =>
 export const deleteMeeting = (id: number) => invoke<void>('delete', { id })
 
 export const startSignIn = () => invoke<string>('start_sign_in')
-export const finishSignIn = () => invoke<void>('finish_sign_in')
+export const finishSignIn = () => invoke<Company>('finish_sign_in')
 export const cancelSignIn = () => invoke<void>('cancel_sign_in')
+export const signOut = (company: string) =>
+  invoke<void>('sign_out', { company })
+export const chooseCompany = (id: number, company: string) =>
+  invoke<void>('choose_company', { id, company })
+export const deleteMeetings = (company: string) =>
+  invoke<void>('delete_meetings', { company })
 export const saveShared = (id: number, text: SharedText, markdown: string) =>
   invoke<{ url: string; edited: boolean }>('save_shared', {
     id,

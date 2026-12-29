@@ -1,0 +1,198 @@
+import { Button } from '@artifactshare/ui/button'
+import { useRef, useState } from 'react'
+
+import { type Company, type Meeting, deleteMeetings, signOut } from './api'
+import { ownerOf } from './companies'
+import { Confirm } from './confirm'
+import { Done, Heading } from './parts'
+import { SharingNotice } from './sharing'
+import { isBusy, useSignIn } from './use-sharing'
+
+export function Accounts({
+  companies,
+  meetings,
+  onChanged,
+}: {
+  companies: Company[]
+  meetings: Meeting[]
+  onChanged: () => Promise<void>
+}) {
+  const [target, setTarget] = useState<Company | null>(null)
+  const [done, setDone] = useState<string>()
+  const result = useRef<HTMLDivElement>(null)
+  const work = useSignIn()
+
+  const signIn = async (company: Company | null) => {
+    setTarget(company)
+    setDone(undefined)
+    const added = await work.signIn(company)
+    if (added) setDone(`${added.email} でログインしました`)
+    await onChanged()
+    result.current?.focus()
+  }
+  return (
+    <section className="flex flex-col gap-3">
+      <div>
+        <Heading>Artifact Share のアカウント</Heading>
+        <p className="text-muted-foreground mt-1 text-sm text-pretty">
+          {companies.length === 0
+            ? 'ログインすると、文字起こしと議事録を、自分だけが見られるページに保存できます。会社ごとに別のアカウントを使えます。'
+            : '会社ごとに別のアカウントを使えます。2 つ以上あるときは、会議ごとに、どの会社のものかを選びます。'}
+        </p>
+      </div>
+      {companies.length > 0 && (
+        <ul className="border-divider border-t">
+          {companies.map((company) => (
+            <Account
+              key={company.id}
+              company={company}
+              meetings={meetings.filter(
+                (meeting) => ownerOf(meeting)?.id === company.id,
+              )}
+              isBusy={isBusy(work)}
+              onSignIn={() => signIn(company)}
+              onDone={async (text) => {
+                await onChanged()
+                setDone(text)
+              }}
+              focusAfter={() => result.current?.focus()}
+            />
+          ))}
+        </ul>
+      )}
+      <div
+        ref={result}
+        tabIndex={-1}
+        className="flex flex-col gap-2 outline-none empty:-mt-3"
+      >
+        <SharingNotice sharing={{ ...work, own: target }} />
+        {done && <Done role="status">{done}</Done>}
+      </div>
+      <Button
+        variant="outline"
+        className="self-start"
+        onClick={() => signIn(null)}
+        disabled={isBusy(work)}
+      >
+        {companies.length === 0 ? 'ログイン' : '別の会社でログイン'}
+      </Button>
+    </section>
+  )
+}
+
+function Account({
+  company,
+  meetings,
+  isBusy: isWaiting,
+  onSignIn,
+  onDone,
+  focusAfter,
+}: {
+  company: Company
+  meetings: Meeting[]
+  isBusy: boolean
+  onSignIn: () => void
+  onDone: (text?: string) => Promise<void>
+  focusAfter: () => void
+}) {
+  const { id, name, email, signed_in } = company
+  const unsaved = meetings.filter(
+    ({ upload }) => upload?.page !== 'current' && upload?.page !== 'edited',
+  ).length
+  return (
+    <li className="border-divider flex flex-wrap items-center gap-x-4 gap-y-2 border-b py-3 text-sm">
+      <div className="min-w-0 flex-1 basis-56">
+        <h3 className="truncate font-semibold">{name}</h3>
+        <p className="text-muted-foreground text-xs text-pretty">
+          {[
+            name !== email && email,
+            !signed_in && 'ログアウトしています。新しい変更は保存しません',
+          ]
+            .filter(Boolean)
+            .join('、')}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-1">
+        {signed_in ? (
+          <Confirm
+            title={`${name} からログアウトしますか？`}
+            details={
+              <p>
+                会議は、この PC にも Artifact Share にも残ります。{email}{' '}
+                でログインし直すまで、新しい変更は保存しません。
+              </p>
+            }
+            action="ログアウトする"
+            failure="ログアウトできませんでした。ネットワークを確かめて、もう一度お試しください"
+            run={async () => {
+              await signOut(id)
+              await onDone(`${name} からログアウトしました`)
+            }}
+            focusAfter={focusAfter}
+          >
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground"
+              aria-label={`${name} からログアウト`}
+            >
+              ログアウト
+            </Button>
+          </Confirm>
+        ) : (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onSignIn}
+            disabled={isWaiting}
+            aria-label={`${name} にログインし直す`}
+          >
+            ログインし直す
+          </Button>
+        )}
+        {meetings.length > 0 && (
+          <Confirm
+            title={`${name} の会議を、この PC から消しますか？`}
+            details={
+              <>
+                <p>
+                  会議 {meetings.length}{' '}
+                  件の音声、文字起こし、メモ、議事録を消します。元に戻せません。
+                </p>
+                {unsaved > 0 && (
+                  <p className="text-foreground font-semibold">
+                    うち {unsaved} 件は、最新の内容を Artifact Share
+                    に保存していません。
+                  </p>
+                )}
+                <p>Artifact Share のページとログインは残ります。</p>
+              </>
+            }
+            action="この PC から消す"
+            isDestructive
+            failure="一部の会議を消せませんでした。文字起こしが終わってから、もう一度お試しください"
+            run={async () => {
+              try {
+                await deleteMeetings(id)
+              } catch (e) {
+                await onDone()
+                throw e
+              }
+              await onDone(`${name} の会議を、この PC から消しました`)
+            }}
+            focusAfter={focusAfter}
+          >
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground"
+              aria-label={`${name} の、この PC の会議を消す`}
+            >
+              この PC の会議を消す
+            </Button>
+          </Confirm>
+        )}
+      </div>
+    </li>
+  )
+}

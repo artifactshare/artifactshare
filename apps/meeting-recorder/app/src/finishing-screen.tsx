@@ -5,6 +5,8 @@ import { WarningCircleIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 
 import { type Meeting, retryTranscript, takeBackTranscript } from './api'
+import type { Access } from './companies'
+import { CompanyField } from './company-field'
 import { duration, startedAt } from './format'
 import { UploadField } from './pages'
 import {
@@ -22,15 +24,15 @@ import { MeetingBar } from './sidebar'
 export function FinishingScreen({
   meeting,
   modelReady,
-  hasPages,
+  access,
   onChanged,
 }: {
   meeting: Meeting
   modelReady: boolean
-  hasPages: boolean
+  access: Access
   onChanged: () => Promise<void>
 }) {
-  const { notes, change, error } = useNotes(meeting.id)
+  const { notes, change, flush, reload, error } = useNotes(meeting.id)
   const [asked, setAsked] = useState<'retry' | 'take-back'>()
   const [failure, setFailure] = useState<string>()
   const ask = async (what: 'retry' | 'take-back') => {
@@ -74,6 +76,14 @@ export function FinishingScreen({
             {startedAt(meeting.id)}
             {meeting.seconds !== null && `、${duration(meeting.seconds)}`}
           </Facts>
+          <CompanyField
+            meeting={meeting}
+            access={access}
+            beforeChange={flush}
+            onChanged={async () => {
+              await Promise.all([reload(), onChanged()])
+            }}
+          />
         </div>
         <section className="flex flex-col items-start gap-3">
           {meeting.failure ? (
@@ -150,9 +160,10 @@ export function FinishingScreen({
             error={error}
           />
         </Field>
-        {hasPages && (
+        {access.hasPages && (
           <UploadField
-            upload={meeting.upload}
+            meeting={meeting}
+            access={access}
             notes={notes}
             onChange={change}
           />

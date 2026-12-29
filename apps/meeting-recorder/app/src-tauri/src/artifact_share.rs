@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail, ensure};
 use meeting_recorder::folder::write_whole;
+use meeting_recorder::library::{Account, account_path};
 use reqwest::StatusCode;
 use reqwest::blocking::multipart::{Form, Part};
 use reqwest::blocking::{Client, RequestBuilder, Response};
@@ -25,10 +26,9 @@ const CLIENT_ID: &str = "artifactshare-cli";
 
 pub struct ArtifactShare {
     server: String,
-    credential: PathBuf,
-    /// Exists while the workspace of the user has pages for meetings.
-    pages: PathBuf,
-    /// Each use of the credential replaces it, so only one may happen at a time.
+    /// Holds one file for each account that the user signed in to.
+    accounts: PathBuf,
+    /// Each use of a credential replaces it, so only one may happen at a time.
     client: Mutex<Client>,
 }
 
@@ -50,23 +50,42 @@ struct Credential {
     refresh_token: Option<String>,
     /// Repeating a request with the same id gets the same answer, in case the first one was lost.
     rotation_request_id: String,
-    /// Not known before the first use.
+    account: Account,
+    /// The workspace of the account has pages for meetings.
+    #[serde(default)]
+    has_pages: bool,
+}
+
+/// The one credential that versions before the accounts kept.
+#[derive(Serialize, Deserialize)]
+struct OldCredential {
+    refresh_token: Option<String>,
+    rotation_request_id: String,
     #[serde(default)]
     account: Option<Account>,
 }
 
-impl Credential {
-    fn new(refresh_token: String, account: Option<Account>) -> Self {
-        let rotation_request_id = uuid::Uuid::new_v4().to_string();
-        Self { refresh_token: Some(refresh_token), rotation_request_id, account }
+/// An account for the screen.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Company {
+    pub id: String,
+    pub name: String,
+    pub email: String,
+    pub signed_in: bool,
+    pub has_pages: bool,
+}
+
+impl From<Credential> for Company {
+    fn from(Credential { refresh_token, account, has_pages, .. }: Credential) -> Self {
+        Self { signed_in: refresh_token.is_some(), has_pages, ..Self::from(account) }
     }
 }
 
-/// An account of one company. A person has one for each company they work with.
-#[derive(Serialize, Deserialize, Clone, Debug)]
-struct Account {
-    id: String,
-    email: String,
+impl From<Account> for Company {
+    fn from(account: Account) -> Self {
+        let name = account.name().into();
+        Self { id: account.id, name, email: account.email, signed_in: false, has_pages: false }
+    }
 }
 
 /// A file on Artifact Share, as the meeting's folder remembers it.
@@ -135,51 +154,148 @@ pub struct Written {
 }
 
 impl ArtifactShare {
-    pub fn new(server: &str, credential: PathBuf) -> Self {
-        let pages = credential.with_extension("pages");
-        Self { server: server.into(), credential, pages, client: Mutex::default() }
+    pub fn new(server: &str, accounts: PathBuf) -> Self {
+        Self { server: server.into(), accounts, client: Mutex::default() }
     }
 
-    pub fn has_pages(&self) -> bool {
-        self.pages.exists()
+    /// The accounts that the user signed in to, also those whose sign-in expired.
+    pub fn companies(&self) -> Result<Vec<Company>> {
+        let entries = match std::fs::read_dir(&self.accounts) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(error.into()),
+        };
+        let mut companies = Vec::new();
+        for entry in entries {
+            let path = entry?.path();
+            if path.extension().is_some_and(|extension| extension == "json")
+                && let Some(credential) = read::<Credential>(&path)?
+            {
+                companies.push(Company::from(credential));
+            }
+        }
+        companies.sort_by(|a, b| (&a.name, &a.email).cmp(&(&b.name, &b.email)));
+        Ok(companies)
     }
 
-    /// Lets the meeting of `record` belong to the account of the user, unless it belongs to one already.
-    /// It never goes to another one.
+    /// Lets a meeting that starts now belong to the account of the user. With several, only the user
+    /// knows which one it is.
     pub fn claim(&self, record: &Path) -> Result<()> {
-        match self.account()? {
+        match self.only_account()? {
             Some(account) => claim(record, &account).map(drop),
             None => Ok(()),
         }
     }
 
-    /// The account that the meeting of `record` belongs to, if the user is not signed in to it.
-    pub fn other_account(&self, record: &Path) -> Result<Option<String>> {
-        let (owner, account) = (read::<Account>(&owner(record))?, self.account()?);
-        Ok(owner
-            .filter(|owner| account.is_some_and(|account| account.id != owner.id))
-            .map(|owner| owner.email))
+    fn only_account(&self) -> Result<Option<Account>> {
+        let [company] = &self.companies()?[..] else { return Ok(None) };
+        Ok(Some(self.account(&company.id)?))
     }
 
-    fn account(&self) -> Result<Option<Account>> {
-        Ok(read::<Credential>(&self.credential)?.and_then(|credential| credential.account))
+    fn account(&self, id: &str) -> Result<Account> {
+        Ok(read::<Credential>(&self.path(id))?.context("not signed in")?.account)
     }
 
-    /// Asks whether the workspace of the user has pages for meetings.
-    pub fn look_for_pages(&self) -> Result<()> {
+    fn path(&self, id: &str) -> PathBuf {
+        self.accounts.join(hex(&Sha256::digest(id))).with_extension("json")
+    }
+
+    /// Takes over the sign-in that a version before the accounts left in `old`. `claim_earlier` lets the
+    /// meetings from then belong to its account, before anything else can happen to them.
+    pub fn adopt(&self, old: &Path, claim_earlier: impl FnOnce(&dyn Fn(&Path) -> Result<()>)) -> Result<()> {
+        let client = self.client.lock().unwrap();
+        let Some(mut credential) = read::<OldCredential>(old)? else { return Ok(()) };
+        let pages = old.with_extension("pages");
+        if credential.account.is_none()
+            && let Some(token) = &credential.refresh_token
+        {
+            let (access, next) = match self.refresh(&client, token, &credential.rotation_request_id)? {
+                Some(tokens) => tokens,
+                None => return remove(&pages).and_then(|()| remove(old)),
+            };
+            credential = OldCredential {
+                refresh_token: Some(next),
+                rotation_request_id: uuid::Uuid::new_v4().to_string(),
+                account: None,
+            };
+            write_private(old, &credential)?;
+            credential.account = Some(self.whoami(&client, &access)?);
+        }
+        if let Some(account) = credential.account {
+            claim_earlier(&|record| claim(record, &account).map(drop));
+            self.save(&Credential {
+                refresh_token: credential.refresh_token,
+                rotation_request_id: credential.rotation_request_id,
+                account,
+                has_pages: pages.exists(),
+            })?;
+        }
+        remove(&pages)?;
+        remove(old)
+    }
+
+    /// Asks whether the workspace of an account has pages for meetings.
+    pub fn look_for_pages(&self, id: &str) -> Result<()> {
         #[derive(Deserialize)]
         struct Pages {
             enabled: bool,
         }
         let client = self.client.lock().unwrap();
-        let token = self.access_token(&client)?;
-        let response = client.get(self.url("/api/meetings")).bearer_auth(token).send()?;
+        let token = self.access_token(&client, id)?;
+        let response = client.get(self.url("/api/meetings")).bearer_auth(&token).send()?;
         // A server from before the pages knows no such address.
         let gone = matches!(response.status(), StatusCode::NOT_FOUND | StatusCode::FORBIDDEN);
-        if !gone && read_answer::<Pages>(response)?.enabled {
-            std::fs::write(&self.pages, "")?;
-        } else if self.has_pages() {
-            std::fs::remove_file(&self.pages)?;
+        let has_pages = !gone && read_answer::<Pages>(response)?.enabled;
+        let mut credential = read::<Credential>(&self.path(id))?.context("not signed in")?;
+        if credential.account.domain.is_none() {
+            // A version before the accounts did not ask for it.
+            credential.account = self.whoami(&client, &token)?;
+        }
+        self.save(&Credential { has_pages, ..credential })
+    }
+
+    /// Ends the sign-in to one account. The meetings stay on this PC and still belong to it.
+    pub fn sign_out(&self, id: &str) -> Result<()> {
+        let client = self.client.lock().unwrap();
+        let Some(credential) = read::<Credential>(&self.path(id))? else { return Ok(()) };
+        if let Some(token) = credential.refresh_token {
+            let request = client.post(self.url("/api/cli/auth/revoke"));
+            let response = request.json(&json!({ "refresh_token": token })).send()?;
+            if response.status() != StatusCode::UNAUTHORIZED {
+                read_answer::<Value>(response)?;
+            }
+        }
+        remove(&self.path(id))
+    }
+
+    /// Lets the meeting of `records` belong to another account. Its files are deleted where they were,
+    /// because one that stays there would never be brought up to date again.
+    pub fn hand_over(&self, records: &[PathBuf], id: &str) -> Result<()> {
+        let client = self.client.lock().unwrap();
+        let account = self.account(id)?;
+        let first = records.first().context("the meeting has no files")?;
+        if account_path(first).exists() {
+            self.delete_files(&client, records)?;
+        }
+        write_whole(&account_path(first), &serde_json::to_vec_pretty(&account)?)
+    }
+
+    fn delete_files(&self, client: &Client, records: &[PathBuf]) -> Result<()> {
+        ensure!(!records.iter().any(|record| is_unsure(record)), "it is not known whether a file was saved");
+        let mut token = None;
+        for record in records {
+            let Some(known) = read::<Shared>(record)? else { continue };
+            if !known.gone {
+                if token.is_none() {
+                    token = Some(self.token_for(client, record)?);
+                }
+                let request = client.delete(self.url(&format!("/api/cli/artifacts/{}", known.id)));
+                let response = request.bearer_auth(token.as_ref().unwrap()).send()?;
+                if response.status() != StatusCode::NOT_FOUND {
+                    read_answer::<Value>(response)?;
+                }
+            }
+            remove(record)?;
         }
         Ok(())
     }
@@ -263,11 +379,6 @@ impl ArtifactShare {
         write_whole(record, &serde_json::to_vec_pretty(&taken)?)
     }
 
-    pub fn is_signed_in(&self) -> bool {
-        let credential = read::<Credential>(&self.credential);
-        credential.is_ok_and(|credential| credential.is_some_and(|c| c.refresh_token.is_some()))
-    }
-
     pub fn start_sign_in(&self, computer: &str) -> Result<SignIn> {
         let request = self.client.lock().unwrap().post(self.url("/api/auth/device/code"));
         let name = client_name(computer);
@@ -280,7 +391,7 @@ impl ArtifactShare {
         sign_in: &SignIn,
         computer: &str,
         cancelled: impl Fn() -> bool,
-    ) -> Result<()> {
+    ) -> Result<Company> {
         #[derive(Deserialize)]
         struct Token {
             access_token: String,
@@ -323,10 +434,20 @@ impl ArtifactShare {
                 error => bail!("the server answered {status} {}", error.unwrap_or_default()),
             }
         };
-        let request = self.client.lock().unwrap().post(self.url("/api/cli/auth/refresh-credentials"));
+        let client = self.client.lock().unwrap();
+        let account = self.whoami(&client, &token.access_token)?;
+        let request = client.post(self.url("/api/cli/auth/refresh-credentials"));
         let request = request.bearer_auth(token.access_token);
         let refresh: Refresh = answer(request.json(&json!({ "device_name": client_name(computer) })))?;
-        self.save(&Credential::new(refresh.refresh_token, None))
+        let had_pages = read::<Credential>(&self.path(&account.id))?.is_some_and(|known| known.has_pages);
+        let credential = Credential {
+            refresh_token: Some(refresh.refresh_token),
+            rotation_request_id: uuid::Uuid::new_v4().to_string(),
+            account,
+            has_pages: had_pages,
+        };
+        self.save(&credential)?;
+        Ok(credential.into())
     }
 
     /// Puts `markdown` into the file that `record` remembers, or into a new one.
@@ -504,65 +625,85 @@ impl ArtifactShare {
         }
     }
 
-    /// A token for the meeting of `record`. Fails when the meeting belongs to another account, because
-    /// its text must not reach that one, and its page would look deleted from there.
+    /// A token of the account that the meeting of `record` belongs to. No other one may see its text,
+    /// and its page would look deleted from there.
     fn token_for(&self, client: &Client, record: &Path) -> Result<String> {
-        if let Some(other) = self.other_account(record)? {
-            bail!("the meeting belongs to {other}");
-        }
-        let token = self.access_token(client)?;
-        let account = self.account()?.context("the account is not known")?;
-        let owner = claim(record, &account)?;
-        ensure!(owner.id == account.id, "the meeting belongs to {}", owner.email);
+        let owner = match read::<Account>(&account_path(record))? {
+            Some(owner) => owner,
+            None => self.only_account()?.context("the meeting belongs to no account yet")?,
+        };
+        let token = self.access_token(client, &owner.id)?;
+        claim(record, &owner)?;
         Ok(token)
     }
 
-    fn access_token(&self, client: &Client) -> Result<String> {
+    fn access_token(&self, client: &Client, id: &str) -> Result<String> {
+        let credential = read::<Credential>(&self.path(id))?.context("not signed in")?;
+        let token = credential.refresh_token.as_ref().context("not signed in")?;
+        let tokens = self.refresh(client, token, &credential.rotation_request_id)?;
+        let (access, next) = tokens.unzip();
+        let rotation_request_id = uuid::Uuid::new_v4().to_string();
+        self.save(&Credential { refresh_token: next, rotation_request_id, ..credential })?;
+        access.context("the sign-in expired")
+    }
+
+    /// Answers an access token and the next refresh token, or `None` when the sign-in expired or the user
+    /// revoked it.
+    fn refresh(&self, client: &Client, token: &str, request_id: &str) -> Result<Option<(String, String)>> {
         #[derive(Deserialize)]
         struct Refreshed {
             access_token: String,
             refresh_token: String,
         }
-        #[derive(Deserialize)]
-        struct Whoami {
-            user: Account,
-        }
-        let mut credential = read::<Credential>(&self.credential)?.context("not signed in")?;
-        let refresh_token = credential.refresh_token.as_ref().context("not signed in")?;
-        let request = client.post(self.url("/api/cli/auth/refresh")).json(&json!({
-            "refresh_token": refresh_token,
-            "rotation_request_id": credential.rotation_request_id,
-        }));
+        let request = client
+            .post(self.url("/api/cli/auth/refresh"))
+            .json(&json!({ "refresh_token": token, "rotation_request_id": request_id }));
         let response = request.send()?;
         if response.status() == StatusCode::UNAUTHORIZED {
-            // It expired, or the user revoked it.
-            credential.refresh_token = None;
-            self.save(&credential)?;
+            return Ok(None);
         }
-        let refreshed: Refreshed = read_answer(response)?;
-        let mut credential = Credential::new(refreshed.refresh_token, credential.account);
-        self.save(&credential)?;
-        if credential.account.is_none() {
-            let request = client.get(self.url("/api/cli/whoami")).bearer_auth(&refreshed.access_token);
-            credential.account = Some(answer::<Whoami>(request)?.user);
-            self.save(&credential)?;
+        let Refreshed { access_token, refresh_token } = read_answer(response)?;
+        Ok(Some((access_token, refresh_token)))
+    }
+
+    fn whoami(&self, client: &Client, token: &str) -> Result<Account> {
+        #[derive(Deserialize)]
+        struct User {
+            id: String,
+            email: String,
         }
-        Ok(refreshed.access_token)
+        #[derive(Deserialize)]
+        struct Workspace {
+            hosted_domain: Option<String>,
+        }
+        #[derive(Deserialize)]
+        struct Whoami {
+            user: User,
+            workspace: Workspace,
+        }
+        let request = client.get(self.url("/api/cli/whoami")).bearer_auth(token);
+        let Whoami { user, workspace } = answer(request)?;
+        Ok(Account { id: user.id, email: user.email, domain: workspace.hosted_domain })
     }
 
     fn save(&self, credential: &Credential) -> Result<()> {
-        write_whole(&self.credential, &serde_json::to_vec(credential)?)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&self.credential, std::fs::Permissions::from_mode(0o600))?;
-        }
-        Ok(())
+        std::fs::create_dir_all(&self.accounts)?;
+        write_private(&self.path(&credential.account.id), credential)
     }
 
     fn url(&self, path: &str) -> String {
         format!("{}{path}", self.server)
     }
+}
+
+fn write_private(path: &Path, value: &impl Serialize) -> Result<()> {
+    write_whole(path, &serde_json::to_vec(value)?)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+    }
+    Ok(())
 }
 
 /// How the browser and the settings of Artifact Share name this app. Only some characters are allowed.
@@ -602,14 +743,9 @@ pub fn shared(record: &Path) -> Result<Option<Shared>> {
     read(record)
 }
 
-/// Holds the account that the meeting of `record` belongs to.
-fn owner(record: &Path) -> PathBuf {
-    record.with_file_name("account.json")
-}
-
 /// Answers whom the meeting of `record` belongs to, which is `account` if it was nobody's.
 fn claim(record: &Path, account: &Account) -> Result<Account> {
-    let path = owner(record);
+    let path = account_path(record);
     if let Some(owner) = read(&path)? {
         return Ok(owner);
     }
@@ -700,7 +836,7 @@ mod tests {
         }
 
         fn signed_in(&self, server: &str) -> ArtifactShare {
-            let share = ArtifactShare::new(server, self.0.join("credential.json"));
+            let share = ArtifactShare::new(server, self.0.join("accounts"));
             share.sign_in_as("a");
             share
         }
@@ -708,9 +844,27 @@ mod tests {
 
     impl ArtifactShare {
         fn sign_in_as(&self, id: &str) {
-            let account = Account { id: id.into(), email: format!("{id}@example.com") };
-            self.save(&Credential::new("first".into(), Some(account))).unwrap();
+            self.save(&Credential {
+                refresh_token: Some("first".into()),
+                rotation_request_id: "r".into(),
+                account: account(id),
+                has_pages: false,
+            })
+            .unwrap();
         }
+
+        fn company(&self, id: &str) -> Company {
+            self.companies().unwrap().into_iter().find(|company| company.id == id).unwrap()
+        }
+    }
+
+    fn account(id: &str) -> Account {
+        Account { id: id.into(), email: format!("{id}@example.com"), domain: Some(format!("{id}.example")) }
+    }
+
+    fn i_am(id: &str) -> (&'static str, Value) {
+        let Account { id, email, domain } = account(id);
+        ("200 OK", json!({ "user": { "id": id, "email": email }, "workspace": { "hosted_domain": domain } }))
     }
 
     impl Drop for Temp {
@@ -1064,83 +1218,154 @@ mod tests {
             ("403 Forbidden", json!({})),
         ]);
         let share = temp.signed_in(&server);
-        assert!(!share.has_pages());
-        share.look_for_pages().unwrap();
-        assert!(share.has_pages());
-        assert!(share.look_for_pages().is_err());
-        assert!(share.has_pages());
-        share.look_for_pages().unwrap();
-        assert!(!share.has_pages());
+        assert!(!share.company("a").has_pages);
+        share.look_for_pages("a").unwrap();
+        assert!(share.company("a").has_pages);
+        assert!(share.look_for_pages("a").is_err());
+        assert!(share.company("a").has_pages);
+        share.look_for_pages("a").unwrap();
+        assert!(!share.company("a").has_pages);
     }
 
     #[test]
-    fn a_revoked_sign_in_is_forgotten() {
+    fn a_revoked_sign_in_is_forgotten_and_its_account_stays() {
         let temp = Temp::new("revoked");
         let (server, _) = serve(vec![("401 Unauthorized", json!({}))]);
         let share = temp.signed_in(&server);
-        assert!(share.is_signed_in());
+        assert!(share.company("a").signed_in);
         assert!(share.save_file(&temp.record(), "transcript.md", "1").is_err());
-        assert!(!share.is_signed_in());
+        assert!(!share.company("a").signed_in);
+        share.claim(&temp.record()).unwrap();
+        assert_eq!(owner(&temp.record()).as_deref(), Some("a"));
+    }
+
+    fn owner(record: &Path) -> Option<String> {
+        read::<Account>(&account_path(record)).unwrap().map(|account| account.id)
     }
 
     #[test]
-    fn a_meeting_never_goes_to_another_account() {
-        let temp = Temp::new("other-account");
+    fn with_several_accounts_a_meeting_waits_for_the_choice_and_goes_only_there() {
+        let temp = Temp::new("several");
+        let (server, requests) = serve(vec![refreshed("b2"), uploaded("b1", "v1"), ("200 OK", json!({}))]);
+        let share = temp.signed_in(&server);
+        share.sign_in_as("b");
+        let record = temp.record();
+        share.claim(&record).unwrap();
+        assert_eq!(owner(&record), None);
+        assert!(save_once(&share, &record, "1", true).is_err());
+        assert!(requests.lock().unwrap().is_empty());
+
+        share.hand_over(std::slice::from_ref(&record), "b").unwrap();
+        save_once(&share, &record, "1", false).unwrap();
+        assert_eq!(owner(&record).as_deref(), Some("b"));
+        assert_eq!(read::<Credential>(&share.path("b")).unwrap().unwrap().refresh_token.unwrap(), "b2");
+        assert_eq!(read::<Credential>(&share.path("a")).unwrap().unwrap().refresh_token.unwrap(), "first");
+    }
+
+    #[test]
+    fn a_meeting_that_goes_to_another_account_leaves_nothing_at_the_first() {
+        let temp = Temp::new("hand-over");
         let (server, requests) = serve(vec![
-            refreshed("b"),
+            refreshed("a2"),
             uploaded("a1", "v1"),
             ("200 OK", json!({})),
-            ("401 Unauthorized", json!({})),
-            refreshed("c"),
-            uploaded("a1", "v2"),
+            refreshed("a3"),
+            ("500 Internal Server Error", json!({})),
+            refreshed("a4"),
+            ("200 OK", json!({ "id": "a1" })),
+            refreshed("b2"),
+            uploaded("b1", "v1"),
             ("200 OK", json!({})),
         ]);
         let share = temp.signed_in(&server);
         let record = temp.record();
+        let records = [temp.0.join("other.json"), record.clone()];
         save_once(&share, &record, "1", false).unwrap();
-        assert!(save_once(&share, &record, "2", false).is_err());
-        assert!(!share.is_signed_in());
-        assert_eq!(share.other_account(&record).unwrap(), None);
-        // Recorded while nobody is signed in, it belongs to the last account.
-        let folder = temp.0.join("later");
-        std::fs::create_dir_all(&folder).unwrap();
-        let later = folder.join("shared.json");
-        share.claim(&later).unwrap();
-
         share.sign_in_as("b");
-        for record in [&record, &later] {
-            assert_eq!(share.other_account(record).unwrap().as_deref(), Some("a@example.com"));
-            assert!(save_once(&share, record, "2", true).is_err());
-            assert!(share.save_file(record, "transcript.md", "2").is_err());
-        }
-        assert!(share.look_for_page(&record).is_err());
-        assert!(share.written_there(&record).is_err());
-        assert!(!shared(&record).unwrap().unwrap().gone && !is_unsure(&later));
-        assert_eq!(requests.lock().unwrap().len(), 4);
+        // The page is still there, so the meeting stays with it.
+        assert!(share.hand_over(&records, "b").is_err());
+        assert_eq!((owner(&record).as_deref(), record.exists()), (Some("a"), true));
 
-        share.sign_in_as("a");
-        save_once(&share, &record, "2", false).unwrap();
-        assert_eq!(shared(&record).unwrap().unwrap().version, "v2");
+        share.hand_over(&records, "b").unwrap();
+        assert!(!record.exists());
+        save_once(&share, &record, "1", false).unwrap();
+        assert_eq!(shared(&record).unwrap().unwrap().id, "b1");
+        let requests = requests.lock().unwrap();
+        assert!(requests[6].starts_with("DELETE /api/cli/artifacts/a1 "), "{}", requests[6]);
+        assert!(requests[8].starts_with("POST /api/shareables/uploads"));
     }
 
     #[test]
-    fn the_account_is_learned_with_the_first_use() {
-        let temp = Temp::new("learned");
-        let (server, requests) = serve(vec![
-            refreshed("b"),
-            ("200 OK", json!({ "user": { "id": "a", "email": "a@example.com" }, "workspace": {} })),
-            uploaded("a1", "v1"),
-        ]);
-        let share = ArtifactShare::new(&server, temp.0.join("credential.json"));
-        // As written by a version from before meetings belonged to an account.
-        std::fs::write(&share.credential, r#"{"refresh_token":"first","rotation_request_id":"r"}"#).unwrap();
-        assert!(share.is_signed_in());
-        share.claim(&temp.record()).unwrap();
-        assert!(!owner(&temp.record()).exists());
-        share.save_file(&temp.record(), "transcript.md", "1").unwrap();
-        assert!(requests.lock().unwrap()[1].starts_with("GET /api/cli/whoami "));
+    fn a_meeting_whose_page_may_exist_stays_where_it_is() {
+        let temp = Temp::new("hand-over-unsure");
+        let (server, _) = serve(vec![refreshed("a2"), ("502 Bad Gateway", json!({}))]);
+        let share = temp.signed_in(&server);
+        assert!(save_once(&share, &temp.record(), "1", false).is_err());
         share.sign_in_as("b");
-        assert_eq!(share.other_account(&temp.record()).unwrap().as_deref(), Some("a@example.com"));
+        assert!(share.hand_over(&[temp.record()], "b").is_err());
+        assert_eq!(owner(&temp.record()).as_deref(), Some("a"));
+    }
+
+    #[test]
+    fn signing_out_of_one_account_keeps_the_other_and_what_belongs_to_whom() {
+        let temp = Temp::new("sign-out");
+        let (server, requests) = serve(vec![
+            ("503 Service Unavailable", json!({})),
+            ("200 OK", json!({ "revoked": true })),
+            ("401 Unauthorized", json!({})),
+        ]);
+        let share = temp.signed_in(&server);
+        let record = temp.record();
+        share.claim(&record).unwrap();
+        share.sign_in_as("b");
+        assert!(share.sign_out("a").is_err());
+        assert!(share.company("a").signed_in);
+        share.sign_out("a").unwrap();
+        assert_eq!(share.companies().unwrap(), [share.company("b")]);
+        assert_eq!(owner(&record).as_deref(), Some("a"));
+        // Only one account is left, but the meeting is not its own.
+        assert!(save_once(&share, &record, "1", true).is_err());
+        assert_eq!(requests.lock().unwrap().len(), 2);
+        share.sign_out("b").unwrap();
+        assert!(share.companies().unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_sign_in_of_an_earlier_version_becomes_an_account() {
+        let temp = Temp::new("adopt");
+        let share = ArtifactShare::new("http://unused", temp.0.join("accounts"));
+        let old = temp.0.join("artifact-share.json");
+        std::fs::write(
+            &old,
+            r#"{"refresh_token":"first","rotation_request_id":"r","account":{"id":"a","email":"a@example.com"}}"#,
+        )
+        .unwrap();
+        std::fs::write(old.with_extension("pages"), "").unwrap();
+        share.adopt(&old, |claim| claim(&temp.record()).unwrap()).unwrap();
+        assert_eq!(owner(&temp.record()).as_deref(), Some("a"));
+        let company = share.company("a");
+        assert_eq!(
+            (company.name.as_str(), company.signed_in, company.has_pages),
+            ("a@example.com", true, true)
+        );
+        assert!(!old.exists() && !old.with_extension("pages").exists());
+        share.adopt(&old, |_| panic!("there is nothing left")).unwrap();
+    }
+
+    #[test]
+    fn an_earlier_sign_in_without_an_account_asks_for_it() {
+        let temp = Temp::new("adopt-unknown");
+        let (server, requests) =
+            serve(vec![refreshed("b"), ("502 Bad Gateway", json!({})), refreshed("c"), i_am("a")]);
+        let share = ArtifactShare::new(&server, temp.0.join("accounts"));
+        let old = temp.0.join("artifact-share.json");
+        std::fs::write(&old, r#"{"refresh_token":"first","rotation_request_id":"r"}"#).unwrap();
+        assert!(share.adopt(&old, |_| ()).is_err());
+        share.adopt(&old, |_| ()).unwrap();
+        assert_eq!(share.company("a").name, "a.example");
+        let requests = requests.lock().unwrap();
+        assert!(requests[2].contains("\"b\""));
+        assert!(!old.exists());
     }
 
     #[test]
@@ -1154,14 +1379,16 @@ mod tests {
             ("200 OK", code),
             ("400 Bad Request", json!({ "error": "authorization_pending" })),
             ("200 OK", json!({ "access_token": "access" })),
+            i_am("a"),
             ("200 OK", json!({ "refresh_token": "first" })),
         ]);
-        let share = ArtifactShare::new(&server, temp.0.join("credential.json"));
+        let share = ArtifactShare::new(&server, temp.0.join("accounts"));
         let sign_in = share.start_sign_in("Dana’s PC/1").unwrap();
         assert!(share.finish_sign_in(&sign_in, "PC", || true).is_err());
-        assert!(!share.is_signed_in());
-        share.finish_sign_in(&sign_in, "PC", || false).unwrap();
-        assert!(share.is_signed_in());
+        assert!(share.companies().unwrap().is_empty());
+        let company = share.finish_sign_in(&sign_in, "PC", || false).unwrap();
+        assert_eq!((company.name.as_str(), company.signed_in), ("a.example", true));
+        assert_eq!(share.companies().unwrap(), [company]);
         assert!(requests.lock().unwrap()[0].contains("Artifact Share Meetings Danas PC1"));
     }
 }

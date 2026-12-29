@@ -21,29 +21,40 @@ import {
 } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 
-import type { Notes, Upload } from './api'
+import { type Meeting, type Notes, type Upload, chooseCompany } from './api'
+import type { Access } from './companies'
 import { accountNote, hasPage, pageState } from './page-sync'
 
 export function UploadField({
-  upload,
+  meeting,
+  access: { own, choices, account },
   notes,
   onChange,
 }: {
-  upload: Upload | null
+  meeting: Meeting
+  access: Access
   notes: Notes | undefined
   onChange: (part: Pick<Notes, 'uploads'>) => void
 }) {
   if (!notes) return null
+  const { id, upload } = meeting
+  const turn = async (uploads: boolean) => {
+    const [only] = choices
+    if (uploads && !own && only && choices.length === 1)
+      await chooseCompany(id, only.id).catch(console.error)
+    onChange({ uploads })
+  }
   return (
     <Field orientation="horizontal">
       <Checkbox
         id="upload"
         checked={notes.uploads}
-        onCheckedChange={(uploads) => onChange({ uploads: uploads === true })}
+        onCheckedChange={(uploads) => void turn(uploads === true)}
       />
       <FieldContent>
         <FieldLabel htmlFor="upload">
-          この会議を Artifact Share に自動で保存する
+          この会議を {account ? `${account.name} の ` : ''}Artifact Share
+          に自動で保存する
         </FieldLabel>
         <FieldDescription className="text-pretty">
           {!notes.uploads && hasPage(upload)
@@ -75,31 +86,31 @@ const PAGE_MARKS = {
 function pageTone(
   upload: Upload,
   fails: boolean,
-  signedIn: boolean,
+  { signedIn, mustChoose }: Access,
 ): keyof typeof PAGE_MARKS {
   if (!upload.on) return 'idle'
   if (upload.page === 'current') return 'saved'
   if (upload.page === 'gone') return 'warning'
   if (upload.page === 'edited') return 'idle'
-  return fails || !signedIn ? 'warning' : 'idle'
+  return fails || !signedIn || mustChoose ? 'warning' : 'idle'
 }
 
 export function PageState({
   upload,
   fails,
-  signedIn,
+  access,
   onSave,
   children,
 }: {
   upload: Upload
   fails: boolean
-  signedIn: boolean
+  access: Access
   onSave: () => void
   children: ReactNode
 }) {
-  const tone = pageTone(upload, fails, signedIn)
+  const tone = pageTone(upload, fails, access)
   const { Icon, className } = PAGE_MARKS[tone]
-  const state = pageState(upload, fails, signedIn)
+  const state = pageState(upload, fails, access)
   const note = accountNote(upload) ?? (tone === 'warning' ? state : null)
   return (
     <Popover>
@@ -123,7 +134,7 @@ export function PageState({
         aria-label="Artifact Share への保存"
       >
         {note && <p className="text-sm text-pretty">{note}</p>}
-        {upload.on && upload.page === 'old' && !signedIn && (
+        {upload.on && upload.page === 'old' && !access.signedIn && (
           <PopoverClose asChild>
             <Button size="sm" className="self-start" onClick={onSave}>
               ログインして保存

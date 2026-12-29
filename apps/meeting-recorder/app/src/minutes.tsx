@@ -1,7 +1,6 @@
 import { Button } from '@artifactshare/ui/button'
 import { ArrowLeftIcon } from '@phosphor-icons/react'
 import {
-  type ComponentProps,
   type ReactNode,
   useEffect,
   useEffectEvent,
@@ -16,15 +15,12 @@ import {
   type MinutesView,
   type Todo,
   askAssistant,
-  cancelSignIn,
-  finishSignIn,
   loadAssistants,
   loadMinutes,
   loadMinutesThere,
   openShared,
   saveMinutes,
   saveShared,
-  startSignIn,
   stopMinutes,
   takeMinutes,
   writeMinutes,
@@ -36,9 +32,9 @@ import {
   tidied,
   writingRequest,
 } from './format'
-import { useLoad, useOnLeave, usePolling, useStaysTrue } from './hooks'
+import { focusOnce, useLoad, usePolling, useStaysTrue } from './hooks'
+import { companyLabel } from './companies'
 import { Confirm } from './confirm'
-import { EditedNotice } from './pages'
 import {
   CopyButton,
   ErrorNote,
@@ -48,6 +44,7 @@ import {
   Page,
   useAutosave,
 } from './parts'
+import { type SharingWork, isBusy, sharingLabel } from './use-sharing'
 import { MeetingBar } from './sidebar'
 
 const NAMES: Record<Assistant, string> = {
@@ -57,8 +54,6 @@ const NAMES: Record<Assistant, string> = {
 const POLL_MS = 1000
 const POLL_THERE_MS = 10_000
 const LATE_MS = 10 * 60_000
-
-const focusOnce = (element: HTMLElement | null) => element?.focus()
 
 export type Source = { transcript: string; carried: Todo[] }
 export type Request = { assistant: Assistant; prompt: string; opened: boolean }
@@ -116,6 +111,7 @@ export function useMinutes(id: number) {
     failed,
     unsaved: error !== undefined,
     change,
+    flush,
     reload: load,
     write: (assistant: Assistant, { transcript, carried }: Source) =>
       act(() =>
@@ -194,184 +190,10 @@ export function useMinutesThere({
   return { isUnreadable: unreadable !== undefined, fails }
 }
 
-type Sharing =
-  | {
-      step:
-        | 'idle'
-        | 'opening'
-        | 'saving'
-        | 'sign-in-failed'
-        | 'save-failed'
-        | 'edited'
-    }
-  | { step: 'signing-in'; code: string }
-
-export function useSharing(signedIn: boolean) {
-  const [state, setState] = useState<Sharing>({ step: 'idle' })
-  const turn = useRef(0)
-  useOnLeave(() => {
-    turn.current += 1
-    void cancelSignIn()
-  })
-
-  const share = async <T,>(
-    save: () => Promise<T>,
-    needsSignIn = !signedIn,
-  ): Promise<T | undefined> => {
-    const mine = ++turn.current
-    const givenUp = () => turn.current !== mine
-    if (needsSignIn) {
-      setState({ step: 'opening' })
-      try {
-        const code = await startSignIn()
-        if (givenUp()) return
-        setState({ step: 'signing-in', code })
-        await finishSignIn()
-      } catch (e) {
-        console.error(e)
-        if (!givenUp()) setState({ step: 'sign-in-failed' })
-        return
-      }
-      if (givenUp()) return
-    }
-    setState({ step: 'saving' })
-    try {
-      const saved = await save()
-      if (givenUp()) return
-      setState({ step: 'idle' })
-      return saved
-    } catch (e) {
-      console.error(e)
-      if (!givenUp()) setState({ step: 'save-failed' })
-    }
-  }
-  const giveUp = () => {
-    turn.current += 1
-    void cancelSignIn()
-    setState({ step: 'idle' })
-  }
-  const tellEdited = () => setState({ step: 'edited' })
-  return { state, share, giveUp, tellEdited }
-}
-
 function useAssistants(): Assistant[] | undefined {
   const [assistants, setAssistants] = useState<Assistant[]>()
   useLoad('assistants', loadAssistants, setAssistants, () => setAssistants([]))
   return assistants
-}
-
-type SharingWork = ReturnType<typeof useSharing>
-
-export function SharingNotice({
-  sharing,
-  otherAccount,
-}: {
-  sharing: SharingWork
-  otherAccount: string | null
-}) {
-  switch (sharing.state.step) {
-    case 'signing-in': {
-      const { code } = sharing.state
-      return (
-        <Offer
-          label="Artifact Share へのログイン"
-          title="ブラウザで許可してください"
-          live
-          action={
-            <>
-              <p className="text-lg font-semibold tracking-wider tabular-nums">{`${code.slice(0, 4)}-${code.slice(4)}`}</p>
-              <Button variant="outline" onClick={sharing.giveUp}>
-                やめる
-              </Button>
-            </>
-          }
-        >
-          {otherAccount && (
-            <p className="text-foreground">
-              ブラウザで {otherAccount} に切り替えてから許可してください。
-            </p>
-          )}
-          <p>
-            Artifact Share
-            の画面に、同じコードが出ていることを確かめて許可します。初めての PC
-            では「新しいクライアントを作成」を選びます
-          </p>
-        </Offer>
-      )
-    }
-    case 'sign-in-failed':
-      return (
-        <ErrorNote>
-          Artifact Share にログインできませんでした。もう一度お試しください
-        </ErrorNote>
-      )
-    case 'save-failed':
-      return otherAccount ? (
-        <ErrorNote>
-          別のアカウントでログインしたため、保存しませんでした。会議はこの PC
-          に残っています。ブラウザで {otherAccount}{' '}
-          に切り替えてから、もう一度「ログインして保存」を押してください
-        </ErrorNote>
-      ) : (
-        <ErrorNote>
-          Artifact Share
-          に保存できませんでした。ネットワークを確かめて、もう一度お試しください
-        </ErrorNote>
-      )
-    case 'edited':
-      return <EditedNotice />
-    case 'idle':
-    case 'opening':
-    case 'saving':
-      return null
-  }
-}
-
-const isBusy = ({ state }: SharingWork) =>
-  ['opening', 'signing-in', 'saving'].includes(state.step)
-
-function sharingLabel({ state }: SharingWork, label: string): string {
-  return state.step === 'saving'
-    ? '保存しています'
-    : state.step === 'opening'
-      ? 'ブラウザを開いています'
-      : label
-}
-
-export function SaveButton<T>({
-  id,
-  sharing,
-  variant,
-  label,
-  needsSignIn,
-  save,
-  onSaved,
-}: {
-  id: number
-  sharing: SharingWork
-  variant?: ComponentProps<typeof Button>['variant']
-  label: string
-  needsSignIn?: boolean
-  save: () => Promise<T>
-  onSaved: (saved: T) => void
-}) {
-  const open = async () => {
-    const saved = await sharing.share(save, needsSignIn)
-    if (!saved) return
-    onSaved(saved)
-    await openShared(id, 'minutes').catch(console.error)
-  }
-  return (
-    <Button
-      variant={variant}
-      size="sm"
-      className="ml-1"
-      onClick={open}
-      disabled={isBusy(sharing)}
-    >
-      <span aria-live="polite">{sharingLabel(sharing, label)}</span>
-    </Button>
-  )
 }
 
 export function MinutesMaker({
@@ -420,6 +242,11 @@ export function MinutesMaker({
     inBrowser
       ? askInBrowser(assistant)
       : source && minutes.write(assistant, source())
+  const { own, known, mustChoose } = sharing.access
+  const there =
+    own && known.length > 1
+      ? `${companyLabel(own, known)} の Artifact Share`
+      : 'Artifact Share'
   const label = (assistant: Assistant) =>
     `${NAMES[assistant]} ${inBrowser ? 'に頼む' : 'で作る'}`
 
@@ -429,7 +256,7 @@ export function MinutesMaker({
       <Lead>
         決まったこと、やること、話したことにまとめます。
         {inBrowser
-          ? '文字起こしとメモを、自分だけが見られるファイルとして Artifact Share に保存し、ブラウザの AI に頼みます。できた議事録は、ここに表示します。'
+          ? `文字起こしとメモを、自分だけが見られるファイルとして ${there} に保存し、ブラウザの AI に頼みます。できた議事録は、ここに表示します。`
           : '文字起こしとメモを、この PC でログイン済みの AI に送ります。'}
         音声は送りません。
       </Lead>
@@ -440,7 +267,7 @@ export function MinutesMaker({
             key={assistant}
             variant={i === 0 ? 'default' : 'outline'}
             onClick={() => ask(assistant)}
-            disabled={!source || isBusy(sharing)}
+            disabled={!source || isBusy(sharing) || (inBrowser && mustChoose)}
           >
             {i === 0
               ? sharingLabel(sharing, label(assistant))

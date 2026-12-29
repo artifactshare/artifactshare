@@ -2,6 +2,13 @@ import { BrandMark } from '@artifactshare/ui/brand-mark'
 import { Button } from '@artifactshare/ui/button'
 import { MenuRow } from '@artifactshare/ui/menu-row'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@artifactshare/ui/select'
+import {
   Sheet,
   SheetClose,
   SheetContent,
@@ -13,17 +20,27 @@ import { cn } from '@artifactshare/ui/utils'
 import { ListIcon, PlusIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { type ReactNode, createContext, useContext, useState } from 'react'
 
-import type { Meeting } from './api'
+import type { Company, Meeting } from './api'
+import { companyLabel, ownerOf } from './companies'
 import { groups, listFacts, titleOf } from './format'
 
 type List = {
   meetings: Meeting[]
+  companies: Company[]
   openId: number | undefined
   onOpen: (id: number | undefined) => void
+  filter: string
+  onFilter: (id: string) => void
 }
+
+export const ALL_COMPANIES = 'all'
+const NO_COMPANY = 'none'
 
 const Meetings = createContext<List>({
   meetings: [],
+  companies: [],
+  filter: ALL_COMPANIES,
+  onFilter: () => {},
   openId: undefined,
   onOpen: () => {},
 })
@@ -136,7 +153,20 @@ function MeetingDrawer() {
 }
 
 function MeetingList({ onChosen }: { onChosen?: () => void }) {
-  const { meetings, openId, onOpen } = useContext(Meetings)
+  const { meetings, companies, openId, onOpen, filter, onFilter } =
+    useContext(Meetings)
+  const hasSeveral = companies.length > 1
+  const hasUnowned = meetings.some((meeting) => !ownerOf(meeting))
+  const isThere =
+    companies.some(({ id }) => id === filter) ||
+    (filter === NO_COMPANY && hasUnowned)
+  const chosen = hasSeveral && isThere ? filter : ALL_COMPANIES
+  const shown = meetings.filter(
+    (meeting) =>
+      chosen === ALL_COMPANIES ||
+      meeting.id === openId ||
+      (ownerOf(meeting)?.id ?? NO_COMPANY) === chosen,
+  )
   const choose = (id: number | undefined) => {
     onOpen(id)
     onChosen?.()
@@ -149,7 +179,34 @@ function MeetingList({ onChosen }: { onChosen?: () => void }) {
         current={openId === undefined}
         onClick={() => choose(undefined)}
       />
-      {groups(meetings).map(([name, members]) => (
+      {hasSeveral && (
+        <Select value={chosen} onValueChange={onFilter}>
+          <SelectTrigger
+            size="sm"
+            className="w-full min-w-0"
+            aria-label="会社で絞り込む"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper" align="start">
+            <SelectItem value={ALL_COMPANIES}>すべての会社</SelectItem>
+            {hasUnowned && (
+              <SelectItem value={NO_COMPANY}>会社が未設定</SelectItem>
+            )}
+            {companies.map((company) => (
+              <SelectItem key={company.id} value={company.id}>
+                {companyLabel(company, companies)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      {hasSeveral && shown.length === 0 && (
+        <p className="text-muted-foreground px-2 text-xs">
+          この会社の会議はまだありません
+        </p>
+      )}
+      {groups(shown).map(([name, members]) => (
         <section key={name}>
           <h2 className="text-faint mb-1 px-2 text-xs font-medium">{name}</h2>
           <ul className="flex flex-col gap-0.5">
@@ -158,7 +215,12 @@ function MeetingList({ onChosen }: { onChosen?: () => void }) {
                 <MenuRow
                   flush
                   label={titleOf(meeting)}
-                  detail={factsOf(meeting)}
+                  detail={[
+                    factsOf(meeting),
+                    hasSeveral && (ownerOf(meeting)?.name ?? '会社が未設定'),
+                  ]
+                    .filter(Boolean)
+                    .join('、')}
                   trailing={
                     meeting.failure && (
                       <WarningCircleIcon

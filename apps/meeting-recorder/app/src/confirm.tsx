@@ -9,7 +9,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@artifactshare/ui/alert-dialog'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 
 import { ErrorNote, Hint } from './parts'
 
@@ -22,8 +22,10 @@ export function Confirm({
   isDestructive,
   failure,
   run,
+  onClose,
+  focusAfter,
 }: {
-  children: ReactNode
+  children?: ReactNode
   hint?: string
   title: string
   details: ReactNode
@@ -31,29 +33,43 @@ export function Confirm({
   isDestructive?: boolean
   failure?: string
   run: () => Promise<void>
+  onClose?: () => void
+  focusAfter?: () => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(children === undefined)
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
+  const isDone = useRef(false)
   const show = (next: boolean) => {
     setOpen(next)
     if (next) setState('idle')
+    else onClose?.()
   }
   const confirm = async () => {
     setState('busy')
     try {
       await run()
-      setOpen(false)
+      isDone.current = true
+      show(false)
     } catch (e) {
       console.error(e)
       setState('failed')
     }
   }
-  const trigger = <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
+  const trigger = children && (
+    <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
+  )
   return (
     <AlertDialog open={open} onOpenChange={show}>
       {hint ? <Hint label={hint}>{trigger}</Hint> : trigger}
-      <AlertDialogContent className="data-[size=default]:sm:max-w-md">
-        <AlertDialogHeader>
+      <AlertDialogContent
+        className="data-[size=default]:sm:max-w-md"
+        onCloseAutoFocus={(e) => {
+          if (!focusAfter || (children && !isDone.current)) return
+          e.preventDefault()
+          focusAfter()
+        }}
+      >
+        <AlertDialogHeader className="place-items-start text-left">
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="flex flex-col gap-2">{details}</div>
