@@ -8,8 +8,8 @@ import {
 } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import { page } from 'vitest/browser'
-import { Toaster } from '~/components/ui/sonner'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { AppToaster } from '~/components/app/app-toaster'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import { LocaleProvider } from '~/hooks/use-t'
 import { SKILL_STARTERS } from '~/lib/skill-starters'
 import type { OfficialSkill } from '~/services/skill/skill-official.server'
@@ -96,7 +96,7 @@ async function mount(
       <LocaleProvider locale="ja">
         <TooltipProvider>
           <RouterProvider router={router} />
-          <Toaster />
+          <AppToaster />
         </TooltipProvider>
       </LocaleProvider>,
     ),

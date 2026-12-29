@@ -6,8 +6,8 @@ import {
   type Icon as PhosphorIcon,
 } from '@phosphor-icons/react'
 import type { ComponentProps, ComponentPropsWithoutRef } from 'react'
-import { Badge } from '~/components/ui/badge'
-import { cn } from '~/lib/utils'
+import { Badge } from '@artifactshare/ui/badge'
+import { cn } from '@artifactshare/ui/utils'
 import { useT } from '~/hooks/use-t'
 import {
   isVisibility,

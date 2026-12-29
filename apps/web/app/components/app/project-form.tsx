@@ -9,17 +9,17 @@ import {
 } from '~/components/app/upgrade-request-panel'
 import { FormProblem } from '~/components/form/form-problem'
 import { SubmitButton } from '~/components/form/submit-button'
-import { Alert, AlertDescription } from '~/components/ui/alert'
-import { Button } from '~/components/ui/button'
-import { DialogFooter } from '~/components/ui/dialog'
+import { Alert, AlertDescription } from '@artifactshare/ui/alert'
+import { Button } from '@artifactshare/ui/button'
+import { DialogFooter } from '@artifactshare/ui/dialog'
 import {
   Field,
   FieldError,
   FieldGroup,
   FieldLabel,
-} from '~/components/ui/field'
-import { Input } from '~/components/ui/input'
-import { Textarea } from '~/components/ui/textarea'
+} from '@artifactshare/ui/field'
+import { Input } from '@artifactshare/ui/input'
+import { Textarea } from '@artifactshare/ui/textarea'
 import { useCreateRequestKey } from '~/hooks/use-create-request-key'
 import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useSubmitLock } from '~/hooks/use-submit-lock'
@@ -32,7 +32,7 @@ import {
   projectFormSchema,
 } from '~/lib/project-form'
 import type { ProjectSummary } from '~/modules/organize'
-import { lockedClassName } from '~/lib/locked-class-name'
+import { lockedClassName } from '@artifactshare/ui/locked-class-name'
 
 const PROJECT_LIMIT_BILLING_DESTINATION =
   '/settings/billing?reason=project_limit'

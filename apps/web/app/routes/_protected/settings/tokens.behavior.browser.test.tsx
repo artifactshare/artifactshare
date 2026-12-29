@@ -9,7 +9,7 @@ import {
 } from 'react-router'
 import { afterEach, expect, test } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import { LocaleProvider } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import {

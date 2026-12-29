@@ -6,7 +6,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider, useLoaderData } from 'react-router'
 import { expect, test, vi } from 'vitest'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import { bindI18n } from '~/lib/i18n'
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 const services = vi.hoisted(() => ({

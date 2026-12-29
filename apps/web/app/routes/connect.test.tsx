@@ -37,7 +37,7 @@ vi.mock('~/components/layout/inline', () => ({
 vi.mock('~/components/layout/stack', () => ({
   Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }))
-vi.mock('~/components/ui/badge', () => ({
+vi.mock('@artifactshare/ui/badge', () => ({
   Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }))
 

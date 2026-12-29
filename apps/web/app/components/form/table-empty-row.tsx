@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { Empty, EmptyDescription } from '~/components/ui/empty'
-import { TableCell, TableRow } from '~/components/ui/table'
+import { Empty, EmptyDescription } from '@artifactshare/ui/empty'
+import { TableCell, TableRow } from '@artifactshare/ui/table'
 
 export function TableEmptyRow({
   colSpan,

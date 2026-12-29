@@ -1,4 +1,4 @@
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { inlineLinkClassName } from '~/components/form/settings-text-styles'
 import { TableEmptyRow } from '~/components/form/table-empty-row'
 import { Link } from 'react-router'
@@ -9,7 +9,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '~/components/ui/table'
+} from '@artifactshare/ui/table'
 import { VisibilityChip } from '~/components/app/visibility-chip'
 import { useT } from '~/hooks/use-t'
 import { useRelativeTime } from '~/components/app/render-clock'

@@ -1,11 +1,11 @@
 import type { Ref } from 'react'
 import { CopyableCodeBlock } from '~/components/app/copyable-code-block'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
 import { useT } from '~/hooks/use-t'
 import { TeamMutedParagraph } from '~/components/form/team-muted'
 import { settingsSubheadingClassName } from '~/components/form/settings-text-styles'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 export function CreatedTokenPanel({
   name,

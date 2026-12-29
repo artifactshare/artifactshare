@@ -43,6 +43,14 @@ module.exports = {
       to: { path: '^apps/web/app/(routes|components|hooks)/' },
     },
     {
+      name: 'ui-to-other-code',
+      comment:
+        'The shared UI package holds no app or domain code, so any app can use it.',
+      severity: 'error',
+      from: { path: '^packages/ui/' },
+      to: { path: '^(apps/|packages/(?!ui/))' },
+    },
+    {
       name: 'cli-to-web',
       comment:
         'The CLI shares code with the web app only through packages, never apps/web.',

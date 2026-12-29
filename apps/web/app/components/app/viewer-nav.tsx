@@ -1,10 +1,10 @@
 import { Link, useLocation } from 'react-router'
 import { useHydrated } from '~/hooks/use-hydrated'
 import { useT } from '~/hooks/use-t'
-import { BrandMark } from '~/components/app/brand-mark'
+import { BrandMark } from '@artifactshare/ui/brand-mark'
 import { ViewerMenu } from '~/components/app/viewer-menu'
 import { guideFocusRingClassName } from '~/components/app/guide-styles'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { withLang } from '~/lib/connect-link'
 import {
   hasViewerReturnContext,

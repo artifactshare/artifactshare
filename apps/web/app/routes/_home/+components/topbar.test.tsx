@@ -9,12 +9,12 @@ vi.mock('~/components/app/app-topbar', () => ({
   TopbarBrand: () => <div />,
 }))
 vi.mock('~/components/app/avatar-menu', () => ({ AvatarMenu: () => <div /> }))
-vi.mock('~/components/ui/tooltip', () => ({
+vi.mock('@artifactshare/ui/tooltip', () => ({
   Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
   TooltipContent: () => null,
   TooltipTrigger: ({ children }: { children: ReactNode }) => <>{children}</>,
 }))
-vi.mock('~/components/ui/dropdown-menu', () => ({
+vi.mock('@artifactshare/ui/dropdown-menu', () => ({
   DropdownMenu: ({ children }: { children: ReactNode }) => <>{children}</>,
   DropdownMenuContent: ({ children }: { children: ReactNode }) => (
     <div>{children}</div>

@@ -1,5 +1,5 @@
 import { useT } from '~/hooks/use-t'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { requireUser } from '~/middleware/context'
 import { parseSearchQuery } from '~/lib/search-query'
 import { continueReturnedSearch } from '~/lib/search-view-state'

@@ -5,10 +5,10 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
+} from '@artifactshare/ui/dropdown-menu'
 import { VisibilityGlyph } from '~/components/app/visibility-chip'
 import type { EditableVisibility } from '~/lib/shareable-types'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { CaretDownIcon } from '@phosphor-icons/react'
 
 const visibilitySelectTriggerClassName = cn(

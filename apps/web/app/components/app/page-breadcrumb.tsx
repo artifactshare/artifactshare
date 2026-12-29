@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react'
-import { Breadcrumb } from '~/components/ui/breadcrumb'
-import { cn } from '~/lib/utils'
+import { Breadcrumb } from '@artifactshare/ui/breadcrumb'
+import { cn } from '@artifactshare/ui/utils'
 
 export function PageBreadcrumb({
   className,

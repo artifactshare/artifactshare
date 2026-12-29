@@ -2,7 +2,8 @@ import { CheckIcon, StackIcon, UserIcon } from '@phosphor-icons/react'
 import { Link, useFetcher } from 'react-router'
 import type { clientAction } from '../_content/skills'
 import { useSettingsFormResult } from '../+lib/settings-form-result'
-import { SavedStatus, SettingsBanner } from './settings-banner'
+import { NoticeBanner } from '@artifactshare/ui/notice-banner'
+import { SavedStatus } from './settings-banner'
 import { SkillSelect } from './skill-select'
 import { OfficialSkillBadge } from '~/components/app/official-skill-badge'
 import { FormProblem } from '~/components/form/form-problem'
@@ -11,8 +12,8 @@ import { SettingsPage } from '~/components/form/settings-page'
 import { SettingsSection } from '~/components/form/settings-section'
 import { inlineLinkClassName } from '~/components/form/settings-text-styles'
 import { SubmitButton } from '~/components/form/submit-button'
-import { Button } from '~/components/ui/button'
-import { Field, FieldError, FieldLabel } from '~/components/ui/field'
+import { Button } from '@artifactshare/ui/button'
+import { Field, FieldError, FieldLabel } from '@artifactshare/ui/field'
 import {
   Table,
   TableBody,
@@ -20,7 +21,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '~/components/ui/table'
+} from '@artifactshare/ui/table'
 import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
@@ -190,9 +191,9 @@ function MySkillForm({
         </FormProblem>
       ) : null}
       {outcome && !outcome.ok ? (
-        <SettingsBanner kind="error">
+        <NoticeBanner kind="error">
           {t('settings.mySkill.error.failed')}
-        </SettingsBanner>
+        </NoticeBanner>
       ) : null}
       {officials.length > 0 ? (
         <OfficialSkills

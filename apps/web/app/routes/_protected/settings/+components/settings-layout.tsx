@@ -5,7 +5,7 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from '~/components/ui/breadcrumb'
+} from '@artifactshare/ui/breadcrumb'
 import { PageBreadcrumb } from '~/components/app/page-breadcrumb'
 import { SettingsOutlet } from './settings-outlet'
 import { SettingsNav, useSettingsNavPlace } from './settings-nav'

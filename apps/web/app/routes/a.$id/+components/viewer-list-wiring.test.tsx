@@ -8,7 +8,7 @@ import { ViewerShell, type ViewerShellArtifact } from './viewer-shell'
 import { ViewerListPanel } from './viewer-list-panel'
 import { restoreViewerPanelFocus } from './viewer-dom'
 
-vi.mock('~/components/ui/sheet', () => ({
+vi.mock('@artifactshare/ui/sheet', () => ({
   Sheet: ({
     open,
     children,
@@ -166,7 +166,7 @@ vi.mock('./inline-comment-popover', () => ({
   ),
 }))
 
-vi.mock('~/components/ui/dropdown-menu', () => ({
+vi.mock('@artifactshare/ui/dropdown-menu', () => ({
   DropdownMenu: ({ children }: { children: ReactNode }) => (
     <div>{children}</div>
   ),
@@ -198,7 +198,7 @@ vi.mock('~/components/ui/dropdown-menu', () => ({
   DropdownMenuSeparator: () => <hr />,
 }))
 
-vi.mock('~/components/ui/tooltip', () => ({
+vi.mock('@artifactshare/ui/tooltip', () => ({
   Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
   TooltipTrigger: ({ children }: { children: ReactNode }) => <>{children}</>,
   TooltipContent: () => null,

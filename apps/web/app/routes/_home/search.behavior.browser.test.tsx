@@ -16,7 +16,7 @@ import {
   type SearchResponse,
 } from '~/components/app/search-results'
 import { Topbar } from '~/routes/_home/+components/topbar'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import { SearchPalette } from '~/components/app/search-palette'
 import { parseSearchQuery } from '~/lib/search-query'
 import { continueReturnedSearch } from '~/lib/search-view-state'

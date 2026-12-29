@@ -7,7 +7,7 @@ import {
   ConsentDetailValue,
   ConsentScopeList,
 } from '~/components/app/consent-panel'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   landingSubClassName,
   landingTitleClassName,

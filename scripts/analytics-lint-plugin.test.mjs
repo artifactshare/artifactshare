@@ -143,7 +143,7 @@ test('preserves app TS/TSX scan scope and test exclusions', () => {
   ])
     assert.equal(violations(file, `gtag('event', 'x')`).length, 0, file)
   for (const file of [
-    'apps/web/app/components/ui/example.tsx',
+    'apps/web/app/components/app/example.tsx',
     'apps/web/app/routes/example.spec.ts',
     'apps/web/app/routes/example.ts',
   ])

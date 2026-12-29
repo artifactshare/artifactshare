@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { useT } from '~/hooks/use-t'
 import { withLang } from '~/lib/connect-link'
 import type { UserInfo } from '~/lib/user'

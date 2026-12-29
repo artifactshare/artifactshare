@@ -6,7 +6,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '~/components/ui/table'
+} from '@artifactshare/ui/table'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 

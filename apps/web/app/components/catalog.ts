@@ -64,7 +64,7 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     upstreamDiff: 'shadcn Empty をアプリ画面用に合成する。',
   },
   {
-    file: 'app/icon-button',
+    file: 'ui/icon-button',
     name: 'IconButton',
     purpose: 'アイコンだけのアプリ操作を同じ寸法で表示する。',
     variants: ['size: sm (28px, 14px icon) / md (30px, 15px icon)'],

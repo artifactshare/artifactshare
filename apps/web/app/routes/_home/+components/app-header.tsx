@@ -1,13 +1,13 @@
 import { ListIcon } from '@phosphor-icons/react'
 import { Link, useLocation } from 'react-router'
 import { AppTopbar } from '~/components/app/app-topbar'
-import { BrandMark } from '~/components/app/brand-mark'
+import { BrandMark } from '@artifactshare/ui/brand-mark'
 import { AvatarMenu } from '~/components/app/avatar-menu'
 import { SearchPalette } from '~/components/app/search-palette'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { useT } from '~/hooks/use-t'
 import type { UserInfo } from '~/lib/user'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { NavDrawer } from './nav-drawer'
 import {
   NavMenu,

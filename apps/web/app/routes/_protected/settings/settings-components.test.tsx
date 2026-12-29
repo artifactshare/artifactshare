@@ -1,8 +1,5 @@
-import {
-  SettingsBanner,
-  StatusBanner,
-  settingsNotice,
-} from './+components/settings-banner'
+import { NoticeBanner } from '@artifactshare/ui/notice-banner'
+import { StatusBanner, settingsNotice } from './+components/settings-banner'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, test } from 'vitest'
@@ -203,10 +200,10 @@ describe('settings notice outcomes', () => {
     'warning urgency %s preserves grouped content',
     (urgent) => {
       const html = renderToStaticMarkup(
-        <SettingsBanner kind="warning" urgent={urgent}>
+        <NoticeBanner kind="warning" urgent={urgent}>
           <p>Payment past due</p>
           <p>Update payment</p>
-        </SettingsBanner>,
+        </NoticeBanner>,
       )
       expect(html).toContain(urgent ? 'role="alert"' : 'role="status"')
       expect(html).toContain(iconGlyph(WarningIcon))

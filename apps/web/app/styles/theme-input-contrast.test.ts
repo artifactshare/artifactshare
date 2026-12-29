@@ -4,7 +4,10 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
 
 const appDir = fileURLToPath(new URL('..', import.meta.url))
-const themeCss = readFileSync(new URL('./theme.css', import.meta.url), 'utf8')
+const themeCss = readFileSync(
+  new URL('../../../../packages/ui/src/styles/theme.css', import.meta.url),
+  'utf8',
+)
 
 // The body of the first rule whose selector is `selector`, as declared.
 function declarations(selector: string) {

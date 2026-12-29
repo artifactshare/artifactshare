@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Form } from 'react-router'
 import { Stack } from '~/components/layout/stack'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 
 export function DevSignInOption({
   next,

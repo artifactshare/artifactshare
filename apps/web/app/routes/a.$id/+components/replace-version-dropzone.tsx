@@ -1,7 +1,7 @@
 import { SpinnerIcon, UploadSimpleIcon } from '@phosphor-icons/react'
 import { useCallback, useRef, type RefObject } from 'react'
 import { toast } from 'sonner'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { useT } from '~/hooks/use-t'
 import { configureDirectoryInput } from '~/lib/directory-input'
 import {
@@ -10,7 +10,7 @@ import {
 } from '~/lib/upload-artifact-validation'
 import { filesFromDrop } from '~/lib/upload-drop-items'
 import { hasLocalFiles } from './drag-files'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 
 export function ReplaceVersionDropzone({
   className,

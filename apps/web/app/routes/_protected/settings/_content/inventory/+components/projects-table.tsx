@@ -8,7 +8,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '~/components/ui/table'
+} from '@artifactshare/ui/table'
 import { TeamMuted } from '~/components/form/team-muted'
 import { ProjectScopeChip } from '~/components/app/visibility-chip'
 import { useT } from '~/hooks/use-t'

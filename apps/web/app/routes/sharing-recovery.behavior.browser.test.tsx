@@ -8,8 +8,8 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cdp, page } from 'vitest/browser'
 import '~/app.css'
-import { TooltipProvider } from '~/components/ui/tooltip'
-import { Toaster } from '~/components/ui/sonner'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
+import { AppToaster } from '~/components/app/app-toaster'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import { CommentMessageItem } from './a.$id/+components/comment-message-item'
 import { ViewerChrome } from './a.$id/+components/viewer-chrome'
@@ -161,7 +161,7 @@ describe('sharing recovery browser behavior', () => {
                     collapsible={false}
                   />
                 ) : null}
-                <Toaster position="bottom-center" />
+                <AppToaster position="bottom-center" />
               </TooltipProvider>
             }
           >

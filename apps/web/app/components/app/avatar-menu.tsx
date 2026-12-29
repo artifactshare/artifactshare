@@ -4,7 +4,7 @@ import { AvatarMenuTrigger } from './avatar-menu-trigger'
 import { useFetcher, useNavigate, useRouteLoaderData } from 'react-router'
 import { useRef, useState } from 'react'
 import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
-import { Badge } from '~/components/ui/badge'
+import { Badge } from '@artifactshare/ui/badge'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,7 +16,7 @@ import {
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-} from '~/components/ui/dropdown-menu'
+} from '@artifactshare/ui/dropdown-menu'
 import { useAnalyticsConsent } from '~/components/app/analytics-consent-provider'
 import { useT } from '~/hooks/use-t'
 import {

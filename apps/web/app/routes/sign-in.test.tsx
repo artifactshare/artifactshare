@@ -71,19 +71,19 @@ vi.mock('~/components/app/sign-in-options', () => ({
 vi.mock('~/components/app/last-used-badge', () => ({
   LastUsedBadge: () => null,
 }))
-vi.mock('~/components/ui/button', () => ({
+vi.mock('@artifactshare/ui/button', () => ({
   Button: ({ children }: { children: ReactNode }) => (
     <button>{children}</button>
   ),
 }))
-vi.mock('~/components/ui/field', () => ({
+vi.mock('@artifactshare/ui/field', () => ({
   Field: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   FieldError: () => null,
   FieldLabel: ({ children }: { children: ReactNode }) => (
     <label>{children}</label>
   ),
 }))
-vi.mock('~/components/ui/input', () => ({
+vi.mock('@artifactshare/ui/input', () => ({
   Input: (props: Record<string, unknown>) => <input {...props} />,
 }))
 

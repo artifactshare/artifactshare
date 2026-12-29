@@ -2,14 +2,14 @@ import type { ProjectCandidatesResponse } from '~/modules/organize'
 import { responseJson } from '~/lib/response-json'
 import { useId, useMemo, useRef, useState } from 'react'
 import { ProjectScopeChip } from '~/components/app/visibility-chip'
-import { Button } from '~/components/ui/button'
-import { Input } from '~/components/ui/input'
+import { Button } from '@artifactshare/ui/button'
+import { Input } from '@artifactshare/ui/input'
 import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
 import { useDebouncedRequest } from '~/hooks/use-debounced-request'
 import { useT } from '~/hooks/use-t'
 import { PROJECT_CANDIDATE_SEARCH_THRESHOLD } from '~/lib/project-candidates'
-import { cn } from '~/lib/utils'
-import { lockedClassName } from '~/lib/locked-class-name'
+import { cn } from '@artifactshare/ui/utils'
+import { lockedClassName } from '@artifactshare/ui/locked-class-name'
 
 export type ProjectCandidateOption = {
   id: string

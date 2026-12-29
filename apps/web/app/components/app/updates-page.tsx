@@ -8,14 +8,14 @@ import {
   guideLeadClassName,
   guideSubInlineLinksClassName,
 } from '~/components/app/guide-styles'
-import { Badge } from '~/components/ui/badge'
+import { Badge } from '@artifactshare/ui/badge'
 import { Inline } from '~/components/layout/inline'
 import { Stack } from '~/components/layout/stack'
 import { useT } from '~/hooks/use-t'
 import type { TrustedHtml } from '@artifactshare/viewer-kit/trusted-html'
 import type { Locale } from '~/i18n/messages'
 import { withLang } from '~/lib/connect-link'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import type {
   UpdateDetail,
   UpdateListItem,

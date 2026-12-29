@@ -26,7 +26,7 @@ import {
   settingsAdminPageAccess,
   type SettingsAdminPage,
 } from '~/lib/settings-access'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   Sheet,
   SheetTrigger,
@@ -34,7 +34,7 @@ import {
   SheetHeader,
   SheetTitle,
   SheetClose,
-} from '~/components/ui/sheet'
+} from '@artifactshare/ui/sheet'
 
 const GROUPS: {
   label: TKey

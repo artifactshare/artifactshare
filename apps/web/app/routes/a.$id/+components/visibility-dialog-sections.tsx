@@ -1,22 +1,22 @@
 import type { RefObject } from 'react'
 import { SubmitButton } from '~/components/form/submit-button'
-import { Button } from '~/components/ui/button'
-import { Checkbox } from '~/components/ui/checkbox'
-import { DialogFooter } from '~/components/ui/dialog'
+import { Button } from '@artifactshare/ui/button'
+import { Checkbox } from '@artifactshare/ui/checkbox'
+import { DialogFooter } from '@artifactshare/ui/dialog'
 import {
   Field,
   FieldDescription,
   FieldError,
   FieldLabel,
-} from '~/components/ui/field'
-import { Input } from '~/components/ui/input'
+} from '@artifactshare/ui/field'
+import { Input } from '@artifactshare/ui/input'
 import { useCopyState } from '~/hooks/use-copy-state'
 import { useT } from '~/hooks/use-t'
 import { describedBy } from '~/lib/described-by'
 import { buildShareableUrl } from '~/lib/share-url'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { dialogNoteWarnClassName } from './dialog-note-styles'
-import { lockedClassName } from '~/lib/locked-class-name'
+import { lockedClassName } from '@artifactshare/ui/locked-class-name'
 
 export function VisibilityDialogActions({
   formId,

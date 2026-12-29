@@ -20,13 +20,18 @@ import {
   type ReactNode,
   use,
 } from 'react'
-import { SheetClose, SheetHeader, SheetTitle } from '~/components/ui/sheet'
+import { SheetClose, SheetHeader, SheetTitle } from '@artifactshare/ui/sheet'
 import { CommentLocationsContext } from './comment-locations-context'
 import { PdfPageContext } from './pdf-page-context'
-import { Button } from '~/components/ui/button'
-import { IconButton } from '~/components/app/icon-button'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
-import { Textarea } from '~/components/ui/textarea'
+import { Button } from '@artifactshare/ui/button'
+import { IconButton } from '@artifactshare/ui/icon-button'
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@artifactshare/ui/tabs'
+import { Textarea } from '@artifactshare/ui/textarea'
 import { useT } from '~/hooks/use-t'
 import { useLatestRef } from '~/hooks/use-latest-ref'
 import { copyShareUrl } from '~/lib/clipboard'
@@ -36,7 +41,7 @@ import {
   quoteCommentText,
 } from '~/lib/comments'
 import type { Locale } from '~/i18n/messages'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import type { CommentThreadView } from '~/lib/comments'
 import { CommentMessageItem } from './comment-message-item'
 import {
@@ -58,7 +63,7 @@ import { restoreViewerPanelFocus } from './viewer-dom'
 import { compareCommentThreads } from './comment-order'
 import type { NewCommentMessage } from '~/lib/viewer-revisit'
 import { NewCommentBadge } from './new-comment-badge'
-import { lockedClassName } from '~/lib/locked-class-name'
+import { lockedClassName } from '@artifactshare/ui/locked-class-name'
 import { submitOnModEnter } from '~/lib/submit-on-mod-enter'
 
 type CommentFilter = 'open' | 'all' | 'resolved'

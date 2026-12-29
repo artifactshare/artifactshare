@@ -1,10 +1,11 @@
 @import 'tailwindcss' source('.');
 /* The sandboxed viewers build their own stylesheets (viewers/pdf/viewer.css, viewers/video/viewer.css). */
 @source not './viewers';
+@source '../../../packages/ui/src';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/geist';
-@import './styles/tokens.css';
+@import '../../../packages/ui/src/styles/tokens.css';
 @import './styles/landing.css';
 @import './styles/view-transitions.css';
 
@@ -23,7 +24,7 @@ body {
   padding-bottom: var(--consent-banner-height, 0px);
 }
 
-@import './styles/theme.css';
+@import '../../../packages/ui/src/styles/theme.css';
 
 @layer base {
   * {

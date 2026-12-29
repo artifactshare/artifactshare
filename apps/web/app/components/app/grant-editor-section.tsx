@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 import { AuthorAvatar } from '~/components/app/author-avatar'
-import { IconButton } from '~/components/app/icon-button'
-import { Button } from '~/components/ui/button'
+import { IconButton } from '@artifactshare/ui/icon-button'
+import { Button } from '@artifactshare/ui/button'
 import { useT } from '~/hooks/use-t'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { getOwnerInitial } from '~/lib/user'
 import {
   grantsHeaderClassName,

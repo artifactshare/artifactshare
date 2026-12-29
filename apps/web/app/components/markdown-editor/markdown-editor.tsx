@@ -28,18 +28,22 @@ import type { MarkType } from 'prosemirror-model'
 import { EditorState, Selection, type Command } from 'prosemirror-state'
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
 import { Toolbar } from 'radix-ui'
-import { Input } from '~/components/ui/input'
-import { Popover, PopoverAnchor, PopoverContent } from '~/components/ui/popover'
+import { Input } from '@artifactshare/ui/input'
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+} from '@artifactshare/ui/popover'
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from '~/components/ui/tooltip'
+} from '@artifactshare/ui/tooltip'
 import { useLatestRef } from '~/hooks/use-latest-ref'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/lib/i18n'
 import { ACCEPTED_IMAGE_TYPES, type PastedImage } from '~/lib/pasted-images'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { insertImages } from './block-kinds'
 import { copiedMarkdown, pasteInto } from './clipboard'
 import {

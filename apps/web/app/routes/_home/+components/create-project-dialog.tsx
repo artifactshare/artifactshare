@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '~/components/ui/dialog'
+} from '@artifactshare/ui/dialog'
 import { useT } from '~/hooks/use-t'
 
 export function CreateProjectDialog({
@@ -40,7 +40,11 @@ export function CreateProjectDialog({
       }}
     >
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="sm:max-w-md" closeDisabled={saving}>
+      <DialogContent
+        closeLabel={t('common.close')}
+        className="sm:max-w-md"
+        closeDisabled={saving}
+      >
         <DialogHeader>
           <DialogTitle>{t('project.createTitle')}</DialogTitle>
           <DialogDescription>

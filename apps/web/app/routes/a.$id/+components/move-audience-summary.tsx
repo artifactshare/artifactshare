@@ -1,7 +1,7 @@
 import { EyeIcon, EyeSlashIcon, WarningIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { ExtTag } from '~/components/app/ext-tag'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { useT } from '~/hooks/use-t'
 import type {
   AudienceChange,

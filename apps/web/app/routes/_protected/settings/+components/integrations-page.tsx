@@ -4,11 +4,12 @@ import { useState, type ReactNode } from 'react'
 import { useFetcher, Link, useOutletContext } from 'react-router'
 import { SettingsPage } from '~/components/form/settings-page'
 import { ConfirmActionDialog } from './confirm-action-dialog'
-import { SettingsBanner, StatusBanner, settingsNotice } from './settings-banner'
+import { NoticeBanner } from '@artifactshare/ui/notice-banner'
+import { StatusBanner, settingsNotice } from './settings-banner'
 import { Inline } from '~/components/layout/inline'
 import { Stack } from '~/components/layout/stack'
-import { Button } from '~/components/ui/button'
-import { Badge } from '~/components/ui/badge'
+import { Button } from '@artifactshare/ui/button'
+import { Badge } from '@artifactshare/ui/badge'
 import {
   Card,
   CardContent,
@@ -16,19 +17,19 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from '~/components/ui/card'
+} from '@artifactshare/ui/card'
 import {
   Empty,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
-} from '~/components/ui/empty'
+} from '@artifactshare/ui/empty'
 import { SettingsSection } from '~/components/form/settings-section'
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from '~/components/ui/tooltip'
+} from '@artifactshare/ui/tooltip'
 import type { action } from '../_content/integrations'
 import type { SettingsLayoutContext } from '../_layout'
 import { useFetcherResult } from '~/hooks/use-fetcher-result'
@@ -358,7 +359,7 @@ function DisconnectFailure({
 }) {
   const { t } = useT()
   return (
-    <SettingsBanner kind="error">
+    <NoticeBanner kind="error">
       {selected && (
         <p>
           {t('team.integrations.slack.disconnectFailed', {
@@ -367,7 +368,7 @@ function DisconnectFailure({
         </p>
       )}
       <p>{t(settingsNotice(code).message)}</p>
-    </SettingsBanner>
+    </NoticeBanner>
   )
 }
 

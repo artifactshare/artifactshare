@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Stack } from '~/components/layout/stack'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { TeamMutedParagraph } from './team-muted'
 
 export function SettingsSection({

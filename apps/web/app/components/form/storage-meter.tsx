@@ -1,5 +1,5 @@
 import { useT } from '~/hooks/use-t'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 export function StorageMeter({
   usedBytes,
   quotaBytes,

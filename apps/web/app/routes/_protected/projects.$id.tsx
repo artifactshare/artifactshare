@@ -11,7 +11,7 @@ import {
   type RefObject,
   type SetStateAction,
 } from 'react'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import {
   data,
   redirect,
@@ -26,7 +26,7 @@ import { z } from 'zod'
 import type { Route } from './+types/projects.$id'
 import { pageTitle } from '~/lib/page-title'
 import { ProjectScopeChip } from '~/components/app/visibility-chip'
-import { IconButton } from '~/components/app/icon-button'
+import { IconButton } from '@artifactshare/ui/icon-button'
 import {
   ProjectForm,
   type ProjectFormActionResult,
@@ -71,17 +71,17 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
+} from '@artifactshare/ui/dropdown-menu'
 import { ProjectPageBreadcrumb } from '~/components/app/project-page-breadcrumb'
-import { Alert, AlertDescription } from '~/components/ui/alert'
-import { Button } from '~/components/ui/button'
+import { Alert, AlertDescription } from '@artifactshare/ui/alert'
+import { Button } from '@artifactshare/ui/button'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '~/components/ui/dialog'
+} from '@artifactshare/ui/dialog'
 import { useRelativeTime } from '~/components/app/render-clock'
 import { useT } from '~/hooks/use-t'
 import { toast } from 'sonner'
@@ -1117,6 +1117,7 @@ function EditProjectDialog({
       }}
     >
       <DialogContent
+        closeLabel={t('common.close')}
         className="sm:max-w-md"
         closeDisabled={saving}
         onOpenAutoFocus={(event) => {

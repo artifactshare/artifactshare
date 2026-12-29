@@ -6,7 +6,7 @@ This document locates the existing design system for UI work. Read [PRODUCT.md](
 
 - [Design system](../../docs/reference/design-system.md): visual vocabulary, typography, component usage, interaction patterns, copy, and accessibility expectations.
 - [Component catalog](app/components/catalog.ts): existing components, variants, and intentional differences from upstream components.
-- [Theme](app/styles/theme.css) and [tokens](app/styles/tokens.css): implemented colors, spacing, sizes, and other design-token values.
+- [Theme](../../packages/ui/src/styles/theme.css) and [tokens](../../packages/ui/src/styles/tokens.css): implemented colors, spacing, sizes, and other design-token values.
 - [Application stylesheet](app/app.css): application typography and shared stylesheet composition.
 - Existing React components and their nearby style modules: behavior, states, DOM structure, and accessibility details.
 

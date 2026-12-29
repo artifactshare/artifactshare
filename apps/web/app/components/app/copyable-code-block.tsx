@@ -1,15 +1,15 @@
 import { type ReactNode } from 'react'
 import { WrappableCodeText } from './wrappable-code-text'
 import { useCopyState } from '~/hooks/use-copy-state'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from '~/components/ui/tooltip'
+} from '@artifactshare/ui/tooltip'
 import { Inline } from '~/components/layout/inline'
 import { guideFocusRingClassName } from '~/components/app/guide-styles'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { CheckIcon, CopyIcon } from '@phosphor-icons/react'
 
 export interface CopyableCodeLabels {

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { Stack } from '~/components/layout/stack'
 import { useRemoveArtifact } from '../+hooks/use-remove-artifact'
 import { useT } from '~/hooks/use-t'

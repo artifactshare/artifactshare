@@ -1,8 +1,8 @@
 import { Link } from 'react-router'
 import type { ComponentProps, ReactNode } from 'react'
 
-import { BrandMark } from '~/components/app/brand-mark'
-import { cn } from '~/lib/utils'
+import { BrandMark } from '@artifactshare/ui/brand-mark'
+import { cn } from '@artifactshare/ui/utils'
 
 export function AppTopbar({
   className,

@@ -80,7 +80,7 @@ vi.mock('~/components/layout/stack', () => ({
 vi.mock('~/components/app/project-candidate-picker', () => ({
   ProjectCandidatePicker: () => <div data-testid="project-picker" />,
 }))
-vi.mock('~/components/ui/field', () => ({
+vi.mock('@artifactshare/ui/field', () => ({
   Field: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   FieldLabel: ({ children }: { children: ReactNode }) => (
     <label>{children}</label>
@@ -91,7 +91,7 @@ vi.mock('~/components/ui/field', () => ({
     </div>
   ),
 }))
-vi.mock('~/components/ui/input', () => ({
+vi.mock('@artifactshare/ui/input', () => ({
   Input: (props: Record<string, unknown>) => <input {...props} />,
 }))
 

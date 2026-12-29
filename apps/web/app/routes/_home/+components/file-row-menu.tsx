@@ -1,13 +1,13 @@
 import { DotsThreeIcon } from '@phosphor-icons/react'
 import { useT } from '~/hooks/use-t'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
+} from '@artifactshare/ui/dropdown-menu'
 
 export function FileRowMenu({
   onCopyUrl,

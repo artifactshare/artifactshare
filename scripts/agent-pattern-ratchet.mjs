@@ -87,7 +87,7 @@ const SCRIPT_DIRECTORY = /(?:^|\/)scripts\//
 const WEB_TEST_FILE = /^apps\/web\/.*\.(?:test|spec)\.[cm]?[jt]sx?$/
 const MOCK_CALLS = new Set(['mock', 'doMock'])
 const PER_FILE_RULES = new Set(['mock'])
-const INTERNAL_MODULE = /^(?:~\/|\.\.?\/)/
+const INTERNAL_MODULE = /^(?:~\/|\.\.?\/|@artifactshare\/ui\/)/
 const HOOKS_DIRECTORY = 'apps/web/app/hooks'
 
 const DIRECTIVES = [
@@ -123,7 +123,7 @@ const FIXES = {
   timer: (hooks) =>
     `wait for an observed condition instead of a delay: an event or an acknowledgment message for frame and network ordering, a ref callback or flushSync for render, AbortSignal.timeout(ms) for a deadline, or a named hook from ${HOOKS_DIRECTORY}${hooks.includes('useCopyState') ? ' such as useCopyState for a reset after a delay' : ''}. If the timer must stay, put // agent-allow(timer): <reason> on the line above it`,
   mock: () =>
-    `test through the module's real collaborators: use createMigratedInMemoryDb from ~/test/sqlite-fixture for the database, and mock only an external boundary (cloudflare:workers, a vendor SDK, fetch). The count is vi.mock and vi.doMock calls on an app module (~/ or a relative path) in apps/web tests. It is compared per file, a file absent from the base counts from 0, and a file keeps its count across a rename, so removing mocks from one test file never pays for new ones in another`,
+    `test through the module's real collaborators: use createMigratedInMemoryDb from ~/test/sqlite-fixture for the database, and mock only an external boundary (cloudflare:workers, a vendor SDK, fetch). The count is vi.mock and vi.doMock calls on an app module (~/, @artifactshare/ui/ or a relative path) in apps/web tests. It is compared per file, a file absent from the base counts from 0, and a file keeps its count across a rename, so removing mocks from one test file never pays for new ones in another`,
   comment: () =>
     `put the reason in a name, a type, a test, or the PR body. The count is comment lines, so growing a comment fails too. JSDoc types in a .js file do not count, and neither does a comment of at most ${TAG_LINES} lines that starts with a tool directive with a reason (oxlint-disable-next-line <rule> -- <reason>, react-doctor-disable-next-line <rule> -- <reason>, @ts-expect-error <reason>), /// <reference>, @vite-ignore, quirk(<vendor>): about the behavior of ${QUIRK_VENDORS.join(', ')}, compat: about a shipped CLI or wire format, or invariant: <what holds> (test: <path of a tracked test file>). If the comment must stay, start it with agent-allow(comment): <reason>`,
 }

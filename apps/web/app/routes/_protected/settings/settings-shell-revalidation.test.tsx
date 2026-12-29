@@ -11,7 +11,7 @@ import {
   type ShouldRevalidateFunctionArgs,
 } from 'react-router'
 import { beforeEach, expect, test, vi } from 'vitest'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import { bindI18n } from '~/lib/i18n'
 import { userContext } from '~/middleware/context'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'

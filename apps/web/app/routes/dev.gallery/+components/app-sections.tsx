@@ -2,9 +2,9 @@ import { CopyIcon, DotsThreeIcon, StackIcon } from '@phosphor-icons/react'
 
 import { avatarSlotFor } from '~/lib/user'
 import { AuthorAvatar } from '~/components/app/author-avatar'
-import { BrandMark } from '~/components/app/brand-mark'
+import { BrandMark } from '@artifactshare/ui/brand-mark'
 import { PublicFooter } from '~/components/app/public-footer'
-import { IconButton } from '~/components/app/icon-button'
+import { IconButton } from '@artifactshare/ui/icon-button'
 import {
   NavigationLink,
   NavigationLinkDisabled,
@@ -27,7 +27,7 @@ export const appSections: GallerySection[] = [
   {
     id: 'app-brand-mark',
     title: 'Brand Mark',
-    file: 'app/brand-mark',
+    file: 'ui/brand-mark',
     element: (
       <Labeled label="size">
         {BRAND_MARK_SIZES.map((size) => (
@@ -70,7 +70,7 @@ export const appSections: GallerySection[] = [
   {
     id: 'app-icon-button',
     title: 'Icon Button',
-    file: 'app/icon-button',
+    file: 'ui/icon-button',
     element: (
       <Inline gap="3" align="center">
         <IconButton icon={CopyIcon} size="sm" aria-label="Copy small" />

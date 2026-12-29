@@ -6,7 +6,7 @@ import {
   AuthProviders,
 } from '~/components/app/auth-card'
 import { Stack } from '~/components/layout/stack'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { FixtureFooter } from './fixture-footer'
 
 export function FocusedSignInFixture() {

@@ -2,11 +2,11 @@ import { PUBLIC_MAIN_ID, PublicHeader } from '~/components/app/public-header'
 import { CaretDownIcon } from '@phosphor-icons/react'
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { BillingSelection } from '~/components/app/billing-toggle'
 import { PlanCard } from '~/components/app/plan-card'
 import { PublicFooter } from '~/components/app/public-footer'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   Table,
   TableBody,
@@ -14,7 +14,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '~/components/ui/table'
+} from '@artifactshare/ui/table'
 import type { Locale } from '~/i18n/messages'
 import {
   type BillingCurrency,

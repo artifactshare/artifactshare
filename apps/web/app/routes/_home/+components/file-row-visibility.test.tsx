@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from 'vitest'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import { t } from '~/lib/i18n'
 import type { FileRowData } from '~/lib/file-row-data'
 import { renderLocaleMarkup } from '~/test/locale-render'

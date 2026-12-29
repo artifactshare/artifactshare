@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { toast } from 'sonner'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { page } from 'vitest/browser'
-import { Toaster } from '~/components/ui/sonner'
+import { AppToaster } from '~/components/app/app-toaster'
 import '~/app.css'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import {
@@ -32,7 +32,7 @@ async function renderGallery(theme: 'light' | 'dark') {
   root.render(
     <>
       <RouterProvider router={router} />
-      <Toaster
+      <AppToaster
         position="bottom-center"
         theme={theme}
         expand

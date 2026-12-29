@@ -4,7 +4,7 @@ import { useRelativeTime } from '~/components/app/render-clock'
 import type { Locale } from '~/i18n/messages'
 import { formatBytes } from '~/lib/format'
 import { skillStarter } from '~/lib/skill-starters'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import type { VersionSkillLabel } from '~/services/skill/skill-read.server'
 import type { VersionRow } from './version-history-types'
 

@@ -25,19 +25,19 @@ import {
   landingSubClassName,
   landingTitleClassName,
 } from '~/components/app/landing-styles'
-import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
-import { Button } from '~/components/ui/button'
-import { Checkbox } from '~/components/ui/checkbox'
-import { Field, FieldError, FieldLabel } from '~/components/ui/field'
-import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
-import { Input } from '~/components/ui/input'
+import { Alert, AlertDescription, AlertTitle } from '@artifactshare/ui/alert'
+import { Button } from '@artifactshare/ui/button'
+import { Checkbox } from '@artifactshare/ui/checkbox'
+import { Field, FieldError, FieldLabel } from '@artifactshare/ui/field'
+import { RadioGroup, RadioGroupItem } from '@artifactshare/ui/radio-group'
+import { Input } from '@artifactshare/ui/input'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '~/components/ui/select'
+} from '@artifactshare/ui/select'
 import {
   ProjectCandidatePicker,
   type ProjectCandidateOption,
@@ -60,7 +60,7 @@ import {
 } from '~/lib/device-code-form'
 import { useForm } from '~/lib/forms'
 import { userContext } from '~/middleware/context'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import type { TKey } from '~/i18n/messages'
 import type { Route } from './+types/device'
 import { pageTitleMeta } from '~/lib/page-title'

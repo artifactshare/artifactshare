@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { useMediaQuery } from '~/hooks/use-media-query'
 import { useT } from '~/hooks/use-t'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { type PendingTextAnchor } from './viewer-comment-types'
 import {
   useInlinePopoverOutsideDismiss,

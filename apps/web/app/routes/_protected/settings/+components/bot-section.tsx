@@ -11,16 +11,16 @@ import {
 } from '@conform-to/react/future'
 import { useRef, useState, type ReactNode } from 'react'
 import { useFetcher } from 'react-router'
-import { SettingsBanner } from './settings-banner'
+import { NoticeBanner } from '@artifactshare/ui/notice-banner'
 import { ConfirmActionDialog } from './confirm-action-dialog'
 import { RecipientPicker } from './recipient-picker'
 import { TeamActions } from './team-actions'
 import { TeamMuted, TeamMutedParagraph } from '~/components/form/team-muted'
 import { SettingsSection } from '~/components/form/settings-section'
 import { TableEmptyRow } from '~/components/form/table-empty-row'
-import { Badge } from '~/components/ui/badge'
-import { Button } from '~/components/ui/button'
-import { Checkbox } from '~/components/ui/checkbox'
+import { Badge } from '@artifactshare/ui/badge'
+import { Button } from '@artifactshare/ui/button'
+import { Checkbox } from '@artifactshare/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -28,17 +28,17 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '~/components/ui/dialog'
+} from '@artifactshare/ui/dialog'
 import {
   Field,
   FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
-} from '~/components/ui/field'
+} from '@artifactshare/ui/field'
 import { FormProblem } from '~/components/form/form-problem'
 import { SubmitButton } from '~/components/form/submit-button'
-import { Input } from '~/components/ui/input'
+import { Input } from '@artifactshare/ui/input'
 import {
   ProjectCandidatePicker,
   type ProjectCandidateOption,
@@ -51,7 +51,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '~/components/ui/table'
+} from '@artifactshare/ui/table'
 import { Inline } from '~/components/layout/inline'
 import { Stack } from '~/components/layout/stack'
 import { useCreateRequestKey } from '~/hooks/use-create-request-key'
@@ -68,7 +68,7 @@ import type { ProjectShareRole } from '~/lib/shareable-types'
 import type { BotProjectRole, WorkspaceBotRow } from '~/modules/membership'
 import { BotRowMenu } from './bot-row-menu'
 import { useSettingsFormResult } from '../+lib/settings-form-result'
-import { lockedClassName } from '~/lib/locked-class-name'
+import { lockedClassName } from '@artifactshare/ui/locked-class-name'
 
 type BotActionResponse = {
   ok: boolean
@@ -153,9 +153,9 @@ export function BotSection({
         className="empty:sr-only"
       >
         {notice ? (
-          <SettingsBanner kind="success" announce={false}>
+          <NoticeBanner kind="success" announce={false}>
             {notice.text}
-          </SettingsBanner>
+          </NoticeBanner>
         ) : null}
       </div>
       {canCreate ? (
@@ -533,7 +533,7 @@ function FetcherError({
     overrides[code] ??
     (variant === 'reissue' ? REISSUE_ERROR_OVERRIDES[code] : undefined) ??
     botErrorKey(code)
-  return <SettingsBanner kind="error">{t(key)}</SettingsBanner>
+  return <NoticeBanner kind="error">{t(key)}</NoticeBanner>
 }
 
 function BotProjects({
@@ -818,6 +818,7 @@ export function BotCreateDialog({
         }}
       >
         <DialogContent
+          closeLabel={t('common.close')}
           className="max-h-dvh overflow-y-auto"
           closeDisabled={pending}
           onCloseAutoFocus={(event) =>
@@ -841,9 +842,9 @@ export function BotCreateDialog({
               <BotNameField field={name} readOnly={pending} />
               {children}
               {outcome && !outcome.ok ? (
-                <SettingsBanner kind="error">
+                <NoticeBanner kind="error">
                   {t(botErrorKey(outcome.code))}
-                </SettingsBanner>
+                </NoticeBanner>
               ) : null}
               {formError ? (
                 <FormProblem ref={problem.messageRef} id={form.errorId}>
@@ -942,6 +943,7 @@ function BotExistingDialog({
       }}
     >
       <DialogContent
+        closeLabel={t('common.close')}
         className="max-h-dvh overflow-y-auto"
         onCloseAutoFocus={(event) =>
           handedOff.current ? event.preventDefault() : onCloseAutoFocus(event)
@@ -1153,6 +1155,7 @@ function BotTokenDialog({
       }}
     >
       <DialogContent
+        closeLabel={t('common.close')}
         className="max-h-dvh overflow-y-auto"
         onCloseAutoFocus={onCloseAutoFocus}
         showCloseButton={stored}

@@ -1,6 +1,6 @@
 import { CircleNotchIcon } from '@phosphor-icons/react'
-import { Badge } from '~/components/ui/badge'
-import { Button } from '~/components/ui/button'
+import { Badge } from '@artifactshare/ui/badge'
+import { Button } from '@artifactshare/ui/button'
 import { useT } from '~/hooks/use-t'
 import { useRelativeTime } from '~/components/app/render-clock'
 import type { SlackData } from './project-slack-dialog'

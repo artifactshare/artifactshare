@@ -2,7 +2,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { Toaster } from '~/components/ui/sonner'
+import { AppToaster } from '~/components/app/app-toaster'
 import { LocaleProvider } from '~/hooks/use-t'
 import en from '~/i18n/en.json'
 import type { FileRowData } from '~/lib/file-row-data'
@@ -59,7 +59,7 @@ function Harness() {
         onAction={(action) => actions.open(action, file)}
       />
       <FileRowDialogs active={actions.active} onClose={actions.close} />
-      <Toaster />
+      <AppToaster />
     </>
   )
 }

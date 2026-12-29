@@ -27,7 +27,7 @@ import {
   type UNSAFE_RouteModules,
 } from 'react-router'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import * as entry from '~/entry.server'
 import { formatPrice } from '~/lib/billing-prices'
 import { isSessionExpired } from '~/lib/session-expired'

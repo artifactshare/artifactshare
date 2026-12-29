@@ -13,7 +13,7 @@ vi.mock('react-router', () => ({
   }),
 }))
 vi.mock('sonner', () => ({ toast: vi.fn() }))
-vi.mock('~/components/ui/dialog', () => ({
+vi.mock('@artifactshare/ui/dialog', () => ({
   Dialog: ({ children }: { children: ReactNode }) => <>{children}</>,
   DialogContent: ({ children }: { children: ReactNode }) => <>{children}</>,
   DialogDescription: ({ children }: { children: ReactNode }) => <>{children}</>,

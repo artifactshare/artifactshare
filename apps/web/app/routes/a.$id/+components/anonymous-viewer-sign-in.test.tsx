@@ -3,7 +3,7 @@ import { createViewerHashSync } from '~/lib/viewer-hash'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { act, type ReactElement } from 'react'
 import { createRoot, hydrateRoot } from 'react-dom/client'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import {
   BrowserRouter,
   MemoryRouter,

@@ -2,11 +2,11 @@ import { CheckIcon, CopyIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { guideCalloutBodyClassName } from '~/components/app/guide-styles'
 import { Stack } from '~/components/layout/stack'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { useCopyState } from '~/hooks/use-copy-state'
 import type { GeminiSetupContent } from '~/lib/connect-content'
 import { MCP_OAUTH_SCOPES, oauthRegisterPath } from '~/lib/mcp-metadata'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 const GEMINI_REDIRECT_URI =
   'https://vertexaisearch.cloud.google.com/oauth-redirect'

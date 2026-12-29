@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useMatches } from 'react-router'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import type { UserInfo } from '~/lib/user'
 import { useT } from '~/hooks/use-t'
 import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'

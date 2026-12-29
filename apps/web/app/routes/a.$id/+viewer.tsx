@@ -9,10 +9,10 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { AgentDisclosure } from '~/components/app/agent-disclosure'
 import { AuthBlock } from '~/components/app/auth-card'
-import { BrandMark } from '~/components/app/brand-mark'
+import { BrandMark } from '@artifactshare/ui/brand-mark'
 import {
   authEmailLinkClassName,
   preauthAgentBodyClassName,

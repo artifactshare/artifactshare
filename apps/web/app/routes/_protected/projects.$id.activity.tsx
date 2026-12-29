@@ -25,7 +25,7 @@ import { getViewerTimezone } from '~/lib/viewer-timezone.server'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { useT } from '~/hooks/use-t'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { AppEmptyState } from '~/components/app/app-empty-state'
 import { AppMoreLink } from '~/components/app/app-more-link'
 import {

@@ -8,7 +8,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
+} from '@artifactshare/ui/dropdown-menu'
 import { LocaleProvider } from '~/hooks/use-t'
 import type { Locale, TKey } from '~/i18n/messages'
 import { bindI18n } from '~/lib/i18n'

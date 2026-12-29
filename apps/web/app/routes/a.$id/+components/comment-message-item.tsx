@@ -8,7 +8,7 @@ import {
 import { NewCommentBadge } from './new-comment-badge'
 import { AuthorAvatar } from '~/components/app/author-avatar'
 import { UserKindBadge } from '~/components/app/user-kind-badge'
-import { IconButton } from '~/components/app/icon-button'
+import { IconButton } from '@artifactshare/ui/icon-button'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,21 +18,21 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '~/components/ui/alert-dialog'
-import { Button } from '~/components/ui/button'
+} from '@artifactshare/ui/alert-dialog'
+import { Button } from '@artifactshare/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
-import { Textarea } from '~/components/ui/textarea'
+} from '@artifactshare/ui/dropdown-menu'
+import { Textarea } from '@artifactshare/ui/textarea'
 import { useT } from '~/hooks/use-t'
 import { MAX_COMMENT_BODY_LENGTH } from '~/lib/comments'
 import { useRelativeTime } from '~/components/app/render-clock'
 import type { Locale } from '~/i18n/messages'
 import { submitOnModEnter } from '~/lib/submit-on-mod-enter'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { getOwnerInitial } from '~/lib/user'
 import type { CommentThreadView } from '~/lib/comments'
 import {

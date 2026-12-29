@@ -29,7 +29,7 @@ vi.mock('~/modules/membership', () => services)
 
 const pageState = vi.hoisted(() => ({ context: null as unknown }))
 
-vi.mock('~/components/ui/dropdown-menu', () => ({
+vi.mock('@artifactshare/ui/dropdown-menu', () => ({
   DropdownMenu: ({ children }: { children: ReactNode }) => (
     <div>{children}</div>
   ),
@@ -45,7 +45,7 @@ vi.mock('~/components/ui/dropdown-menu', () => ({
   DropdownMenuSeparator: () => <hr />,
 }))
 
-vi.mock('~/components/ui/alert-dialog', () => ({
+vi.mock('@artifactshare/ui/alert-dialog', () => ({
   AlertDialog: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   AlertDialogContent: ({ children }: { children: ReactNode }) => (
     <div>{children}</div>

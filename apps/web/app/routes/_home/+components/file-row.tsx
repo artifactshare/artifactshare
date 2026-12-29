@@ -5,7 +5,7 @@ import {
   PushPinIcon,
   StackIcon,
 } from '@phosphor-icons/react'
-import { IconButton } from '~/components/app/icon-button'
+import { IconButton } from '@artifactshare/ui/icon-button'
 import { useFileLabels } from '../+hooks/use-file-labels'
 import { AuthorAvatar } from '~/components/app/author-avatar'
 import { BotBadge } from '~/components/app/user-kind-badge'
@@ -20,7 +20,7 @@ import { ArtifactRowSurface } from '~/components/app/page-transition'
 import { versionBadgeLabel } from '~/lib/version-badge'
 import { useReturnFocus } from '~/hooks/use-return-focus'
 import { useT } from '~/hooks/use-t'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { FileRowMenu } from './file-row-menu'
 import { useSharingRecoverySignal } from '~/hooks/use-sharing-recovery-signal'
 import {
@@ -39,7 +39,7 @@ import {
 } from './file-list-styles'
 import { TODAY, YESTERDAY, type RecentDatePresentation } from '~/lib/datetime'
 import { fileHasUnread, unreadNewCommentLabel } from './unread-motion'
-import { Checkbox } from '~/components/ui/checkbox'
+import { Checkbox } from '@artifactshare/ui/checkbox'
 
 const rowClassName = cn(
   'group border-divider relative box-border grid min-h-15.5 items-center gap-4 border-b px-3 text-sm',

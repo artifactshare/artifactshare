@@ -30,13 +30,13 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
+} from '@artifactshare/ui/dropdown-menu'
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from '~/components/ui/tooltip'
-import { Button } from '~/components/ui/button'
+} from '@artifactshare/ui/tooltip'
+import { Button } from '@artifactshare/ui/button'
 import {
   artifactSupportsComments,
   type ArtifactType,
@@ -47,11 +47,11 @@ import { UserKindBadge } from '~/components/app/user-kind-badge'
 import { AppTopbar } from '~/components/app/app-topbar'
 import { AvatarMenu } from '~/components/app/avatar-menu'
 import { useAnalyticsConsent } from '~/components/app/analytics-consent-provider'
-import { BrandMark } from '~/components/app/brand-mark'
+import { BrandMark } from '@artifactshare/ui/brand-mark'
 import { ExtTag } from '~/components/app/ext-tag'
 import { FileTypeIcon } from '~/components/app/file-type-icon'
-import { IconButton } from '~/components/app/icon-button'
-import { cn } from '~/lib/utils'
+import { IconButton } from '@artifactshare/ui/icon-button'
+import { cn } from '@artifactshare/ui/utils'
 import { ViewerNav } from '~/components/app/viewer-nav'
 import { MoveShareableDialog } from './move-shareable-dialog'
 import { RemoveConfirmDialog } from './remove-confirm-dialog'

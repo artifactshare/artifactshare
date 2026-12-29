@@ -1,4 +1,4 @@
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { Form } from 'react-router'
 import { FilterSelect } from '../../../+components/filter-select'
 import { useT } from '~/hooks/use-t'

@@ -1,6 +1,6 @@
 # Artifact Share — Design System
 
-> **値の基準**: `apps/web/app/styles/theme.css` の `@theme`、`apps/web/app/styles/tokens.css`（light / dark 両方）、および各部品のコード
+> **値の基準**: `packages/ui/src/styles/theme.css` の `@theme`、`packages/ui/src/styles/tokens.css`（light / dark 両方）、および各部品のコード
 > **部品一覧の基準**: `apps/web/app/components/catalog.ts`（部品の種類・用途・variant・公式版との差分）
 > ステータス: 現行仕様 v0.28 (unreleased)
 
@@ -22,7 +22,7 @@ UI を実装するときは、次の順で参照する。
 
 1. `docs/reference/design-system.md`: 語彙と意図。色・余白・部品の意味、使い分け、文言、避ける表現。
 2. `apps/web/app/components/catalog.ts`: 利用できる部品、variant、shadcn 公式との差分。
-3. `apps/web/app/styles/theme.css`（`@theme`） / `apps/web/app/styles/tokens.css`: 実装で使うトークン値。
+3. `packages/ui/src/styles/theme.css`（`@theme`） / `packages/ui/src/styles/tokens.css`: 実装で使うトークン値。
 4. 既存の React コンポーネントと近接の `*-styles.ts`: 共通スタイル、挙動、状態、アクセシビリティ、DOM 構造、寸法の基準。
 5. UI を伴う仕様書で静的モックを作るときは、画面構成と状態遷移を仕様書内で完結させる。
 
@@ -43,23 +43,27 @@ UX Bar の「原則」にある「驚かせない」「速く感じさせる」�
 - **動きは控えめ**: easing は単一、duration は 3 段。
 - **トークン経由のみ**: 生 px / 生 hex は実装に書かない。トークン名で参照する。
 
-**ブランドマーク**: coral タイルに白い `as` の独自字形 (recraft 由来) を載せたマーク。機能メタファーは入れず、16px でも coral 面と白い `as` の塊が残ることを最低基準にする。正本は `public/favicon.svg`、生成元 `docs/brand/icon.svg` を `docs/brand/build.sh` (rsvg-convert) で各サイズ PNG と favicon.ico に書き出す。UI 内は `BrandMark` (`components/app/brand-mark.tsx`) だけを使い、文脈に応じて 16px (共通 topbar・viewer error・guide・auth・viewer 折りたたみノブ)、20px (通常 viewer の文字併記)、24px (通常 viewer の記号単独へ切り替わる responsive 表示)、32px (landing / device hero) を使う。brand coral / cream はこのマーク専用の色で、値は `docs/brand/` の生成元に持つ。アバター色の `--avatar-*` とは別系統。
+**ブランドマーク**: coral タイルに白い `as` の独自字形 (recraft 由来) を載せたマーク。機能メタファーは入れず、16px でも coral 面と白い `as` の塊が残ることを最低基準にする。正本は `public/favicon.svg`、生成元 `docs/brand/icon.svg` を `docs/brand/build.sh` (rsvg-convert) で各サイズ PNG と favicon.ico に書き出す。UI 内は `BrandMark` (`packages/ui/src/brand-mark.tsx`) だけを使い、文脈に応じて 16px (共通 topbar・viewer error・guide・auth・viewer 折りたたみノブ)、20px (通常 viewer の文字併記)、24px (通常 viewer の記号単独へ切り替わる responsive 表示)、32px (landing / device hero) を使う。brand coral / cream はこのマーク専用の色で、値は `docs/brand/` の生成元に持つ。アバター色の `--avatar-*` とは別系統。
 
 ---
 
 ## 2. ファイル構成
 
 ```
+packages/ui/src/          # @artifactshare/ui: ほかのアプリとも共有する部品とトークン (npm でも配る)
+├── *.tsx                 # 汎用 UI primitives (shadcn 系) と、アプリに依存しない Artifact Share の部品
+└── styles/
+    ├── theme.css         # dark variant, @theme, @theme inline, light / dark / system 値 (トークン値の正本)
+    ├── tokens.css        # design tokens (light :root ＋ dark)
+    └── index.css         # ほかのリポジトリのアプリ用の CSS 入口
+
 apps/web/app/
 ├── app.css               # アプリの CSS 入口: body reset, base, theme.css の取り込み
 ├── styles/
-│   ├── theme.css         # dark variant, @theme, @theme inline, light / dark / system 値 (トークン値の正本)
-│   ├── tokens.css        # design tokens (light :root ＋ dark)
 │   ├── landing.css       # トップページ LP 専用トークン (製品 UI からは参照しない)
 │   └── view-transitions.css  # ドキュメント級グローバル CSS (view transitions)
 ├── components/
 │   ├── catalog.ts        # 部品カタログ (一覧・variant・公式差分の正本)
-│   ├── ui/               # 汎用 UI primitives (shadcn 系)
 │   ├── form/             # フォーム複合部品 (§11.12、スタイル同居)
 │   ├── layout/           # 一方向レイアウト primitive (Stack / Inline)
 │   └── app/              # Artifact Share 固有の部品
@@ -72,7 +76,9 @@ apps/web/app/
     └── ja.json
 ```
 
-sandbox iframe 内のビューア (`viewers/pdf/`, `viewers/video/`) は、アプリと同じ `components/ui/` 部品と `styles/theme.css` / `styles/tokens.css` から作り、アプリの言語とテーマは `viewers/shared/` の共通コードで親フレームから受け取る。スタイルシート `viewer.css` は `app.css` を読み込まず、ビューアのソースと使う部品だけを走査して別にビルドする (`app.css` は `viewers/` を走査しない)。両ビューアは同じビルドスクリプト (`apps/web/scripts/build-viewers.mjs`) で作る。生成物 (`apps/web/workers/lib/{pdf,video}-viewer-*.generated.ts`) は `pnpm --filter @artifactshare/web generate:viewers` で作り直し、`check:viewers` (ルートの `typecheck` も) が鮮度を確かめる。ビューアの変更でアプリの CSS が変わらないことは `node apps/web/scripts/check-viewer-app-css.mjs --base <commit>` で、基準コミットとのビルド結果のバイト比較で確かめる。ビューアのスタイルシートも `check:design-tokens` の breakpoint・media query・未定義変数の検査対象で、ホストするライブラリ (pdf.js) の markup を整えるため class セレクタだけは許す。
+`packages/ui` の部品は、翻訳・ルーター・API・計測に依存しない。文言は `closeLabel` のように呼び出し側から渡し、画面遷移は `MenuRow` の `link` のように呼び出し側で組み立てる。アプリに依存する組み合わせは `components/app/` に置く (`AppToaster`、`AppMenuRow`)。
+
+sandbox iframe 内のビューア (`viewers/pdf/`, `viewers/video/`) は、アプリと同じ `packages/ui` の部品と `theme.css` / `tokens.css` から作り、アプリの言語とテーマは `viewers/shared/` の共通コードで親フレームから受け取る。スタイルシート `viewer.css` は `app.css` を読み込まず、ビューアのソースと使う部品だけを走査して別にビルドする (`app.css` は `viewers/` を走査しない)。両ビューアは同じビルドスクリプト (`apps/web/scripts/build-viewers.mjs`) で作る。生成物 (`apps/web/workers/lib/{pdf,video}-viewer-*.generated.ts`) は `pnpm --filter @artifactshare/web generate:viewers` で作り直し、`check:viewers` (ルートの `typecheck` も) が鮮度を確かめる。ビューアの変更でアプリの CSS が変わらないことは `node apps/web/scripts/check-viewer-app-css.mjs --base <commit>` で、基準コミットとのビルド結果のバイト比較で確かめる。ビューアのスタイルシートも `check:design-tokens` の breakpoint・media query・未定義変数の検査対象で、ホストするライブラリ (pdf.js) の markup を整えるため class セレクタだけは許す。
 
 shadcn/ui の new-york style を**ベースに採用**しつつ、color/spacing/radius を `@theme` のトークンで上書きする。公式からの独自差分は `catalog.ts` の `upstreamDiff` に記録する。
 
@@ -84,7 +90,7 @@ shadcn/ui の new-york style を**ベースに採用**しつつ、color/spacing/
 
 ## 3. Color
 
-値の正本は `styles/theme.css` の semantic 変数とし、`@theme inline` を介して named utility を生成する。ここでは語彙だけ定める。
+値の正本は `packages/ui/src/styles/theme.css` の semantic 変数とし、`@theme inline` を介して named utility を生成する。ここでは語彙だけ定める。
 
 ### 3.1 Surface (background hierarchy)
 
@@ -247,7 +253,7 @@ Home の「最近見たもの」日付レールは、viewport breakpoint では�
 
 ## 10. Breakpoints
 
-breakpoint の正本は `styles/theme.css` の `@theme` にある semantic 名の `--breakpoint-*` 8 値。TSX では named variant (`max-stack:` 等)、生 CSS では `@media (width < theme(--breakpoint-*))` で参照する (CSS `@media` は `var()` を解釈できないが `theme()` は解決される)。値はこの文書に重複させず、`check:design-tokens` が px の再導入を deny する。
+breakpoint の正本は `packages/ui/src/styles/theme.css` の `@theme` にある semantic 名の `--breakpoint-*` 8 値。TSX では named variant (`max-stack:` 等)、生 CSS では `@media (width < theme(--breakpoint-*))` で参照する (CSS `@media` は `var()` を解釈できないが `theme()` は解決される)。値はこの文書に重複させず、`check:design-tokens` が px の再導入を deny する。
 
 - **phone**: 電話幅。ビューア操作のアイコン化、メニュー切替。
 - **nav**: 小画面境界。topbar のラベル省略や viewer chrome の畳み込み。ログイン後の画面は、この幅未満で下タブを出す。
@@ -266,7 +272,7 @@ semantic な `--breakpoint-*` は media query と container query のどちら�
 
 ## 11. コンポーネント
 
-各部品の一覧・variant・公式差分は `apps/web/app/components/catalog.ts`、寸法・状態は部品コード (`components/ui/` `components/form/` `components/layout/` `components/app/`) を正本にする。
+各部品の一覧・variant・公式差分は `apps/web/app/components/catalog.ts`、寸法・状態は部品コード (`packages/ui/src/` `components/form/` `components/layout/` `components/app/`) を正本にする。
 ここでは命名規約と使い方の意図・制約だけを定める。
 
 ### 11.1 Button
@@ -283,7 +289,7 @@ shadcn `Button` (`ui/button.tsx`) を唯一のボタン実装とする。独自�
 - サーバーへ書き込むボタンは `pending` と `pendingLabel` を渡す。押したボタンだけが「〜しています…」に変わり、0.3 秒たっても終わらなければ先頭にスピナーを出す。幅は通常の文言と処理中の文言の長い方で固定し、`aria-disabled` と `aria-busy` で押し直しを止める。`disabled` で薄くするだけにしない。同じ処理を待つ周りのボタンは `disabled` にしてよい。確認ダイアログでは `AlertDialogAction` に同じ props を渡し、処理が終わるまでダイアログを閉じない。
 - 件数のある一括操作は、処理中の文言に「3/10 件」のように進み具合を入れる。
 
-アイコンだけの app 操作は shadcn `Button` を土台にした `IconButton` (`components/app/icon-button.tsx`) を使う。`sm` は 28px、`md` は viewer・comment・project 用の 30px。home topbar は `NavigationLink` の `topbar` variant、左のメニューは `MenuRow` の行 (アイコンと文字)、settings navigation はグループ別のサイドバーとモバイルの `Sheet` を使う。
+アイコンだけの app 操作は shadcn `Button` を土台にした `IconButton` (`packages/ui/src/icon-button.tsx`) を使う。`sm` は 28px、`md` は viewer・comment・project 用の 30px。home topbar は `NavigationLink` の `topbar` variant、左のメニューは `MenuRow` の行 (アイコンと文字)、settings navigation はグループ別のサイドバーとモバイルの `Sheet` を使う。
 
 ### 11.2 Avatar
 

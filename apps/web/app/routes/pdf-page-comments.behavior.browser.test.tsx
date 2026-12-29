@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { hasPendingCommentMutation } from '~/test/comment-runtime-driver'
 import '~/app.css'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import type { CommentThreadView } from '~/lib/comments'
 import { SANDBOX_READY_CHECK_MESSAGE } from '~/lib/csp-reporter'
 import {

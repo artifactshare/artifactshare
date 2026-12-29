@@ -12,10 +12,10 @@ import { Link, useLocation, useNavigate, useRevalidator } from 'react-router'
 import { PlugsConnectedIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { FormProblem } from '~/components/form/form-problem'
-import { Alert, AlertDescription } from '~/components/ui/alert'
-import { Button } from '~/components/ui/button'
+import { Alert, AlertDescription } from '@artifactshare/ui/alert'
+import { Button } from '@artifactshare/ui/button'
 import type { MarkdownField } from '~/components/markdown-editor/markdown-editor'
-import { Dialog, DialogContent, DialogTitle } from '~/components/ui/dialog'
+import { Dialog, DialogContent, DialogTitle } from '@artifactshare/ui/dialog'
 import { UserKindBadge } from '~/components/app/user-kind-badge'
 import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
 import { useProblemFocus, type ProblemTarget } from '~/hooks/use-problem-focus'
@@ -33,7 +33,7 @@ import {
 import type { Translator } from '~/lib/i18n'
 import { useMediaQuery } from '~/hooks/use-media-query'
 import { useVisibleArea } from '~/hooks/use-visible-area'
-import { lockedClassName } from '~/lib/locked-class-name'
+import { lockedClassName } from '@artifactshare/ui/locked-class-name'
 import {
   areImages,
   imagesInMarkdown,
@@ -78,18 +78,18 @@ import {
   validateFiles,
 } from '~/lib/upload-artifact-validation'
 import { uploadReturnTo } from '~/lib/home-upload-query'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import {
   Field,
   FieldContent,
   FieldDescription,
   FieldLabel,
-} from '~/components/ui/field'
+} from '@artifactshare/ui/field'
 import {
   UpgradeRequestPanel,
   type UpgradeRequestView,
 } from '~/components/app/upgrade-request-panel'
-import { Checkbox } from '~/components/ui/checkbox'
+import { Checkbox } from '@artifactshare/ui/checkbox'
 
 const uploadDialogContentClassName = cn(
   'grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0',
@@ -560,6 +560,7 @@ export function UploadArtifactDialog({
       }}
     >
       <DialogContent
+        closeLabel={t('common.close')}
         ref={run.abortWhenDismissed}
         className={uploadDialogContentClassName}
         style={visibleArea}

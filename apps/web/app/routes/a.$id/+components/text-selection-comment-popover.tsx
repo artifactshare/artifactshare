@@ -1,7 +1,7 @@
 import type { ChangeCommentThreads } from './comment-history'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { Button } from '~/components/ui/button'
-import { IconButton } from '~/components/app/icon-button'
+import { Button } from '@artifactshare/ui/button'
+import { IconButton } from '@artifactshare/ui/icon-button'
 import { MAX_COMMENT_BODY_LENGTH } from '~/lib/comments'
 import { useT } from '~/hooks/use-t'
 import { useLatestRef } from '~/hooks/use-latest-ref'
@@ -15,8 +15,8 @@ import {
   withoutRect,
 } from './inline-comment-popover-utils'
 import { ChatTextIcon, XIcon } from '@phosphor-icons/react'
-import { Textarea } from '~/components/ui/textarea'
-import { lockedClassName } from '~/lib/locked-class-name'
+import { Textarea } from '@artifactshare/ui/textarea'
+import { lockedClassName } from '@artifactshare/ui/locked-class-name'
 import { submitOnModEnter } from '~/lib/submit-on-mod-enter'
 
 export function TextSelectionCommentPopover({

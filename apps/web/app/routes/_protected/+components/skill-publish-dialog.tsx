@@ -29,8 +29,8 @@ import { CopyableCodeBlock } from '~/components/app/copyable-code-block'
 import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
 import { SubmitButton } from '~/components/form/submit-button'
 import { Stack } from '~/components/layout/stack'
-import { Alert, AlertTitle } from '~/components/ui/alert'
-import { Button } from '~/components/ui/button'
+import { Alert, AlertTitle } from '@artifactshare/ui/alert'
+import { Button } from '@artifactshare/ui/button'
 import {
   Dialog,
   DialogClose,
@@ -39,18 +39,23 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '~/components/ui/dialog'
-import { Field, FieldError, FieldLabel } from '~/components/ui/field'
-import { Input } from '~/components/ui/input'
-import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
+} from '@artifactshare/ui/dialog'
+import { Field, FieldError, FieldLabel } from '@artifactshare/ui/field'
+import { Input } from '@artifactshare/ui/input'
+import { RadioGroup, RadioGroupItem } from '@artifactshare/ui/radio-group'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '~/components/ui/select'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
+} from '@artifactshare/ui/select'
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@artifactshare/ui/tabs'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import { useForm, useIntent } from '~/lib/forms'
@@ -68,7 +73,7 @@ import {
   type SkillSourceCheckFailure,
 } from '~/lib/skill-source-form'
 import { useSettingsFormResult } from '../settings/+lib/settings-form-result'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import {
   skillPublishPlan,
   type SkillPublishPlan,
@@ -81,7 +86,7 @@ import {
   SkillPublishOutcome,
   useSkillOutcomeText,
 } from './skill-publish-outcome'
-import { lockedClassName } from '~/lib/locked-class-name'
+import { lockedClassName } from '@artifactshare/ui/locked-class-name'
 
 const ONLY_ME = 'only-me'
 const SOURCE_FORM_ID = 'skill-source-form'
@@ -223,6 +228,7 @@ export function SkillPublishDialog({
       onOpenChange={(next) => (next ? onOpenChange(true) : close())}
     >
       <DialogContent
+        closeLabel={t('common.close')}
         className="max-h-dvh scroll-pb-32 overflow-y-auto sm:max-w-xl sm:scroll-pb-24"
         closeDisabled={publishing}
         onOpenAutoFocus={(event) => {

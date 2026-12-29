@@ -11,7 +11,7 @@ import { formatBytes } from '~/lib/format'
 import { PLAN_DISPLAY } from '~/lib/billing-prices'
 import { SETTINGS_STATES } from '~/routes/dev.settings.$state/+components/settings-states'
 import SettingsLayout from '../_layout'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import BillingPage, { action as billingAction } from './billing'
 
 vi.mock('~/services/billing/billing.server', () => ({

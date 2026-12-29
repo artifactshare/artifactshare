@@ -14,14 +14,14 @@ import {
   AppPageHeaderMain,
   AppPageHeaderTitle,
 } from '~/components/app/app-page-header'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from '~/components/ui/empty'
+} from '@artifactshare/ui/empty'
 import { useRelativeTime } from '~/components/app/render-clock'
 import { useT } from '~/hooks/use-t'
 import { requireUser } from '~/middleware/context'

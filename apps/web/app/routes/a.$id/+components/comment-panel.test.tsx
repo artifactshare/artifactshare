@@ -17,7 +17,7 @@ vi.mock('~/components/app/analytics-consent-provider', () => ({
   useAnalyticsConsent: () => ({ setCommentPanelOpen: vi.fn() }),
 }))
 vi.mock('~/components/app/app-side-panel', async () => {
-  const { Dialog } = await import('~/components/ui/dialog')
+  const { Dialog } = await import('@artifactshare/ui/dialog')
   return {
     AppSidePanel: ({ children }: { children: ReactNode }) => (
       <Dialog open>

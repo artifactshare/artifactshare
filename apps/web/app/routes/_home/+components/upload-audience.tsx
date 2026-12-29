@@ -2,29 +2,29 @@ import { useId, type ReactNode, type Ref } from 'react'
 import { CaretDownIcon, XIcon } from '@phosphor-icons/react'
 import { AuthorAvatar } from '~/components/app/author-avatar'
 import { grantsInputClassName } from '~/components/app/grant-editor-styles'
-import { IconButton } from '~/components/app/icon-button'
+import { IconButton } from '@artifactshare/ui/icon-button'
 import { RecipientSuggestionInput } from '~/components/app/recipient-suggestion-input'
 import {
   VisibilityGlyph,
   VisibilityIcon,
 } from '~/components/app/visibility-chip'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from '~/components/ui/popover'
-import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
+} from '@artifactshare/ui/popover'
+import { RadioGroup, RadioGroupItem } from '@artifactshare/ui/radio-group'
 import { useT } from '~/hooks/use-t'
 import { MAX_GRANT_EMAILS, parseGrantEmails } from '~/lib/grant-emails'
 import type { Translator } from '~/lib/i18n'
-import { lockedClassName } from '~/lib/locked-class-name'
+import { lockedClassName } from '@artifactshare/ui/locked-class-name'
 import type {
   EditableVisibility,
   ProjectBaseVisibility,
 } from '~/lib/shareable-types'
 import type { UserInfo } from '~/lib/user'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import type { UploadDialogAction } from './upload-artifact-dialog-state'
 
 function shownAs(

@@ -2,7 +2,8 @@ import { Link, useFetcher, useOutletContext } from 'react-router'
 import type { clientAction } from '../_content/workspace-skills'
 import type { SettingsLayoutContext } from '../_layout'
 import { useSettingsFormResult } from '../+lib/settings-form-result'
-import { SavedStatus, SettingsBanner } from './settings-banner'
+import { NoticeBanner } from '@artifactshare/ui/notice-banner'
+import { SavedStatus } from './settings-banner'
 import { SkillSelect } from './skill-select'
 import { OfficialSkillBadge } from '~/components/app/official-skill-badge'
 import { FormProblem } from '~/components/form/form-problem'
@@ -10,8 +11,8 @@ import { SettingsPage } from '~/components/form/settings-page'
 import { SettingsSection } from '~/components/form/settings-section'
 import { inlineLinkClassName } from '~/components/form/settings-text-styles'
 import { SubmitButton } from '~/components/form/submit-button'
-import { Field, FieldError, FieldLabel } from '~/components/ui/field'
-import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
+import { Field, FieldError, FieldLabel } from '@artifactshare/ui/field'
+import { RadioGroup, RadioGroupItem } from '@artifactshare/ui/radio-group'
 import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useT } from '~/hooks/use-t'
 import { NO_SKILL, workspaceSkillsFormSchema } from '~/lib/default-skill-form'
@@ -181,13 +182,13 @@ function SkillSettingsForm({ skills }: { skills: WorkspaceSkillsLoaderData }) {
         </FormProblem>
       ) : null}
       {outcome && !outcome.ok ? (
-        <SettingsBanner kind="error">
+        <NoticeBanner kind="error">
           {t(
             outcome.code === 'forbidden'
               ? 'settings.skills.forbidden'
               : 'settings.skills.failed',
           )}
-        </SettingsBanner>
+        </NoticeBanner>
       ) : null}
     </fetcher.Form>
   )

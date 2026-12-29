@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useNavigation } from 'react-router'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   CaretDownIcon,
   FunnelIcon,
@@ -11,10 +11,10 @@ import {
   Popover,
   PopoverTrigger,
   PopoverContent,
-} from '~/components/ui/popover'
-import { Checkbox } from '~/components/ui/checkbox'
-import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
-import { Input } from '~/components/ui/input'
+} from '@artifactshare/ui/popover'
+import { Checkbox } from '@artifactshare/ui/checkbox'
+import { RadioGroup, RadioGroupItem } from '@artifactshare/ui/radio-group'
+import { Input } from '@artifactshare/ui/input'
 import {
   Sheet,
   SheetContent,
@@ -22,7 +22,7 @@ import {
   SheetDescription,
   SheetTrigger,
   SheetClose,
-} from '~/components/ui/sheet'
+} from '@artifactshare/ui/sheet'
 import { useDebouncedRequest } from '~/hooks/use-debounced-request'
 import { useT } from '~/hooks/use-t'
 import {

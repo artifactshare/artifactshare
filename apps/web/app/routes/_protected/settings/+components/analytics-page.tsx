@@ -1,6 +1,6 @@
 import { useFetcher, useRouteLoaderData } from 'react-router'
 import { SettingsSection } from '~/components/form/settings-section'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { useT } from '~/hooks/use-t'
 export default function AnalyticsPage() {
   const { t } = useT()

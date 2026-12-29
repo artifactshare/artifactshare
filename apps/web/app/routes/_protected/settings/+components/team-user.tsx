@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 import { TeamMuted } from '~/components/form/team-muted'
 import { Stack } from '~/components/layout/stack'

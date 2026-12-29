@@ -2,7 +2,7 @@ import { PUBLIC_MAIN_ID } from '~/components/app/public-header'
 import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react'
 
 import { guideMainClassName } from '~/components/app/guide-styles'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { useT } from '~/hooks/use-t'
 import { writeClipboardText } from '~/lib/clipboard'
 

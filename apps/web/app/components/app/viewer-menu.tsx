@@ -9,20 +9,20 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouteLoaderData } from 'react-router'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   Popover,
   PopoverAnchor,
   PopoverContent,
   PopoverTrigger,
-} from '~/components/ui/popover'
+} from '@artifactshare/ui/popover'
 import { useDebouncedRequest } from '~/hooks/use-debounced-request'
 import { useT } from '~/hooks/use-t'
 import { responseJson } from '~/lib/response-json'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { guideFocusRingClassName } from './guide-styles'
 import { settingsNavItem } from './menu-items'
-import { MenuRow } from './menu-row'
+import { AppMenuRow } from './menu-row'
 import { NavMenu, NavMenuLink, type NavMenuData } from './nav-menu'
 
 const importSearch = () => import('./search-palette')
@@ -207,7 +207,7 @@ function LogoMenu({ brand, home }: ViewerMenuProps) {
         >
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
             <div className="mb-1">
-              <MenuRow
+              <AppMenuRow
                 icon={MagnifyingGlassIcon}
                 label={t('pal.search')}
                 onClick={openSearch}

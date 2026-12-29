@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import type { TKey } from '~/i18n/messages'
 import { useT } from '~/hooks/use-t'
 import { TeamMuted } from './team-muted'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 
 export function Pager({
   page,

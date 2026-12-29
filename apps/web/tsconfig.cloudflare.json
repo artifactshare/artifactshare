@@ -10,6 +10,7 @@
     "cloudflare.config.ts",
     "resolve-alias.ts",
     "../../packages/contract/src/**/*",
+    "../../packages/ui/src/**/*",
     "../../packages/viewer-kit/src/**/*"
   ],
   "compilerOptions": {

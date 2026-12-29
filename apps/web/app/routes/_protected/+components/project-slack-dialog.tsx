@@ -1,7 +1,7 @@
 import { ProjectSlackStatus } from './project-slack-status'
 import { useEffect, useEffectEvent } from 'react'
 import { useFetcher } from 'react-router'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -9,7 +9,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '~/components/ui/dialog'
+} from '@artifactshare/ui/dialog'
 import { useT } from '~/hooks/use-t'
 
 export type SlackData = {
@@ -61,7 +61,7 @@ function ProjectSlackDialogContent({
 
   return (
     <Dialog open onOpenChange={(value) => !busy && onOpenChange(value)}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent closeLabel={t('common.close')} className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t('project.slack.title')}</DialogTitle>
           <DialogDescription>

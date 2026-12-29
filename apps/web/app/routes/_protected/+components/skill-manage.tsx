@@ -2,14 +2,14 @@ import { DotsThreeIcon } from '@phosphor-icons/react'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
+} from '@artifactshare/ui/dropdown-menu'
 import { useT } from '~/hooks/use-t'
 import { deleteSkill } from '~/lib/skill-default'
 import type { Visibility } from '~/lib/shareable-types'

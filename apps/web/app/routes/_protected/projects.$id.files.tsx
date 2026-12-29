@@ -5,7 +5,7 @@ import type { Route } from './+types/projects.$id.files'
 import { projectPageTitle } from '~/lib/page-title'
 import type { AppShellHandle } from './+components/app-shell'
 import { ProjectPageBreadcrumb } from '~/components/app/project-page-breadcrumb'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { FileRow } from '../_home/+components/file-row'
 import {
   FileRowDialogs,
@@ -45,7 +45,7 @@ import { useViewerCalendar } from '~/hooks/use-viewer-calendar'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { useT } from '~/hooks/use-t'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 const PAGE_SIZE = 50
 
 type FilesCursor = { createdAt: string; id: string }

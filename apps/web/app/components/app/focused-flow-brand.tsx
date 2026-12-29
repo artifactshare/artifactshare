@@ -1,8 +1,8 @@
 import { Link } from 'react-router'
-import { BrandMark } from '~/components/app/brand-mark'
+import { BrandMark } from '@artifactshare/ui/brand-mark'
 import { guideFocusRingRoundedClassName } from '~/components/app/guide-styles'
 import { useT } from '~/hooks/use-t'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 export function FocusedFlowBrand() {
   const { t } = useT()

@@ -15,9 +15,9 @@ import {
 import { LastUsedBadge } from '~/components/app/last-used-badge'
 import { SignInOptions } from '~/components/app/sign-in-options'
 import { SubmitButton } from '~/components/form/submit-button'
-import { Button } from '~/components/ui/button'
-import { Field, FieldError, FieldLabel } from '~/components/ui/field'
-import { Input } from '~/components/ui/input'
+import { Button } from '@artifactshare/ui/button'
+import { Field, FieldError, FieldLabel } from '@artifactshare/ui/field'
+import { Input } from '@artifactshare/ui/input'
 import { useProblemFocus } from '~/hooks/use-problem-focus'
 import { useClientSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
@@ -35,7 +35,7 @@ import {
   signInEmailFormSchema,
   verifyCodeError,
 } from '~/lib/sign-in-form'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { oauthAuthorizePath } from '~/lib/mcp-metadata'
 import { safeInternalNext } from '~/lib/safe-next'
 import {
@@ -51,7 +51,7 @@ import { captureFirstTouch } from '~/lib/analytics/first-touch.client'
 import { artifactIdFromReturnPath } from '~/lib/analytics/first-touch'
 import { pageTitleMeta } from '~/lib/page-title'
 import { describedBy } from '~/lib/described-by'
-import { lockedClassName } from '~/lib/locked-class-name'
+import { lockedClassName } from '@artifactshare/ui/locked-class-name'
 type Step =
   | { kind: 'email'; email: string }
   | { kind: 'code'; email: string; resent: number }

@@ -20,7 +20,7 @@ import {
   type RefObject,
 } from 'react'
 import { flushSync } from 'react-dom'
-import { Button } from '~/components/ui/button'
+import { Button } from '@artifactshare/ui/button'
 import { useEventListener } from '~/hooks/use-event-listener'
 import { t, type TKey } from '~/lib/i18n'
 import type { PreferencesStore } from '../shared/preferences-store'

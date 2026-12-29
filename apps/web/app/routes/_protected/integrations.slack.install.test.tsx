@@ -1,5 +1,5 @@
 import type { Kysely } from 'kysely'
-import { TooltipProvider } from '~/components/ui/tooltip'
+import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createMemoryRouter, RouterProvider, Outlet } from 'react-router'
 import IntegrationsPage, {

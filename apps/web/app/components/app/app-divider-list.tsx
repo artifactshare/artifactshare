@@ -1,5 +1,5 @@
 import type { ElementType, HTMLAttributes } from 'react'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 
 export function AppDividerList({
   className,

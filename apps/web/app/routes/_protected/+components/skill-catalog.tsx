@@ -17,15 +17,15 @@ import { CopyableCodeBlock } from '~/components/app/copyable-code-block'
 import { OfficialSkillBadge } from '~/components/app/official-skill-badge'
 import { PageBreadcrumb } from '~/components/app/page-breadcrumb'
 import { Stack } from '~/components/layout/stack'
-import { Badge } from '~/components/ui/badge'
+import { Badge } from '@artifactshare/ui/badge'
 import {
   BreadcrumbItem,
   BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from '~/components/ui/breadcrumb'
-import { Button } from '~/components/ui/button'
+} from '@artifactshare/ui/breadcrumb'
+import { Button } from '@artifactshare/ui/button'
 import {
   Table,
   TableBody,
@@ -33,14 +33,14 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '~/components/ui/table'
+} from '@artifactshare/ui/table'
 import { useRelativeTime } from '~/components/app/render-clock'
 import { useCopyState } from '~/hooks/use-copy-state'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import { relativeNow } from '~/lib/datetime'
 import { shownSkillTitle, type SkillStarterId } from '~/lib/skill-starters'
-import { cn } from '~/lib/utils'
+import { cn } from '@artifactshare/ui/utils'
 import { withLang } from '~/lib/connect-link'
 import { showcaseUrl } from '../+lib/skill-starters'
 import type {
