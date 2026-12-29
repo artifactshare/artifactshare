@@ -38,15 +38,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@artifactshare/ui/alert'
 import { Button } from '@artifactshare/ui/button'
 import { Field, FieldError, FieldLabel } from '@artifactshare/ui/field'
-import { RadioGroup, RadioGroupItem } from '@artifactshare/ui/radio-group'
 import { Input } from '@artifactshare/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@artifactshare/ui/select'
 import {
   ProjectCandidatePicker,
   type ProjectCandidateOption,
@@ -130,42 +122,8 @@ function DevicePreAuth({ initialCode }: { initialCode: string }) {
   )
 }
 
-type PublisherChoice =
-  | { mode: 'unchosen' | 'create-new' }
-  | { mode: 'continue-existing'; clientId: string }
-
 function sameNameClient({ clients, requestedName }: PublisherApproval) {
   return clients.find((client) => client.name === requestedName)
-}
-
-function initialPublisherChoice(approval: DeviceApproval): PublisherChoice {
-  if (approval?.preset !== 'publisher') return { mode: 'unchosen' }
-  const same = sameNameClient(approval)
-  if (same) return { mode: 'continue-existing', clientId: same.id }
-  return { mode: approval.clients.length === 0 ? 'create-new' : 'unchosen' }
-}
-
-function choiceAfterRefresh(
-  choice: PublisherChoice,
-  approval: DeviceApproval,
-): PublisherChoice {
-  const initial = initialPublisherChoice(approval)
-  if (approval?.preset !== 'publisher') return initial
-  if (choice.mode === 'create-new')
-    return sameNameClient(approval) ? initial : choice
-  if (choice.mode !== 'continue-existing') return initial
-  if (approval.clients.some((client) => client.id === choice.clientId))
-    return choice
-  return approval.clients.length > 1
-    ? { mode: 'continue-existing', clientId: '' }
-    : initial
-}
-
-function continuesAs(
-  choice: PublisherChoice,
-  client: PublisherApproval['clients'][number] | undefined,
-) {
-  return choice.mode === 'continue-existing' && choice.clientId === client?.id
 }
 
 type RequestKind = 'cli' | 'agent' | 'app'
@@ -249,19 +207,9 @@ export function loader({ context, request }: Route.LoaderArgs) {
   }
 }
 
-type BlockedField = 'publisher-choice' | 'publisher-client' | 'agent-project'
+type Blocker = { focus: string; problem: TKey }
 
-type Blocker = { field: BlockedField; focus: string; problem: TKey }
-
-const BLOCKER_ERROR_ID: Record<BlockedField, string> = {
-  'publisher-choice': 'publisher-choice-error',
-  'publisher-client': 'publisher-client-error',
-  'agent-project': 'agent-project-error',
-}
-
-function problemFor(reason: Blocker | null, field: BlockedField) {
-  return reason?.field === field ? reason.problem : null
-}
+const AGENT_PROJECT_ERROR_ID = 'agent-project-error'
 
 function DeviceCodeAlert({
   state,
@@ -625,182 +573,6 @@ function RequestedName({ name }: { name: string }) {
   )
 }
 
-function PublisherIdentity({
-  publisherApproval,
-  choice,
-  onChoiceChange,
-  reason,
-  disabled,
-}: {
-  publisherApproval: PublisherApproval
-  choice: PublisherChoice
-  onChoiceChange: (choice: PublisherChoice) => void
-  reason: Blocker | null
-  disabled: boolean
-}) {
-  const { t } = useT()
-  const { clients } = publisherApproval
-  if (clients.length === 0) return null
-  const same = sameNameClient(publisherApproval)
-  const clientField =
-    choice.mode === 'continue-existing' && (!same || clients.length > 1) ? (
-      <PublisherClientField
-        clients={clients}
-        clientId={choice.clientId}
-        problem={problemFor(reason, 'publisher-client')}
-        disabled={disabled}
-        onChange={(clientId) =>
-          onChoiceChange({ mode: 'continue-existing', clientId })
-        }
-      />
-    ) : null
-  return (
-    <div className="mt-4 w-full max-w-80 text-left">
-      <Stack gap="3">
-        {same ? (
-          <p id="publisher-same-name" className={cn(noteClassName, 'm-0')}>
-            {t(
-              continuesAs(choice, same)
-                ? 'device.publisher.sameName'
-                : 'device.publisher.continue.body',
-            )}
-          </p>
-        ) : (
-          <PublisherModeField
-            choice={choice}
-            onChoiceChange={onChoiceChange}
-            problem={problemFor(reason, 'publisher-choice')}
-            disabled={disabled}
-          />
-        )}
-        {clientField}
-      </Stack>
-    </div>
-  )
-}
-
-const PUBLISHER_MODES = [
-  {
-    mode: 'create-new',
-    label: 'device.publisher.new',
-    body: 'device.publisher.new.body',
-  },
-  {
-    mode: 'continue-existing',
-    label: 'device.publisher.continue',
-    body: 'device.publisher.continue.body',
-  },
-] as const satisfies { mode: string; label: TKey; body: TKey }[]
-
-function PublisherModeField({
-  choice,
-  onChoiceChange,
-  problem,
-  disabled,
-}: {
-  choice: PublisherChoice
-  onChoiceChange: (choice: PublisherChoice) => void
-  problem: TKey | null
-  disabled: boolean
-}) {
-  const { t } = useT()
-  const errorId = problem ? BLOCKER_ERROR_ID['publisher-choice'] : undefined
-  return (
-    <Field>
-      <FieldLabel id="publisher-choice-label">
-        {t('device.publisher.choice')}
-      </FieldLabel>
-      <RadioGroup
-        aria-labelledby="publisher-choice-label"
-        aria-describedby={errorId}
-        aria-invalid={problem ? true : undefined}
-        className="gap-3"
-        disabled={disabled}
-        value={choice.mode === 'unchosen' ? '' : choice.mode}
-        onValueChange={(mode) =>
-          onChoiceChange(
-            mode === 'continue-existing'
-              ? { mode, clientId: '' }
-              : { mode: 'create-new' },
-          )
-        }
-      >
-        {PUBLISHER_MODES.map(({ mode, label, body }) => (
-          <div key={mode} className="flex items-start gap-2">
-            <RadioGroupItem
-              id={`publisher-${mode}`}
-              value={mode}
-              aria-describedby={describedBy(`publisher-${mode}-body`, errorId)}
-              className="mt-0.5"
-            />
-            <div className="grid gap-0.5">
-              <FieldLabel htmlFor={`publisher-${mode}`}>{t(label)}</FieldLabel>
-              <p
-                id={`publisher-${mode}-body`}
-                className="text-muted-foreground m-0 text-sm"
-              >
-                {t(body)}
-              </p>
-            </div>
-          </div>
-        ))}
-      </RadioGroup>
-      {problem ? (
-        <FieldError id={errorId} announce={false}>
-          {t(problem)}
-        </FieldError>
-      ) : null}
-    </Field>
-  )
-}
-
-function PublisherClientField({
-  clients,
-  clientId,
-  problem,
-  disabled,
-  onChange,
-}: {
-  clients: PublisherApproval['clients']
-  clientId: string
-  problem: TKey | null
-  disabled: boolean
-  onChange: (clientId: string) => void
-}) {
-  const { t } = useT()
-  const errorId = problem ? BLOCKER_ERROR_ID['publisher-client'] : undefined
-  return (
-    <Field data-invalid={problem ? true : undefined}>
-      <FieldLabel id="publisher-client-label" htmlFor="publisher-client">
-        {t('device.publisher.client')}
-      </FieldLabel>
-      <Select value={clientId} disabled={disabled} onValueChange={onChange}>
-        <SelectTrigger
-          id="publisher-client"
-          aria-labelledby="publisher-client-label"
-          aria-describedby={errorId}
-          aria-invalid={problem ? true : undefined}
-          className="w-full"
-        >
-          <SelectValue placeholder={t('device.publisher.select')} />
-        </SelectTrigger>
-        <SelectContent>
-          {clients.map((client) => (
-            <SelectItem key={client.id} value={client.id}>
-              {client.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {problem ? (
-        <FieldError id={errorId} announce={false}>
-          {t(problem)}
-        </FieldError>
-      ) : null}
-    </Field>
-  )
-}
-
 const heldButtonClassName =
   'max-sm:min-h-11 aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
 
@@ -854,9 +626,7 @@ function DeviceDecisionActions({
           aria-describedby={describedBy(
             'device-capability',
             describedById,
-            reason
-              ? BLOCKER_ERROR_ID[reason.field]
-              : hint && 'device-approve-hint',
+            reason ? AGENT_PROJECT_ERROR_ID : hint && 'device-approve-hint',
           )}
           onClick={() => {
             if (deciding) return
@@ -1015,9 +785,6 @@ function DeviceApproval({
     verifiedAgentApproval,
     loadedApproval,
   )
-  const [publisherChoice, setPublisherChoice] = useState<PublisherChoice>({
-    mode: 'unchosen',
-  })
   const [selectedProject, setSelectedProject] =
     useState<ProjectCandidateOption | null>(null)
   const { fixedProject, effectiveProjectId } = deviceProjectSelection(
@@ -1036,16 +803,10 @@ function DeviceApproval({
     onVerified: (code, approval) => {
       setVerifiedAgentApproval({ code, approval })
       setSelectedProject(null)
-      setPublisherChoice(initialPublisherChoice(approval))
     },
   })
 
-  const blocker = approvalBlocker({
-    publisherApproval,
-    publisherChoice,
-    agentApproval,
-    effectiveProjectId,
-  })
+  const blocker = approvalBlocker({ agentApproval, effectiveProjectId })
   const reason = heldCode === cleanCode ? blocker : null
 
   const settle = (next: VerifyState) => {
@@ -1066,7 +827,6 @@ function DeviceApproval({
       decision,
       code,
       publisherApproval,
-      publisherChoice,
       projectId: agentApproval ? effectiveProjectId : undefined,
       isCurrent,
     })
@@ -1074,7 +834,6 @@ function DeviceApproval({
     if (outcome.kind === 'sign-in') return signInToCurrentPage()
     if (outcome.refreshed) {
       setVerifiedAgentApproval({ code, approval: outcome.refreshed })
-      setPublisherChoice(choiceAfterRefresh(publisherChoice, outcome.refreshed))
     }
     settle(outcome.next)
   }
@@ -1172,8 +931,6 @@ function DeviceApproval({
             selectedProject={selectedProject}
             onProjectChange={setSelectedProject}
             publisherApproval={publisherApproval}
-            publisherChoice={publisherChoice}
-            onPublisherChoiceChange={setPublisherChoice}
             notice={notice}
             blocker={blocker}
             reason={reason}
@@ -1220,8 +977,6 @@ function DeviceReview({
   selectedProject,
   onProjectChange,
   publisherApproval,
-  publisherChoice,
-  onPublisherChoiceChange,
   notice,
   blocker,
   reason,
@@ -1237,8 +992,6 @@ function DeviceReview({
   selectedProject: ProjectCandidateOption | null
   onProjectChange: (project: ProjectCandidateOption | null) => void
   publisherApproval: PublisherApproval | null
-  publisherChoice: PublisherChoice
-  onPublisherChoiceChange: (choice: PublisherChoice) => void
   notice: ReactNode
   blocker: Blocker | null
   reason: Blocker | null
@@ -1246,6 +999,7 @@ function DeviceReview({
   onHold: () => void
   onDecision: (decision: Decision) => void
 }) {
+  const { t } = useT()
   const disabled = deciding !== null
   const same = publisherApproval ? sameNameClient(publisherApproval) : undefined
   return (
@@ -1254,14 +1008,13 @@ function DeviceReview({
         <RequestedName name={publisherApproval.requestedName} />
       ) : null}
       {account ? <DeviceAccount account={account} disabled={disabled} /> : null}
-      {publisherApproval ? (
-        <PublisherIdentity
-          publisherApproval={publisherApproval}
-          choice={publisherChoice}
-          onChoiceChange={onPublisherChoiceChange}
-          reason={reason}
-          disabled={disabled}
-        />
+      {same ? (
+        <p
+          id="publisher-same-name"
+          className={cn(noteClassName, 'mt-4 mb-0 w-full max-w-80 text-left')}
+        >
+          {t('device.publisher.sameName')}
+        </p>
       ) : null}
       {agentApproval ? (
         <AgentProjectField
@@ -1269,7 +1022,7 @@ function DeviceReview({
           fixedProject={fixedProject}
           selectedProject={selectedProject}
           cleanCode={code}
-          problem={problemFor(reason, 'agent-project')}
+          problem={reason?.problem ?? null}
           disabled={disabled}
           onSelect={onProjectChange}
         />
@@ -1277,11 +1030,7 @@ function DeviceReview({
       <DeviceCapability kind={kind} />
       {notice}
       <DeviceDecisionActions
-        approveLabel={
-          continuesAs(publisherChoice, same)
-            ? 'device.approve.continue'
-            : 'device.approve'
-        }
+        approveLabel={same ? 'device.approve.continue' : 'device.approve'}
         describedById={same ? 'publisher-same-name' : undefined}
         reason={reason}
         blocker={blocker}
@@ -1398,18 +1147,23 @@ type DecisionOutcome =
   | { kind: 'sign-in' }
   | { kind: 'stale' }
 
+function publisherConsent(approval: PublisherApproval) {
+  const same = sameNameClient(approval)
+  return same
+    ? { mode: 'continue-existing' as const, client_id: same.id }
+    : { mode: 'create-new' as const }
+}
+
 async function requestDecision({
   decision,
   code,
   publisherApproval,
-  publisherChoice,
   projectId,
   isCurrent,
 }: {
   decision: Decision
   code: string
   publisherApproval: PublisherApproval | null
-  publisherChoice: PublisherChoice
   projectId: string | undefined
   isCurrent: () => boolean
 }): Promise<DecisionOutcome> {
@@ -1421,12 +1175,7 @@ async function requestDecision({
           ? await deviceApprove(
               code,
               undefined,
-              publisherChoice.mode === 'continue-existing'
-                ? {
-                    mode: 'continue-existing',
-                    client_id: publisherChoice.clientId,
-                  }
-                : { mode: 'create-new' },
+              publisherConsent(publisherApproval),
             )
           : await deviceApprove(code, projectId)
     if (!isCurrent()) return { kind: 'stale' }
@@ -1482,35 +1231,14 @@ function codeNotFound(state: VerifyState) {
 }
 
 function approvalBlocker({
-  publisherApproval,
-  publisherChoice,
   agentApproval,
   effectiveProjectId,
 }: {
-  publisherApproval: PublisherApproval | null
-  publisherChoice: PublisherChoice
   agentApproval: AgentApproval | null
   effectiveProjectId: string
 }): Blocker | null {
-  if (publisherApproval && publisherChoice.mode === 'unchosen')
-    return {
-      field: 'publisher-choice',
-      focus: 'publisher-create-new',
-      problem: 'device.publisher.choiceRequired',
-    }
-  if (
-    publisherApproval &&
-    publisherChoice.mode === 'continue-existing' &&
-    !publisherChoice.clientId
-  )
-    return {
-      field: 'publisher-client',
-      focus: 'publisher-client',
-      problem: 'device.publisher.clientRequired',
-    }
   if (agentApproval && !effectiveProjectId)
     return {
-      field: 'agent-project',
       focus: 'agent-project',
       problem: 'device.agent_project_required',
     }
@@ -1636,7 +1364,7 @@ function AgentProjectField({
   onSelect: (project: ProjectCandidateOption | null) => void
 }) {
   const { t } = useT()
-  const errorId = BLOCKER_ERROR_ID['agent-project']
+  const errorId = AGENT_PROJECT_ERROR_ID
   if (agentApproval.projectSelector)
     return (
       <div className="w-full max-w-80">

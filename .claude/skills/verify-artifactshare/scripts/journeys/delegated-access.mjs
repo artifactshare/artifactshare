@@ -127,8 +127,6 @@ async function approveDevice(page, preset, fields = {}) {
   await question.waitFor()
   await capture(run, FEATURE, `question-${preset}`, page)
   await actUntil(page, () => question.click(), allow)
-  const isNew = page.getByRole('radio', { name: t('device.publisher.new') })
-  if (await isNew.count()) await isNew.click()
   await capture(run, FEATURE, `consent-${preset}`, page)
   await allow.click()
   await page.getByText(t('device.result.approved')).first().waitFor()
