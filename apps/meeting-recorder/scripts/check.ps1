@@ -6,7 +6,7 @@
 
     $devices = @(if ($env:MEETING_RECORDER_DEVICE) { $env:MEETING_RECORDER_DEVICE -split ',' } else { 'cpu' })
     $dir = Join-Path $env:LOCALAPPDATA 'meeting-recorder-check'
-    $kit = 'https://github.com/artifactshare/meeting-recorder/releases/download'
+    $kit = 'https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-kit'
     $runtimeHash = @{
         cpu    = '18b422adc6866fcc0778c6505a5ea0bd5d4e10e4916cde6b8687b63ac25ae3c8'
         vulkan = '3427c6c73003fbb68faa6ff1c0a71adabf22a1814688da6bde05ed8a144a91ea'
@@ -25,7 +25,7 @@
     }
 
     New-Item -ItemType Directory -Force "$dir\models" | Out-Null
-    curl.exe -fsSL --retry 3 -o "$dir\kit.zip" "$kit/preview/meeting-recorder-windows.zip"
+    curl.exe -fsSL --retry 3 -o "$dir\kit.zip" "$kit/meeting-recorder-windows.zip"
     if ($LASTEXITCODE -ne 0) { throw 'キットをダウンロードできませんでした' }
     Expand-Archive -Force "$dir\kit.zip" $dir
 

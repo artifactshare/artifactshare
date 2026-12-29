@@ -32,4 +32,4 @@ Preconditions:
 ## Gotchas
 
 - The `PUT` body takes an optional `app_data` object and is otherwise strict: an unknown key in the body or in an utterance answers 400 `validation-failed`.
-- Recording, transcription and writing the minutes happen in the recorder app (`artifactshare/meeting-recorder`), so report them as unverified here.
+- Recording, transcription and writing the minutes happen in the recorder app (`apps/meeting-recorder`), so report them as unverified here.

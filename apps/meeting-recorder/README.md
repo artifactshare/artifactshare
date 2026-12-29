@@ -13,10 +13,10 @@
 
 ## アプリを試す
 
-|         | 動く PC                       | インストーラー                                                                                                                       |
-| ------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Windows | Windows 11                    | [meeting-recorder-setup.exe](https://github.com/artifactshare/meeting-recorder/releases/download/preview/meeting-recorder-setup.exe) |
-| Mac     | Apple シリコン、macOS 26 以降 | [meeting-recorder.dmg](https://github.com/artifactshare/meeting-recorder/releases/download/preview/meeting-recorder.dmg)             |
+|         | 動く PC                       | インストーラー                                                                                                                                     |
+| ------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows | Windows 11                    | [meeting-recorder-setup.exe](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/meeting-recorder-setup.exe) |
+| Mac     | Apple シリコン、macOS 26 以降 | [meeting-recorder.dmg](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/meeting-recorder.dmg)             |
 
 まだ署名していないので、最初に開くときに警告が出ます。
 

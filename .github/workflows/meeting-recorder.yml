@@ -1,9 +1,8 @@
 name: Meeting recorder
 
 # Builds and tests the desktop app, and only when a change touches it. The merge
-# queue does not wait for it, because hosted Macs are often short. A release is
-# made from a commit of main for which this run passed: see
-# apps/meeting-recorder/docs/development.md.
+# queue does not wait for it, because hosted Macs are often short. What a run on
+# main builds is released by release-meeting-recorder.yml.
 on:
   pull_request:
     paths: &app-paths
@@ -94,6 +93,10 @@ jobs:
         os: [windows-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    env:
+      # Installed apps update only to a higher version. 0.1 came from another
+      # repository.
+      VERSION: 0.2.${{ github.run_number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -102,5 +105,25 @@ jobs:
         working-directory: apps/meeting-recorder
       - if: runner.os == 'Windows'
         uses: ./apps/meeting-recorder/actions/installer-windows
+        with:
+          version: ${{ env.VERSION }}
+          # Packing it tightly takes a minute, and nobody downloads the one of a
+          # pull request.
+          compression: ${{ github.event_name == 'pull_request' && 'none' || 'lzma' }}
       - if: runner.os == 'macOS'
         uses: ./apps/meeting-recorder/actions/installer-macos
+        with:
+          version: ${{ env.VERSION }}
+      - if: github.ref == 'refs/heads/main'
+        shell: bash
+        working-directory: apps/meeting-recorder
+        run: |
+          mkdir release
+          mv meeting-recorder* release/
+          echo "$VERSION" > release/version
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-${{ runner.os }}
+          path: apps/meeting-recorder/release/
+          if-no-files-found: error

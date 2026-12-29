@@ -31,7 +31,7 @@ launch() {
 
 mkdir -p "$dir/models"
 curl -fsSL --retry 3 -o "$dir/kit.tar.gz" \
-  https://github.com/artifactshare/meeting-recorder/releases/download/preview/meeting-recorder-macos.tar.gz
+  https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-kit/meeting-recorder-macos.tar.gz
 tar xzf "$dir/kit.tar.gz" -C "$dir"
 fetch "https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.3.1/$runtime.tar.gz" "$dir/$runtime.tar.gz" \
   97f776f7dfb2c17c591105b1fab5125908ce7ac235d8d34fe0193e47595df326

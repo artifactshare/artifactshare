@@ -1,11 +1,9 @@
 name: macOS installer
-description: Builds meeting-recorder.dmg for Apple chips, on a Mac of either kind.
+description: Builds meeting-recorder.dmg and the archive that updates an installed app, for Apple chips, on a Mac of either kind.
 inputs:
-  release:
-    description: Settings of a release for `tauri build --config`. Without them, the app cannot be updated to this build.
-    default: '{}'
-  signing-key:
-    description: The private key by which installed apps recognize an update.
+  version:
+    description: The version of the app.
+    required: true
 runs:
   using: composite
   steps:
@@ -67,15 +65,15 @@ runs:
     - run: scripts/notices.sh
       shell: bash
       working-directory: apps/meeting-recorder
-    - run: pnpm tauri build --target aarch64-apple-darwin --config src-tauri/installer.macos.json --config "$RELEASE" -- --locked
+    - run: pnpm tauri build --target aarch64-apple-darwin --config src-tauri/installer.macos.json --config "$SETTINGS" -- --locked
       working-directory: apps/meeting-recorder/app
       shell: bash
       env:
-        RELEASE: ${{ inputs.release }}
-        TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.signing-key }}
-        TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        SETTINGS: '{ "version": "${{ inputs.version }}" }'
         MACOSX_DEPLOYMENT_TARGET: '26.0'
-    - run: mv target/aarch64-apple-darwin/release/bundle/dmg/*.dmg meeting-recorder.dmg
+    - run: |
+        mv target/aarch64-apple-darwin/release/bundle/dmg/*.dmg meeting-recorder.dmg
+        tar czf meeting-recorder.app.tar.gz --no-mac-metadata -C target/aarch64-apple-darwin/release/bundle/macos "Meeting Recorder.app"
       shell: bash
       working-directory: apps/meeting-recorder
     - name: Check the app inside
@@ -88,6 +86,11 @@ runs:
         for program in "$app/Contents/MacOS/"* "$app/Contents/Resources/speakers/metal/bin/nemo-speech"; do lipo "$program" -verify_arch arm64; done
         test -x "$app/Contents/MacOS/macos-speech"
         ls -l "$app/Contents/Resources/notices"
+        # An installed app replaces itself with this one.
+        mkdir /tmp/update
+        tar xzf meeting-recorder.app.tar.gz -C /tmp/update
+        diff -r "$app" "/tmp/update/Meeting Recorder.app"
+        codesign --verify --deep --strict "/tmp/update/Meeting Recorder.app"
         hdiutil detach /tmp/dmg
       shell: bash
       working-directory: apps/meeting-recorder

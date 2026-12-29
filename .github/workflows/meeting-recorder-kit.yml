@@ -1,0 +1,102 @@
+name: Meeting recorder kit
+
+# Builds the kit that measures a PC (apps/meeting-recorder/docs/check-kit.md),
+# publishes it, then runs the scripts that download it as a user would. It is
+# started by hand, after a change to the kit.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: meeting-recorder-kit
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/meeting-recorder
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - run: cargo build --release --locked
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '14.6'
+      - run: mkdir kit && cp -r samples licenses ../../LICENSE THIRD_PARTY_NOTICES.md models.txt kit/
+      - if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          Copy-Item target/release/meeting-recorder.exe kit/
+          Compress-Archive kit/* meeting-recorder-windows.zip
+      - if: runner.os == 'macOS'
+        run: |
+          app="kit/Meeting Recorder.app/Contents"
+          mkdir -p "$app/MacOS"
+          cp packaging/Info.plist "$app/"
+          cp target/release/meeting-recorder "$app/MacOS/"
+          xcrun swiftc -O -parse-as-library -swift-version 5 -target arm64-apple-macos14.6 macos/speech.swift -o "$app/MacOS/macos-speech"
+          codesign --force --sign - "kit/Meeting Recorder.app"
+          tar czf meeting-recorder-macos.tar.gz -C kit .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kit-${{ runner.os }}
+          path: apps/meeting-recorder/meeting-recorder-*.*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: kit-*
+          merge-multiple: true
+      - run: |
+          gh release view meeting-recorder-kit > /dev/null 2>&1 ||
+            gh release create meeting-recorder-kit --prerelease --target "$GITHUB_SHA" \
+              --title 'Meeting Recorder: kit that measures a PC' \
+              --notes "See [how to use it](https://github.com/$GH_REPO/blob/main/apps/meeting-recorder/docs/check-kit.md)."
+          gh release upload meeting-recorder-kit meeting-recorder-*.* --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
+  verify:
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/meeting-recorder
+    env:
+      MEETING_RECORDER_ARGS: --no-record --seconds 30
+      # The virtual GPU of the macOS runners crashes inside Apple's Metal driver.
+      MEETING_RECORDER_DEVICE: cpu
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Windows'
+        shell: powershell
+        run: Get-Content -Raw -Encoding UTF8 scripts/check.ps1 | Invoke-Expression
+      - if: runner.os == 'macOS'
+        run: scripts/check.sh
