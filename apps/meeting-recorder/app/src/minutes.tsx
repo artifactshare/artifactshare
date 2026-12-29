@@ -214,10 +214,13 @@ export function useSharing(signedIn: boolean) {
     void cancelSignIn()
   })
 
-  const share = async <T,>(save: () => Promise<T>): Promise<T | undefined> => {
+  const share = async <T,>(
+    save: () => Promise<T>,
+    needsSignIn = !signedIn,
+  ): Promise<T | undefined> => {
     const mine = ++turn.current
     const givenUp = () => turn.current !== mine
-    if (!signedIn) {
+    if (needsSignIn) {
       setState({ step: 'opening' })
       try {
         const code = await startSignIn()
@@ -259,7 +262,13 @@ function useAssistants(): Assistant[] | undefined {
 
 type SharingWork = ReturnType<typeof useSharing>
 
-export function SharingNotice({ sharing }: { sharing: SharingWork }) {
+export function SharingNotice({
+  sharing,
+  otherAccount,
+}: {
+  sharing: SharingWork
+  otherAccount: string | null
+}) {
   switch (sharing.state.step) {
     case 'signing-in': {
       const { code } = sharing.state
@@ -277,9 +286,16 @@ export function SharingNotice({ sharing }: { sharing: SharingWork }) {
             </>
           }
         >
-          Artifact Share
-          の画面に、右のコードが出ていることを確かめて許可します。初めての PC
-          では「新しいクライアントを作成」を選びます
+          {otherAccount && (
+            <p className="text-foreground">
+              ブラウザで {otherAccount} に切り替えてから許可してください。
+            </p>
+          )}
+          <p>
+            Artifact Share
+            の画面に、同じコードが出ていることを確かめて許可します。初めての PC
+            では「新しいクライアントを作成」を選びます
+          </p>
         </Offer>
       )
     }
@@ -290,7 +306,13 @@ export function SharingNotice({ sharing }: { sharing: SharingWork }) {
         </ErrorNote>
       )
     case 'save-failed':
-      return (
+      return otherAccount ? (
+        <ErrorNote>
+          別のアカウントでログインしたため、保存しませんでした。会議はこの PC
+          に残っています。ブラウザで {otherAccount}{' '}
+          に切り替えてから、もう一度「ログインして保存」を押してください
+        </ErrorNote>
+      ) : (
         <ErrorNote>
           Artifact Share
           に保存できませんでした。ネットワークを確かめて、もう一度お試しください
@@ -321,6 +343,7 @@ export function SaveButton<T>({
   sharing,
   variant,
   label,
+  needsSignIn,
   save,
   onSaved,
 }: {
@@ -328,11 +351,12 @@ export function SaveButton<T>({
   sharing: SharingWork
   variant?: ComponentProps<typeof Button>['variant']
   label: string
+  needsSignIn?: boolean
   save: () => Promise<T>
   onSaved: (saved: T) => void
 }) {
   const open = async () => {
-    const saved = await sharing.share(save)
+    const saved = await sharing.share(save, needsSignIn)
     if (!saved) return
     onSaved(saved)
     await openShared(id, 'minutes').catch(console.error)

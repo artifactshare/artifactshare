@@ -9,6 +9,7 @@ import {
 import { NoticeBanner } from '@artifactshare/ui/notice-banner'
 import {
   Popover,
+  PopoverClose,
   PopoverContent,
   PopoverTrigger,
 } from '@artifactshare/ui/popover'
@@ -21,7 +22,7 @@ import {
 import type { ReactNode } from 'react'
 
 import type { Notes, Upload } from './api'
-import { hasPage, pageState } from './page-sync'
+import { accountNote, hasPage, pageState } from './page-sync'
 
 export function UploadField({
   upload,
@@ -69,11 +70,13 @@ export function PageState({
   upload,
   fails,
   signedIn,
+  onSave,
   children,
 }: {
   upload: Upload
   fails: boolean
   signedIn: boolean
+  onSave: () => void
   children: ReactNode
 }) {
   const isWarning =
@@ -89,6 +92,7 @@ export function PageState({
       ? CheckCircleIcon
       : CloudIcon
   const state = pageState(upload, fails, signedIn)
+  const note = accountNote(upload) ?? (isWarning ? state : null)
   return (
     <Popover>
       <span role="status" className="sr-only">
@@ -115,7 +119,14 @@ export function PageState({
         className="flex w-80 flex-col gap-3"
         aria-label="Artifact Share への保存"
       >
-        {isWarning && <p className="text-sm text-pretty">{state}</p>}
+        {note && <p className="text-sm text-pretty">{note}</p>}
+        {upload.on && upload.page === 'old' && !signedIn && (
+          <PopoverClose asChild>
+            <Button size="sm" className="self-start" onClick={onSave}>
+              ログインして保存
+            </Button>
+          </PopoverClose>
+        )}
         {children}
       </PopoverContent>
     </Popover>
