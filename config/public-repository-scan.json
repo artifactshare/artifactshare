@@ -163,6 +163,12 @@
     },
     {
       "category": "public-ci-reachability",
+      "path": "^\\.github/workflows/release-meeting-recorder\\.yml$",
+      "pattern": "^secrets\\.$",
+      "reason": "the key that signs updates of the meeting app is isolated to the protected workflow that releases them"
+    },
+    {
+      "category": "public-ci-reachability",
       "path": "^\\.github/workflows/release-cli\\.yml$",
       "pattern": "^pnpm publish$",
       "reason": "CLI publishing is isolated to the OIDC release workflow that publishes an unpublished version from main"
