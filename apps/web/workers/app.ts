@@ -464,7 +464,13 @@ async function handleArtifactLiveRequest(
     return new Response('Not Found', { status: 404 })
   }
 
-  const sessionContext = await getBrowserSessionContext(request)
+  const sessionContext = await getBrowserSessionContext(request).catch(
+    (error: unknown) => {
+      if (error instanceof Response) return error
+      throw error
+    },
+  )
+  if (sessionContext instanceof Response) return sessionContext
   if (!sessionContext) return new Response('Not Found', { status: 404 })
   const { user, sessionExpiresAtMs } = sessionContext
 

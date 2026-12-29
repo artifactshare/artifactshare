@@ -7,7 +7,7 @@ import { DevSignInOption } from '~/components/app/dev-sign-in-option'
 import { validateForm } from '~/lib/forms'
 import { isViteDev } from '~/lib/is-vite-dev'
 import { safeInternalNext } from '~/lib/safe-next'
-import { authHandlerWithHangDetection } from '~/services/auth/auth.server'
+import { handleAuthRequest } from '~/services/auth/auth.server'
 import { ShieldIcon, UserIcon } from '@phosphor-icons/react'
 
 const DEFAULT_NEXT = '/settings/tokens'
@@ -57,7 +57,7 @@ export async function action({ request }: Route.ActionArgs) {
   headers.set('content-type', 'application/json')
   headers.set('origin', new URL(request.url).origin)
 
-  const authResponse = await authHandlerWithHangDetection(
+  const authResponse = await handleAuthRequest(
     new Request(new URL('/api/auth/dev/sign-in', request.url), {
       method: 'POST',
       headers,

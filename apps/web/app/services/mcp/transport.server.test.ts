@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
     MCP_DEV_TOKEN: 'dev-token',
   } as Record<string, unknown>,
   verifyJwsAccessToken: vi.fn(),
-  getLocalJwksWithHangDetection: vi.fn(),
+  getLocalJwks: vi.fn(),
   serveMcpRequest: vi.fn(),
 }))
 
@@ -57,7 +57,7 @@ vi.mock('better-auth/oauth2', () => ({
 }))
 
 vi.mock('~/services/auth/auth.server', () => ({
-  getLocalJwksWithHangDetection: mocks.getLocalJwksWithHangDetection,
+  getLocalJwks: mocks.getLocalJwks,
 }))
 
 vi.mock('./server.server', () => ({
@@ -158,7 +158,7 @@ beforeEach(() => {
   delete mocks.env.DEV_FLAGS
 
   mocks.verifyJwsAccessToken.mockReset()
-  mocks.getLocalJwksWithHangDetection.mockReset()
+  mocks.getLocalJwks.mockReset()
   mocks.serveMcpRequest.mockReset()
 
   mocks.verifyJwsAccessToken.mockResolvedValue({
@@ -195,7 +195,7 @@ describe('handleMcpRequest method guard', () => {
       expect(response.status).toBe(405)
       expect(response.headers.get('Allow')).toBe('POST')
       expect(mocks.verifyJwsAccessToken).not.toHaveBeenCalled()
-      expect(mocks.getLocalJwksWithHangDetection).not.toHaveBeenCalled()
+      expect(mocks.getLocalJwks).not.toHaveBeenCalled()
       expect(d1.statements).toEqual([])
     },
   )
@@ -479,6 +479,20 @@ describe('handleMcpRequest product scope enforcement', () => {
     ).toBe(503)
     expect(mocks.serveMcpRequest).not.toHaveBeenCalled()
     expect(destroyCalls).toBe(1)
+  })
+
+  test('asks the client to retry, not to sign in again, when the keys cannot be read', async () => {
+    mocks.getLocalJwks.mockRejectedValue(new Error('D1 is overloaded'))
+    mocks.verifyJwsAccessToken.mockImplementation(
+      (_token: string, options: { jwksFetch: () => Promise<unknown> }) =>
+        options.jwksFetch(),
+    )
+
+    const response = await handleMcpRequest(mcpRequest(), executionContext)
+
+    expect(response.status).toBe(503)
+    expect(response.headers.has('WWW-Authenticate')).toBe(false)
+    expect(mocks.serveMcpRequest).not.toHaveBeenCalled()
   })
 
   test('invalid token returns 401 without Flagship evaluation or MCP handling', async () => {

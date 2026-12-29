@@ -1,6 +1,6 @@
 import { PublisherClientNameSchema } from '@artifactshare/contract'
 import { ctxContext } from '~/middleware/context'
-import { authHandlerWithHangDetection } from '~/services/auth/auth.server'
+import { handleAuthRequest } from '~/services/auth/auth.server'
 import { getSessionUser } from '~/services/auth/auth.server'
 import {
   attachAgentBootstrapAuthority,
@@ -32,7 +32,7 @@ function maybeClearSiteData(url: URL, response: Response): Response {
 }
 
 export async function loader({ request, url }: Route.LoaderArgs) {
-  const response = await authHandlerWithHangDetection(request)
+  const response = await handleAuthRequest(request)
   // The device plugin reports expired verification codes as 400. Preserve
   // existing presets while letting publisher approval show its expired state.
   if (url.pathname === '/api/auth/device' && response.status === 400) {
@@ -68,7 +68,7 @@ export async function action({ context, request, url }: Route.ActionArgs) {
       return handleDeviceToken(request, payload)
     return handleDeviceApprove(request, payload)
   }
-  const handled = authHandlerWithHangDetection(request)
+  const handled = handleAuthRequest(request)
   // Better Auth verifies a code under a lock kept on the cached auth instance,
   // and removes the row while it compares. A client abort must not strand
   // either, or the next attempt for this address hangs or loses a valid code.
@@ -142,7 +142,7 @@ async function handleDeviceApprove(
       )
     }
     try {
-      const response = await authHandlerWithHangDetection(request)
+      const response = await handleAuthRequest(request)
       if (!response.ok) await clearPublisherApprovalClient(userCode, user.id)
       return response
     } catch (error) {
@@ -151,7 +151,7 @@ async function handleDeviceApprove(
     }
   }
   if (!userCode || !(await isAgentDeviceApproval(userCode))) {
-    return authHandlerWithHangDetection(request)
+    return handleAuthRequest(request)
   }
   const projectId = readResponseString(payload, 'project_id')
   const user = await getSessionUser(request)
@@ -176,7 +176,7 @@ async function handleDeviceApprove(
       { status: 400, headers: { 'Cache-Control': 'no-store' } },
     )
   }
-  const response = await authHandlerWithHangDetection(request)
+  const response = await handleAuthRequest(request)
   if (!response.ok) {
     await clearAgentApprovalProject({ userCode, userId: user.id })
   }
@@ -206,7 +206,7 @@ async function handleDeviceCode(
       { status: 400, headers: { 'Cache-Control': 'no-store' } },
     )
   }
-  const response = await authHandlerWithHangDetection(request)
+  const response = await handleAuthRequest(request)
   if (!response.ok || !intent) return response
   const body = await response
     .clone()
@@ -225,7 +225,7 @@ async function handleDeviceToken(
   const intent = deviceCode
     ? await loadDeviceAuthorizationIntent(deviceCode)
     : null
-  const response = await authHandlerWithHangDetection(request)
+  const response = await handleAuthRequest(request)
   if (!response.ok || !intent) return response
   const body = await response
     .clone()

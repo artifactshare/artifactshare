@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { unstable_splitSqlQuery } from 'wrangler'
@@ -62,3 +63,27 @@ test('the built Worker answers its first auth requests and registers an MCP clie
       .results,
   ).toEqual([{ resourceId: 'http://localhost/mcp' }])
 }, 60_000)
+
+// A D1 failure must not send someone who is signed in to the sign-in page.
+test('the built Worker answers 503 when it cannot read the session', async () => {
+  const { DB } = await worker.getEnv()
+  const signature = createHmac('sha256', secret)
+    .update('session-1')
+    .digest('base64')
+  const headers = {
+    cookie: `better-auth.session_token=${encodeURIComponent(`session-1.${signature}`)}`,
+  }
+  const visit = (path: string) =>
+    worker.fetch(`http://localhost${path}`, { headers, redirect: 'manual' })
+  expect((await visit('/projects')).status).toBe(302)
+
+  await DB.prepare('ALTER TABLE sessions RENAME TO sessions_away').run()
+  try {
+    const page = await visit('/projects')
+    expect(page.status).toBe(503)
+    expect(await page.text()).toContain('route-error-boundary')
+    expect((await visit('/api/project-candidates')).status).toBe(503)
+  } finally {
+    await DB.prepare('ALTER TABLE sessions_away RENAME TO sessions').run()
+  }
+})

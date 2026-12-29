@@ -14,7 +14,7 @@ const authHandlerMock = vi.hoisted(() => vi.fn())
 const sessionUserMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/services/auth/auth.server', () => ({
-  authHandlerWithHangDetection: authHandlerMock,
+  handleAuthRequest: authHandlerMock,
   getSessionUser: sessionUserMock,
 }))
 

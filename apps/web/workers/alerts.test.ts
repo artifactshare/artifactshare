@@ -539,9 +539,9 @@ describe('alerts tail worker', () => {
     },
   )
 
-  test('sends Slack alert when getSession hang recovery fires', async () => {
+  test('alerts at once on an auth call that never answered', async () => {
     const trace = fetchTrace(
-      200,
+      503,
       'https://artifactshare.com/api/shareables/abc/comments',
     )
     trace.logs.push({
@@ -549,9 +549,7 @@ describe('alerts tail worker', () => {
         'artifactshare_auth_hang',
         {
           route: 'getSession',
-          recovered: true,
           initReady: false,
-          firstSettledLate: true,
         },
       ],
       level: 'warn',
@@ -565,9 +563,20 @@ describe('alerts tail worker', () => {
     const body = JSON.stringify(JSON.parse(String(init?.body)))
     expect(body).toContain('auth hang')
     expect(body).toContain('route: getSession')
-    expect(body).toContain('recovered: true')
     expect(body).toContain('auth init finished: false')
-    expect(body).toContain('first attempt finished late: true')
+  })
+
+  test('stays silent on an auth call that was only slow', async () => {
+    const trace = fetchTrace(200, 'https://artifactshare.com/projects')
+    trace.logs.push({
+      message: ['artifactshare_auth_slow', { route: 'getSession' }],
+      level: 'warn',
+      timestamp: Date.parse('2026-07-05T00:00:00Z'),
+    })
+
+    await alerts.tail?.([trace], testEnv())
+
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   test('keeps processing later events when one alert event fails', async () => {
