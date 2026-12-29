@@ -13,7 +13,9 @@ import {
   loader as general,
 } from './settings/_content/general'
 
-vi.mock('cloudflare:workers', () => ({ env: {} }))
+vi.mock('cloudflare:workers', () => ({
+  env: { BETTER_AUTH_URL: 'https://example.com' },
+}))
 vi.mock('~/services/db.server', () => ({ createDb: () => fixture.db }))
 const fixture = createMigratedInMemoryDb()
 

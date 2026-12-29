@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import {
   applyPreUpgradeSchema,
   assertBetterAuthUpgrade,
+  connectUpgradeDatabase,
   upgradeEnvironment,
 } from '../test/better-auth-upgrade-fixture'
 
@@ -17,7 +18,7 @@ let database: D1Database
 beforeAll(async () => {
   await server.listen()
   database = (await worker.getEnv()).DB
-  upgradeEnvironment.DB = database
+  connectUpgradeDatabase(database)
   await applyPreUpgradeSchema(database)
 })
 afterAll(async () => {

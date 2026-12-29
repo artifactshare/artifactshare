@@ -3,9 +3,12 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { verifyJwsAccessToken } from 'better-auth/oauth2'
 import { unstable_splitSqlQuery } from 'wrangler'
 import { expect, vi } from 'vitest'
+import { requestTimeD1 } from './request-time-d1'
 
+const d1 = requestTimeD1()
+export const connectUpgradeDatabase = d1.connect
 export const upgradeEnvironment = {
-  DB: undefined as D1Database | undefined,
+  DB: d1.binding,
   BETTER_AUTH_URL: 'https://artifactshare.com',
   BETTER_AUTH_SECRET: Buffer.from(randomBytes(32)).toString('hex'),
   MICROSOFT_CLIENT_ID: 'upgrade-microsoft-client',

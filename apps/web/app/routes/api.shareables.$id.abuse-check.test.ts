@@ -14,6 +14,7 @@ vi.mock('cloudflare:workers', async () => {
   const { createD1MockFromSqliteRef } = await import('~/test/sqlite-fixture')
   return {
     env: {
+      BETTER_AUTH_URL: 'https://example.com',
       DB: createD1MockFromSqliteRef(sqliteRef),
       LINK_ABUSE_JUDGMENT_COOLDOWN_MINUTES: '360',
       LINK_ABUSE_MANUAL_COOLDOWN_MINUTES: '5',

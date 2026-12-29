@@ -15,10 +15,6 @@ import {
 import { devSignInPlugin } from './dev-sign-in.server'
 import { recordSignInAttempt, recordSignOut } from './sign-in-events.server'
 import {
-  getCurrentAuthContextAsyncLocalStorage,
-  getRequestStateAsyncLocalStorage,
-} from '@better-auth/core/context'
-import {
   oauthProvider,
   oauthProviderAuthServerMetadata,
 } from '@better-auth/oauth-provider'
@@ -31,7 +27,6 @@ import {
   lastLoginMethod,
 } from 'better-auth/plugins'
 import { env } from 'cloudflare:workers'
-import { AsyncLocalStorage } from 'node:async_hooks'
 import { Kysely, sql } from 'kysely'
 import { nanoid } from 'nanoid'
 import { PUBLIC_CACHEABLE_CORS_HEADERS } from '~/lib/agent-surface'
@@ -72,6 +67,9 @@ import { warnWorkerLog } from '~/lib/worker-log-contract'
 const GOOGLE_SIGNIN_SCOPES = ['openid', 'email', 'profile']
 const BEARER_SCHEME = 'bearer '
 const CLI_DEVICE_CLIENT_ID = 'artifactshare-cli'
+// D1 cannot be read at module scope, so this seed always fails there and Better
+// Auth runs it again when a request first needs the resource.
+const STARTUP_SEED_FAILURE = 'oauth-provider: could not seed `resources`'
 const BETTER_AUTH_COOKIE_CACHE_SECONDS = 5 * 60
 const pendingSignupState = new WeakMap<
   object,
@@ -100,6 +98,15 @@ interface GoogleProfile {
   hd?: string
 }
 
+function logBetterAuth(
+  level: 'debug' | 'info' | 'warn' | 'error',
+  message: string,
+  ...details: unknown[]
+): void {
+  if (message.startsWith(STARTUP_SEED_FAILURE)) return
+  console[level](`[Better Auth]: ${message}`, ...details)
+}
+
 function buildAuth() {
   const dialect = new ConcurrentD1Dialect({ database: env.DB })
   // Share this guarded Kysely instance with better-auth. Passing only the
@@ -111,6 +118,7 @@ function buildAuth() {
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
     database: { db, type: 'sqlite' },
+    logger: { log: logBetterAuth },
 
     // The jwt plugin's /token endpoint mints a JWT for the current browser
     // session. We only want JWTs minted through the OAuth flow, so disable it.
@@ -556,83 +564,17 @@ async function syncMicrosoftAvatar(
   } catch {}
 }
 
-// Safe to build once per isolate: the `cloudflare:workers` env (and its D1
-// binding) is stable for the isolate's lifetime, and better-auth resolves
-// request context per call. Building per request would reconstruct the OAuth /
-// JWT plugin set (dozens of endpoints + schemas) on every request — including
-// non-auth pages, which read the session through the root middleware.
 /*
- * better-auth resolves AsyncLocalStorage through a dynamic-import promise
- * cached at module scope; if the request that first drives it gets aborted,
- * the promise never settles and poisons the isolate. Pre-seeding the storages
- * from a static import at global scope (no request context, cannot be
- * aborted) makes that lazy path unreachable. The key names are better-auth
- * internals; the seed degrades to a no-op if they change.
+ * Built at module scope, once per isolate, so no request owns the promises of
+ * its initialization and a client abort cannot leave them pending. The
+ * `cloudflare:workers` env (and its D1 binding) is stable for the isolate's
+ * lifetime, and better-auth resolves request context per call.
  */
-const betterAuthGlobalSymbol = Symbol.for('better-auth:global')
-
-function seedBetterAuthAsyncStorage(): void {
-  const holder = globalThis as unknown as Record<
-    symbol,
-    | { version: string; epoch: number; context: Record<string, unknown> }
-    | undefined
-  >
-  const shared = (holder[betterAuthGlobalSymbol] ??= {
-    version: 'artifactshare-seed',
-    epoch: 0,
-    context: {},
-  })
-  shared.context.requestStateAsyncStorage ??= new AsyncLocalStorage()
-  shared.context.endpointContextAsyncStorage ??= new AsyncLocalStorage()
-  shared.context.adapterAsyncStorage ??= new AsyncLocalStorage()
-}
-seedBetterAuthAsyncStorage()
-
-let cachedAuth: ReturnType<typeof buildAuth> | undefined
-let lazyInitAnchored = false
-
-/**
- * Anchor better-auth's lazy initialization to the request's waitUntil, once
- * per isolate.
- *
- * better-auth resolves node:async_hooks through a dynamic-import promise
- * cached at module scope, and caches its own init promise on the auth
- * instance. Both are lazily driven by whichever request touches auth first in
- * a fresh isolate. If the client aborts that request mid-initialization, the
- * cached promises never settle and every later auth call in the isolate hangs
- * before reaching D1. waitUntil keeps the initializing request's context
- * alive past a client abort until initialization settles.
- */
-export function anchorAuthInit(ctx: ExecutionContext): void {
-  if (lazyInitAnchored) return
-  lazyInitAnchored = true
-  ctx.waitUntil(
-    initAuthLazyState().catch(() => {
-      lazyInitAnchored = false
-    }),
-  )
-}
-
-async function initAuthLazyState(): Promise<void> {
-  await getCurrentAuthContextAsyncLocalStorage()
-  await getRequestStateAsyncLocalStorage()
-  const auth = createAuth()
-  const ready = await raceHang(
-    (auth as unknown as { $context: Promise<unknown> }).$context,
-    ANCHOR_HANG_MS,
-  )
-  if (ready === HANG) {
-    if (cachedAuth === auth) cachedAuth = undefined
-    throw new Error('auth lazy init hang')
-  }
-}
+let sharedAuth = buildAuth()
 
 const HANG = Symbol('promise hang')
-const ANCHOR_HANG_MS = 10_000
-const GET_SESSION_HANG_MS = 3000
-const FRESH_GET_SESSION_HANG_MS = 5000
-const DIRECT_AUTH_HANG_MS = 3000
-const FRESH_DIRECT_AUTH_HANG_MS = 5000
+const AUTH_READ_HANG_MS = 3000
+const FRESH_AUTH_READ_HANG_MS = 5000
 const AUTH_HANDLER_HANG_MS = 30_000
 
 /**
@@ -662,48 +604,16 @@ async function isSettled(promise: unknown): Promise<boolean> {
   )
 }
 
-/**
- * A client abort can leave a lazily-cached promise inside the shared auth
- * instance permanently pending; awaiting it would hang every later call in
- * the isolate.
- */
 async function getSession(headers: Headers) {
   if (!env.BETTER_AUTH_SECRET) return null
-  const auth = createAuth()
-  const firstRead = auth.api.getSession({ headers })
-  const first = await raceHang(firstRead, GET_SESSION_HANG_MS)
-  if (first !== HANG) return first
-  const initReady = await isSettled(auth.$context)
-
-  if (cachedAuth === (auth as unknown as ReturnType<typeof buildAuth>)) {
-    cachedAuth = undefined
-    lazyInitAnchored = false
-  }
-  const fresh = createAuth()
-  const second = await raceHang(
-    fresh.api.getSession({ headers }),
-    FRESH_GET_SESSION_HANG_MS,
+  const session = await withHangRecovery('getSession', (auth) =>
+    auth.api.getSession({ headers }),
   )
-  logAuthHang('getSession', second !== HANG, {
-    initReady,
-    firstSettledLate: await isSettled(firstRead),
-  })
-  if (second !== HANG) return second
-  if (cachedAuth === fresh) {
-    cachedAuth = undefined
-    lazyInitAnchored = false
-  }
-  return null
+  return session === HANG ? null : session
 }
 
 export function createAuth() {
-  return (cachedAuth ??= buildAuth())
-}
-
-function discardCachedAuthInstance(auth: ReturnType<typeof buildAuth>): void {
-  if (cachedAuth !== auth) return
-  cachedAuth = undefined
-  lazyInitAnchored = false
+  return sharedAuth
 }
 
 function logAuthHang(
@@ -718,27 +628,29 @@ function logAuthHang(
   })
 }
 
-async function withDirectAuthReadHangDetection<T>(
+/**
+ * Retries a stuck read on a new instance. That instance replaces the shared one
+ * only after it answered: its initialization belongs to this request, so before
+ * that a client abort could leave it pending for every later request.
+ */
+async function withHangRecovery<T>(
   route: string,
   read: (auth: ReturnType<typeof buildAuth>) => Promise<T>,
 ): Promise<T | typeof HANG> {
   const auth = createAuth()
   const firstRead = read(auth)
-  const first = await raceHang(firstRead, DIRECT_AUTH_HANG_MS)
+  const first = await raceHang(firstRead, AUTH_READ_HANG_MS)
   if (first !== HANG) return first
   const initReady = await isSettled(auth.$context)
 
-  discardCachedAuthInstance(auth)
-  const fresh = createAuth()
-  const second = await raceHang(read(fresh), FRESH_DIRECT_AUTH_HANG_MS)
+  const fresh = buildAuth()
+  const second = await raceHang(read(fresh), FRESH_AUTH_READ_HANG_MS)
+  if (second !== HANG) sharedAuth = fresh
   logAuthHang(route, second !== HANG, {
     initReady,
     firstSettledLate: await isSettled(firstRead),
   })
-  if (second !== HANG) return second
-
-  discardCachedAuthInstance(fresh)
-  return HANG
+  return second
 }
 
 function withDefaultMcpResource(request: Request): Request {
@@ -763,7 +675,6 @@ export async function authHandlerWithHangDetection(
   )
   if (response !== HANG) return response
 
-  discardCachedAuthInstance(auth)
   logAuthHang('auth.handler', false, {
     initReady: await isSettled(auth.$context),
     firstSettledLate: false,
@@ -772,7 +683,7 @@ export async function authHandlerWithHangDetection(
 }
 
 export async function getLocalJwksWithHangDetection(): Promise<unknown> {
-  const jwks = await withDirectAuthReadHangDetection('jwks', async (auth) => {
+  const jwks = await withHangRecovery('jwks', async (auth) => {
     const api = auth.api as unknown as { getJwks: () => Promise<unknown> }
     return await api.getJwks()
   })
@@ -793,17 +704,14 @@ export function oauthAuthServerMetadataHandler(
 async function oauthAuthServerMetadataWithHangDetection(
   request: Request,
 ): Promise<Response> {
-  const response = await withDirectAuthReadHangDetection(
-    'oauth.metadata',
-    async (auth) => {
-      const typedAuth = auth as unknown as {
-        api: { getOAuthServerConfig: (...args: unknown[]) => unknown }
-      }
-      return await oauthProviderAuthServerMetadata(typedAuth, {
-        headers: PUBLIC_CACHEABLE_CORS_HEADERS,
-      })(request)
-    },
-  )
+  const response = await withHangRecovery('oauth.metadata', async (auth) => {
+    const typedAuth = auth as unknown as {
+      api: { getOAuthServerConfig: (...args: unknown[]) => unknown }
+    }
+    return await oauthProviderAuthServerMetadata(typedAuth, {
+      headers: PUBLIC_CACHEABLE_CORS_HEADERS,
+    })(request)
+  })
   if (response !== HANG) return response
   return new Response('Auth temporarily unavailable', { status: 503 })
 }

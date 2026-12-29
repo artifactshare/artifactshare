@@ -12,7 +12,10 @@ const d1TestRef = vi.hoisted(() => ({
 }))
 
 vi.mock('cloudflare:workers', () => ({
-  env: { DB: createD1MockFromSqliteRef(d1TestRef.sqliteRef) },
+  env: {
+    DB: createD1MockFromSqliteRef(d1TestRef.sqliteRef),
+    BETTER_AUTH_URL: 'https://example.com',
+  },
 }))
 
 import { getSessionUserFromBearer } from './auth.server'

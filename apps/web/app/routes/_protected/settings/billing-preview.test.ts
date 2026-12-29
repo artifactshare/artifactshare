@@ -1,7 +1,9 @@
 import { expect, test, vi } from 'vitest'
 import { loadEstimate } from './billing-preview'
 
-vi.mock('cloudflare:workers', () => ({ env: {} }))
+vi.mock('cloudflare:workers', () => ({
+  env: { BETTER_AUTH_URL: 'https://example.com' },
+}))
 
 test.each([
   ['a lost connection', new TypeError('Failed to fetch')],

@@ -30,10 +30,7 @@ import {
 import { isGuideMarkdownPath } from '../app/lib/guides'
 import { getPublicPagePairs } from '../app/lib/public-pages'
 import { ctxContext, linkDomainContext } from '../app/middleware/context'
-import {
-  anchorAuthInit,
-  getBrowserSessionContext,
-} from '../app/services/auth/auth.server'
+import { getBrowserSessionContext } from '../app/services/auth/auth.server'
 import { loadCommentAccess } from '../app/modules/comment'
 import { createDb, withDb } from '../app/services/db.server'
 import { getOwnerInitial } from '../app/lib/user'
@@ -188,11 +185,9 @@ export default {
       )
     }
 
-    // Lazy initialization (better-auth init, React Router server build) is
-    // driven by whichever request touches it first. Anchor both to waitUntil
-    // once per isolate so a client abort cannot leave a permanently pending
-    // initialization promise that hangs every later request in the isolate.
-    anchorAuthInit(ctx)
+    // The React Router server build is loaded by whichever request touches it
+    // first. Anchor it to waitUntil once per isolate so a client abort cannot
+    // leave a pending promise that hangs every later request in the isolate.
     anchorServerBuild(ctx)
     const url = new URL(routedRequest.url)
     const sanitizedRequest = requestWithoutMaintenanceHeader(routedRequest)

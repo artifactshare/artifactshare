@@ -33,6 +33,7 @@ vi.mock('cloudflare:workers', () => ({
         truncated: false,
       }),
     },
+    BETTER_AUTH_URL: 'https://example.com',
     ['BETTER_AUTH_' + 'SECRET']: 'd1-test-secret-with-enough-entropy',
   },
   waitUntil: () => {},

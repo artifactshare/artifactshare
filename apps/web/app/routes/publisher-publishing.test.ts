@@ -62,6 +62,7 @@ const viewer = sessionUser({
 const notify = vi.hoisted(() => vi.fn())
 vi.mock('cloudflare:workers', () => ({
   env: {
+    BETTER_AUTH_URL: 'https://example.com',
     APP_ENV: 'development',
     BUCKET: bucket,
     DB: createD1BatchDbMock({ sqlite: fixture }),

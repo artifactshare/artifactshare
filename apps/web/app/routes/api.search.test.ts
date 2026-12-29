@@ -12,7 +12,10 @@ const rpc = vi.hoisted(() => ({
   groupMembers: vi.fn<SearchIndex['groupMembers']>(),
 }))
 vi.mock('cloudflare:workers', () => ({
-  env: { WORKSPACE_SEARCH_INDEX: { getByName: () => rpc } },
+  env: {
+    BETTER_AUTH_URL: 'https://example.com',
+    WORKSPACE_SEARCH_INDEX: { getByName: () => rpc },
+  },
 }))
 vi.mock('~/services/db.server', () => ({
   withDb: (callback: (db: Db) => Promise<unknown>) => callback(fixture.db),

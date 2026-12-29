@@ -1,7 +1,10 @@
 import { randomBytes } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { d1OnSqlite } from './d1-on-sqlite'
+import { requestTimeD1 } from './request-time-d1'
 import { createMigratedInMemoryDb } from './sqlite-fixture'
+
+const d1 = requestTimeD1()
 
 // The `cloudflare:workers` module is the Worker runtime boundary: the entry's
 // module graph reads `env` at import time and extends the Durable Object and
@@ -11,7 +14,7 @@ export const workerRuntimeEnv = {
   APP_ENV: 'production',
   BETTER_AUTH_URL: 'https://artifactshare.com',
   BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
-  DB: undefined as D1Database | undefined,
+  DB: d1.binding,
 }
 
 export function workerRuntimeModule() {
@@ -46,7 +49,7 @@ export function workerRuntimeModule() {
  */
 export function startWorkerDatabase(): DatabaseSync {
   const { sqlite } = createMigratedInMemoryDb()
-  workerRuntimeEnv.DB = d1OnSqlite(sqlite)
+  d1.connect(d1OnSqlite(sqlite))
   return sqlite
 }
 

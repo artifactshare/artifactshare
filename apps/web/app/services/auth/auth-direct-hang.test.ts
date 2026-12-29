@@ -342,3 +342,48 @@ describe('hang log', () => {
     }
   })
 })
+
+describe('the shared auth instance after a hang', () => {
+  const stuck = () => ({ api: { getJwks: () => new Promise(() => {}) } })
+  const answering = () => ({ api: { getJwks: () => Promise.resolve('jwks') } })
+
+  test('later calls use the instance that answered', async () => {
+    vi.useFakeTimers()
+    try {
+      authMocks.authQueue.push(stuck(), answering())
+      const { getLocalJwksWithHangDetection } = await loadAuthServer()
+
+      const recovered = getLocalJwksWithHangDetection()
+      await vi.advanceTimersByTimeAsync(3001)
+      await expect(recovered).resolves.toBe('jwks')
+
+      await expect(getLocalJwksWithHangDetection()).resolves.toBe('jwks')
+      expect(authMocks.betterAuth).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+      vi.restoreAllMocks()
+    }
+  })
+
+  test('an instance that never answered is not shared', async () => {
+    vi.useFakeTimers()
+    try {
+      const shared = stuck()
+      authMocks.authQueue.push(shared, stuck())
+      const { createAuth, getLocalJwksWithHangDetection } =
+        await loadAuthServer()
+
+      const failed = expect(getLocalJwksWithHangDetection()).rejects.toThrow(
+        'auth jwks hang',
+      )
+      await vi.advanceTimersByTimeAsync(3001)
+      await vi.advanceTimersByTimeAsync(5001)
+      await failed
+
+      expect(createAuth()).toBe(shared)
+    } finally {
+      vi.useRealTimers()
+      vi.restoreAllMocks()
+    }
+  })
+})

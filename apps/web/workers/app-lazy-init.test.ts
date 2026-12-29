@@ -51,7 +51,7 @@ beforeEach(() => {
 // the application must anchor it to waitUntil rather than to that request, and
 // no later request may anchor it again. A per-request promise would leave an
 // aborted client's pending initialization hanging every later request.
-test('anchors auth and the server build to waitUntil once per isolate', async () => {
+test('anchors the server build to waitUntil once per isolate', async () => {
   const refused = executionContext()
   await app.fetch(
     appRequest('https://login.artifactshare.link/sign-in'),
@@ -68,8 +68,8 @@ test('anchors auth and the server build to waitUntil once per isolate', async ()
     first,
   )
   expect(requestHandlerMock).toHaveBeenCalledOnce()
-  expect(anchored(first)).toHaveLength(2)
-  await expect(Promise.all(anchored(first))).resolves.toHaveLength(2)
+  expect(anchored(first)).toHaveLength(1)
+  await expect(Promise.all(anchored(first))).resolves.toHaveLength(1)
 
   const later = executionContext()
   await app.fetch(
