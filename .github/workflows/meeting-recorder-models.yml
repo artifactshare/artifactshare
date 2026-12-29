@@ -1,8 +1,9 @@
 name: Meeting recorder models
 
 # Converts the DeNA models that the kit measures a PC with to 8-bit GGUF files
-# and publishes them. apps/meeting-recorder/models.txt pins their checksums, so
-# a conversion with another result stops here.
+# and publishes them. Two conversions of one model can differ in bytes, so
+# apps/meeting-recorder/models.txt takes its checksums from the published
+# SHA256SUMS.
 on:
   workflow_dispatch:
 
@@ -45,9 +46,6 @@ jobs:
           convert nemotron-3.5-asr-streaming-0.6b-ja-dialogue a1c2e63cf94f00b70f93957f574c5a80cc01fa8d1d44903c68818331538cdff6
           convert parakeet-tdt_ctc-0.6b-ja-dialogue 66a2c8fc6781e9a4564097b83056a6516bfb951af7f7f198c4399b6c737fe635
           (cd out && sha256sum ./*.gguf | tee SHA256SUMS)
-          for model in out/*.gguf; do
-            grep -q "^$(sha256sum < "$model" | cut -d ' ' -f 1) .*/$(basename "$model")\$" apps/meeting-recorder/models.txt
-          done
           cp apps/meeting-recorder/licenses/OpenMDW-1.1.txt apps/meeting-recorder/THIRD_PARTY_NOTICES.md out/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
