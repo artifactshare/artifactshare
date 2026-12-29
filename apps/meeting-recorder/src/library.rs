@@ -149,7 +149,7 @@ impl Library {
         std::fs::read_dir(&self.root).map(drop).with_context(|| {
             format!(
                 "cannot see the folder of the meetings, so this does not tell whether there are any. \
-                 In a sandbox, run this again outside of it. Otherwise, start the Meeting Recorder app once. \
+                 In a sandbox, run this again outside of it. Otherwise, start the Artifact Share Meetings app once. \
                  The folder is {}",
                 self.root.display()
             )

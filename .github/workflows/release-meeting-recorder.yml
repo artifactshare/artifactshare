@@ -70,10 +70,10 @@ jobs:
       - id: build
         run: |
           echo "version=$(cat release/version)" >> "$GITHUB_OUTPUT"
-          if [ -f release/meeting-recorder-setup.exe ]; then
-            echo "system=windows target=windows-x86_64 update=meeting-recorder-setup.exe" | tr ' ' '\n' >> "$GITHUB_OUTPUT"
+          if [ -f release/ArtifactShareMeetings-Setup.exe ]; then
+            echo "system=windows target=windows-x86_64 update=ArtifactShareMeetings-Setup.exe" | tr ' ' '\n' >> "$GITHUB_OUTPUT"
           else
-            echo "system=darwin target=darwin-aarch64 update=meeting-recorder.app.tar.gz" | tr ' ' '\n' >> "$GITHUB_OUTPUT"
+            echo "system=darwin target=darwin-aarch64 update=ArtifactShareMeetings.app.tar.gz" | tr ' ' '\n' >> "$GITHUB_OUTPUT"
           fi
       - id: last
         name: Stop unless this version is newer than the last one
@@ -90,7 +90,7 @@ jobs:
           [ "$(printf '%s\n' "$last" "$VERSION" | sort -V | tail -1)" = "$VERSION" ]
           if [ "$SYSTEM" = windows ]; then
             mkdir last
-            curl -fsSL --retry 3 -o last/setup.exe "$DOWNLOADS/meeting-recorder-setup.exe"
+            curl -fsSL --retry 3 -o last/setup.exe "$(jq -er '.platforms[].url' last.json)"
             echo 'updates=true' >> "$GITHUB_OUTPUT"
           fi
       - if: steps.last.outputs.updates
@@ -130,8 +130,10 @@ jobs:
         run: |
           gh release view meeting-recorder-preview > /dev/null 2>&1 ||
             gh release create meeting-recorder-preview --prerelease --target "$GITHUB_SHA" \
-              --title 'Meeting Recorder (preview)' --notes-file apps/meeting-recorder/docs/release-page.md
+              --title 'Artifact Share Meetings (preview)' --notes-file apps/meeting-recorder/docs/release-page.md
           gh release upload meeting-recorder-preview release/* --clobber
+          gh release edit meeting-recorder-preview \
+            --title 'Artifact Share Meetings (preview)' --notes-file apps/meeting-recorder/docs/release-page.md
           # Installed apps look at this one, so it comes last.
           gh release upload meeting-recorder-preview "update-$SYSTEM.json" --clobber
 

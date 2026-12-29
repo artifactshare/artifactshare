@@ -5,7 +5,10 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 
 $desktop = [Windows.Automation.AutomationElement]::RootElement
-$isApp = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, '議事録')
+# The second name is that of older versions.
+$isApp = [Windows.Automation.OrCondition]::new(
+    [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Artifact Share Meetings'),
+    [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, '議事録'))
 $isButton = [Windows.Automation.AndCondition]::new(
     [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button),
     [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::IsEnabledProperty, $true),

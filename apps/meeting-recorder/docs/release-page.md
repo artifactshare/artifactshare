@@ -2,8 +2,8 @@
 
 | | 動く PC | ダウンロード |
 | --- | --- | --- |
-| Windows | Windows 11 | [meeting-recorder-setup.exe](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/meeting-recorder-setup.exe) |
-| Mac | Apple シリコン、macOS 26 以降 | [meeting-recorder.dmg](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/meeting-recorder.dmg) |
+| Windows | Windows 11 | [ArtifactShareMeetings-Setup.exe](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/ArtifactShareMeetings-Setup.exe) |
+| Mac | Apple シリコン、macOS 26 以降 | [ArtifactShareMeetings.dmg](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/ArtifactShareMeetings.dmg) |
 
 まだ署名していないので、最初に開くときに警告が出ます。開き方、使い方、わかっている制限は [README](https://github.com/artifactshare/artifactshare/tree/main/apps/meeting-recorder#readme) にあります。
 

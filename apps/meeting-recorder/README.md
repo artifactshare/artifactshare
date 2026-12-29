@@ -1,4 +1,4 @@
-# meeting-recorder
+# Artifact Share Meetings
 
 **実験段階です。** オンライン会議を録音し、PC の中だけで文字起こしするアプリです。議事録は、ふだん使っている Claude や ChatGPT に頼んで作ります。
 
@@ -13,10 +13,10 @@
 
 ## アプリを試す
 
-|         | 動く PC                       | インストーラー                                                                                                                                     |
-| ------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows | Windows 11                    | [meeting-recorder-setup.exe](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/meeting-recorder-setup.exe) |
-| Mac     | Apple シリコン、macOS 26 以降 | [meeting-recorder.dmg](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/meeting-recorder.dmg)             |
+|         | 動く PC                       | インストーラー                                                                                                                                               |
+| ------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Windows | Windows 11                    | [ArtifactShareMeetings-Setup.exe](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/ArtifactShareMeetings-Setup.exe) |
+| Mac     | Apple シリコン、macOS 26 以降 | [ArtifactShareMeetings.dmg](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/ArtifactShareMeetings.dmg)             |
 
 まだ署名していないので、最初に開くときに警告が出ます。
 
@@ -24,6 +24,8 @@
 - **Mac:** 一度開いて警告を閉じ、「システム設定」の「プライバシーとセキュリティ」で「このまま開く」を選びます。
 
 新しいバージョンが出ると、アプリが自動でダウンロードし、「新しい会議」の画面に「更新する」ボタンを出します。録音中や文字起こし中には出しません。Mac では、まだ Apple の署名がないので、更新のたびに録音の許可をもう一度聞かれることがあります。
+
+以前の名前「Meeting Recorder」で入れたアプリは、更新するとこの名前に置き換わります。会議と設定はそのまま残ります。Windows でタスクバーに留めていたときは、留め直してください。
 
 初回に、文字起こしと話者分離のデータを約 470 MB ダウンロードします。録音と文字起こしは次の場所に保存されます。アプリを削除しても残るので、不要になったらフォルダごと消してください。
 
@@ -79,8 +81,8 @@ PC で動く AI エージェント（Claude Code、Codex、Antigravity）に、�
 
 `meetings` と `read <id>` に `--json` を付けると、プログラム用の JSON になります。コマンドは次の場所にあります。
 
-- Windows: `%LOCALAPPDATA%\Meeting Recorder\meeting-recorder.exe`
-- Mac: `/Applications/Meeting Recorder.app/Contents/MacOS/meeting-recorder`
+- Windows: `%LOCALAPPDATA%\Artifact Share Meetings\meeting-recorder.exe`
+- Mac: `/Applications/Artifact Share Meetings.app/Contents/MacOS/meeting-recorder`
 
 ## 開発する人へ
 

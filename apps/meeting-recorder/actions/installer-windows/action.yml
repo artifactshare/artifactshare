@@ -1,5 +1,5 @@
 name: Windows installer
-description: Builds meeting-recorder-setup.exe, installs it and transcribes the samples with it.
+description: Builds ArtifactShareMeetings-Setup.exe, installs it and transcribes the samples with it.
 inputs:
   version:
     description: The version of the app.
@@ -56,15 +56,15 @@ runs:
       shell: bash
       env:
         SETTINGS: '{ "version": "${{ inputs.version }}", "bundle": { "windows": { "nsis": { "compression": "${{ inputs.compression }}" } } } }'
-    - run: mv target/release/bundle/nsis/*-setup.exe meeting-recorder-setup.exe
+    - run: mv target/release/bundle/nsis/*-setup.exe ArtifactShareMeetings-Setup.exe
       shell: bash
       working-directory: apps/meeting-recorder
     - name: Install it and transcribe the samples
       shell: pwsh
       working-directory: apps/meeting-recorder
       run: |
-        Start-Process -Wait ./meeting-recorder-setup.exe /S
-        $app = "$env:LOCALAPPDATA/Meeting Recorder"
+        Start-Process -Wait ./ArtifactShareMeetings-Setup.exe /S
+        $app = "$env:LOCALAPPDATA/Artifact Share Meetings"
         Get-ChildItem $app, $app/notices
         # User names, and so the paths of the app's data, can be Japanese.
         New-Item -ItemType Directory モデル, 会議 | Out-Null
@@ -82,7 +82,7 @@ runs:
         if ($LASTEXITCODE -ne 0) { exit 1 }
         if (-not (Select-String '"speaker": 0' 会議/transcript.json)) { throw 'the voices were not told apart' }
         New-Item -ItemType Directory -Force "$HOME/.claude" | Out-Null
-        $running = Start-Process -PassThru "$app/meeting-recorder-app.exe"
+        $running = Start-Process -PassThru "$app/ArtifactShareMeetings.exe"
         ./scripts/press.ps1 読めるようにする -Press
         # Takes its place once the skill is there.
         ./scripts/press.ps1 読めないようにする
@@ -94,9 +94,9 @@ runs:
         # A link on a web page shows the running app, and starts it when it is closed.
         Start-Process artifact-share://record
         Start-Sleep 5
-        $apps = @(Get-Process meeting-recorder-app)
+        $apps = @(Get-Process ArtifactShareMeetings)
         if ($apps.Count -ne 1 -or $apps[0].Id -ne $running.Id) { throw "the link left $($apps.Count) apps running" }
         ./scripts/close.ps1 $running
         Start-Process artifact-share://record
         ./scripts/press.ps1 録音を始める
-        Stop-Process -Name meeting-recorder-app
+        Stop-Process -Name ArtifactShareMeetings
