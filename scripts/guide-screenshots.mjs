@@ -21,6 +21,7 @@ import {
   signIn,
   uiText,
 } from '../.claude/skills/verify-artifactshare/scripts/harness.mjs'
+import { newAppBrowserContext } from './lib/browser-analytics.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const PUBLIC = join(ROOT, 'apps/web/public')
@@ -216,7 +217,7 @@ async function save(page, file, { clip, width } = {}) {
     )
   }
   const png = await page.screenshot({ clip, animations: 'disabled' })
-  const encoder = await page.context().browser().newPage()
+  const encoder = await page.context().newPage()
   const webp = await encoder.evaluate(
     async ([source, target]) => {
       const image = await createImageBitmap(await (await fetch(source)).blob())
@@ -244,7 +245,7 @@ function database(run) {
 }
 
 async function openPage(browser, storageState, viewport) {
-  const context = await browser.newContext({
+  const context = await newAppBrowserContext(browser, {
     storageState,
     viewport,
     deviceScaleFactor: 2,
