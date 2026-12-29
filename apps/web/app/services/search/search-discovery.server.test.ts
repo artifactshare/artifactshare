@@ -42,7 +42,7 @@ afterEach(async () => {
   await fixture.db.destroy()
 })
 
-const grant = `INSERT INTO shareable_grants VALUES ('file','VIEWER@example.com','${now}','owner');`
+const grant = `INSERT INTO shareable_grants (shareable_id, granted_email, granted_at, granted_by) VALUES ('file','VIEWER@example.com','${now}','owner');`
 const defaults = `INSERT INTO project_share_defaults (id,project_container_id,email,created_at,updated_at) VALUES ('default','project','VIEWER@example.com','${now}','${now}');`
 const join = `INSERT INTO project_members VALUES ('project','viewer','${now}','${now}');`
 const seen = `INSERT INTO shareable_viewer_recency (shareable_id,viewer_user_id,first_viewed_at,last_viewed_at) VALUES ('file','viewer','${now}','${now}');`
@@ -741,7 +741,7 @@ test('candidate authority reads the current email with the same normalization as
     INSERT INTO shareables(id,workspace_id,owner_user_id,name,artifact_kind,visibility,container_id,created_at,updated_at,activity_at)
     VALUES('healthy','source','owner','Healthy','html_page','private','project','${now}','${now}','${now}'),
       ('accented','source','owner','Accented','html_page','private','project','${now}','${now}','${now}');
-    INSERT INTO shareable_grants VALUES('healthy','renamed@example.test','${now}','owner'),('accented','ö@example.test','${now}','owner');
+    INSERT INTO shareable_grants (shareable_id, granted_email, granted_at, granted_by) VALUES('healthy','renamed@example.test','${now}','owner'),('accented','ö@example.test','${now}','owner');
   `,
   )
   const viewer = await loadDiscoveryViewer(fixture.db, 'viewer')

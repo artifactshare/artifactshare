@@ -250,7 +250,7 @@ test.each(['owned', 'shared'])(
       .exec(`WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<6000)
     INSERT INTO shareables(id,workspace_id,owner_user_id,name,artifact_kind,visibility,container_id,created_at,updated_at,activity_at)
     SELECT 'extra-'||x,'ws','viewer','Extra '||x,'html_page','private','home','${now}','${now}','${now}' FROM n;
-    INSERT INTO shareable_grants SELECT id,'viewer@example.com','${now}','viewer' FROM shareables WHERE id LIKE 'extra-%';
+    INSERT INTO shareable_grants (shareable_id, granted_email, granted_at, granted_by) SELECT id,'viewer@example.com','${now}','viewer' FROM shareables WHERE id LIKE 'extra-%';
     UPDATE shareables SET owner_user_id='${owner}',activity_at='2026-09-01T00:00:00.000Z' WHERE id='file-0';
     UPDATE shareable_grants SET granted_at='2026-09-01T00:00:00.000Z' WHERE shareable_id='file-0';
     UPDATE users SET name='${term} owner' WHERE id='${owner}';`)

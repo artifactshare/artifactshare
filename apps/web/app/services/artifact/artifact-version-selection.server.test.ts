@@ -35,30 +35,30 @@ function seed() {
 }
 
 test('selects any published version beyond the newest 50 and trims ids', async () => {
-  expect(await selectArtifactVersion(db, 's1', ' v1 ')).toMatchObject({
+  expect(await selectArtifactVersion(db, 's1', ' v1 ', 'u1')).toMatchObject({
     kind: 'ok',
     version: { id: 'v1', r2_key: 'key1', artifact_kind: 'html_page' },
   })
 })
 test('unknown, foreign, failed, draft and null-publication versions are indistinguishable', async () => {
-  expect(await selectArtifactVersion(db, 's2', 'v1')).toEqual({
+  expect(await selectArtifactVersion(db, 's2', 'v1', 'u1')).toEqual({
     kind: 'not-found',
   })
-  expect(await selectArtifactVersion(db, 's1', 'unknown')).toEqual({
+  expect(await selectArtifactVersion(db, 's1', 'unknown', 'u1')).toEqual({
     kind: 'not-found',
   })
   for (const status of ['draft', 'failed']) {
     sqlite
       .prepare('UPDATE versions SET status = ? WHERE id = ?')
       .run(status, 'v1')
-    expect(await selectArtifactVersion(db, 's1', 'v1')).toEqual({
+    expect(await selectArtifactVersion(db, 's1', 'v1', 'u1')).toEqual({
       kind: 'not-found',
     })
   }
   sqlite.exec(
     "UPDATE versions SET status = 'published', published_at = NULL WHERE id = 'v1'",
   )
-  expect(await selectArtifactVersion(db, 's1', 'v1')).toEqual({
+  expect(await selectArtifactVersion(db, 's1', 'v1', 'u1')).toEqual({
     kind: 'not-found',
   })
 })
@@ -66,10 +66,10 @@ test('retention removal is scoped to the artifact', async () => {
   sqlite.exec(
     "INSERT INTO version_retention_tombstones VALUES ('removed', 's1', 100, '2026-09-01')",
   )
-  expect(await selectArtifactVersion(db, 's1', 'removed')).toEqual({
+  expect(await selectArtifactVersion(db, 's1', 'removed', 'u1')).toEqual({
     kind: 'version-removed',
   })
-  expect(await selectArtifactVersion(db, 's2', 'removed')).toEqual({
+  expect(await selectArtifactVersion(db, 's2', 'removed', 'u1')).toEqual({
     kind: 'not-found',
   })
 })

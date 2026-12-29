@@ -641,6 +641,7 @@ export interface SchemaColumns {
     user_id: 'notnull'
   }
   shareable_grants: {
+    from_version: 'notnull'
     granted_at: 'notnull'
     granted_by: 'notnull'
     granted_email: 'notnull'
@@ -672,10 +673,12 @@ export interface SchemaColumns {
     id: 'notnull'
     last_accessed_at: 'nullable'
     link_expires_at: 'nullable'
+    link_from_version: 'nullable'
     link_suspended_at: 'nullable'
     link_suspended_reason: 'nullable'
     name: 'notnull'
     owner_user_id: 'notnull'
+    project_from_version: 'nullable'
     retain_versions: 'nullable'
     slug: 'nullable'
     title_override: 'nullable'
@@ -683,6 +686,7 @@ export interface SchemaColumns {
     version_sequence: 'notnull'
     view_count: 'notnull'
     visibility: 'notnull'
+    workspace_from_version: 'nullable'
     workspace_id: 'notnull'
   }
   sign_in_events: {

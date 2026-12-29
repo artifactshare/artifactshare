@@ -1,3 +1,4 @@
+import { visibleVersionSql } from '~/modules/access'
 import { sql, type Kysely } from 'kysely'
 import type { ArtifactVersionSummary } from '@artifactshare/contract'
 import { versionLogicalBytesSql } from '~/services/physical-storage.server'
@@ -11,6 +12,7 @@ export type VersionSummaryArtifact = {
 
 export async function loadArtifactVersionSummaries(
   db: Kysely<DB>,
+  viewerUserId: string,
   artifacts: ReadonlyArray<VersionSummaryArtifact>,
 ) {
   if (artifacts.length === 0) return new Map<string, ArtifactVersionSummary>()
@@ -43,6 +45,7 @@ export async function loadArtifactVersionSummaries(
           : []),
       ]),
     )
+    .where(visibleVersionSql(viewerUserId, 'v'))
     .groupBy('v.shareable_id')
     .execute()
   const counts = new Map(rows.map((row) => [row.shareable_id, row]))

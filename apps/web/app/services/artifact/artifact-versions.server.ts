@@ -1,3 +1,4 @@
+import { visibleVersionSql } from '~/modules/access'
 import { sql, type Kysely } from 'kysely'
 import { versionLogicalBytesSql } from '~/services/physical-storage.server'
 import { z } from 'zod'
@@ -53,9 +54,9 @@ export async function getArtifactVersions(
       access.currentVersionId,
       cursor,
       access.artifactKind === 'static_site',
-      { maySeeEmail },
+      { maySeeEmail, viewerUserId: user.id },
     ),
-    loadArtifactVersionSummaries(db, [access.versionSummarySource]),
+    loadArtifactVersionSummaries(db, user.id, [access.versionSummarySource]),
   ])
   const last = history.versions.at(-1)
   return {
@@ -123,7 +124,7 @@ export async function listArtifactVersions(
   currentVersionId: string | null,
   before?: { created_at: string; id: string },
   staticHistory = false,
-  options: { maySeeEmail?: boolean } = {},
+  options: { maySeeEmail?: boolean; viewerUserId?: string } = {},
 ): Promise<OwnedArtifactVersions> {
   let query = db
     .selectFrom('versions')
@@ -141,6 +142,8 @@ export async function listArtifactVersions(
       'users.email as creator_email',
     ])
     .where('shareable_id', '=', shareableId)
+  if (options.viewerUserId !== undefined)
+    query = query.where(visibleVersionSql(options.viewerUserId))
   if (staticHistory)
     query = query
       .where('versions.status', '=', 'published')

@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers'
 import { artifactDeliveryEnabled } from '~/lib/hosts'
 import { renderTypeFromKind } from '~/lib/artifact-type'
 import { linkDomainContext, userContext } from '~/middleware/context'
-import { openShareable } from '~/modules/access'
+import { visibleVersionSql, openShareable } from '~/modules/access'
 import type { Db } from '~/services/db.server'
 import type { RouterContextProvider } from 'react-router'
 import { anonymousLinkLowTrust } from '~/modules/sharing'
@@ -110,6 +110,7 @@ export async function authorizeSandboxDelivery(
         .where('id', '=', requestedVersionId || shareable.current_version_id)
         .where('status', '=', 'published')
         .where('published_at', 'is not', null)
+        .where(visibleVersionSql(user?.id ?? null))
         .executeTakeFirst()
     : shareable.version_status === 'published' &&
         shareable.version_published_at !== null

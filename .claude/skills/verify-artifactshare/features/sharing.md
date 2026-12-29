@@ -6,6 +6,7 @@ The owner changes who can view a file: only specific people (the default for a F
 
 - `share-dialog` opens `Change who can view this file` from the visibility button in the viewer top bar: the audience menu, the pending-change footer, the link expiry field, and the copy actions for a link-shared file.
 - `share-people` adds a person by email, and the change applies after `Save`.
+- `share-versions` shows each person the versions from when the file was shared with them. The owner sees every version. An earlier version is missing from the history and its URL returns 404.
 - `share-denied` shows a refusal page to a signed-in person without access and a sign-in page to a signed-out visitor.
 - `share-request` lets a refused person ask for access, and the owner approve it.
 - `share-link` turns on link sharing, so a signed-out visitor can open the URL.

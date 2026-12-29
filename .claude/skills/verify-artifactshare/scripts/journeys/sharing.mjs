@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Journey: who can view a file. Another workspace member cannot open a private
-// file until the owner adds them in `Change who can view this file` and saves;
+// file until the owner adds them in `Change who can view this file` and saves,
+// and then sees no version from before that;
 // a signed-out visitor cannot open it until `artifactshare edit --visibility
 // link` turns on link sharing.
 //
@@ -76,6 +77,20 @@ try {
   if (share.exitCode !== 0 || !url?.startsWith(run.appOrigin))
     throw new Error(`share failed: ${share.stdout}${share.stderr}`)
   const path = new URL(url).pathname
+  const draftVersion = share.json.data.version?.id
+  writeFileSync(
+    file,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title></head><body><main><h1>${title}</h1><p>Revised</p></main></body></html>`,
+  )
+  const update = runCli(
+    run,
+    FEATURE,
+    '01b-update',
+    ['update', url, file, '--json'],
+    { token, cwd: workDir },
+  )
+  if (!draftVersion || update.exitCode !== 0)
+    throw new Error(`update failed: ${update.stdout}${update.stderr}`)
 
   const member = await open(signIn(run, { persona: 'Plus owner', next: path }))
   await member.page
@@ -118,6 +133,19 @@ try {
   await contentHeading(member.page).waitFor({ timeout: 30_000 })
   await capture(run, FEATURE, '05-member-allowed', member.page)
   step('the added member can now open the file')
+
+  const draftUrl = `${path}?version=${encodeURIComponent(draftVersion)}`
+  const statusFor = async (page) =>
+    (await page.request.get(`${run.appOrigin}${draftUrl}`)).status()
+  const [memberStatus, ownerStatus] = await Promise.all([
+    statusFor(member.page),
+    statusFor(owner.page),
+  ])
+  if (memberStatus !== 404 || ownerStatus !== 200)
+    throw new Error(`draft version: member ${memberStatus}, owner ${ownerStatus}`)
+  await member.page.goto(`${run.appOrigin}${draftUrl}`)
+  await capture(run, FEATURE, '05b-member-draft-version', member.page)
+  step('the version from before the share opens for the owner only')
 
   const visitor = await open(launchBrowser())
   await visitor.page.goto(url)

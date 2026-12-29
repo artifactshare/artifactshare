@@ -1,3 +1,4 @@
+import { visibleVersionSql } from '~/modules/access'
 import { firstShareSlackChannel } from '~/services/slack/slack-notifications.server'
 import { loadRecordedMeeting } from '~/services/meeting/meetings.server'
 import { versionLogicalBytesSql } from '~/services/physical-storage.server'
@@ -454,7 +455,7 @@ export async function loader({
   }
 
   const selectedVersion = requestedVersionId
-    ? await selectArtifactVersion(db, shareable.id, requestedVersionId)
+    ? await selectArtifactVersion(db, shareable.id, requestedVersionId, user.id)
     : null
   const displayedVersion = requestedVersionId
     ? selectedVersion?.kind === 'ok'
@@ -1334,6 +1335,7 @@ async function loadHistoryVersions(
     currentVersionId,
     displayedVersionId,
     mayShowCreatorEmail,
+    viewer.id,
   )
   const skills = await versionSkillLabels(
     db,
@@ -1352,6 +1354,7 @@ async function loadHistoryVersionRows(
   currentVersionId: string | null,
   displayedVersionId: string,
   mayShowCreatorEmail: boolean,
+  viewerUserId: string,
 ): Promise<ReadonlyArray<VersionRow>> {
   const rows = await db
     .selectFrom('versions')
@@ -1370,6 +1373,7 @@ async function loadHistoryVersionRows(
     .where('versions.shareable_id', '=', shareableId)
     .where('versions.status', '=', 'published')
     .where('versions.published_at', 'is not', null)
+    .where(visibleVersionSql(viewerUserId))
     .orderBy('versions.number', 'desc')
     .orderBy('versions.id', 'desc')
     .limit(50)

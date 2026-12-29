@@ -1,7 +1,7 @@
 import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Visibility } from '~/lib/shareable-types'
-import { openShareable } from '~/modules/access'
+import { openShareable, visibleVersionSql } from '~/modules/access'
 import { commitDialogChanges } from '~/modules/sharing'
 import { type FeedCursor, listFeedEvents } from '~/services/events.server'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
@@ -393,6 +393,96 @@ describe('previewMoveAudience', () => {
       visibility: 'project',
     })
     expect(await queued()).toHaveLength(1)
+  })
+
+  test('each audience sees the versions from when it was let in, the owner all', async () => {
+    const publish = async (...numbers: number[]) => {
+      for (const number of numbers) {
+        const id = `draft-v${number}`
+        await db
+          .insertInto('versions')
+          .values({
+            id,
+            shareable_id: 'draft',
+            artifact_kind: 'html_page',
+            status: 'published',
+            entrypoint_path: '/index.html',
+            r2_key: id,
+            size_bytes: 1,
+            sha256: 'hash',
+            created_by_id: 'owner',
+            created_at: TS,
+            published_at: TS,
+          })
+          .execute()
+        await db
+          .updateTable('shareables')
+          .set({ current_version_id: id })
+          .where('id', '=', 'draft')
+          .execute()
+      }
+    }
+    const seen = async (viewerUserId: string | null) =>
+      (
+        await db
+          .selectFrom('versions')
+          .select('number')
+          .where(visibleVersionSql(viewerUserId))
+          .orderBy('number')
+          .execute()
+      ).map((version) => version.number)
+    const share = (payload: Parameters<typeof commitDialogChanges>[3]) =>
+      commitDialogChanges(db, { ...OWNER, hd: 'example.com' }, 'draft', payload)
+
+    await addFile('draft', 'team', 'private')
+    await publish(1, 2)
+    await db
+      .insertInto('shareable_grants')
+      .values({
+        shareable_id: 'draft',
+        granted_email: 'bob@example.com',
+        granted_at: TS,
+        granted_by: 'owner',
+      })
+      .execute()
+    await publish(3)
+    await share({ visibility: 'project' })
+    await publish(4)
+    await share({ visibility: 'workspace' })
+    await publish(5)
+    await share({ visibility: 'link' })
+
+    expect(await seen('owner')).toEqual([1, 2, 3, 4, 5])
+    expect(await seen('bob')).toEqual([2, 3, 4, 5])
+    expect(await seen('ann')).toEqual([3, 4, 5])
+    expect(await seen('carol')).toEqual([4, 5])
+    expect(await seen('guest')).toEqual([5])
+    expect(await seen(null)).toEqual([5])
+
+    await share({ visibility: 'private' })
+    await publish(6, 7)
+    await moveShareableContainer(db, OWNER, 'draft', into('design'))
+    expect(await seen('carol')).toEqual([7])
+    expect(await seen('bob')).toEqual([2, 3, 4, 5, 6, 7])
+  })
+
+  test('a file shared from its first version keeps every version open', async () => {
+    await addFile('open', 'home', 'workspace')
+    expect(
+      await db
+        .selectFrom('shareables')
+        .select([
+          'project_from_version',
+          'workspace_from_version',
+          'link_from_version',
+        ])
+        .where('id', '=', 'open')
+        .executeTakeFirst(),
+    ).toEqual({
+      project_from_version: 0,
+      workspace_from_version: 0,
+      link_from_version: null,
+    })
   })
 
   test('the activity feed shows each first share once, by whoever shared it', async () => {

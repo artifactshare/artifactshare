@@ -400,7 +400,7 @@ describe('Worker integration harness: runtime', () => {
         owner.userId,
       )
       .run()
-    for (const query of ['', `?version=${uploaded.versionId}`]) {
+    for (const query of ['', `?version=${appendedVersion.versionId}`]) {
       const allowed = await worker.fetch(`/a/${uploaded.id}.data${query}`, {
         headers: { Cookie: sessionCookie(outsider.sessionToken) },
       })
@@ -410,7 +410,9 @@ describe('Worker integration harness: runtime', () => {
       expect(allowedData).not.toContain('publisherManaged')
       expect(allowedData).not.toContain('extraProtectedCurrentVersion')
     }
+    const versionBeforeShare = uploaded.versionId
     for (const version of [
+      versionBeforeShare,
       'removed-runtime-version',
       'unknown-runtime-version',
     ]) {

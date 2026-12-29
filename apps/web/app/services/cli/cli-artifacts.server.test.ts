@@ -1,6 +1,6 @@
 vi.mock('../artifact/artifact-version-summary.server', () => ({
   loadArtifactVersionSummaries: vi.fn(
-    async (_db, artifacts: Array<{ id: string }>) =>
+    async (_db, _viewerUserId, artifacts: Array<{ id: string }>) =>
       new Map(
         artifacts.map(({ id }) => [
           id,

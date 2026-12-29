@@ -32,7 +32,7 @@ beforeEach(() => {
   state.userId = 'u1'
   seed()
   sqlite.exec(
-    "INSERT INTO users (id, email, name, created_at, updated_at, workspace_id) VALUES ('u2', 'viewer@example.com', 'Viewer', '2026-09-01', '2026-09-01', 'ws1'); UPDATE shareables SET visibility = 'workspace'",
+    "INSERT INTO users (id, email, name, created_at, updated_at, workspace_id) VALUES ('u2', 'viewer@example.com', 'Viewer', '2026-09-01', '2026-09-01', 'ws1'); UPDATE shareables SET visibility = 'workspace'; UPDATE shareables SET workspace_from_version = 0",
   )
   state.source.mockReset().mockImplementation(async (key: string) => ({
     kind: 'ok',
@@ -227,3 +227,14 @@ for (const userId of ['u1', 'u2'])
     expect(data).not.toHaveProperty('content')
     expect(state.source).not.toHaveBeenCalled()
   })
+
+test('a version from before the file was shared is not found', async () => {
+  sqlite.exec(
+    "UPDATE shareables SET visibility = 'private'; UPDATE shareables SET visibility = 'workspace'",
+  )
+  state.userId = 'u2'
+  expect((await read('v3')).status).toBe(404)
+  expect((await read('v5')).status).toBe(200)
+  state.userId = 'u1'
+  expect((await read('v3')).status).toBe(200)
+})
