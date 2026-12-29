@@ -156,6 +156,7 @@ interface ViewerChromeProps {
     workspaceMsTenantId?: string | null
     availableVisibilities?: ReadonlyArray<EditableVisibility>
     projectBaseVisibility?: ProjectBaseVisibility | null
+    firstShareSlackChannel?: string | null
     hasDirectGrants?: boolean
     grants?: ReadonlyArray<GrantEntry>
     defaultReturnTo?: string
@@ -726,6 +727,7 @@ function ViewerVisibilityDialog({
       }
       workspaceHd={artifact.workspaceHd ?? null}
       projectBaseVisibility={artifact.projectBaseVisibility ?? null}
+      firstShareSlackChannel={artifact.firstShareSlackChannel}
       owner={{
         id: artifact.ownerId,
         email: artifact.ownerEmail,

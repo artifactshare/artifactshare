@@ -87,6 +87,7 @@ const preview = (
   },
   share: null,
   keptPrivate: null,
+  slack: null,
   ...overrides,
 })
 

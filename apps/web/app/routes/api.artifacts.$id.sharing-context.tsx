@@ -8,6 +8,7 @@ import {
 } from '~/lib/shareable-types'
 import { loadWorkspaceLinkPolicy, listGrants } from '~/modules/sharing'
 import { checkAnonymousLinkAccess, ownedShareables } from '~/modules/access'
+import { firstShareSlackChannel } from '~/services/slack/slack-notifications.server'
 import { isOrgWorkspace } from '~/lib/user'
 import type { Route } from './+types/api.artifacts.$id.sharing-context'
 export const middleware = [requireUserApiMiddleware]
@@ -27,7 +28,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     .where('id', '=', params.id)
     .executeTakeFirst()
   if (!s) throw new Response('Not found', { status: 404 })
-  const [c, policy, grants, linkAccess] = await Promise.all([
+  const [c, policy, grants, linkAccess, slackChannel] = await Promise.all([
     db
       .selectFrom('artifact_containers')
       .select(['kind', 'base_visibility'])
@@ -36,6 +37,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     loadWorkspaceLinkPolicy(db, s.workspace_id),
     listGrants(db, user, s.id),
     s.visibility === 'link' ? checkAnonymousLinkAccess(db, s.id) : null,
+    s.visibility === 'private'
+      ? firstShareSlackChannel(db, user.id, s.id)
+      : null,
   ])
   return Response.json({
     defaultVisibility: defaultVisibilityFor(
@@ -57,6 +61,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     linkSharingAvailable:
       allowsVisibility(s.artifact_kind, 'link') &&
       (policy?.linkSharingEnabled ?? false),
+    firstShareSlackChannel: slackChannel,
     linkExpiresAt: s.link_expires_at,
     linkExpiryDefaultDays: policy?.linkExpiryDefaultDays ?? null,
     linkExpiryMaxDays: policy?.linkExpiryMaxDays ?? null,

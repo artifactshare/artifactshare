@@ -16,6 +16,7 @@ import {
   countRestoredEntries,
   remainingGrantSlotsAfterRestore,
 } from '~/components/app/grant-editor-state'
+import { SlackOptOutField } from '~/components/app/slack-opt-out-field'
 import { VisibilitySelect } from '~/components/app/visibility-select'
 import { FormProblem } from '~/components/form/form-problem'
 import {
@@ -96,6 +97,7 @@ interface VisibilityDialogProps {
   linkExpired: boolean
   linkSuspended?: boolean
   ownerControls?: boolean
+  firstShareSlackChannel?: string | null
 }
 
 export function VisibilityDialog(props: VisibilityDialogProps) {
@@ -141,6 +143,7 @@ function ScopedVisibilityDialog({
   linkExpired,
   linkSuspended = false,
   ownerControls = true,
+  firstShareSlackChannel = null,
 }: VisibilityDialogProps) {
   const { t } = useT()
   const contentRef = useRef<HTMLDivElement>(null)
@@ -301,6 +304,11 @@ function ScopedVisibilityDialog({
           expiry={expiry}
           maxDays={linkExpiryMaxDays}
           available={linkSharingAvailable}
+          slackChannel={
+            state.selected === 'private' || state.savedLinkVisible
+              ? null
+              : firstShareSlackChannel
+          }
           showsLink={currentVisibility === 'link' || state.savedLinkVisible}
           feedback={feedback}
           contentRef={contentRef}
@@ -323,6 +331,7 @@ function VisibilityForm({
   expiry,
   maxDays,
   available,
+  slackChannel,
   showsLink,
   feedback,
   contentRef,
@@ -339,6 +348,7 @@ function VisibilityForm({
   expiry: LinkExpiry
   maxDays: number | null
   available: boolean
+  slackChannel: string | null
   showsLink: boolean
   feedback: SaveFeedback
   contentRef: RefObject<HTMLDivElement | null>
@@ -361,6 +371,7 @@ function VisibilityForm({
   const unlimitedRef = useRef<HTMLButtonElement>(null)
   const saveRef = useRef<HTMLButtonElement>(null)
   const submission = useClientSubmitLock<'save'>()
+  const [slackMuted, setSlackMuted] = useState(false)
   const linkExpiryChanged = hasLinkExpiryChanges(state, expiry.stored)
   const hasPendingChanges = hasVisibilityDialogChanges(
     state,
@@ -400,6 +411,7 @@ function VisibilityForm({
           linkExpiryChanged: available && linkExpiryChanged,
           pendingAddEmails: grantView.pendingAddEmails,
           maxDays,
+          slackMuted: slackChannel !== null && slackMuted,
         })
         void saveVisibility(shareableId, changes).then(async (reply) => {
           if (reply.kind === 'saved') await settleSaved(reply.body)
@@ -502,6 +514,13 @@ function VisibilityForm({
           />
         ) : null}
       </form>
+      <SlackOptOutField
+        channel={slackChannel}
+        notice="slackNotify.share"
+        checked={slackMuted}
+        locked={state.grants.saving}
+        onCheckedChange={setSlackMuted}
+      />
       {linkSelected && showsLink ? (
         <LinkCopyActions shareableId={shareableId} />
       ) : null}

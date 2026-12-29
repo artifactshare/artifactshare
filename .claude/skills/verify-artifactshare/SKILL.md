@@ -76,6 +76,7 @@ node .claude/skills/verify-artifactshare/scripts/journeys/bot-project-roles.mjs 
 node .claude/skills/verify-artifactshare/scripts/journeys/bot-owner.mjs [--run <id>]
 node .claude/skills/verify-artifactshare/scripts/journeys/move-project-audience.mjs [--run <id>]
 node .claude/skills/verify-artifactshare/scripts/journeys/project-audience.mjs [--run <id>]
+node .claude/skills/verify-artifactshare/scripts/journeys/share-slack.mjs [--run <id>]
 node .claude/skills/verify-artifactshare/scripts/journeys/skills-discovery.mjs [--run <id>] [--phase before|after]
 node .claude/skills/verify-artifactshare/scripts/journeys/skills-settings.mjs [--run <id>] [--phase before|after]
 node .claude/skills/verify-artifactshare/scripts/journeys/skills-official.mjs [--run <id>]
@@ -132,6 +133,7 @@ Check that the ports are free afterwards: `lsof -nP -iTCP:<app port>,<sandbox po
 | `scripts/journeys/bot-owner.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/bot-owner.mjs [--run <id>]` |
 | `scripts/journeys/move-project-audience.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/move-project-audience.mjs [--run <id>] [--captures-only]` |
 | `scripts/journeys/project-audience.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/project-audience.mjs [--run <id>]` |
+| `scripts/journeys/share-slack.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/share-slack.mjs [--run <id>]` |
 | `scripts/journeys/skills-discovery.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/skills-discovery.mjs [--run <id>] [--phase before\|after]` |
 | `scripts/journeys/skills-settings.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/skills-settings.mjs [--run <id>] [--phase before\|after]` |
 | `scripts/journeys/skills-official.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/skills-official.mjs [--run <id>]` |

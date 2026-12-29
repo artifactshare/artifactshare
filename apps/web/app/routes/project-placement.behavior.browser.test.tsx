@@ -24,6 +24,7 @@ function preview(
     },
     share: null,
     keptPrivate: null,
+    slack: null,
     ...overrides,
   }
 }
@@ -177,11 +178,12 @@ describe('authorized destination responses', () => {
   )
 
   test.each([
-    ['checked', true, {}],
-    ['unchecked', false, { keep_visibility: true }],
+    ['checked', true, false, {}],
+    ['checked, without Slack', true, true, { slack_notify: false }],
+    ['unchecked', false, false, { keep_visibility: true }],
   ] as const)(
     'move offers to share a private file with a members-only project (%s)',
-    async (_name, share, extra) => {
+    async (_name, share, mute, extra) => {
       const posted: unknown[] = []
       vi.stubGlobal(
         'fetch',
@@ -207,7 +209,10 @@ describe('authorized destination responses', () => {
           if (!init)
             return Response.json(
               url.includes('project=members')
-                ? preview({ share: preview().keep })
+                ? preview({
+                    share: preview().keep,
+                    slack: { channel: 'design', onKeep: false },
+                  })
                 : preview({ keptPrivate: 'workspace-project' }),
             )
           posted.push(JSON.parse(String(init.body)))
@@ -268,7 +273,19 @@ describe('authorized destination responses', () => {
         document.querySelector('label[for="move-share-with-project"]')
           ?.textContent,
       ).toContain('Also share with project members')
-      if (!share) await act(async () => checkbox()!.click())
+      const slack = () =>
+        [...document.querySelectorAll('label')].find((node) =>
+          node.textContent?.includes('Do not notify Slack this time'),
+        )
+      expect(slack()).toBeDefined()
+      expect(document.body.textContent).toContain(
+        'Moving will post the file name and link to #design.',
+      )
+      if (mute) await act(async () => slack()!.click())
+      if (!share) {
+        await act(async () => checkbox()!.click())
+        expect(slack()).toBeUndefined()
+      }
       const move = [...document.querySelectorAll('button')].find((node) =>
         node.textContent?.startsWith('Move'),
       )

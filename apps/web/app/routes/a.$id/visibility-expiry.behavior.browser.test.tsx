@@ -819,3 +819,54 @@ test('a project manager switches a colleague’s file without the people field',
     visibility: 'workspace',
   })
 })
+
+test.each([
+  [false, { visibility: 'project' }],
+  [true, { visibility: 'project', slack_notify: false }],
+])(
+  'a first share says it notifies Slack and can skip it (%s)',
+  async (mute, expected) => {
+    fetchMock.mockResolvedValue(
+      Response.json({
+        visibility: 'project',
+        grants: [],
+        link_expires_at: null,
+      }),
+    )
+    await openDialog({
+      currentVisibility: 'private',
+      availableVisibilities: ['private', 'project', 'link'],
+      projectBaseVisibility: 'private',
+      linkExpiresAt: null,
+      firstShareSlackChannel: 'design',
+    })
+    const optOut = page.getByRole('checkbox', {
+      name: copy('upload.slackNotify.optOut'),
+    })
+    await expect.element(optOut).not.toBeInTheDocument()
+    await page.getByRole('button', { expanded: false }).first().click()
+    await page
+      .getByRole('menuitemradio', {
+        name: new RegExp(`^${copy('upload.visibility.project')}`),
+      })
+      .click()
+    await expect
+      .element(optOut)
+      .toHaveAccessibleDescription(
+        copy('slackNotify.share', { channel: 'design' }),
+      )
+    if (mute) {
+      await optOut.click()
+      await expect
+        .element(optOut)
+        .toHaveAccessibleDescription(
+          copy('slackNotify.muted', { channel: 'design' }),
+        )
+    }
+    await page
+      .getByRole('button', { name: copy('visibilityDialog.save') })
+      .click()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual(expected)
+  },
+)

@@ -2,6 +2,7 @@ import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Visibility } from '~/lib/shareable-types'
 import { openShareable } from '~/modules/access'
+import { commitDialogChanges } from '~/modules/sharing'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 
@@ -335,6 +336,62 @@ describe('previewMoveAudience', () => {
       keptPrivate: 'workspace-project',
     })
     expect(await preview(['f'], HOME)).toMatchObject({ alreadyThere: 1 })
+  })
+
+  test('says which moves notify Slack, and a muted move or share does not', async () => {
+    await db
+      .insertInto('container_slack_channels')
+      .values({
+        container_id: 'design',
+        webhook_url: 'https://hooks.slack.test/design',
+        channel_id: 'C1',
+        channel_name: '#design',
+        slack_team_id: 'T1',
+        slack_team_name: 'Team',
+        created_at: TS,
+        updated_at: TS,
+      })
+      .execute()
+    await addFile('private', 'home', 'private')
+    await addFile('shared', 'team', 'project')
+    await addFile('open', 'team', 'workspace')
+    const slack = async (ids: string[], to = into('design')) =>
+      (await preview(ids, to)).slack
+    expect(await slack(['private'])).toEqual({
+      channel: 'design',
+      onKeep: false,
+    })
+    expect(await slack(['private', 'shared'])).toEqual({
+      channel: 'design',
+      onKeep: true,
+    })
+    expect(await slack(['open'])).toBeNull()
+    expect(await slack(['private'], into('team'))).toBeNull()
+
+    const queued = () =>
+      db
+        .selectFrom('slack_notification_outbox')
+        .select(['shareable_id', 'container_id'])
+        .execute()
+    await moveShareableContainer(db, OWNER, 'private', into('design'), null, {
+      slackNotify: false,
+    })
+    expect(await queued()).toEqual([])
+    await moveShareableContainer(db, OWNER, 'shared', into('design'))
+    expect(await queued()).toEqual([
+      { shareable_id: 'shared', container_id: 'design' },
+    ])
+
+    await addFile('later', 'design', 'private')
+    const share = (payload: Parameters<typeof commitDialogChanges>[3]) =>
+      commitDialogChanges(db, { ...OWNER, hd: 'example.com' }, 'later', payload)
+    await share({ visibility: 'project', slackNotify: false })
+    await share({ visibility: 'private' })
+    expect(await share({ visibility: 'project' })).toMatchObject({
+      kind: 'ok',
+      visibility: 'project',
+    })
+    expect(await queued()).toHaveLength(1)
   })
 
   test('tells a collaborator that they lose access themselves', async () => {

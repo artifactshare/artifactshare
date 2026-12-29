@@ -29,6 +29,7 @@ export type MoveResponse = {
 const MoveRequestSchema = z.object({
   destination: CliDestinationSchema,
   keep_visibility: z.boolean().optional(),
+  slack_notify: z.boolean().optional(),
 })
 
 export async function loader({ params, context }: Route.LoaderArgs) {
@@ -57,7 +58,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     params.id,
     destination,
     null,
-    { keepVisibility: body.keep_visibility === true },
+    {
+      keepVisibility: body.keep_visibility === true,
+      slackNotify: body.slack_notify,
+    },
   )
   if (result.kind === 'not-found') {
     return refusalResponse('artifact-not-found')

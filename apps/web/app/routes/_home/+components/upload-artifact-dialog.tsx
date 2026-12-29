@@ -20,6 +20,7 @@ import { UserKindBadge } from '~/components/app/user-kind-badge'
 import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
 import { useProblemFocus, type ProblemTarget } from '~/hooks/use-problem-focus'
 import { useClientSubmitLock } from '~/hooks/use-submit-lock'
+import { SlackOptOutField } from '~/components/app/slack-opt-out-field'
 import { useT } from '~/hooks/use-t'
 import {
   countProjectMembers,
@@ -80,16 +81,9 @@ import {
 import { uploadReturnTo } from '~/lib/home-upload-query'
 import { cn } from '@artifactshare/ui/utils'
 import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldLabel,
-} from '@artifactshare/ui/field'
-import {
   UpgradeRequestPanel,
   type UpgradeRequestView,
 } from '~/components/app/upgrade-request-panel'
-import { Checkbox } from '@artifactshare/ui/checkbox'
 
 const uploadDialogContentClassName = cn(
   'grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0',
@@ -900,7 +894,6 @@ function UploadSlackNotification({
   onDisabledChange: (disabled: boolean) => void
 }) {
   const { t } = useT()
-  const id = useId()
   if (!visible) return null
   if (requiresReauthorization) {
     return (
@@ -912,26 +905,13 @@ function UploadSlackNotification({
     )
   }
   return (
-    <Field orientation="horizontal" data-disabled={locked || undefined}>
-      <Checkbox
-        id={`${id}-slack`}
-        aria-describedby={`${id}-slack-description`}
-        checked={disabled}
-        aria-disabled={locked || undefined}
-        className={lockedClassName}
-        onCheckedChange={(checked) => {
-          if (!locked) onDisabledChange(checked === true)
-        }}
-      />
-      <FieldContent className="flex-row flex-wrap items-baseline gap-x-3 gap-y-0">
-        <FieldLabel htmlFor={`${id}-slack`}>
-          {t('upload.slackNotify.optOut')}
-        </FieldLabel>
-        <FieldDescription id={`${id}-slack-description`}>
-          {t('upload.slackNotify.description', { channel: channelName })}
-        </FieldDescription>
-      </FieldContent>
-    </Field>
+    <SlackOptOutField
+      channel={channelName}
+      notice="upload.slackNotify.description"
+      checked={disabled}
+      locked={locked}
+      onCheckedChange={onDisabledChange}
+    />
   )
 }
 
