@@ -132,6 +132,14 @@ type PageMeeting = {
   notes: string
   app_data: { version: 1; follows: number | null; minutes: Minutes | null }
 }
+export type Written = { version: string; text: string }
+export const loadMinutesThere = (id: number) =>
+  invoke<Written | null>('minutes_there', { id })
+export const takeMinutes = (
+  id: number,
+  minutes: Minutes,
+  { version, text }: Written,
+) => invoke<void>('take_minutes', { id, minutes, version, markdown: text })
 export const loadPageStamp = (id: number) =>
   invoke<string>('page_stamp', { id })
 export const savePage = (page: {
@@ -142,8 +150,8 @@ export const savePage = (page: {
   again: boolean
 }) => invoke<void>('save_page', page)
 export const lookForPage = (id: number) => invoke<void>('look_for_page', { id })
-export const openShared = (id: number, text: SharedText) =>
-  invoke<void>('open_shared', { id, text })
+export const openShared = (id: number, text: SharedText, hasMinutes = false) =>
+  invoke<void>('open_shared', { id, text, hasMinutes })
 
 export const loadAssistants = () => invoke<Assistant[]>('assistants')
 export const loadMinutes = (id: number) =>

@@ -42,14 +42,17 @@ import {
 } from './format'
 import { useLoad } from './hooks'
 import {
+  AskedNotice,
   AskedScreen,
   MinutesMaker,
   MinutesRedo,
-  type Request,
   SaveButton,
   SharingNotice,
   type Source,
+  UnreadableNotice,
   useMinutes,
+  useMinutesThere,
+  useRequest,
   useSharing,
 } from './minutes'
 import { MinutesEditor } from './minutes-editor'
@@ -140,6 +143,109 @@ function useReview(meeting: Meeting, hasPages: boolean) {
   }
 }
 
+function useAsk(
+  meeting: Meeting,
+  {
+    minutes,
+    written,
+    detail,
+    setDetail,
+    source,
+    upload,
+  }: ReturnType<typeof useReview>,
+  signedIn: boolean,
+  onSettled: () => void,
+) {
+  const [request, setRequest] = useRequest(meeting.id)
+  const [isShown, setIsShown] = useState(false)
+  const isWaiting =
+    signedIn &&
+    minutes.view?.work.state === 'idle' &&
+    !written &&
+    detail?.minutes_shared === true
+  useLookForPage(
+    meeting.id,
+    signedIn && hasPage(upload) && written !== undefined,
+  )
+  const settle = () => {
+    setRequest(undefined)
+    onSettled()
+  }
+  const { isUnreadable, fails } = useMinutesThere({
+    meeting,
+    source: isWaiting ? source : undefined,
+    isAsked: request !== undefined,
+    onTaken: async () => {
+      await minutes.reload()
+      settle()
+    },
+    onUnreadable: settle,
+  })
+  const ask = (next: NonNullable<typeof request>) => {
+    setDetail(
+      (loaded) =>
+        loaded && { ...loaded, transcript_shared: true, minutes_shared: true },
+    )
+    setRequest(next)
+    setIsShown(true)
+  }
+  return {
+    request: isWaiting ? request : undefined,
+    isUnreadable: isWaiting && isUnreadable,
+    fails,
+    isShown,
+    setIsShown,
+    ask,
+    giveUp: () => setRequest(undefined),
+  }
+}
+
+function MinutesToCome({
+  meeting,
+  review: { title, minutes, source, written, segments },
+  sharing,
+  asking,
+  onAsked,
+}: {
+  meeting: Meeting
+  review: ReturnType<typeof useReview>
+  sharing: ReturnType<typeof useSharing>
+  asking: ReturnType<typeof useAsk>
+  onAsked: ReturnType<typeof useAsk>['ask']
+}) {
+  if (written || segments.length === 0) return null
+  if (asking.request)
+    return (
+      <AskedNotice
+        assistant={asking.request.assistant}
+        fails={asking.fails}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => asking.setIsShown(true)}>
+              依頼を見る
+            </Button>
+            <Button variant="ghost" onClick={asking.giveUp}>
+              待つのをやめる
+            </Button>
+          </div>
+        }
+      />
+    )
+  return (
+    <>
+      {asking.isUnreadable && <UnreadableNotice id={meeting.id} />}
+      <MinutesMaker
+        meeting={meeting}
+        title={title}
+        minutes={minutes}
+        sharing={sharing}
+        source={source}
+        onAsked={onAsked}
+      />
+    </>
+  )
+}
+
 export function ReviewScreen({
   meeting,
   meetings,
@@ -176,20 +282,18 @@ export function ReviewScreen({
     follow,
     upload,
   } = review
-  const [request, setRequest] = useState<Request>()
   const [tab, setTab] = useState<Tab>('minutes')
   const sharing = useSharing(signedIn)
   const player = usePlayer(detail?.audio)
 
-  const asked = (next: Request) => {
-    player.pause()
-    setDetail((loaded) => loaded && { ...loaded, transcript_shared: true })
-    setRequest(next)
-  }
-  useLookForPage(meeting.id, signedIn && hasPage(upload))
-  if (request)
+  const asking = useAsk(meeting, review, signedIn, () => setTab('minutes'))
+  if (asking.request && asking.isShown)
     return (
-      <AskedScreen request={request} onBack={() => setRequest(undefined)} />
+      <AskedScreen
+        request={asking.request}
+        fails={asking.fails}
+        onBack={() => asking.setIsShown(false)}
+      />
     )
 
   const nobodySpoke = !written && detail !== undefined && segments.length === 0
@@ -236,7 +340,11 @@ export function ReviewScreen({
           />
         </div>
       </MeetingBar>
-      <PageNotices sharing={sharing} upload={upload} />
+      <PageNotices
+        sharing={sharing}
+        upload={upload}
+        written={written !== undefined}
+      />
       <Page className="@container">
         <TitleField
           notes={notes}
@@ -277,16 +385,16 @@ export function ReviewScreen({
                 onPlay={player.playFrom}
               />
             )}
-            {!written && segments.length > 0 && (
-              <MinutesMaker
-                id={meeting.id}
-                title={title}
-                minutes={minutes}
-                sharing={sharing}
-                source={source}
-                onAsked={asked}
-              />
-            )}
+            <MinutesToCome
+              meeting={meeting}
+              review={review}
+              sharing={sharing}
+              asking={asking}
+              onAsked={(next) => {
+                player.pause()
+                asking.ask(next)
+              }}
+            />
             {nobodySpoke && <Lead>話し声は見つかりませんでした。</Lead>}
           </TabsContent>
           <TabsContent value="transcript">
@@ -646,14 +754,16 @@ function TabActions({
 function PageNotices({
   sharing,
   upload,
+  written,
 }: {
   sharing: ReturnType<typeof useSharing>
   upload: Upload | null
+  written: boolean
 }) {
   return (
     <div className="flex shrink-0 flex-col gap-2 px-3 not-empty:py-3">
       <SharingNotice sharing={sharing} />
-      {upload?.on && upload.page === 'edited' && <EditedNotice />}
+      {written && upload?.on && upload.page === 'edited' && <EditedNotice />}
     </div>
   )
 }
