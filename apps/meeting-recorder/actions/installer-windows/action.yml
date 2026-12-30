@@ -83,6 +83,7 @@ runs:
         if (-not (Select-String '"speaker": 0' 会議/transcript.json)) { throw 'the voices were not told apart' }
         New-Item -ItemType Directory -Force "$HOME/.claude" | Out-Null
         $running = Start-Process -PassThru "$app/ArtifactShareMeetings.exe"
+        ./scripts/press.ps1 設定 -Press -Until 使えるようにする
         ./scripts/press.ps1 使えるようにする -Press
         # Takes its place once the skill is there.
         ./scripts/press.ps1 使えないようにする
@@ -90,9 +91,9 @@ runs:
         $lines = Invoke-Expression ([regex]::Match($skill, 'PowerShell: `(.+?)`').Groups[1].Value + ' meetings --json')
         if ($LASTEXITCODE -ne 0) { throw 'the command in the skill for AI agents does not work' }
         $lines
-        ./scripts/press.ps1 録音を始める
-        # A link on a web page shows the running app, and starts it when it is closed.
+        # A link on a web page shows the running app with the screen to record, and starts it when it is closed.
         Start-Process artifact-share://record
+        ./scripts/press.ps1 録音を始める
         Start-Sleep 5
         $apps = @(Get-Process ArtifactShareMeetings)
         if ($apps.Count -ne 1 -or $apps[0].Id -ne $running.Id) { throw "the link left $($apps.Count) apps running" }
