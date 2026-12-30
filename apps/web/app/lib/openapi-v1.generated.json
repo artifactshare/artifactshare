@@ -5,31 +5,21 @@
     "version": "1",
     "description": "Fields and operations can be added to version 1. Ignore the fields and error codes you do not know."
   },
-  "servers": [
-    {
-      "url": "https://artifactshare.com/api/v1"
-    }
-  ],
+  "servers": [{ "url": "https://artifactshare.com/api/v1" }],
   "paths": {
     "/connection": {
       "get": {
         "operationId": "getConnection",
         "summary": "Read who is signed in, in which workspace, and what the app may do",
         "description": "Costs 1 of the points an app has for each person per minute.",
-        "security": [
-          {
-            "app": []
-          }
-        ],
+        "security": [{ "app": [] }],
         "parameters": [],
         "responses": {
           "200": {
             "description": "Done.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Connection"
-                }
+                "schema": { "$ref": "#/components/schemas/Connection" }
               }
             }
           },
@@ -37,9 +27,7 @@
             "description": "`unauthenticated`: The access token is missing, expired, or revoked.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
+                "schema": { "$ref": "#/components/schemas/Error" }
               }
             }
           },
@@ -47,9 +35,7 @@
             "description": "`insufficient-scope`: The app was not granted this operation.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
+                "schema": { "$ref": "#/components/schemas/Error" }
               }
             }
           },
@@ -58,16 +44,12 @@
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait.",
-                "schema": {
-                  "type": "integer"
-                }
+                "schema": { "type": "integer" }
               }
             },
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
+                "schema": { "$ref": "#/components/schemas/Error" }
               }
             }
           },
@@ -75,9 +57,7 @@
             "description": "`service-error`: The server failed. Try again later.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
+                "schema": { "$ref": "#/components/schemas/Error" }
               }
             }
           },
@@ -86,16 +66,12 @@
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait.",
-                "schema": {
-                  "type": "integer"
-                }
+                "schema": { "type": "integer" }
               }
             },
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
+                "schema": { "$ref": "#/components/schemas/Error" }
               }
             }
           }
@@ -110,56 +86,31 @@
         "properties": {
           "app": {
             "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              }
-            },
+            "properties": { "id": { "type": "string" } },
             "required": ["id"]
           },
           "person": {
             "type": "object",
             "properties": {
-              "id": {
-                "type": "string"
-              },
-              "email": {
-                "type": "string"
-              },
-              "name": {
-                "type": ["string", "null"]
-              }
+              "id": { "type": "string" },
+              "email": { "type": "string" },
+              "name": { "type": ["string", "null"] }
             },
             "required": ["id", "email", "name"]
           },
           "workspace": {
             "type": "object",
             "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "domain": {
-                "type": ["string", "null"]
-              }
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "domain": { "type": ["string", "null"] }
             },
             "required": ["id", "name", "domain"]
           },
-          "scopes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
+          "scopes": { "type": "array", "items": { "type": "string" } },
           "features": {
             "type": "object",
-            "properties": {
-              "meetings": {
-                "type": "boolean"
-              }
-            },
+            "properties": { "meetings": { "type": "boolean" } },
             "required": ["meetings"]
           }
         },
@@ -171,20 +122,12 @@
           "error": {
             "type": "object",
             "properties": {
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "request_id": {
-                "type": "string"
-              },
+              "code": { "type": "string" },
+              "message": { "type": "string" },
+              "request_id": { "type": "string" },
               "details": {
                 "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
+                "propertyNames": { "type": "string" },
                 "additionalProperties": {}
               }
             },
