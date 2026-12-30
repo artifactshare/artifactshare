@@ -5,6 +5,7 @@ import {
   API_V1_PATH,
   ApiErrorBodySchema,
   ERRORS,
+  IdempotencyKeySchema,
   operations,
   SCOPES,
   type ErrorCode,
@@ -72,14 +73,26 @@ export function openApiV1(origin: string) {
         summary: operation.summary,
         description: `Costs ${operation.points} of the points an app has for each person per minute.`,
         security: [{ app: operation.scope === 'any' ? [] : [operation.scope] }],
-        parameters: Object.entries(operation.params.shape).map(
-          ([name, schema]) => ({
+        parameters: [
+          ...Object.entries(operation.params.shape).map(([name, schema]) => ({
             name,
             in: 'path',
             required: true,
             schema: reference(schema as z.ZodType, 'input'),
-          }),
-        ),
+          })),
+          ...(operation.idempotent
+            ? [
+                {
+                  name: 'Idempotency-Key',
+                  in: 'header',
+                  required: true,
+                  description:
+                    'Sending the same key again answers with the file that the first call made.',
+                  schema: reference(IdempotencyKeySchema, 'input'),
+                },
+              ]
+            : []),
+        ],
         ...(operation.body && {
           requestBody: {
             description: `At most ${operation.body.maxBytes} bytes.`,

@@ -1,5 +1,6 @@
 import {
   API_V1_PATH,
+  IdempotencyKeySchema,
   operations,
   type ErrorCode,
   type Operation,
@@ -17,6 +18,10 @@ import {
 } from '~/services/rate-limit.server'
 import { identifyCaller } from './caller.server'
 import { handlers, type HandlerInput } from './handlers.server'
+
+type Outcome =
+  | { ok: unknown }
+  | { refused: ErrorCode; details?: Record<string, unknown> }
 
 type Answer = { response: Response; code?: ErrorCode; appId?: string }
 
@@ -120,12 +125,26 @@ async function refuseUnidentified(
       })
 }
 
+function readIdempotencyKey(request: Request): Outcome {
+  const key = IdempotencyKeySchema.safeParse(
+    request.headers.get('idempotency-key'),
+  )
+  return key.success
+    ? { ok: key.data }
+    : {
+        refused: 'invalid-request',
+        details: {
+          issues: [
+            { path: 'Idempotency-Key', message: 'Send 1 to 128 characters.' },
+          ],
+        },
+      }
+}
+
 async function readBody(
   request: Request,
   { schema, maxBytes }: NonNullable<Operation['body']>,
-): Promise<
-  { ok: unknown } | { refused: ErrorCode; details?: Record<string, unknown> }
-> {
+): Promise<Outcome> {
   const tooLarge = {
     refused: 'file-too-large',
     details: { max_bytes: maxBytes },
@@ -150,11 +169,10 @@ async function readBody(
 
 function runOperation<Id extends OperationId>(
   id: Id,
-  input: Omit<HandlerInput<Id>, 'params' | 'body'>,
-  params: unknown,
-  body: unknown,
-) {
-  return handlers[id]({ ...input, params, body } as HandlerInput<Id>)
+  input: Pick<HandlerInput<Id>, 'db' | 'caller'>,
+  sent: { params: unknown; body: unknown; idempotencyKey: unknown },
+): Promise<Outcome> {
+  return handlers[id]({ ...input, ...sent } as HandlerInput<Id>)
 }
 
 function answerOperation(
@@ -195,13 +213,26 @@ function answerOperation(
       }
     const params = operation.params.safeParse(route.params)
     if (!params.success) return { ...refuse('not-found', requestId), appId }
+    const key = operation.idempotent
+      ? readIdempotencyKey(request)
+      : { ok: undefined }
     const body = operation.body
       ? await readBody(request, operation.body)
       : { ok: undefined }
     const result =
-      'refused' in body
-        ? body
-        : await runOperation(id, { db, caller }, params.data, body.ok)
+      'refused' in key
+        ? key
+        : 'refused' in body
+          ? body
+          : await runOperation(
+              id,
+              { db, caller },
+              {
+                params: params.data,
+                body: body.ok,
+                idempotencyKey: key.ok,
+              },
+            )
     if ('refused' in result)
       return {
         ...refuse(result.refused, requestId, { details: result.details }),

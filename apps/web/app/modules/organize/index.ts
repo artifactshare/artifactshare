@@ -53,6 +53,7 @@ export {
   type ShareDefaultsLookupResponse,
 } from './project-share-defaults.server'
 export {
+  getOrCreateInboxContainerId,
   canEditProjectContainer,
   countActiveProjects,
   countProjectVisibilityArtifacts,

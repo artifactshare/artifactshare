@@ -1,8 +1,9 @@
 import { type Kysely, type RawBuilder, sql } from 'kysely'
 import type { DB } from '~/types/db'
 import {
-  type CliAuthority,
+  type WriteAuthority,
   cliWriteAuthority,
+  publisherWriteAuthority,
 } from '~/lib/cli-authority-policy'
 import { isActiveShareableOwner, isWorkspaceAccessRevoked } from './facts'
 import { workspaceAccessRevokedSql } from './revocation'
@@ -127,7 +128,7 @@ async function lookupWritableShareable(
   db: Kysely<DB>,
   user: Writer,
   shareableId: string,
-  authority: CliAuthority | null,
+  authority: WriteAuthority | null,
   access: 'collaboration' | 'version' = 'collaboration',
 ) {
   const shareable = await db
@@ -153,9 +154,10 @@ async function lookupWritableShareable(
     )
     .executeTakeFirst()
   if (!shareable) return null
-  if (authority?.kind === 'publisher')
+  const publisher = publisherWriteAuthority(authority)
+  if (publisher)
     return access === 'version' &&
-      (await isPublisherArtifact(db, user.id, authority, shareableId))
+      (await isPublisherArtifact(db, user.id, publisher, shareableId))
       ? shareable
       : null
   const writeAuthority = cliWriteAuthority(authority)
@@ -226,12 +228,13 @@ export async function findWritableShareable(
 
 export function writableShareableSql(
   user: Writer,
-  authority: CliAuthority | null,
+  authority: WriteAuthority | null,
   access: 'collaboration' | 'version' = 'collaboration',
 ): RawBuilder<boolean> {
-  if (authority?.kind === 'publisher')
+  const publisher = publisherWriteAuthority(authority)
+  if (publisher)
     return access === 'version'
-      ? publisherArtifactSql(user.id, authority)
+      ? publisherArtifactSql(user.id, publisher)
       : sql<boolean>`0 = 1`
   const writeAuthority = cliWriteAuthority(authority)
   if (writeAuthority === 'denied') return sql<boolean>`0 = 1`
@@ -323,7 +326,7 @@ export function ownedShareables(db: Kysely<DB>, userId: string) {
 export function writableShareables(
   db: Kysely<DB>,
   user: Parameters<typeof writableShareableSql>[0],
-  authority: CliAuthority | null,
+  authority: WriteAuthority | null,
   access: 'collaboration' | 'version' = 'collaboration',
 ) {
   return db

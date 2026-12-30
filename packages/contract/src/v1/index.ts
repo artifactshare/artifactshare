@@ -20,11 +20,24 @@ export const ERRORS = {
     403,
     'The person did not choose this project for the app, or cannot post there.',
   ],
+  'posting-not-allowed': [
+    403,
+    'The person cannot add files to this workspace now.',
+  ],
   'feature-unavailable': [403, 'The workspace does not have this feature.'],
   'shared-elsewhere': [
     409,
     'The file is shared somewhere this app may not change. The person can change it on its page.',
   ],
+  'version-conflict': [
+    409,
+    'The file has a newer version. Read it before you replace it.',
+  ],
+  'idempotency-key-used': [
+    409,
+    'This Idempotency-Key belongs to a file this app may not see.',
+  ],
+  'quota-exceeded': [413, 'The workspace has no storage left.'],
   'file-too-large': [413, 'The body is larger than this operation takes.'],
   'rate-limited': [429, 'Too many requests. Wait before retrying.'],
   'service-error': [500, 'The server failed. Try again later.'],
@@ -65,10 +78,14 @@ export type Operation = {
   scope: Scope | 'any'
   points: number
   params: z.ZodObject
+  idempotent?: true
   body?: { schema: z.ZodObject; maxBytes: number }
   response: z.ZodObject
   errors: readonly ErrorCode[]
 }
+
+const MAX_CONTENT_BODY_BYTES = 10_000_000
+export const IdempotencyKeySchema = z.string().trim().min(1).max(128)
 
 const id = z.string().min(1)
 const ArtifactParams = z.object({ id })
@@ -126,6 +143,48 @@ export const operations = {
       })
       .meta({ id: 'Connection' }),
     errors: [],
+  }),
+  createArtifact: operation({
+    method: 'POST',
+    path: '/artifacts',
+    summary: 'Make a file that only the person can open',
+    scope: 'files:app',
+    points: 10,
+    params: z.object({}),
+    idempotent: true,
+    body: {
+      schema: z
+        .strictObject({
+          name: z.string().trim().min(1).max(200),
+          format: z.enum(['markdown', 'html']),
+          content: z.string(),
+        })
+        .meta({ id: 'NewArtifact' }),
+      maxBytes: MAX_CONTENT_BODY_BYTES,
+    },
+    response: ArtifactSchema,
+    errors: ['posting-not-allowed', 'quota-exceeded', 'idempotency-key-used'],
+  }),
+  createArtifactVersion: operation({
+    method: 'POST',
+    path: '/artifacts/{id}/versions',
+    summary: 'Replace the text of a file with a new version',
+    scope: 'files:app',
+    points: 10,
+    params: ArtifactParams,
+    body: {
+      schema: z
+        .strictObject({ expected_version: id, content: z.string() })
+        .meta({ id: 'NewVersion' }),
+      maxBytes: MAX_CONTENT_BODY_BYTES,
+    },
+    response: ArtifactSchema,
+    errors: [
+      'not-found',
+      'posting-not-allowed',
+      'quota-exceeded',
+      'version-conflict',
+    ],
   }),
   getArtifact: operation({
     method: 'GET',

@@ -78,6 +78,237 @@
         }
       }
     },
+    "/artifacts": {
+      "post": {
+        "operationId": "createArtifact",
+        "summary": "Make a file that only the person can open",
+        "description": "Costs 10 of the points an app has for each person per minute.",
+        "security": [{ "app": ["files:app"] }],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Sending the same key again answers with the file that the first call made.",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 128 }
+          }
+        ],
+        "requestBody": {
+          "description": "At most 10000000 bytes.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/NewArtifact" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Artifact" }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid-request`: The request does not match the documented shape.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: The access token is missing, expired, or revoked.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "`insufficient-scope`: The app was not granted this operation. `posting-not-allowed`: The person cannot add files to this workspace now.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "409": {
+            "description": "`idempotency-key-used`: This Idempotency-Key belongs to a file this app may not see.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": {
+            "description": "`file-too-large`: The body is larger than this operation takes. `quota-exceeded`: The workspace has no storage left.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate-limited`: Too many requests. Wait before retrying.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": { "type": "integer" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "`service-error`: The server failed. Try again later.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "503": {
+            "description": "`maintenance`: Artifact Share is currently under maintenance. `service-unavailable`: The server cannot answer now. Try again.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": { "type": "integer" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/artifacts/{id}/versions": {
+      "post": {
+        "operationId": "createArtifactVersion",
+        "summary": "Replace the text of a file with a new version",
+        "description": "Costs 10 of the points an app has for each person per minute.",
+        "security": [{ "app": ["files:app"] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1 }
+          }
+        ],
+        "requestBody": {
+          "description": "At most 10000000 bytes.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/NewVersion" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Artifact" }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid-request`: The request does not match the documented shape.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: The access token is missing, expired, or revoked.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "`insufficient-scope`: The app was not granted this operation. `posting-not-allowed`: The person cannot add files to this workspace now.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "404": {
+            "description": "`not-found`: Nothing is here, or this app may not see it.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "409": {
+            "description": "`version-conflict`: The file has a newer version. Read it before you replace it.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": {
+            "description": "`file-too-large`: The body is larger than this operation takes. `quota-exceeded`: The workspace has no storage left.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate-limited`: Too many requests. Wait before retrying.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": { "type": "integer" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "`service-error`: The server failed. Try again later.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "503": {
+            "description": "`maintenance`: Artifact Share is currently under maintenance. `service-unavailable`: The server cannot answer now. Try again.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": { "type": "integer" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/artifacts/{id}": {
       "get": {
         "operationId": "getArtifact",
@@ -693,6 +924,16 @@
         },
         "required": ["error"]
       },
+      "NewArtifact": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "format": { "type": "string", "enum": ["markdown", "html"] },
+          "content": { "type": "string" }
+        },
+        "required": ["name", "format", "content"],
+        "additionalProperties": false
+      },
       "Artifact": {
         "type": "object",
         "properties": {
@@ -718,6 +959,15 @@
           "visibility",
           "project_id"
         ]
+      },
+      "NewVersion": {
+        "type": "object",
+        "properties": {
+          "expected_version": { "type": "string", "minLength": 1 },
+          "content": { "type": "string" }
+        },
+        "required": ["expected_version", "content"],
+        "additionalProperties": false
       },
       "ArtifactContent": {
         "type": "object",
