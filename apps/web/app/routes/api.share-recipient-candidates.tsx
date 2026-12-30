@@ -11,6 +11,10 @@ import {
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
+import {
+  RATE_LIMIT_WINDOW_SECONDS,
+  takeRateLimit,
+} from '~/services/rate-limit.server'
 import { suggestRecipients } from '~/services/recipient-suggestions.server'
 import type { Route } from './+types/api.share-recipient-candidates'
 
@@ -56,10 +60,12 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 
   const user = requireUser(context)
-  const limited = await env.RECIPIENT_SUGGESTIONS_RATELIMIT.limit({
-    key: user.id,
-  }).catch(() => null)
-  if (!limited) {
+  const taken = await takeRateLimit(
+    'recipient-suggestions',
+    env.RECIPIENT_SUGGESTIONS_RATELIMIT,
+    user.id,
+  )
+  if (taken === 'unknown') {
     return errorResponse(
       'suggestions-unavailable',
       'Recipient suggestions are temporarily unavailable.',
@@ -67,9 +73,12 @@ export async function action({ request, context }: Route.ActionArgs) {
       { headers: { 'Cache-Control': 'private, no-store' } },
     )
   }
-  if (!limited.success) {
+  if (taken === 'limited') {
     return errorResponse('rate-limited', 'Too many suggestion requests.', 429, {
-      headers: { 'Cache-Control': 'private, no-store', 'Retry-After': '60' },
+      headers: {
+        'Cache-Control': 'private, no-store',
+        'Retry-After': String(RATE_LIMIT_WINDOW_SECONDS),
+      },
     })
   }
   if (!isRecipientSuggestionQuery(parsed.query)) {

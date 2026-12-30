@@ -9,7 +9,7 @@ import {
   readOnlyOAuthKeys,
   verifyOAuthBinding,
   verifyOAuthJwt,
-} from '../mcp/oauth-verification.server'
+} from '~/services/auth/oauth-verification.server'
 
 export interface DeceptionPrincipal {
   actor_kind: 'human' | 'bot'

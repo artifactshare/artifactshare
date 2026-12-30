@@ -13,6 +13,7 @@
     "noEmit": true,
     "paths": {
       "~/*": ["./app/*"],
+      "@artifactshare/contract/v1": ["../../packages/contract/src/v1/index.ts"],
       "@artifactshare/contract": ["../../packages/contract/src/index.ts"]
     }
   }

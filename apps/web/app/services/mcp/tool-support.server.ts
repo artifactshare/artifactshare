@@ -1,7 +1,7 @@
-import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { z } from 'zod'
 import type { UpgradeRequest } from '~/services/upgrade-request.server'
-import type { RateLimiter, McpRequestContext } from './identity.server'
+import type { McpRequestContext } from './identity.server'
+import { retryDetails, takeRateLimit } from '~/services/rate-limit.server'
 import type { UploadPermissionResult } from '~/services/upload/upload-access.server'
 import { type Locale, t } from '~/lib/i18n'
 import { isSupportedLocale, DEFAULT_LOCALE } from '~/i18n/messages'
@@ -96,34 +96,30 @@ export function toolError(error: {
   return { isError: true, content: textContent({ error }) }
 }
 
-async function rateLimitGuard(
-  limiter: RateLimiter | null,
-  key: string,
-): Promise<ToolTextResult | null> {
-  if (!limiter) return null
-  try {
-    const { success } = await limiter.limit({ key })
-    return success ? null : rateLimitError()
-  } catch (err) {
-    logErrorDiagnostic('mcp_rate_limit_failed', err)
-    return null
-  }
-}
-
-export function perUserLimit(
-  ctx: McpRequestContext,
-): Promise<ToolTextResult | null> {
-  return rateLimitGuard(
+export function takeUserLimit(ctx: McpRequestContext) {
+  return takeRateLimit(
+    'mcp-user',
     ctx.rateLimiters.perUser,
     `mcp:user:${ctx.identity.userId}`,
   )
 }
 
-export function perWorkspaceLimit(
+export async function perUserLimit(
+  ctx: McpRequestContext,
+): Promise<ToolTextResult | null> {
+  return (await takeUserLimit(ctx)) === 'limited' ? rateLimitError() : null
+}
+
+export async function perWorkspaceLimit(
   ctx: McpRequestContext,
   workspaceId: string,
 ): Promise<ToolTextResult | null> {
-  return rateLimitGuard(ctx.rateLimiters.perWorkspace, `mcp:ws:${workspaceId}`)
+  const taken = await takeRateLimit(
+    'mcp-workspace',
+    ctx.rateLimiters.perWorkspace,
+    `mcp:ws:${workspaceId}`,
+  )
+  return taken === 'limited' ? rateLimitError() : null
 }
 
 function rateLimitError(): ToolTextResult {
@@ -131,7 +127,8 @@ function rateLimitError(): ToolTextResult {
     code: 'rate-limited',
     message: 'Too many requests in a short time.',
     recoverable_by: 'agent',
-    hint: 'Wait a moment before trying again.',
+    hint: 'Wait before trying again.',
+    ...retryDetails(),
   })
 }
 

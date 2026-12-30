@@ -6,7 +6,17 @@ type LinkOpsSource<Kind extends 'judgment' | 'appeal'> = {
   id: string
 }
 
+export type RateLimitName =
+  | 'api-v1-app'
+  | 'api-v1-refused-ip'
+  | 'cli-user'
+  | 'mcp-user'
+  | 'mcp-workspace'
+  | 'recipient-suggestions'
+  | 'viewer-ip'
+
 export interface WorkerLogContract {
+  artifactshare_rate_limited: { limit: RateLimitName }
   artifactshare_auth_hang: {
     route: string
     initReady: boolean

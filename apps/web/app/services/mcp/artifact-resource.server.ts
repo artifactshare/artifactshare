@@ -1,4 +1,3 @@
-import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import {
   ProtocolError,
   ProtocolErrorCode,
@@ -24,6 +23,8 @@ import {
   mcpUserAsSessionUser,
   type McpRequestContext,
 } from './identity.server'
+import { takeUserLimit } from './tool-support.server'
+import { retryDetails } from '~/services/rate-limit.server'
 import {
   devAppPort,
   devSandboxPort,
@@ -55,24 +56,11 @@ function artifactResourceTemplate(appOrigin: string): string {
 const RATE_LIMITED_WIRE_CODE = -32001
 
 async function enforcePerUserLimit(ctx: McpRequestContext): Promise<void> {
-  const limiter = ctx.rateLimiters.perUser
-  if (!limiter) return
-
-  let success: boolean
-  try {
-    const result = await limiter.limit({
-      key: `mcp:user:${ctx.identity.userId}`,
-    })
-    success = result.success
-  } catch (error) {
-    logErrorDiagnostic('mcp_rate_limit_failed', error)
-    return
-  }
-
-  if (!success) {
+  if ((await takeUserLimit(ctx)) === 'limited') {
     throw new ProtocolError(
       RATE_LIMITED_WIRE_CODE,
       'Artifact resource read is rate limited.',
+      retryDetails(),
     )
   }
 }

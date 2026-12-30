@@ -1,0 +1,214 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Artifact Share API",
+    "version": "1",
+    "description": "Fields and operations can be added to version 1. Ignore the fields and error codes you do not know."
+  },
+  "servers": [
+    {
+      "url": "https://artifactshare.com/api/v1"
+    }
+  ],
+  "paths": {
+    "/connection": {
+      "get": {
+        "operationId": "getConnection",
+        "summary": "Read who is signed in, in which workspace, and what the app may do",
+        "description": "Costs 1 of the points an app has for each person per minute.",
+        "security": [
+          {
+            "app": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Connection"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: The access token is missing, expired, or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`insufficient-scope`: The app was not granted this operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate-limited`: Too many requests. Wait before retrying.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`service-error`: The server failed. Try again later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`maintenance`: Artifact Share is currently under maintenance. `service-unavailable`: The server cannot answer now. Try again.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Connection": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": ["id"]
+          },
+          "person": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "name": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["id", "email", "name"]
+          },
+          "workspace": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "domain": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["id", "name", "domain"]
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "features": {
+            "type": "object",
+            "properties": {
+              "meetings": {
+                "type": "boolean"
+              }
+            },
+            "required": ["meetings"]
+          }
+        },
+        "required": ["app", "person", "workspace", "scopes", "features"]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "request_id": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            },
+            "required": ["code", "message", "request_id"]
+          }
+        },
+        "required": ["error"]
+      }
+    },
+    "securitySchemes": {
+      "app": {
+        "type": "oauth2",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "https://artifactshare.com/api/auth/oauth2/authorize",
+            "tokenUrl": "https://artifactshare.com/api/auth/oauth2/token",
+            "refreshUrl": "https://artifactshare.com/api/auth/oauth2/token",
+            "scopes": {
+              "files:app": "Create, read, update, move, and delete the files this app made.",
+              "meetings:write": "Attach the record of a meeting to a file this app made."
+            }
+          }
+        }
+      }
+    }
+  }
+}

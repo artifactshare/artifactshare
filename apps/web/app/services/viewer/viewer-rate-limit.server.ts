@@ -1,10 +1,8 @@
-import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
-
-export interface ViewerRateLimiter {
-  limit(input: { key: string }): Promise<{ success: boolean }>
-}
-
-const RETRY_AFTER_SECONDS = 60
+import {
+  RATE_LIMIT_WINDOW_SECONDS,
+  takeRateLimit,
+  type RateLimiter,
+} from '~/services/rate-limit.server'
 
 export function isViewerRateLimitedPath(request: Request): boolean {
   let pathname: string
@@ -81,24 +79,18 @@ function decodeSegment(segment: string | undefined): string | undefined {
 
 export async function checkViewerRateLimit(
   request: Request,
-  limiter: ViewerRateLimiter | undefined,
+  limiter: RateLimiter | undefined,
 ): Promise<Response | null> {
   const clientIp = request.headers.get('cf-connecting-ip')
-  if (!clientIp || !limiter) return null
-
-  try {
-    const { success } = await limiter.limit({ key: clientIp })
-    if (success) return null
-  } catch (error) {
-    logErrorDiagnostic('viewer_rate_limit_failed', error)
+  if (!clientIp) return null
+  if ((await takeRateLimit('viewer-ip', limiter, clientIp)) !== 'limited')
     return null
-  }
 
   return new Response(request.method === 'HEAD' ? null : 'Not found', {
     status: 429,
     headers: {
       'cache-control': 'private, no-store',
-      'retry-after': String(RETRY_AFTER_SECONDS),
+      'retry-after': String(RATE_LIMIT_WINDOW_SECONDS),
     },
   })
 }

@@ -116,6 +116,12 @@
 - **機械検査で強制済み（リリース）**: main でこの検査が通ると、`.github/workflows/release-meeting-recorder.yml` が Windows 版に署名して公開します。Mac 版は、実機で確かめた人が同じ workflow を手で動かして公開します。署名の鍵を使うのは、この workflow の `production` のジョブだけです。
 - **人が判断する現行規則**: インストール済みのアプリは `apps/meeting-recorder/app/src-tauri/tauri.conf.json` の `updater` にある公開鍵と URL で更新を受け取ります。どちらかを変えると、変える前の版に更新が届かなくなるので、変えません。
 
+## アプリ向けの API
+
+- **機械検査で強制済み**: `/api/v1` の操作は `packages/contract/src/v1/index.ts` に 1 回だけ定義します。権限の確認、入力の検証、エラーの応答、仕様書は、この定義から作ります。仕様書 `apps/web/app/lib/openapi-v1.generated.json` が定義と一致することは `pnpm check:contract-surfaces` が検査します。
+- **機械検査で強制済み（互換性）**: インストール済みのアプリはサーバーと同時に更新できません。`scripts/check-api-v1-breaking.mjs` は、PR の base の仕様書と比べて、既存の呼び出しが動かなくなる変更を拒否します。形を変えたいときは、別の操作を足します。
+- **人が判断する現行規則**: 回数の制限は `apps/web/app/services/rate-limit.server.ts` の `takeRateLimit` を通します。Cloudflare のカウンターは拠点ごとで厳密ではないので、課金や契約上の上限には使いません。
+
 ## CLI
 
 - **機械検査で強制済み（リリース）**: main へのマージで `packages/cli/package.json` の版が npm にまだなければ、`.github/workflows/release-cli.yml` が公開します。タグは使いません。npm の tarball に入る CLI の変更は、`scripts/check-cli-version-bump.mjs` が PR の base より版を上げることを求めます。変更履歴に足すのは、上げた版の節です。

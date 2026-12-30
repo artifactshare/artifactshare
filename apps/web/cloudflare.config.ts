@@ -57,6 +57,14 @@ const rateLimits = {
     namespace: '1006',
     simple: { limit: 600, period: 60 },
   }),
+  API_V1_RATELIMIT: bindings.rateLimit({
+    namespace: '1007',
+    simple: { limit: 600, period: 60 },
+  }),
+  API_V1_REFUSED_RATELIMIT: bindings.rateLimit({
+    namespace: '1008',
+    simple: { limit: 100, period: 60 },
+  }),
 }
 
 const linkAbuseSettings = {

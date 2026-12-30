@@ -608,6 +608,27 @@ describe('app worker maintenance mode', () => {
     })
   })
 
+  test('returns the /api/v1 error shape but keeps its specification readable', async () => {
+    const fetchDuringMaintenance = (path: string) =>
+      app.fetch(
+        workerRequest(`https://artifactshare.com/api/v1/${path}`),
+        productionEnv({ maintenance: true }),
+        executionContext(),
+      )
+    const response = await fetchDuringMaintenance('connection')
+
+    expect(response.status).toBe(503)
+    expect(response.headers.get('retry-after')).toBe('300')
+    await expect(response.json()).resolves.toEqual({
+      error: {
+        code: 'maintenance',
+        message: 'Artifact Share is currently under maintenance.',
+        request_id: response.headers.get('x-request-id'),
+      },
+    })
+    expect((await fetchDuringMaintenance('openapi.json')).status).toBe(200)
+  })
+
   test('returns JSON-RPC maintenance error for MCP when maintenance is enabled', async () => {
     const response = await app.fetch(
       workerRequest('https://artifactshare.com/mcp'),

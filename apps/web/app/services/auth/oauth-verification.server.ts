@@ -1,7 +1,7 @@
 import { verifyJwsAccessToken } from 'better-auth/oauth2'
 import { mcpResourceUrl, oauthIssuer } from '~/lib/mcp-metadata'
 import type { Db } from '../db.server'
-import type { McpIdentity } from './identity.server'
+import type { McpIdentity } from '../mcp/identity.server'
 
 function scopesFromJwt(jwt: Record<string, unknown>): string[] {
   // OAuth/JWT access tokens carry scopes as a space-delimited `scope` claim.
@@ -18,6 +18,54 @@ function clientIdFromJwt(jwt: Record<string, unknown>): string | null {
   return typeof clientId === 'string' && clientId ? clientId : null
 }
 
+type AccessToken = {
+  userId: string
+  clientId: string
+  scopes: string[]
+  claim: unknown
+  sessionId: unknown
+  issuedAt: unknown
+}
+
+export async function verifyAccessToken(
+  token: string,
+  baseUrl: string,
+  audience: string,
+  getKeys: () => Promise<unknown>,
+): Promise<
+  { kind: 'verified'; token: AccessToken } | { kind: 'invalid' | 'unavailable' }
+> {
+  let keyFailure = false
+  try {
+    const jwt = await verifyJwsAccessToken(token, {
+      jwksFetch: async () => {
+        try {
+          return (await getKeys()) as { keys: JsonWebKey[] }
+        } catch {
+          keyFailure = true
+          throw new Error('keys unavailable')
+        }
+      },
+      verifyOptions: { audience, issuer: oauthIssuer(baseUrl) },
+    })
+    const clientId = clientIdFromJwt(jwt)
+    if (!clientId) return { kind: 'invalid' }
+    return {
+      kind: 'verified',
+      token: {
+        userId: typeof jwt.sub === 'string' ? jwt.sub : '',
+        clientId,
+        scopes: scopesFromJwt(jwt),
+        claim: jwt.oauth_token_version,
+        sessionId: jwt.sid,
+        issuedAt: jwt.iat,
+      },
+    }
+  } catch {
+    return { kind: keyFailure ? 'unavailable' : 'invalid' }
+  }
+}
+
 export async function verifyOAuthJwt(
   token: string,
   baseUrl: string,
@@ -32,40 +80,22 @@ export async function verifyOAuthJwt(
     }
   | { kind: 'invalid' | 'scope' | 'unavailable' }
 > {
-  let keyFailure = false
-  try {
-    const jwt = await verifyJwsAccessToken(token, {
-      jwksFetch: async () => {
-        try {
-          return (await getKeys()) as { keys: JsonWebKey[] }
-        } catch {
-          keyFailure = true
-          throw new Error('keys unavailable')
-        }
-      },
-      verifyOptions: {
-        audience: mcpResourceUrl(baseUrl),
-        issuer: oauthIssuer(baseUrl),
-      },
-    })
-    const clientId = clientIdFromJwt(jwt)
-    if (!clientId) return { kind: 'invalid' }
-    const scopes = scopesFromJwt(jwt)
-    if (!scopes.includes('artifactshare:access')) return { kind: 'scope' }
-    return {
-      kind: 'verified',
-      identity: {
-        userId: typeof jwt.sub === 'string' ? jwt.sub : '',
-        clientId,
-        scopes,
-        mode: 'oauth',
-      },
-      claim: jwt.oauth_token_version,
-      sessionId: jwt.sid,
-      issuedAt: jwt.iat,
-    }
-  } catch {
-    return { kind: keyFailure ? 'unavailable' : 'invalid' }
+  const verified = await verifyAccessToken(
+    token,
+    baseUrl,
+    mcpResourceUrl(baseUrl),
+    getKeys,
+  )
+  if (verified.kind !== 'verified') return verified
+  const { claim, sessionId, issuedAt, ...identity } = verified.token
+  if (!identity.scopes.includes('artifactshare:access'))
+    return { kind: 'scope' }
+  return {
+    kind: 'verified',
+    identity: { ...identity, mode: 'oauth' },
+    claim,
+    sessionId,
+    issuedAt,
   }
 }
 

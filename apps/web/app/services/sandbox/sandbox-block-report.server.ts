@@ -7,7 +7,7 @@ import {
 import { methodNotAllowed } from '~/lib/api-errors'
 import { isSameOriginRequest } from '~/lib/same-origin-request'
 import { withDb } from '~/services/db.server'
-import type { ViewerRateLimiter } from '../viewer/viewer-rate-limit.server'
+import type { RateLimiter } from '~/services/rate-limit.server'
 import { warnWorkerLog } from '~/lib/worker-log-contract'
 
 const REPORT_ADMISSION_MS = 1_000
@@ -166,7 +166,7 @@ async function readBody(request: Request): Promise<unknown> {
 export async function prepareSandboxBlockReport(
   request: Request,
   id: string | undefined,
-  limiter: ViewerRateLimiter | undefined,
+  limiter: RateLimiter | undefined,
 ) {
   const reject = (response: Response) => {
     cancelReportBody(request)
@@ -264,7 +264,7 @@ export async function finishSandboxBlockReport(
 export async function handleSandboxBlockReport(
   request: Request,
   id: string | undefined,
-  limiter: ViewerRateLimiter | undefined,
+  limiter: RateLimiter | undefined,
 ) {
   const prepared = await prepareSandboxBlockReport(request, id, limiter)
   return prepared instanceof Response

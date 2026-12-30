@@ -197,6 +197,9 @@ importers:
 
   .:
     devDependencies:
+      '@oasdiff/oasdiff':
+        specifier: 1.46.0
+        version: 1.46.0
       '@tanstack/markdown':
         specifier: 1.2.4
         version: 1.2.4(react@19.3.1)
@@ -2042,6 +2045,36 @@ packages:
   '@nodelib/fs.walk@1.2.8':
     resolution: {integrity: sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg==}
     engines: {node: '>= 8'}
+
+  '@oasdiff/oasdiff-darwin@1.46.0':
+    resolution: {integrity: sha512-7E6D/lKnTQuDJ+w3SLLDdPzkqW7sA3RJ5OSrJSEb+66XFV17vzxzR3ocMG9OTLKf5WAu2HEjJjkVaKQnelXBfQ==}
+    cpu: [arm64, x64]
+    os: [darwin]
+
+  '@oasdiff/oasdiff-linux-arm64@1.46.0':
+    resolution: {integrity: sha512-x9iltIvsH7jIH6TFoD4sCnIAbI9eWpx7mg9nnlfM7HJsT/8wvtfs0uJnu1S8NrdiWYKWt3mkqH7YnCls6eMhKQ==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@oasdiff/oasdiff-linux-x64@1.46.0':
+    resolution: {integrity: sha512-jA/4qzZO3F7/4dIYhiEisGugR6tS+fpW1bJyFlwvtFBo0y/sgZWBttzV8rQi2gtVMmag7Il/N/DfK91B50C0+g==}
+    cpu: [x64]
+    os: [linux]
+
+  '@oasdiff/oasdiff-win32-arm64@1.46.0':
+    resolution: {integrity: sha512-KPeGCdSkYJ8IrEpmy5dKjzIjSnnhoyqXXYm1KL286iuxlgAseMDBuuKTFAS//FUmHYVSFPYrGG3IuYIivvYTWg==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@oasdiff/oasdiff-win32-x64@1.46.0':
+    resolution: {integrity: sha512-9v6SL5e9N0zFvZkT9S/ql8zW1Xmmx6yfhMAx1UwxHc6pDK6HtOPj+FlHGd8Fibwacz2CGnlwxfgzn+yqzQYI5Q==}
+    cpu: [x64]
+    os: [win32]
+
+  '@oasdiff/oasdiff@1.46.0':
+    resolution: {integrity: sha512-ONckdsZSE8j+LGjdX2BUkZyr9opEocXdtu/cl5vgyn1l9Hb7rHF0UgIJN7/IPORRSUTSAreHNWKZQTuJ2+gI/A==}
+    engines: {node: '>=18'}
+    hasBin: true
 
   '@open-draft/until@3.0.1':
     resolution: {integrity: sha512-s7/9ELP4aP9YZtW7RJaa0Xf3RISaRH9+EFN18FtykJYRHGNrl8f9ymvoNXzjhrjmftFvkQudtuDU9RYhk0xs3A==}
@@ -9060,6 +9093,29 @@ snapshots:
     dependencies:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.3
+
+  '@oasdiff/oasdiff-darwin@1.46.0':
+    optional: true
+
+  '@oasdiff/oasdiff-linux-arm64@1.46.0':
+    optional: true
+
+  '@oasdiff/oasdiff-linux-x64@1.46.0':
+    optional: true
+
+  '@oasdiff/oasdiff-win32-arm64@1.46.0':
+    optional: true
+
+  '@oasdiff/oasdiff-win32-x64@1.46.0':
+    optional: true
+
+  '@oasdiff/oasdiff@1.46.0':
+    optionalDependencies:
+      '@oasdiff/oasdiff-darwin': 1.46.0
+      '@oasdiff/oasdiff-linux-arm64': 1.46.0
+      '@oasdiff/oasdiff-linux-x64': 1.46.0
+      '@oasdiff/oasdiff-win32-arm64': 1.46.0
+      '@oasdiff/oasdiff-win32-x64': 1.46.0
 
   '@open-draft/until@3.0.1': {}
 

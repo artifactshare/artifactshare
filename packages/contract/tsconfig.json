@@ -13,5 +13,5 @@
     "target": "ES2024",
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "tsdown.config.ts"]
+  "include": ["src/**/*.ts", "openapi-v1.ts", "tsdown.config.ts"]
 }
