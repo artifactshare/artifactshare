@@ -359,7 +359,7 @@ function Answers({
           {choice}
           {choice === was && (
             <span className="text-muted-foreground shrink-0 text-xs font-normal">
-              今のまま
+              今のままにする
             </span>
           )}
         </Button>
@@ -369,7 +369,7 @@ function Answers({
         ref={own === 'left' ? focusField : undefined}
         onClick={() => setOwn('writing')}
       >
-        ほかの答え
+        自分で入力する
       </Button>
       <span className="ml-auto flex flex-wrap gap-2">
         <TakeBack onClick={onTakeBack} />

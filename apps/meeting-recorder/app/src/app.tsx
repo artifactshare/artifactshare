@@ -25,7 +25,8 @@ import { MeetingScreen } from './meeting-screen'
 import { useMinutesQueue } from './minutes-queue'
 import { NewMeetingScreen } from './new-meeting-screen'
 import { usePages } from './page-sync'
-import { WithSidebar } from './sidebar'
+import { SettingsScreen } from './settings-screen'
+import { type OpenPage, WithSidebar } from './sidebar'
 import { useAssistants } from './use-assistants'
 
 const RECORDING_POLL_MS = 200
@@ -33,13 +34,16 @@ const POLL_MS = 1000
 const CALENDAR_POLL_MS = 60_000
 const SILENT_MIC_MS = 10_000
 
+const pageOf = (meeting: Meeting | undefined, openId: OpenPage): OpenPage =>
+  meeting?.id ?? (openId === 'settings' ? openId : undefined)
+
 export function App() {
   const [meetings, setMeetings] = useState<Meeting[]>()
   const [setup, setSetup] = useState<Setup>()
   const [error, setError] = useState(false)
   const [company, setCompany] = useState(ALL_COMPANIES)
   const [calendar, setCalendar] = useState<Calendar>()
-  const [openId, setOpenId] = useState<number>()
+  const [openId, setOpenId] = useState<OpenPage>()
   const [arrivedId, setArrivedId] = useState<number>()
   const recording = meetings?.find(isRecording)
 
@@ -112,13 +116,14 @@ export function App() {
   const filter = usableFilter(company, companies, meetings ?? [])
   const meeting =
     meetings?.find((m) => m.id === openId && isListed(m, filter)) ?? recording
+  const page = pageOf(meeting, openId)
   const access = meeting && accessOf(meeting, companies, signedInTo)
   return (
     <WithSidebar
       meetings={meetings ?? []}
       companies={companies}
       phaseOf={phaseOf}
-      openId={meeting?.id}
+      openId={page}
       onOpen={(id) => {
         setArrivedId(undefined)
         setOpenId(id)
@@ -127,7 +132,15 @@ export function App() {
       onFilter={setCompany}
       recording={recording}
     >
-      {!meeting || !access ? (
+      {page === 'settings' ? (
+        <SettingsScreen
+          meetings={meetings ?? []}
+          companies={companies}
+          calendar={calendar}
+          onCalendar={readCalendar}
+          onChanged={refresh}
+        />
+      ) : !meeting || !access ? (
         <NewMeetingScreen
           setup={setup}
           meetings={meetings ?? []}

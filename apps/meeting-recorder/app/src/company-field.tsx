@@ -108,7 +108,9 @@ export function CompanyField({
         </Facts>
       )}
       {failed && (
-        <ErrorNote>会社を選べませんでした。もう一度お試しください</ErrorNote>
+        <ErrorNote>
+          会社を設定できませんでした。もう一度お試しください
+        </ErrorNote>
       )}
       {asked && own && (
         <Confirm

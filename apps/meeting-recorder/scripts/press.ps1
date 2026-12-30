@@ -1,6 +1,7 @@
 # Waits for a button in the window of the installed app, and can press it. While the app starts, a
-# press can get lost without an error, so it presses until the button goes away or is disabled.
-param([Parameter(Mandatory)][string]$Name, [switch]$Press)
+# press can get lost without an error, so it presses until the button goes away or is disabled, or,
+# for a button that stays, until the button $Until is there.
+param([Parameter(Mandatory)][string]$Name, [switch]$Press, [string]$Until)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 
@@ -9,20 +10,25 @@ $desktop = [Windows.Automation.AutomationElement]::RootElement
 $isApp = [Windows.Automation.OrCondition]::new(
     [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Artifact Share Meetings'),
     [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, '議事録'))
-$isButton = [Windows.Automation.AndCondition]::new(
-    [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button),
-    [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::IsEnabledProperty, $true),
-    [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $Name))
+function Find-Button($window, $name) {
+    if (-not $window) { return }
+    $isButton = [Windows.Automation.AndCondition]::new(
+        [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button),
+        [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::IsEnabledProperty, $true),
+        [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $name))
+    $window.FindFirst('Descendants', $isButton)
+}
 
 $presses = 0
 foreach ($i in 1..60) {
     $window = $desktop.FindFirst('Children', $isApp)
-    $button = if ($window) { $window.FindFirst('Descendants', $isButton) }
+    $button = Find-Button $window $Name
     if ($button -and -not $Press) {
         "Found the button $Name."
         exit 0
     }
-    if ($presses -and -not $button) {
+    $isDone = if ($Until) { Find-Button $window $Until } else { -not $button }
+    if ($presses -and $isDone) {
         "Pressed the button $Name, $presses time(s)."
         exit 0
     }
@@ -32,7 +38,7 @@ foreach ($i in 1..60) {
     }
     Start-Sleep 2
 }
-if ($presses) { throw "the button $Name is still there after $presses presses" }
+if ($presses) { throw "the button $Name did nothing after $presses presses" }
 if (-not $window) { throw 'the app has no window' }
 $all = $window.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)
 throw "no button $Name among: $(($all | ForEach-Object { $_.Current.Name }) -join ' | ')"

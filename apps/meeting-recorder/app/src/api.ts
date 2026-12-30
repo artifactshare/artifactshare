@@ -73,6 +73,9 @@ export type Setup = {
   companies: Company[]
 }
 
+export const isSetUp = ({ model, mic_heard }: Setup) =>
+  model.state === 'ready' && mic_heard
+
 export type Notes = {
   title: string
   memo: string
@@ -157,6 +160,7 @@ export const answerNotice = (accept: boolean) =>
 export const listMeetings = () => invoke<Meeting[]>('meetings')
 export const loadSetup = () => invoke<Setup>('setup')
 export const tryRecording = () => invoke<boolean>('try_recording')
+export const openMicSettings = () => invoke<void>('open_mic_settings')
 export const updateApp = () => invoke<void>('update')
 export function onNewMeeting(show: () => void) {
   const stop = listen('new-meeting', show)

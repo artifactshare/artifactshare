@@ -130,6 +130,8 @@ export function SaveButton<T>({
     onSaved(saved)
     await openShared(id, 'minutes').catch(console.error)
   }
+  const shown = sharingLabel(sharing, label)
+  const place = /^Artifact Share [でに]/.exec(shown)?.[0] ?? ''
   return (
     <Button
       variant={variant}
@@ -138,7 +140,10 @@ export function SaveButton<T>({
       onClick={open}
       disabled={isBusy(sharing) || sharing.access.mustChoose}
     >
-      <span aria-live="polite">{sharingLabel(sharing, label)}</span>
+      <span aria-live="polite">
+        <span className="max-tablet:sr-only">{place}</span>
+        {shown.slice(place.length)}
+      </span>
     </Button>
   )
 }

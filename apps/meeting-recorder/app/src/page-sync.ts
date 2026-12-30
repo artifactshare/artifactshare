@@ -138,7 +138,7 @@ export function pageState(
       ? 'Artifact Share に保存できたか確認できていません'
       : '今後の変更は Artifact Share に保存しません'
   if (page === 'current') return '保存済み'
-  if (page === 'edited') return 'サイトで直した議事録を残しています'
+  if (page === 'edited') return 'Artifact Share で直した議事録を残しています'
   if (page === 'gone') return 'ページが見つかりません。自動では保存しません'
   if (page === 'none' || page === 'unsure') {
     if (mustChoose) return '会社を選ぶと保存します'

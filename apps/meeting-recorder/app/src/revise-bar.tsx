@@ -243,7 +243,7 @@ function Reply({ revision }: { revision: Revision }) {
       <div className="-ml-2.5 flex flex-wrap gap-2 empty:hidden">
         {undo && (
           <Button variant="ghost" ref={keepFocus} onClick={undo}>
-            {isOwnChange ? '元に戻す' : 'その前の直しを元に戻す'}
+            {isOwnChange ? '元に戻す' : '1 つ前の変更を元に戻す'}
           </Button>
         )}
         {isOwnChange && marks.length > 1 && (

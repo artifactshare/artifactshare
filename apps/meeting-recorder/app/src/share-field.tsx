@@ -170,7 +170,7 @@ export function ShareField({
         />
       ) : move.problem === 'elsewhere' ? (
         <Elsewhere id={meeting.id}>
-          サイトで共有先が変わったので、アプリからは変更できません
+          Artifact Share で共有先が変わったので、アプリからは変更できません
         </Elsewhere>
       ) : places.destinations.length === 0 ? (
         <NoProjects onAdd={addProject} />

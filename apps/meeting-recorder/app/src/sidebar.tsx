@@ -16,8 +16,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@artifactshare/ui/sheet'
-import { cn } from '@artifactshare/ui/utils'
 import {
+  GearIcon,
   ListIcon,
   PlusIcon,
   RecordIcon,
@@ -45,12 +45,14 @@ import { RecordingTime } from './recording-bar'
 import type { Phase } from './minutes-queue'
 import { groups, listFacts, titleOf } from './format'
 
+export type OpenPage = number | 'settings' | undefined
+
 type List = {
   meetings: Meeting[]
   companies: Company[]
   phaseOf: (meeting: Meeting) => Phase | undefined
-  openId: number | undefined
-  onOpen: (id: number | undefined) => void
+  openId: OpenPage
+  onOpen: (page: OpenPage) => void
   filter: string
   onFilter: (id: string) => void
   recording: Recording | undefined
@@ -73,12 +75,23 @@ export function WithSidebar({
 }: List & { children: ReactNode }) {
   const [isDrawerOpen, setDrawerOpen] = useState(false)
   const hasChosen = useRef(false)
+  const closeAfterChoice = () => {
+    hasChosen.current = true
+    setDrawerOpen(false)
+  }
   return (
     <Meetings value={list}>
       <Sheet open={isDrawerOpen} onOpenChange={setDrawerOpen}>
         <div className="flex h-full">
           {!list.recording && (
             <aside className="border-border bg-surface-warm max-stack:hidden w-app-nav flex shrink-0 flex-col gap-3 border-r p-2">
+              <button
+                type="button"
+                onClick={focusPage}
+                className="bg-background text-foreground focus-visible:ring-ring/50 sr-only z-50 rounded-[var(--r-sm)] px-3 py-2 text-sm font-semibold shadow-md outline-none focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:px-3 focus:py-2 focus-visible:ring-3"
+              >
+                会議の一覧を飛ばす
+              </button>
               <Brand />
               <nav
                 aria-label="会議"
@@ -86,6 +99,7 @@ export function WithSidebar({
               >
                 <MeetingList />
               </nav>
+              <SettingsRow />
             </aside>
           )}
           <div className="flex min-w-0 flex-1 flex-col">{children}</div>
@@ -113,13 +127,13 @@ export function WithSidebar({
             </div>
           )}
           <nav aria-label="会議" className="min-h-0 flex-1 overflow-y-auto p-2">
-            <MeetingList
-              onChosen={() => {
-                hasChosen.current = true
-                setDrawerOpen(false)
-              }}
-            />
+            <MeetingList onChosen={closeAfterChoice} />
           </nav>
+          {!list.recording && (
+            <div className="border-divider border-t p-2">
+              <SettingsRow onChosen={closeAfterChoice} />
+            </div>
+          )}
         </SheetContent>
       </Sheet>
     </Meetings>
@@ -182,17 +196,21 @@ function DrawerButton() {
         会議
         {(isFailed || isWorking) && (
           <>
-            <span
-              className={cn(
-                'size-2 rounded-full',
-                isFailed ? 'bg-destructive' : 'bg-primary',
-              )}
-              aria-hidden="true"
-            />
+            {isFailed ? (
+              <WarningCircleIcon
+                className="text-destructive"
+                aria-hidden="true"
+              />
+            ) : (
+              <span
+                className="bg-primary size-2 rounded-full"
+                aria-hidden="true"
+              />
+            )}
             <span className="sr-only">
               {isFailed
-                ? '文字起こしか議事録を作れなかった会議があります'
-                : '文字起こし中か、議事録を作成中の会議があります'}
+                ? '文字起こしや議事録の作成ができなかった会議があります'
+                : '文字起こし中、または議事録を作成中の会議があります'}
             </span>
           </>
         )}
@@ -216,7 +234,7 @@ function MeetingList({ onChosen }: { onChosen?: () => void }) {
   const hasSeveral = companies.length > 1
   const hasUnowned = meetings.some((meeting) => !ownerOf(meeting))
   const shown = meetings.filter((meeting) => isListed(meeting, filter))
-  const choose = (id: number | undefined) => {
+  const choose = (id: OpenPage) => {
     onOpen(id)
     onChosen?.()
   }
@@ -294,6 +312,21 @@ function MeetingList({ onChosen }: { onChosen?: () => void }) {
   )
 }
 
+function SettingsRow({ onChosen }: { onChosen?: () => void }) {
+  const { openId, onOpen } = useContext(Meetings)
+  return (
+    <MenuRow
+      icon={GearIcon}
+      label="設定"
+      current={openId === 'settings'}
+      onClick={() => {
+        onOpen('settings')
+        onChosen?.()
+      }}
+    />
+  )
+}
+
 function RowMark({
   meeting,
   phase,
@@ -320,7 +353,7 @@ const hasFailed = ({ failure, work }: Meeting, phase: Phase | undefined) =>
   failure !== null || work.state === 'failed' || phase === 'failed'
 
 function factsOf(meeting: Meeting, phase: Phase | undefined): string {
-  if (meeting.failure) return '文字起こし失敗'
+  if (meeting.failure) return '文字起こしできませんでした'
   switch (meeting.status.state) {
     case 'transcribed':
       if (hasFailed(meeting, phase)) return '議事録を作れませんでした'
