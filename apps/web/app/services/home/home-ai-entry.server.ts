@@ -2,6 +2,7 @@ import { sql, type Kysely } from 'kysely'
 import type { DB } from '~/types/db'
 import { visibleFiles } from '~/modules/access'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
+import { INSTALLED_APP_IDS } from '~/lib/installed-apps'
 import { inHomeAiEntryHoldout, type HomeAiEntry } from '~/lib/home-ai-entry'
 
 const ARRIVED_FOR_MS = 24 * 60 * 60 * 1000
@@ -95,11 +96,13 @@ export async function homeAiEntry(
             ),
           )
           .where('oauthConsent.userId', '=', userId)
+          .where('oauthConsent.clientId', 'not in', INSTALLED_APP_IDS)
           .as('mcp_connected_at'),
         eb
           .selectFrom('oauthConsent')
           .select(sql<string | null>`min(oauthConsent.createdAt)`.as('at'))
           .where('oauthConsent.userId', '=', userId)
+          .where('oauthConsent.clientId', 'not in', INSTALLED_APP_IDS)
           .as('mcp_first_connected_at'),
         eb
           .selectFrom('api_tokens')

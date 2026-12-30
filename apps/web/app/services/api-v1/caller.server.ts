@@ -1,9 +1,10 @@
-import { API_V1_PATH, SCOPES, type Scope } from '@artifactshare/contract/v1'
+import { SCOPES, type Scope } from '@artifactshare/contract/v1'
 import type { Kysely } from 'kysely'
 import {
   verifyAccessToken,
   verifyOAuthBinding,
 } from '~/services/auth/oauth-verification.server'
+import { apiV1Resource } from '~/services/auth/installed-apps.server'
 import { loadMcpUser, type McpUser } from '~/services/mcp/identity.server'
 import type { DB } from '~/types/db'
 
@@ -14,8 +15,6 @@ export type Caller = {
 }
 
 const isScope = (value: string): value is Scope => Object.hasOwn(SCOPES, value)
-
-const apiV1Resource = (baseUrl: string) => new URL(API_V1_PATH, baseUrl).href
 
 export async function identifyCaller(
   db: Kysely<DB>,

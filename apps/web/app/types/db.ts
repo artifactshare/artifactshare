@@ -125,6 +125,13 @@ export interface DB {
     name: string
     created_at: string
   }
+  app_installations: {
+    id: string
+    user_id: string
+    client_id: string
+    name: string
+    created_at: string
+  }
   publisher_destinations: {
     publisher_client_id: string
     project_id: string

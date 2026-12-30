@@ -99,3 +99,18 @@ test('disconnecting all apps keeps other people connected', async () => {
   expect(await listMcpConnections(db, 'u1')).toEqual([])
   expect(await listMcpConnections(db, 'u2')).toHaveLength(1)
 })
+
+test('leaves an installed app out of the list and out of disconnecting all', async () => {
+  fixture.sqlite.exec(`
+    INSERT INTO oauthClient(id,clientId,name,redirectUris) VALUES
+      ('m','artifactshare-meetings','Artifact Share Meetings','[]');
+    INSERT INTO oauthConsent(id,clientId,userId,scopes) VALUES
+      ('km','artifactshare-meetings','u1','[]');
+  `)
+  expect(
+    (await listMcpConnections(fixture.db, 'u1')).map((row) => row.clientId),
+  ).toEqual(['claude', 'nameless'])
+  await disconnectMcp(fixture.db, 'u1', 'all')
+  expect(remaining('oauthConsent')).toBe(1)
+  expect(await listMcpConnections(fixture.db, 'u1')).toEqual([])
+})

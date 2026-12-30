@@ -1,6 +1,7 @@
 import { sql, type Kysely } from 'kysely'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import { nowIso } from '~/lib/datetime'
+import { INSTALLED_APP_IDS } from '~/lib/installed-apps'
 import type { McpAccess, McpConnection } from '~/lib/mcp-connection'
 import type { DB } from '~/types/db'
 
@@ -30,6 +31,7 @@ export async function listMcpConnections(
         .as('lastUsedAt'),
     ])
     .where('consent.userId', '=', userId)
+    .where('consent.clientId', 'not in', INSTALLED_APP_IDS)
     .orderBy(sql`coalesce(lastUsedAt, consent.createdAt)`, 'desc')
     .orderBy('consent.clientId')
     .execute()
@@ -92,7 +94,7 @@ export async function disconnectMcp(
 ): Promise<void> {
   const inTarget = (column: 'clientId' | 'client_id') =>
     target === 'all'
-      ? sql<boolean>`true`
+      ? sql<boolean>`${sql.ref(column)} NOT IN (${sql.join(INSTALLED_APP_IDS)})`
       : sql<boolean>`${sql.ref(column)} = ${target.clientId}`
   await runD1Batch(
     db,
