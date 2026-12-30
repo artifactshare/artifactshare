@@ -181,9 +181,11 @@ impl Library {
                     write_whole(path, &serde_json::to_vec_pretty(notes)?)?;
                 }
                 before = Some(*id);
-            }
-            if let (Some(newest), Some(project)) = (before, project) {
-                self.remember_project(newest, &project)?;
+                if let Some(project) = &project
+                    && self.own_project(*id)?.is_none()
+                {
+                    self.remember_project(*id, project)?;
+                }
             }
         }
         std::fs::rename(&path, self.root.join("series.old.json")).context("cannot put the list aside")
@@ -453,7 +455,11 @@ mod tests {
         assert_eq!([10, 20, 30, 40, 50].map(|id| temp.follows(id)), [None, Some(10), None, Some(20), None]);
         assert_eq!((temp.title(20), temp.title(40)), ("週次".into(), "週次 3".into()));
         assert_eq!(library.notes(20).unwrap().memo, "議題");
-        assert_eq!(library.usual_project(40).unwrap().as_deref(), Some("weekly"));
+        let projects = [10, 20, 30, 40, 50].map(|id| library.usual_project(id).unwrap());
+        assert_eq!(
+            projects.each_ref().map(Option::as_deref),
+            [Some("weekly"), Some("weekly"), None, Some("weekly"), None]
+        );
         assert!(library.root.join("series.old.json").exists());
         library.follow(40, None).unwrap();
         library.link_series().unwrap();
