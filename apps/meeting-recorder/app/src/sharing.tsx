@@ -14,40 +14,40 @@ import {
 export function SharingNotice({ sharing }: { sharing: SignInWork }) {
   const { own } = sharing
   switch (sharing.state.step) {
-    case 'signing-in': {
-      const { code } = sharing.state
+    case 'signing-in':
       return (
         <Offer
           key="signing-in"
           label="Artifact Share へのログイン"
-          title="ブラウザで許可してください"
+          title="ブラウザでログインしてください"
           live
           takesFocus
           action={
-            <>
-              <p className="text-lg font-semibold tracking-wider tabular-nums">{`${code.slice(0, 4)}-${code.slice(4)}`}</p>
-              <Button variant="outline" onClick={sharing.giveUp}>
-                キャンセル
-              </Button>
-            </>
+            <Button variant="outline" onClick={sharing.giveUp}>
+              キャンセル
+            </Button>
           }
         >
-          {own && (
+          {own ? (
             <p className="text-foreground">
-              ブラウザで {own.email} に切り替えてから許可してください。
+              ブラウザに {own.email}{' '}
+              と表示されていれば、そのままログインしてください。別のアカウントのときは、ブラウザでアカウントを切り替えてください
             </p>
+          ) : (
+            <p>ログインが終わったら、このアプリに戻ってください</p>
           )}
-          <p>
-            Artifact Share
-            の画面に、同じコードが出ていることを確認してから許可してください
-          </p>
         </Offer>
       )
-    }
+    case 'stopped':
+      return (
+        <p role="status" className="text-muted-foreground text-sm">
+          ログインをキャンセルしました
+        </p>
+      )
     case 'sign-in-failed':
       return (
         <ErrorNote>
-          Artifact Share にログインできませんでした。もう一度お試しください
+          ログインできませんでした。もう一度お試しください。問題が続くときは、ネットワークを確認してください
         </ErrorNote>
       )
     case 'confirm': {
@@ -101,7 +101,6 @@ export function SharingNotice({ sharing }: { sharing: SignInWork }) {
     case 'edited':
       return <EditedNotice />
     case 'idle':
-    case 'opening':
     case 'saving':
       return null
   }

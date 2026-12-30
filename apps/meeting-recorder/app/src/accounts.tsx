@@ -70,14 +70,12 @@ export function Accounts({
         <SharingNotice sharing={{ ...work, own: target }} />
         {done && <Done role="status">{done}</Done>}
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="outline"
-          onClick={() => signIn(null)}
-          disabled={isBusy(work)}
-        >
-          {companies.length === 0 ? 'ログイン' : '別の会社でログイン'}
-        </Button>
+      <div className="flex flex-wrap gap-2 empty:-mt-3">
+        {!isBusy(work) && (
+          <Button variant="outline" onClick={() => signIn(null)}>
+            {companies.length === 0 ? 'ログイン' : '別の会社でログイン'}
+          </Button>
+        )}
         {!isBusy(work) && later}
       </div>
     </section>
@@ -99,7 +97,7 @@ function Account({
   onDone: (text?: string) => Promise<void>
   focusAfter: () => void
 }) {
-  const { id, name, email, signed_in } = company
+  const { id, name, email, signed_in, outdated } = company
   const unsaved = meetings.filter(
     ({ upload }) => upload?.page !== 'current' && upload?.page !== 'edited',
   ).length
@@ -107,14 +105,17 @@ function Account({
     <li className="border-divider flex flex-wrap items-center gap-x-4 gap-y-2 border-b py-3 text-sm">
       <div className="min-w-0 flex-1 basis-56">
         <h3 className="truncate font-semibold">{name}</h3>
-        <p className="text-muted-foreground text-xs text-pretty">
-          {[
-            name !== email && email,
-            !signed_in && 'ログアウトしています。新しい変更は保存しません',
-          ]
-            .filter(Boolean)
-            .join('、')}
-        </p>
+        {name !== email && (
+          <p className="text-muted-foreground truncate text-xs">{email}</p>
+        )}
+        {!signed_in && (
+          <p className="text-muted-foreground mt-0.5 text-xs text-pretty">
+            {outdated
+              ? 'アプリを更新したため、もう一度ログインが必要です。'
+              : 'ログアウトしています。'}
+            ログインするまで、新しい変更はこの PC にだけ保存されます
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap gap-1">
         {signed_in ? (

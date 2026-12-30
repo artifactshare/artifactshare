@@ -2,6 +2,7 @@
 
 mod artifact_share;
 mod assistant;
+mod browser;
 mod calendar;
 mod calls;
 mod finisher;
@@ -31,7 +32,7 @@ use tauri::{
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_opener::open_url;
 
-use crate::artifact_share::{ArtifactShare, Company, Moved, PageContent, Places, Shared, SignIn, Written};
+use crate::artifact_share::{ArtifactShare, Company, Moved, PageContent, Places, Shared, Written};
 use crate::assistant::{Assistant, Desk, Revision, Work};
 use crate::calendar::{Calendar, Event, Google, Identity};
 use crate::calls::{Calls, Notice};
@@ -71,8 +72,7 @@ struct App {
     calendar: Calendar,
     /// How often the user started or stopped signing in to the calendar. A new one ends the last.
     calendar_sign_ins: AtomicU64,
-    /// The sign-in that waits for the browser, and how many there were. A new one ends the last.
-    sign_in: Mutex<Option<Arc<SignIn>>>,
+    /// The same for Artifact Share.
     sign_ins: AtomicU64,
     /// Exists once the microphone was heard.
     mic_heard: PathBuf,
@@ -537,26 +537,13 @@ fn delete(app: State<Arc<App>>, id: MeetingId) -> Answer<()> {
     app.library.delete(id).map_err(text)
 }
 
-/// Opens the browser, where the user signs in to Artifact Share. Answers the code to compare there.
+/// Returns once the user has answered in the browser, with nothing when they refused.
 #[tauri::command(async)]
-fn start_sign_in(app: State<Arc<App>>, account: Option<String>) -> Answer<String> {
-    let sign_in = app.share.start_sign_in(&computer_name(), account.as_deref()).map_err(text)?;
-    open(&sign_in.verification_uri_complete)?;
-    let code = sign_in.user_code.clone();
-    app.sign_ins.fetch_add(1, Ordering::Relaxed);
-    *app.sign_in.lock().unwrap() = Some(Arc::new(sign_in));
-    Ok(code)
-}
-
-/// Returns once the user has agreed in the browser.
-#[tauri::command(async)]
-fn finish_sign_in(app: State<Arc<App>>) -> Answer<Company> {
-    let sign_in = app.sign_in.lock().unwrap().clone().ok_or("no sign-in has started")?;
-    let turn = app.sign_ins.load(Ordering::Relaxed);
+fn sign_in(app: State<Arc<App>>) -> Answer<Option<Company>> {
+    let turn = app.sign_ins.fetch_add(1, Ordering::Relaxed) + 1;
     let cancelled = || app.sign_ins.load(Ordering::Relaxed) != turn;
-    let company = app.share.finish_sign_in(&sign_in, &computer_name(), cancelled).map_err(text)?;
-    app.look_for_pages(&company.id);
-    Ok(company)
+    let open = |page: &str| Ok(open_url(page, None::<&str>)?);
+    app.share.sign_in(&computer_name(), open, cancelled).map_err(text)
 }
 
 /// Ends the sign-in to one company. Its meetings stay on this PC.
@@ -865,8 +852,7 @@ fn main() {
             redo,
             go_back,
             delete,
-            start_sign_in,
-            finish_sign_in,
+            sign_in,
             cancel_sign_in,
             sign_out,
             choose_company,
@@ -913,7 +899,6 @@ fn main() {
                     data.join("google-calendar.json"),
                 ),
                 calendar_sign_ins: AtomicU64::new(0),
-                sign_in: Mutex::default(),
                 sign_ins: AtomicU64::new(0),
                 speech: Speech {
                     runtimes: tauri.path().resource_dir()?.join("runtimes"),

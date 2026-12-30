@@ -4,8 +4,7 @@ import {
   type Company,
   cancelSignIn,
   chooseCompany,
-  finishSignIn,
-  startSignIn,
+  signIn as askToSignIn,
 } from './api'
 import type { Access } from './companies'
 import { useOnLeave } from './hooks'
@@ -14,13 +13,13 @@ type Sharing =
   | {
       step:
         | 'idle'
-        | 'opening'
+        | 'signing-in'
+        | 'stopped'
         | 'saving'
         | 'sign-in-failed'
         | 'save-failed'
         | 'edited'
     }
-  | { step: 'signing-in'; code: string }
   | { step: 'confirm' | 'wrong-account'; company: Company }
 
 type Answer = 'save' | 'sign-in' | 'stop'
@@ -36,13 +35,14 @@ export function useSignIn() {
   const signIn = async (own: Company | null): Promise<Company | undefined> => {
     const mine = ++turn.current
     const givenUp = () => turn.current !== mine
-    setState({ step: 'opening' })
+    setState({ step: 'signing-in' })
     try {
-      const code = await startSignIn(own?.id)
+      const company = await askToSignIn()
       if (givenUp()) return
-      setState({ step: 'signing-in', code })
-      const company = await finishSignIn()
-      if (givenUp()) return
+      if (!company) {
+        setState({ step: 'stopped' })
+        return
+      }
       const isOther = own !== null && company.id !== own.id
       setState(isOther ? { step: 'wrong-account', company } : { step: 'idle' })
       return isOther ? undefined : company
@@ -54,7 +54,7 @@ export function useSignIn() {
   const giveUp = () => {
     turn.current += 1
     void cancelSignIn()
-    setState({ step: 'idle' })
+    setState({ step: 'stopped' })
   }
   return { state, setState, turn, signIn, giveUp }
 }
@@ -113,15 +113,11 @@ export type SignInWork = Pick<SharingWork, 'own' | 'state' | 'giveUp'> &
   Partial<Pick<SharingWork, 'confirm'>>
 
 export const isBusy = ({ state }: Pick<SharingWork, 'state'>) =>
-  ['opening', 'signing-in', 'confirm', 'saving'].includes(state.step)
+  ['signing-in', 'confirm', 'saving'].includes(state.step)
 
 export function sharingLabel(
   { state }: Pick<SharingWork, 'state'>,
   label: string,
 ): string {
-  return state.step === 'saving'
-    ? '保存しています'
-    : state.step === 'opening'
-      ? 'ブラウザを開いています'
-      : label
+  return state.step === 'saving' ? '保存しています' : label
 }

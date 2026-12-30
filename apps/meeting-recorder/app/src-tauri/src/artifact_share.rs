@@ -1,10 +1,12 @@
 //! Keeps transcripts and minutes on Artifact Share, in files that only the user can open until the user
 //! shares them.
 //!
-//! The app signs in as a "publisher". Such a client works only on the files it made, so whoever steals
-//! its credential reads nothing but texts that lie unprotected next to it anyway. It can share them only
-//! with the projects that the user allowed on the site.
+//! The app signs in under its own name and works only on the files that it made, on any PC of the user. So
+//! whoever steals its credential reads nothing but texts that lie unprotected next to it anyway. It can
+//! share them only with the projects that the user allowed on the site.
 
+use std::collections::HashMap;
+use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -13,44 +15,61 @@ use anyhow::{Context, Result, bail, ensure};
 use meeting_recorder::folder::write_whole;
 use meeting_recorder::library::{Account, account_path};
 use reqwest::StatusCode;
-use reqwest::blocking::multipart::{Form, Part};
 use reqwest::blocking::{Client, RequestBuilder, Response};
+use reqwest::header::RETRY_AFTER;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+use crate::browser::{Grant, Question};
+use crate::calendar::lasting;
 use crate::model::hex;
 
 pub const SERVER: &str = "https://artifactshare.com";
-const CLIENT_ID: &str = "artifactshare-cli";
+const APP_ID: &str = "artifactshare-meetings";
+const SCOPE: &str = "offline_access files:app meetings:write";
+const MAX_REST: Duration = Duration::from_secs(10 * 60);
 
 pub struct ArtifactShare {
     server: String,
     /// Holds one file for each account that the user signed in to.
     accounts: PathBuf,
     /// Each use of a credential replaces it, so only one may happen at a time.
-    client: Mutex<Client>,
+    online: Mutex<Online>,
 }
 
-/// A sign-in that waits for the user in the browser.
-#[derive(Deserialize)]
-pub struct SignIn {
-    device_code: String,
-    /// The browser shows the same code.
-    pub user_code: String,
-    pub verification_uri_complete: String,
-    expires_in: u64,
-    interval: u64,
+#[derive(Default)]
+struct Online {
+    client: Client,
+    /// The keys of the accounts, for as long as they last.
+    keys: HashMap<String, (String, Instant)>,
+    /// The server asked to be left alone until then.
+    rests: Option<Instant>,
+}
+
+impl Online {
+    fn send(&mut self, request: RequestBuilder) -> Result<Response> {
+        ensure!(self.rests.is_none_or(|until| until <= Instant::now()), "the server asked to wait");
+        let response = request.send()?;
+        if matches!(response.status(), StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE) {
+            let seconds =
+                response.headers().get(RETRY_AFTER).and_then(|value| value.to_str().ok()?.parse().ok());
+            self.rests = seconds.map(|seconds| Instant::now() + Duration::from_secs(seconds).min(MAX_REST));
+        }
+        Ok(response)
+    }
 }
 
 #[derive(Serialize, Deserialize)]
 struct Credential {
     /// Gone once it expired or the user revoked it. The account stays, so that the meetings from then on
     /// still belong to it.
-    refresh_token: Option<String>,
-    /// Repeating a request with the same id gets the same answer, in case the first one was lost.
-    rotation_request_id: String,
+    #[serde(default)]
+    grant: Option<String>,
+    /// Of a version that signed in as the command line tool. It ends when the user signs in anew.
+    #[serde(default, rename = "refresh_token", skip_serializing_if = "Option::is_none")]
+    old: Option<String>,
     account: Account,
     /// The workspace of the account has pages for meetings.
     #[serde(default)]
@@ -58,12 +77,63 @@ struct Credential {
 }
 
 /// The one credential that versions before the accounts kept.
-#[derive(Serialize, Deserialize)]
+#[derive(Deserialize)]
 struct OldCredential {
     refresh_token: Option<String>,
-    rotation_request_id: String,
     #[serde(default)]
     account: Option<Account>,
+}
+
+#[derive(Deserialize)]
+struct Tokens {
+    access_token: String,
+    refresh_token: String,
+    expires_in: u64,
+}
+
+#[derive(Deserialize)]
+struct Connection {
+    person: Person,
+    workspace: Workspace,
+    features: Features,
+}
+
+#[derive(Deserialize)]
+struct Person {
+    id: String,
+    email: String,
+}
+
+#[derive(Deserialize)]
+struct Workspace {
+    domain: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Features {
+    meetings: bool,
+}
+
+/// The server understood the request and said no.
+#[derive(Debug)]
+struct Refused {
+    status: StatusCode,
+    code: String,
+    text: String,
+}
+
+impl fmt::Display for Refused {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "the server answered {}: {}", self.status, self.text)
+    }
+}
+
+impl std::error::Error for Refused {}
+
+impl Refused {
+    fn is(&self, code: &str) -> bool {
+        self.code == code
+    }
 }
 
 /// An account for the screen.
@@ -73,19 +143,28 @@ pub struct Company {
     pub name: String,
     pub email: String,
     pub signed_in: bool,
+    /// The user signed in with a version whose way to do so is gone.
+    pub outdated: bool,
     pub has_pages: bool,
 }
 
 impl From<Credential> for Company {
-    fn from(Credential { refresh_token, account, has_pages, .. }: Credential) -> Self {
-        Self { signed_in: refresh_token.is_some(), has_pages, ..Self::from(account) }
+    fn from(Credential { grant, old, account, has_pages }: Credential) -> Self {
+        Self { signed_in: grant.is_some(), outdated: old.is_some(), has_pages, ..Self::from(account) }
     }
 }
 
 impl From<Account> for Company {
     fn from(account: Account) -> Self {
         let name = account.name().into();
-        Self { id: account.id, name, email: account.email, signed_in: false, has_pages: false }
+        Self {
+            id: account.id,
+            name,
+            email: account.email,
+            signed_in: false,
+            outdated: false,
+            has_pages: false,
+        }
     }
 }
 
@@ -116,7 +195,7 @@ pub struct Shared {
 
 /// What became of an update.
 enum Update {
-    Done(Uploaded),
+    Done(Artifact),
     Gone,
     Edited,
 }
@@ -124,20 +203,25 @@ enum Update {
 /// A meeting for its page.
 pub struct PageContent<'a> {
     pub markdown: &'a str,
-    /// What only the user sees beside the text, as `PUT /api/meetings/{id}` takes it.
+    /// What only the user sees beside the text, as `PUT /artifacts/{id}/meeting` takes it.
     pub meeting: &'a Value,
     pub stamp: &'a str,
 }
 
+/// A file as the server describes it.
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Uploaded {
+struct Artifact {
     id: String,
     version_id: String,
-    share_url: String,
-    /// False when an earlier upload with the same key had arrived. Nothing was written then.
-    #[serde(default)]
-    created: Option<bool>,
+    url: String,
+    visibility: String,
+    project_id: Option<String>,
+}
+
+impl From<Artifact> for Place {
+    fn from(Artifact { visibility, project_id, .. }: Artifact) -> Self {
+        Self { visibility, project_id }
+    }
 }
 
 /// What the file on Artifact Share holds now.
@@ -157,6 +241,7 @@ pub struct Written {
 /// A project that the user lets the app share with.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Destination {
+    #[serde(rename(deserialize = "id"))]
     project_id: String,
     name: String,
     base_visibility: String,
@@ -166,7 +251,7 @@ pub struct Destination {
 }
 
 /// Where a file is, and who can open it.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Place {
     visibility: String,
     project_id: Option<String>,
@@ -182,7 +267,7 @@ pub struct Places {
 #[derive(Deserialize)]
 struct Destinations {
     choose_url: String,
-    destinations: Vec<Destination>,
+    items: Vec<Destination>,
 }
 
 /// What became of sharing a file or taking it back.
@@ -199,7 +284,7 @@ pub enum Moved {
 
 impl ArtifactShare {
     pub fn new(server: &str, accounts: PathBuf) -> Self {
-        Self { server: server.into(), accounts, client: Mutex::default() }
+        Self { server: server.into(), accounts, online: Mutex::default() }
     }
 
     /// The accounts that the user signed in to, also those whose sign-in expired.
@@ -244,35 +329,16 @@ impl ArtifactShare {
         self.accounts.join(hex(&Sha256::digest(id))).with_extension("json")
     }
 
-    /// Takes over the sign-in that a version before the accounts left in `old`. `claim_earlier` lets the
-    /// meetings from then belong to its account, before anything else can happen to them.
+    /// Takes over the account that a version before the accounts left in `old`. `claim_earlier` lets the
+    /// meetings from then belong to it, before anything else can happen to them.
     pub fn adopt(&self, old: &Path, claim_earlier: impl FnOnce(&dyn Fn(&Path) -> Result<()>)) -> Result<()> {
-        let client = self.client.lock().unwrap();
-        let Some(mut credential) = read::<OldCredential>(old)? else { return Ok(()) };
+        let _online = self.online.lock().unwrap();
+        let Some(credential) = read::<OldCredential>(old)? else { return Ok(()) };
         let pages = old.with_extension("pages");
-        if credential.account.is_none()
-            && let Some(token) = &credential.refresh_token
-        {
-            let (access, next) = match self.refresh(&client, token, &credential.rotation_request_id)? {
-                Some(tokens) => tokens,
-                None => return remove(&pages).and_then(|()| remove(old)),
-            };
-            credential = OldCredential {
-                refresh_token: Some(next),
-                rotation_request_id: uuid::Uuid::new_v4().to_string(),
-                account: None,
-            };
-            write_private(old, &credential)?;
-            credential.account = Some(self.whoami(&client, &access)?);
-        }
         if let Some(account) = credential.account {
             claim_earlier(&|record| claim(record, &account).map(drop));
-            self.save(&Credential {
-                refresh_token: credential.refresh_token,
-                rotation_request_id: credential.rotation_request_id,
-                account,
-                has_pages: pages.exists(),
-            })?;
+            let (old, has_pages) = (credential.refresh_token, pages.exists());
+            self.save(&Credential { grant: None, old, account, has_pages })?;
         }
         remove(&pages)?;
         remove(old)
@@ -280,63 +346,57 @@ impl ArtifactShare {
 
     /// Asks whether the workspace of an account has pages for meetings.
     pub fn look_for_pages(&self, id: &str) -> Result<()> {
-        #[derive(Deserialize)]
-        struct Pages {
-            enabled: bool,
-        }
-        let client = self.client.lock().unwrap();
-        let token = self.access_token(&client, id)?;
-        let response = client.get(self.url("/api/meetings")).bearer_auth(&token).send()?;
-        // A server from before the pages knows no such address.
-        let gone = matches!(response.status(), StatusCode::NOT_FOUND | StatusCode::FORBIDDEN);
-        let has_pages = !gone && read_answer::<Pages>(response)?.enabled;
-        let mut credential = read::<Credential>(&self.path(id))?.context("not signed in")?;
-        if credential.account.domain.is_none() {
-            // A version before the accounts did not ask for it.
-            credential.account = self.whoami(&client, &token)?;
-        }
-        self.save(&Credential { has_pages, ..credential })
+        let mut online = self.online.lock().unwrap();
+        let connection: Connection =
+            self.ask(&mut online, id, |client| client.get(self.api("/connection")))??;
+        let credential = read::<Credential>(&self.path(id))?.context("not signed in")?;
+        self.save(&Credential {
+            account: connection.account(),
+            has_pages: connection.features.meetings,
+            ..credential
+        })
     }
 
     /// Ends the sign-in to one account. The meetings stay on this PC and still belong to it.
     pub fn sign_out(&self, id: &str) -> Result<()> {
-        let client = self.client.lock().unwrap();
+        let mut online = self.online.lock().unwrap();
         let Some(credential) = read::<Credential>(&self.path(id))? else { return Ok(()) };
-        if let Some(token) = credential.refresh_token {
-            let request = client.post(self.url("/api/cli/auth/revoke"));
-            let response = request.json(&json!({ "refresh_token": token })).send()?;
-            if response.status() != StatusCode::UNAUTHORIZED {
-                read_answer::<Value>(response)?;
+        if let Some(token) = credential.grant {
+            let form = [("client_id", APP_ID), ("token", &token), ("token_type_hint", "refresh_token")];
+            let request = online.client.post(self.url("/api/auth/oauth2/revoke")).form(&form);
+            let response = online.send(request)?;
+            // It had ended already.
+            if response.status() != StatusCode::BAD_REQUEST {
+                response.error_for_status()?;
             }
         }
+        online.keys.remove(id);
         remove(&self.path(id))
     }
 
     /// Lets the meeting of `records` belong to another account. Its files are deleted where they were,
     /// because one that stays there would never be brought up to date again.
     pub fn hand_over(&self, records: &[PathBuf], id: &str) -> Result<()> {
-        let client = self.client.lock().unwrap();
+        let mut online = self.online.lock().unwrap();
         let account = self.account(id)?;
         let first = records.first().context("the meeting has no files")?;
         if account_path(first).exists() {
-            self.delete_files(&client, records)?;
+            self.delete_files(&mut online, records)?;
         }
         write_whole(&account_path(first), &serde_json::to_vec_pretty(&account)?)
     }
 
-    fn delete_files(&self, client: &Client, records: &[PathBuf]) -> Result<()> {
+    fn delete_files(&self, online: &mut Online, records: &[PathBuf]) -> Result<()> {
         ensure!(!records.iter().any(|record| is_unsure(record)), "it is not known whether a file was saved");
-        let mut token = None;
         for record in records {
             let Some(known) = read::<Shared>(record)? else { continue };
             if !known.gone {
-                if token.is_none() {
-                    token = Some(self.token_for(client, record)?);
-                }
-                let request = client.delete(self.url(&format!("/api/cli/artifacts/{}", known.id)));
-                let response = request.bearer_auth(token.as_ref().unwrap()).send()?;
-                if response.status() != StatusCode::NOT_FOUND {
-                    read_answer::<Value>(response)?;
+                let owner = self.owner_online(online, record)?;
+                match self
+                    .ask::<Value>(online, &owner, |client| client.delete(self.artifact(&known.id, "")))?
+                {
+                    Err(refused) if !refused.is("not-found") => return Err(refused.into()),
+                    _ => {}
                 }
             }
             remove(record)?;
@@ -360,28 +420,27 @@ impl ArtifactShare {
             }
             std::fs::remove_file(record).with_context(|| format!("cannot forget {}", known.url))?;
         }
-        let client = self.client.lock().unwrap();
-        let token = self.token_for(&client, record)?;
+        let mut online = self.online.lock().unwrap();
+        let owner = self.owner_online(&mut online, record)?;
         if !is_wanted()? {
             return Ok(());
         }
-        let mut shared = match self.save_text(&client, &token, record, "minutes.md", page.markdown, again)? {
-            Some(shared) => shared,
-            None => return forget(record),
-        };
+        let mut shared =
+            match self.save_text(&mut online, &owner, record, "minutes.md", page.markdown, again)? {
+                Some(shared) => shared,
+                None => return forget(record),
+            };
         let json = serde_json::to_vec(page.meeting)?;
         let sha256 = hex(&Sha256::digest(&json));
         if shared.meeting_sha256 != sha256 {
             if !is_wanted()? {
                 return Ok(());
             }
-            let request = client.put(self.url(&format!("/api/meetings/{}", shared.id)));
-            let request = request.bearer_auth(&token).header("Content-Type", "application/json");
-            let response = request.body(json).send()?;
-            if response.status() == StatusCode::NOT_FOUND {
-                return forget(record);
-            }
-            read_answer::<Value>(response)?;
+            let url = self.artifact(&shared.id, "/meeting");
+            match self.ask::<Value>(&mut online, &owner, |client| client.put(&url).json(page.meeting))? {
+                Err(refused) if refused.is("not-found") => return forget(record),
+                saved => saved?,
+            };
             shared.meeting_sha256 = sha256;
         }
         shared.stamp = page.stamp.into();
@@ -391,44 +450,48 @@ impl ArtifactShare {
     /// Notices when the user deleted the file that `record` remembers, or gave it away.
     pub fn look_for_page(&self, record: &Path) -> Result<()> {
         let Some(known) = read::<Shared>(record)?.filter(|known| !known.gone) else { return Ok(()) };
-        let client = self.client.lock().unwrap();
-        let token = self.token_for(&client, record)?;
-        let request = client.get(self.url(&format!("/api/cli/artifacts/{}", known.id)));
-        let response = request.bearer_auth(token).send()?;
-        if response.status() == StatusCode::NOT_FOUND {
-            return forget(record);
+        let mut online = self.online.lock().unwrap();
+        let owner = self.owner_online(&mut online, record)?;
+        self.look_for(&mut online, &owner, record, &known).map(drop)
+    }
+
+    /// Answers `None`, and remembers it, when the file is gone.
+    fn look_for(
+        &self,
+        online: &mut Online,
+        owner: &str,
+        record: &Path,
+        known: &Shared,
+    ) -> Result<Option<Artifact>> {
+        match self.ask(online, owner, |client| client.get(self.artifact(&known.id, "")))? {
+            Err(refused) if refused.is("not-found") => forget(record).map(|()| None),
+            found => Ok(Some(found?)),
         }
-        read_answer::<Value>(response).map(drop)
     }
 
     /// Where the file of `record` can go, and where it is now.
     pub fn places(&self, record: &Path) -> Result<Places> {
-        let client = self.client.lock().unwrap();
-        let token = self.access_token(&client, &self.owner(record)?.id)?;
-        let Destinations { destinations, .. } = self.destinations(&client, &token)?;
-        let Some(known) = read::<Shared>(record)?.filter(|known| !known.gone) else {
-            return Ok(Places { destinations, place: None });
+        let mut online = self.online.lock().unwrap();
+        let owner = self.owner(record)?.id;
+        let destinations = self.destinations(&mut online, &owner)?.items;
+        let place = match read::<Shared>(record)?.filter(|known| !known.gone) {
+            Some(known) => self.look_for(&mut online, &owner, record, &known)?.map(Place::from),
+            None => None,
         };
-        let request = client.get(self.url(&format!("/api/cli/artifacts/{}", known.id)));
-        let response = request.bearer_auth(token).send()?;
-        if response.status() == StatusCode::NOT_FOUND {
-            forget(record)?;
-            return Ok(Places { destinations, place: None });
-        }
-        Ok(Places { destinations, place: Some(read_answer(response)?) })
+        Ok(Places { destinations, place })
     }
 
     /// The page where the user chooses the projects that the app can share with.
     pub fn choose_url(&self, record: &Path) -> Result<String> {
-        let client = self.client.lock().unwrap();
-        let token = self.access_token(&client, &self.owner(record)?.id)?;
-        let Destinations { choose_url, .. } = self.destinations(&client, &token)?;
+        let mut online = self.online.lock().unwrap();
+        let owner = self.owner(record)?.id;
+        let Destinations { choose_url, .. } = self.destinations(&mut online, &owner)?;
         ensure!(choose_url.starts_with(&self.url("/")), "the page is not on Artifact Share");
         Ok(choose_url)
     }
 
-    fn destinations(&self, client: &Client, token: &str) -> Result<Destinations> {
-        answer(client.get(self.url("/api/cli/destinations")).bearer_auth(token))
+    fn destinations(&self, online: &mut Online, owner: &str) -> Result<Destinations> {
+        Ok(self.ask(online, owner, |client| client.get(self.api("/projects")))??)
     }
 
     /// Shares the file of `record` with a project, or lets only the user open it again.
@@ -436,25 +499,25 @@ impl ArtifactShare {
         let Some(known) = read::<Shared>(record)?.filter(|known| !known.gone) else {
             return Ok(Moved::Gone);
         };
-        let client = self.client.lock().unwrap();
-        let token = self.token_for(&client, record)?;
-        let request = client.put(self.url(&format!("/api/cli/shareables/{}/destination", known.id)));
-        let request = request.json(&json!({ "project_id": project, "notify": notify }));
-        let response = request.bearer_auth(token).send()?;
-        match response.status() {
-            StatusCode::NOT_FOUND => forget(record).map(|()| Moved::Gone),
-            StatusCode::CONFLICT => Ok(Moved::Elsewhere),
-            StatusCode::BAD_REQUEST if project.is_some() => Ok(Moved::NotAllowed),
-            _ => read_answer::<Value>(response).map(|_| Moved::Done),
+        let mut online = self.online.lock().unwrap();
+        let owner = self.owner_online(&mut online, record)?;
+        let (url, place) =
+            (self.artifact(&known.id, "/location"), json!({ "project_id": project, "notify": notify }));
+        match self.ask::<Value>(&mut online, &owner, |client| client.put(&url).json(&place))? {
+            Ok(_) => Ok(Moved::Done),
+            Err(refused) if refused.is("not-found") => forget(record).map(|()| Moved::Gone),
+            Err(refused) if refused.is("shared-elsewhere") => Ok(Moved::Elsewhere),
+            Err(refused) if refused.is("project-not-allowed") => Ok(Moved::NotAllowed),
+            Err(refused) => Err(refused.into()),
         }
     }
 
     /// What the file that `record` remembers holds, if this app did not send it.
     pub fn written_there(&self, record: &Path) -> Result<Option<Written>> {
         let Some(known) = read::<Shared>(record)?.filter(|known| !known.gone) else { return Ok(None) };
-        let client = self.client.lock().unwrap();
-        let token = self.token_for(&client, record)?;
-        let Some(Current { version, text, sha256 }) = self.current(&client, &token, &known.id)? else {
+        let mut online = self.online.lock().unwrap();
+        let owner = self.owner_online(&mut online, record)?;
+        let Some(Current { version, text, sha256 }) = self.current(&mut online, &owner, &known.id)? else {
             forget(record)?;
             return Ok(None);
         };
@@ -464,91 +527,69 @@ impl ArtifactShare {
 
     /// Lets the next save replace what `written_there` found, now that this PC has it.
     pub fn take_over(&self, record: &Path, version: String, text: &str) -> Result<()> {
-        let _client = self.client.lock().unwrap();
+        let _online = self.online.lock().unwrap();
         let known = read::<Shared>(record)?.context("the file is not known")?;
         let sha256 = hex(&Sha256::digest(text));
         let taken = Shared { version, sha256, edited: false, unanswered: Vec::new(), ..known };
         write_whole(record, &serde_json::to_vec_pretty(&taken)?)
     }
 
-    /// With an `account`, the browser agrees only as that one.
-    pub fn start_sign_in(&self, computer: &str, account: Option<&str>) -> Result<SignIn> {
-        let request = self.client.lock().unwrap().post(self.url("/api/auth/device/code"));
-        let name = client_name(computer);
-        let request =
-            request.json(&json!({ "client_id": CLIENT_ID, "preset": "publisher", "device_name": name }));
-        let mut sign_in: SignIn = answer(request)?;
-        if let Some(account) = account {
-            let page = &sign_in.verification_uri_complete;
-            sign_in.verification_uri_complete =
-                reqwest::Url::parse_with_params(page, [("account", account)])?.into();
-        }
-        Ok(sign_in)
-    }
-
-    /// Returns once the user has agreed in the browser. `cancelled` is asked again and again.
-    pub fn finish_sign_in(
+    /// Returns once the user has answered in the browser, with nothing when they refused. `open` shows a
+    /// page there, and `cancelled` is asked again and again.
+    pub fn sign_in(
         &self,
-        sign_in: &SignIn,
         computer: &str,
+        open: impl FnOnce(&str) -> Result<()>,
         cancelled: impl Fn() -> bool,
-    ) -> Result<Company> {
-        #[derive(Deserialize)]
-        struct Token {
-            access_token: String,
-        }
-        #[derive(Deserialize)]
-        struct Refresh {
-            refresh_token: String,
-        }
-        let until = Instant::now() + Duration::from_secs(sign_in.expires_in);
-        let mut interval = Duration::from_secs(sign_in.interval.max(1));
-        let token: Token = loop {
-            let next = Instant::now() + interval;
-            while Instant::now() < next {
-                if cancelled() {
-                    bail!("the sign-in was cancelled");
-                }
-                std::thread::sleep(Duration::from_millis(100));
-            }
-            if Instant::now() > until {
-                bail!("the sign-in took too long");
-            }
-            let request = self.client.lock().unwrap().post(self.url("/api/auth/device/token"));
-            let request = request.json(&json!({
-                "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
-                "device_code": sign_in.device_code,
-                "client_id": CLIENT_ID,
-            }));
-            // The network may be away for a moment.
-            let Ok(response) = request.send() else { continue };
-            let status = response.status();
-            if status.is_success() {
-                break response.json()?;
-            }
-            let body: Value = response.json().unwrap_or_default();
-            match body["error"].as_str() {
-                Some("authorization_pending") => {}
-                Some("slow_down") => interval += Duration::from_secs(5),
-                Some("access_denied") => bail!("the sign-in was refused"),
-                _ if status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error() => {}
-                error => bail!("the server answered {status} {}", error.unwrap_or_default()),
-            }
+    ) -> Result<Option<Company>> {
+        let question = Question {
+            page: &self.url("/api/auth/oauth2/authorize"),
+            params: &[("client_id", APP_ID), ("scope", SCOPE)],
+            path: "/callback",
+            agreed: "ログインしました。このページを閉じて、アプリに戻ってください。",
+            refused: "ログインをキャンセルしました。このページを閉じて、アプリに戻ってください。",
         };
-        let client = self.client.lock().unwrap();
-        let account = self.whoami(&client, &token.access_token)?;
-        let request = client.post(self.url("/api/cli/auth/refresh-credentials"));
-        let request = request.bearer_auth(token.access_token);
-        let refresh: Refresh = answer(request.json(&json!({ "device_name": client_name(computer) })))?;
-        let had_pages = read::<Credential>(&self.path(&account.id))?.is_some_and(|known| known.has_pages);
+        let Some(Grant { code, verifier, redirect }) = question.ask(open, cancelled)? else {
+            return Ok(None);
+        };
+        let mut online = self.online.lock().unwrap();
+        let tokens = self
+            .tokens(
+                &mut online,
+                &[
+                    ("grant_type", "authorization_code"),
+                    ("code", &code),
+                    ("code_verifier", &verifier),
+                    ("redirect_uri", &redirect),
+                    ("device_name", computer),
+                ],
+            )?
+            .context("the server did not accept the sign-in")?;
+        let request = online.client.get(self.api("/connection")).bearer_auth(&tokens.access_token);
+        let connection: Connection = read_answer(online.send(request)?)??;
+        let account = connection.account();
+        let earlier = read::<Credential>(&self.path(&account.id))?;
+        online.keys.insert(account.id.clone(), lasting(tokens.access_token, tokens.expires_in));
         let credential = Credential {
-            refresh_token: Some(refresh.refresh_token),
-            rotation_request_id: uuid::Uuid::new_v4().to_string(),
+            grant: Some(tokens.refresh_token),
+            old: None,
             account,
-            has_pages: had_pages,
+            has_pages: connection.features.meetings,
         };
         self.save(&credential)?;
-        Ok(credential.into())
+        if let Some(token) = earlier.and_then(|earlier| earlier.old) {
+            self.end_old(&mut online, &token);
+        }
+        Ok(Some(credential.into()))
+    }
+
+    /// It would end by itself, only later.
+    fn end_old(&self, online: &mut Online, token: &str) {
+        let request = online.client.post(self.url("/api/cli/auth/revoke"));
+        let told = online.send(request.json(&json!({ "refresh_token": token })));
+        if let Err(error) = told.and_then(|response| Ok(response.error_for_status()?)) {
+            eprintln!("cannot end the earlier sign-in: {error:#}");
+        }
     }
 
     /// Puts `markdown` into the file that `record` remembers, or into a new one.
@@ -562,17 +603,17 @@ impl ArtifactShare {
         {
             return Ok(known);
         }
-        let client = self.client.lock().unwrap();
-        let token = self.token_for(&client, record)?;
-        let shared = self.save_text(&client, &token, record, name, markdown, true)?;
+        let mut online = self.online.lock().unwrap();
+        let owner = self.owner_online(&mut online, record)?;
+        let shared = self.save_text(&mut online, &owner, record, name, markdown, true)?;
         shared.context("the file is gone")
     }
 
     /// Answers `None` when the file is gone and `again` does not ask for a new one.
     fn save_text(
         &self,
-        client: &Client,
-        token: &str,
+        online: &mut Online,
+        owner: &str,
         record: &Path,
         name: &str,
         markdown: &str,
@@ -594,7 +635,7 @@ impl ArtifactShare {
                     known.unanswered.push(sha256.clone());
                 }
                 write_whole(record, &serde_json::to_vec_pretty(&known)?)?;
-                match self.update(client, token, &known, name, markdown)? {
+                match self.update(online, owner, &known, markdown)? {
                     Update::Done(uploaded) => Some(uploaded),
                     Update::Gone => None,
                     Update::Edited => {
@@ -607,19 +648,25 @@ impl ArtifactShare {
             None => None,
         };
         let is_update = updated.is_some();
-        let uploaded = match updated {
-            Some(uploaded) => uploaded,
+        let (made, is_earlier) = match updated {
+            Some(updated) => (updated, false),
             None if known.is_some() && !again => return Ok(None),
-            None => self.create(client, token, record, name, markdown)?,
+            None => self.create(online, owner, record, name, markdown)?,
         };
-        // The earlier upload may have held another text.
-        let is_earlier = uploaded.created == Some(false);
+        let sha256 = if is_earlier {
+            // It may hold another text.
+            let current = self.current(online, owner, &made.id)?.context("the file is gone")?;
+            ensure!(current.version == made.version_id, "the file changed while it was read");
+            current.sha256
+        } else {
+            sha256
+        };
         let beside = known.filter(|_| is_update).map(|known| known.meeting_sha256);
         let shared = Shared {
-            id: uploaded.id,
-            version: uploaded.version_id,
-            url: uploaded.share_url,
-            sha256: if is_earlier { String::new() } else { sha256 },
+            id: made.id,
+            version: made.version_id,
+            url: made.url,
+            sha256,
             meeting_sha256: beside.unwrap_or_default(),
             stamp: String::new(),
             gone: false,
@@ -629,110 +676,88 @@ impl ArtifactShare {
         write_whole(record, &serde_json::to_vec_pretty(&shared)?)?;
         remove(&sending(record))?;
         if is_earlier {
-            return self.save_text(client, token, record, name, markdown, again);
+            return self.save_text(online, owner, record, name, markdown, again);
         }
         Ok(Some(shared))
     }
 
     /// Makes a file. The key stays on disk until its answer was kept, so that the next try finds the
-    /// file instead of making a second one.
+    /// file instead of making a second one. Answers whether an earlier try may have made it.
     fn create(
         &self,
-        client: &Client,
-        token: &str,
+        online: &mut Online,
+        owner: &str,
         record: &Path,
         name: &str,
         markdown: &str,
-    ) -> Result<Uploaded> {
+    ) -> Result<(Artifact, bool)> {
         let path = sending(record);
         let earlier = read::<String>(&path)?;
         let is_first = earlier.is_none();
         let key = earlier.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         write_whole(&path, &serde_json::to_vec(&key)?)?;
-        let form = file(name, markdown)?.text("visibility", "private");
-        let request = client.post(self.url("/api/shareables/uploads")).query(&[("publish_key", &key)]);
-        let response = request.bearer_auth(token).multipart(form).send()?;
-        if is_first && response.status().is_client_error() {
-            // Nothing was made.
+        let body = json!({ "name": name, "format": "markdown", "content": markdown });
+        let made = self.ask(online, owner, |client| {
+            client.post(self.api("/artifacts")).header("Idempotency-Key", &key).json(&body)
+        })?;
+        if let Err(refused) = &made
+            && (is_first && refused.status.is_client_error() || refused.is("idempotency-key-used"))
+        {
+            // Nothing was made, or the user deleted it since.
             remove(&path)?;
         }
-        read_answer(response)
+        Ok((made?, !is_first))
     }
 
     /// Leaves the file alone when it holds a text that this app did not send.
-    fn update(
-        &self,
-        client: &Client,
-        token: &str,
-        known: &Shared,
-        name: &str,
-        markdown: &str,
-    ) -> Result<Update> {
+    fn update(&self, online: &mut Online, owner: &str, known: &Shared, markdown: &str) -> Result<Update> {
         let mut version = known.version.clone();
+        let url = self.artifact(&known.id, "/versions");
         loop {
-            let request = client
-                .post(self.url(&format!("/api/shareables/{}/versions", known.id)))
-                .query(&[("expected_version", &version)])
-                .bearer_auth(token);
-            let response = request.multipart(file(name, markdown)?).send()?;
-            match response.status() {
-                StatusCode::NOT_FOUND => return Ok(Update::Gone),
-                StatusCode::CONFLICT => {
-                    let Some(current) = self.current(client, token, &known.id)? else {
-                        return Ok(Update::Gone);
-                    };
-                    if current.version == version {
-                        bail!("the file cannot be updated: {}", response.text().unwrap_or_default());
-                    }
-                    if current.sha256 != known.sha256 && !known.unanswered.contains(&current.sha256) {
-                        return Ok(Update::Edited);
-                    }
-                    version = current.version;
-                }
-                _ => return read_answer(response).map(Update::Done),
+            let body = json!({ "expected_version": version, "content": markdown });
+            let refused = match self.ask(online, owner, |client| client.post(&url).json(&body))? {
+                Ok(updated) => return Ok(Update::Done(updated)),
+                Err(refused) => refused,
+            };
+            if refused.is("not-found") {
+                return Ok(Update::Gone);
             }
+            if !refused.is("version-conflict") {
+                return Err(refused.into());
+            }
+            let Some(current) = self.current(online, owner, &known.id)? else { return Ok(Update::Gone) };
+            ensure!(current.version != version, "the file cannot be updated: {refused}");
+            if current.sha256 != known.sha256 && !known.unanswered.contains(&current.sha256) {
+                return Ok(Update::Edited);
+            }
+            version = current.version;
         }
     }
 
     /// Answers `None` when the file is gone.
-    fn current(&self, client: &Client, token: &str, id: &str) -> Result<Option<Current>> {
+    fn current(&self, online: &mut Online, owner: &str, id: &str) -> Result<Option<Current>> {
         #[derive(Deserialize)]
-        struct Part {
+        struct Content {
             version_id: String,
             content: String,
-            next_offset: Option<u64>,
         }
-        let mut offset = 0;
-        let mut version = None;
-        let mut text = String::new();
-        loop {
-            let request = client.get(self.url(&format!("/api/cli/artifacts/{id}")));
-            let response = request.query(&[("offset", offset)]).bearer_auth(token).send()?;
-            if response.status() == StatusCode::NOT_FOUND {
-                return Ok(None);
-            }
-            let part: Part = read_answer(response)?;
-            if version.get_or_insert_with(|| part.version_id.clone()) != &part.version_id {
-                bail!("the file changed while it was read");
-            }
-            text += &part.content;
-            match part.next_offset {
-                Some(next) => offset = next,
-                None => {
-                    let sha256 = hex(&Sha256::digest(&text));
-                    return Ok(Some(Current { version: part.version_id, text, sha256 }));
-                }
+        match self.ask(online, owner, |client| client.get(self.artifact(id, "/content")))? {
+            Err(refused) if refused.is("not-found") => Ok(None),
+            found => {
+                let Content { version_id: version, content: text } = found?;
+                let sha256 = hex(&Sha256::digest(&text));
+                Ok(Some(Current { version, text, sha256 }))
             }
         }
     }
 
-    /// A token of the account that the meeting of `record` belongs to. No other one may see its text,
-    /// and its page would look deleted from there.
-    fn token_for(&self, client: &Client, record: &Path) -> Result<String> {
+    /// The account that the meeting of `record` belongs to, once it is signed in. No other one may see its
+    /// text, and its page would look deleted from there.
+    fn owner_online(&self, online: &mut Online, record: &Path) -> Result<String> {
         let owner = self.owner(record)?;
-        let token = self.access_token(client, &owner.id)?;
+        self.key(online, &owner.id)?;
         claim(record, &owner)?;
-        Ok(token)
+        Ok(owner.id)
     }
 
     fn owner(&self, record: &Path) -> Result<Account> {
@@ -742,53 +767,55 @@ impl ArtifactShare {
         }
     }
 
-    fn access_token(&self, client: &Client, id: &str) -> Result<String> {
-        let credential = read::<Credential>(&self.path(id))?.context("not signed in")?;
-        let token = credential.refresh_token.as_ref().context("not signed in")?;
-        let tokens = self.refresh(client, token, &credential.rotation_request_id)?;
-        let (access, next) = tokens.unzip();
-        let rotation_request_id = uuid::Uuid::new_v4().to_string();
-        self.save(&Credential { refresh_token: next, rotation_request_id, ..credential })?;
-        access.context("the sign-in expired")
-    }
-
-    /// Answers an access token and the next refresh token, or `None` when the sign-in expired or the user
-    /// revoked it.
-    fn refresh(&self, client: &Client, token: &str, request_id: &str) -> Result<Option<(String, String)>> {
-        #[derive(Deserialize)]
-        struct Refreshed {
-            access_token: String,
-            refresh_token: String,
-        }
-        let request = client
-            .post(self.url("/api/cli/auth/refresh"))
-            .json(&json!({ "refresh_token": token, "rotation_request_id": request_id }));
-        let response = request.send()?;
+    /// Asks the server as an account. The inner error is what the server refused.
+    fn ask<T: DeserializeOwned>(
+        &self,
+        online: &mut Online,
+        id: &str,
+        request: impl Fn(&Client) -> RequestBuilder,
+    ) -> Result<Result<T, Refused>> {
+        let key = self.key(online, id)?;
+        let mut response = online.send(request(&online.client).bearer_auth(key))?;
         if response.status() == StatusCode::UNAUTHORIZED {
-            return Ok(None);
+            online.keys.remove(id);
+            let key = self.key(online, id)?;
+            response = online.send(request(&online.client).bearer_auth(key))?;
         }
-        let Refreshed { access_token, refresh_token } = read_answer(response)?;
-        Ok(Some((access_token, refresh_token)))
+        read_answer(response)
     }
 
-    fn whoami(&self, client: &Client, token: &str) -> Result<Account> {
-        #[derive(Deserialize)]
-        struct User {
-            id: String,
-            email: String,
+    /// A key that lasts a while longer. Fails when the user has to sign in again.
+    fn key(&self, online: &mut Online, id: &str) -> Result<String> {
+        if let Some((key, until)) = online.keys.get(id)
+            && *until > Instant::now()
+        {
+            return Ok(key.clone());
         }
-        #[derive(Deserialize)]
-        struct Workspace {
-            hosted_domain: Option<String>,
+        let credential = read::<Credential>(&self.path(id))?.context("not signed in")?;
+        let grant = credential.grant.as_ref().context("not signed in")?;
+        let tokens = self.tokens(online, &[("grant_type", "refresh_token"), ("refresh_token", grant)])?;
+        let Some(tokens) = tokens else {
+            self.save(&Credential { grant: None, ..credential })?;
+            bail!("the sign-in expired");
+        };
+        self.save(&Credential { grant: Some(tokens.refresh_token), ..credential })?;
+        online.keys.insert(id.into(), lasting(tokens.access_token.clone(), tokens.expires_in));
+        Ok(tokens.access_token)
+    }
+
+    /// Answers `None` when the server does not accept what the user gave the app.
+    fn tokens(&self, online: &mut Online, asked: &[(&str, &str)]) -> Result<Option<Tokens>> {
+        let form: Vec<_> = [("client_id", APP_ID)].iter().chain(asked).copied().collect();
+        let request = online.client.post(self.url("/api/auth/oauth2/token")).form(&form);
+        let response = online.send(request)?;
+        let status = response.status();
+        if status.is_success() {
+            return Ok(Some(response.json()?));
         }
-        #[derive(Deserialize)]
-        struct Whoami {
-            user: User,
-            workspace: Workspace,
-        }
-        let request = client.get(self.url("/api/cli/whoami")).bearer_auth(token);
-        let Whoami { user, workspace } = answer(request)?;
-        Ok(Account { id: user.id, email: user.email, domain: workspace.hosted_domain })
+        let text = response.text().unwrap_or_default();
+        let answer: Value = serde_json::from_str(&text).unwrap_or_default();
+        ensure!(answer["error"] == "invalid_grant", "the server answered {status}: {text}");
+        Ok(None)
     }
 
     fn save(&self, credential: &Credential) -> Result<()> {
@@ -798,6 +825,14 @@ impl ArtifactShare {
 
     fn url(&self, path: &str) -> String {
         format!("{}{path}", self.server)
+    }
+
+    fn api(&self, path: &str) -> String {
+        self.url("/api/v1") + path
+    }
+
+    fn artifact(&self, id: &str, path: &str) -> String {
+        self.api("/artifacts/") + id + path
     }
 }
 
@@ -811,28 +846,22 @@ pub fn write_private(path: &Path, value: &impl Serialize) -> Result<()> {
     Ok(())
 }
 
-/// How the browser and the settings of Artifact Share name this app. Only some characters are allowed.
-fn client_name(computer: &str) -> String {
-    let computer: String =
-        computer.chars().filter(|c| c.is_alphanumeric() || " ._-".contains(*c)).take(70).collect();
-    format!("Artifact Share Meetings {}", computer.trim()).trim_end().into()
-}
-
-fn file(name: &str, markdown: &str) -> Result<Form> {
-    let part = Part::text(markdown.to_owned()).file_name(name.to_owned()).mime_str("text/markdown")?;
-    Ok(Form::new().part("file", part))
-}
-
-fn answer<T: DeserializeOwned>(request: RequestBuilder) -> Result<T> {
-    read_answer(request.send()?)
-}
-
-fn read_answer<T: DeserializeOwned>(response: Response) -> Result<T> {
-    let status = response.status();
-    if !status.is_success() {
-        bail!("the server answered {status}: {}", response.text().unwrap_or_default());
+impl Connection {
+    fn account(&self) -> Account {
+        let Person { id, email } = &self.person;
+        Account { id: id.clone(), email: email.clone(), domain: self.workspace.domain.clone() }
     }
-    Ok(response.json()?)
+}
+
+fn read_answer<T: DeserializeOwned>(response: Response) -> Result<Result<T, Refused>> {
+    let status = response.status();
+    if status.is_success() {
+        return Ok(Ok(response.json()?));
+    }
+    let text = response.text().unwrap_or_default();
+    let answer: Value = serde_json::from_str(&text).unwrap_or_default();
+    let code = answer["error"]["code"].as_str().unwrap_or_default().into();
+    Ok(Err(Refused { status, code, text }))
 }
 
 pub fn read<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
@@ -913,7 +942,9 @@ mod tests {
                 let mut content = vec![0; length];
                 reader.read_exact(&mut content).unwrap();
                 let first = head.lines().next().unwrap();
-                seen.lock().unwrap().push(format!("{first}\n{}", String::from_utf8_lossy(&content)));
+                let key = head.lines().find(|line| line.to_lowercase().starts_with("idempotency-key"));
+                let content = String::from_utf8_lossy(&content);
+                seen.lock().unwrap().push(format!("{first}\n{}\n{content}", key.unwrap_or_default()));
                 let body = body.to_string();
                 write!(
                     stream,
@@ -950,8 +981,8 @@ mod tests {
     impl ArtifactShare {
         fn sign_in_as(&self, id: &str) {
             self.save(&Credential {
-                refresh_token: Some("first".into()),
-                rotation_request_id: "r".into(),
+                grant: Some("first".into()),
+                old: None,
                 account: account(id),
                 has_pages: false,
             })
@@ -967,9 +998,23 @@ mod tests {
         Account { id: id.into(), email: format!("{id}@example.com"), domain: Some(format!("{id}.example")) }
     }
 
-    fn i_am(id: &str) -> (&'static str, Value) {
+    fn i_am(id: &str, meetings: bool) -> (&'static str, Value) {
         let Account { id, email, domain } = account(id);
-        ("200 OK", json!({ "user": { "id": id, "email": email }, "workspace": { "hosted_domain": domain } }))
+        let person = json!({ "id": id, "email": email });
+        let workspace = json!({ "domain": domain });
+        ("200 OK", json!({ "person": person, "workspace": workspace, "features": { "meetings": meetings } }))
+    }
+
+    fn refused(status: &'static str, code: &str) -> (&'static str, Value) {
+        (status, json!({ "error": { "code": code, "message": "no", "request_id": "r" } }))
+    }
+
+    fn gone() -> (&'static str, Value) {
+        refused("404 Not Found", "not-found")
+    }
+
+    fn conflict() -> (&'static str, Value) {
+        refused("409 Conflict", "version-conflict")
     }
 
     impl Drop for Temp {
@@ -979,34 +1024,82 @@ mod tests {
     }
 
     fn refreshed(next: &str) -> (&'static str, Value) {
-        ("200 OK", json!({ "access_token": "access", "refresh_token": next }))
+        ("200 OK", json!({ "access_token": "access", "refresh_token": next, "expires_in": 900 }))
     }
 
     fn uploaded(id: &str, version: &str) -> (&'static str, Value) {
-        ("200 OK", json!({ "id": id, "versionId": version, "shareUrl": format!("https://as.test/a/{id}") }))
+        placed(id, version, None)
+    }
+
+    fn placed(id: &str, version: &str, project: Option<&str>) -> (&'static str, Value) {
+        let visibility = if project.is_some() { "project" } else { "private" };
+        (
+            "200 OK",
+            json!({
+                "id": id, "version_id": version, "url": format!("https://as.test/a/{id}"),
+                "visibility": visibility, "project_id": project,
+            }),
+        )
     }
 
     /// The answer to a request for the text of a file.
     fn holds(version: &str, text: &str) -> (&'static str, Value) {
-        ("200 OK", json!({ "version_id": version, "content": text, "next_offset": null }))
+        ("200 OK", json!({ "version_id": version, "content": text }))
     }
 
     #[test]
     fn a_transcript_gets_one_file_and_then_new_versions_of_it() {
         let temp = Temp::new("versions");
-        let (server, requests) =
-            serve(vec![refreshed("second"), uploaded("a1", "v1"), refreshed("third"), uploaded("a1", "v2")]);
+        let (server, requests) = serve(vec![refreshed("second"), uploaded("a1", "v1"), uploaded("a1", "v2")]);
         let share = temp.signed_in(&server);
         for text in ["# 定例", "# 定例", "# 定例 2"] {
             let shared = share.save_file(&temp.record(), "transcript.md", text).unwrap();
             assert_eq!(shared.url, "https://as.test/a/a1");
         }
         let requests = requests.lock().unwrap();
-        assert!(requests[0].contains("\"first\"") && requests[2].contains("\"second\""), "{requests:?}");
-        assert!(requests[1].starts_with("POST /api/shareables/uploads?publish_key="));
-        assert!(requests[1].contains("# 定例") && requests[1].contains("private"));
-        assert!(requests[3].starts_with("POST /api/shareables/a1/versions?expected_version=v1 "));
-        assert_eq!(requests.len(), 4);
+        assert!(requests[0].starts_with("POST /api/auth/oauth2/token "));
+        assert!(requests[0].contains("client_id=artifactshare-meetings&grant_type=refresh_token"));
+        assert!(requests[0].ends_with("refresh_token=first"));
+        assert!(requests[1].starts_with("POST /api/v1/artifacts ") && requests[1].contains("# 定例"));
+        assert!(!key(&requests[1]).is_empty());
+        assert!(requests[2].starts_with("POST /api/v1/artifacts/a1/versions "));
+        assert!(requests[2].contains(r#""expected_version":"v1""#));
+        assert_eq!(requests.len(), 3);
+    }
+
+    #[test]
+    fn a_key_that_ended_early_is_renewed_and_a_lost_answer_keeps_the_sign_in() {
+        let temp = Temp::new("keys");
+        let (server, requests) = serve(vec![
+            ("502 Bad Gateway", json!({})),
+            refreshed("second"),
+            refused("401 Unauthorized", "unauthenticated"),
+            refreshed("third"),
+            uploaded("a1", "v1"),
+        ]);
+        let share = temp.signed_in(&server);
+        let save = || share.save_file(&temp.record(), "transcript.md", "1");
+        assert!(save().is_err());
+        assert!(share.company("a").signed_in);
+        save().unwrap();
+        let requests = requests.lock().unwrap();
+        assert!(
+            requests[1].ends_with("refresh_token=first") && requests[3].ends_with("refresh_token=second")
+        );
+        assert_eq!(key(&requests[2]), key(&requests[4]));
+    }
+
+    #[test]
+    fn a_server_that_asks_to_wait_is_left_alone() {
+        let temp = Temp::new("wait");
+        let (server, requests) =
+            serve(vec![refreshed("b"), ("429 Too Many Requests\r\nRetry-After: 60", json!({}))]);
+        let share = temp.signed_in(&server);
+        for _ in 0..3 {
+            assert!(share.save_file(&temp.record(), "transcript.md", "1").is_err());
+        }
+        assert!(share.company("a").signed_in);
+        assert_eq!(requests.lock().unwrap().len(), 2);
     }
 
     #[test]
@@ -1015,13 +1108,11 @@ mod tests {
         let (server, requests) = serve(vec![
             refreshed("b"),
             uploaded("a1", "v1"),
-            refreshed("c"),
-            ("409 Conflict", json!({})),
+            conflict(),
             // Someone put the text of the app back.
             holds("v7", "1"),
             uploaded("a1", "v8"),
-            refreshed("d"),
-            ("404 Not Found", json!({})),
+            gone(),
             uploaded("a2", "v1"),
         ]);
         let share = temp.signed_in(&server);
@@ -1029,7 +1120,7 @@ mod tests {
         save("1");
         assert_eq!(save("2").version, "v8");
         assert_eq!(save("3").id, "a2");
-        assert!(requests.lock().unwrap()[5].contains("expected_version=v7"));
+        assert!(requests.lock().unwrap()[4].contains(r#""expected_version":"v7""#));
     }
 
     #[test]
@@ -1039,9 +1130,7 @@ mod tests {
             refreshed("b"),
             uploaded("a1", "v1"),
             ("200 OK", json!({ "id": "a1" })),
-            refreshed("c"),
             uploaded("a1", "v2"),
-            refreshed("d"),
             ("200 OK", json!({ "id": "a1" })),
         ]);
         let share = temp.signed_in(&server);
@@ -1059,10 +1148,13 @@ mod tests {
         save("# 2", "a", "s2");
         save("# 2", "b", "s3");
         let requests = requests.lock().unwrap();
-        assert!(requests[2].starts_with("PUT /api/meetings/a1 ") && requests[2].contains(r#"{"notes":"a"}"#));
-        assert!(requests[4].starts_with("POST /api/shareables/a1/versions"));
-        assert!(requests[6].contains(r#"{"notes":"b"}"#));
-        assert_eq!(requests.len(), 7);
+        assert!(
+            requests[2].starts_with("PUT /api/v1/artifacts/a1/meeting ")
+                && requests[2].contains(r#"{"notes":"a"}"#)
+        );
+        assert!(requests[3].starts_with("POST /api/v1/artifacts/a1/versions"));
+        assert!(requests[4].contains(r#"{"notes":"b"}"#));
+        assert_eq!(requests.len(), 5);
     }
 
     #[test]
@@ -1072,9 +1164,7 @@ mod tests {
             refreshed("b"),
             uploaded("a1", "v1"),
             ("200 OK", json!({})),
-            refreshed("c"),
-            ("404 Not Found", json!({})),
-            refreshed("d"),
+            gone(),
             uploaded("a2", "v1"),
             ("200 OK", json!({})),
         ]);
@@ -1094,14 +1184,14 @@ mod tests {
         save("1", false);
         assert!(save("2", false).gone);
         assert!(save("3", false).gone);
-        assert_eq!(requests.lock().unwrap().len(), 5);
+        assert_eq!(requests.lock().unwrap().len(), 4);
         let back = save("3", true);
         assert_eq!((back.id.as_str(), back.gone), ("a2", false));
     }
 
-    /// The key in the address of an upload.
+    /// The key of a request that makes a file.
     fn key(request: &str) -> &str {
-        request.split_once("publish_key=").unwrap().1.split_once(' ').unwrap().0
+        request.lines().nth(1).unwrap().split_once(": ").unwrap().1
     }
 
     fn save_once(share: &ArtifactShare, record: &Path, markdown: &str, again: bool) -> Result<()> {
@@ -1112,13 +1202,11 @@ mod tests {
     #[test]
     fn a_page_whose_answer_was_lost_is_found_again_and_gets_the_new_text() {
         let temp = Temp::new("page-lost");
-        let mut found = uploaded("a1", "v1");
-        found.1["created"] = json!(false);
         let (server, requests) = serve(vec![
             refreshed("b"),
             ("502 Bad Gateway", json!({})),
-            refreshed("c"),
-            found,
+            uploaded("a1", "v1"),
+            holds("v1", "1"),
             uploaded("a1", "v2"),
             ("200 OK", json!({})),
         ]);
@@ -1129,9 +1217,28 @@ mod tests {
         assert!(!is_unsure(&temp.record()) && !sending(&temp.record()).exists());
         assert_eq!(shared(&temp.record()).unwrap().unwrap().version, "v2");
         let requests = requests.lock().unwrap();
-        assert_eq!(key(&requests[1]), key(&requests[3]));
-        assert!(requests[4].starts_with("POST /api/shareables/a1/versions?expected_version=v1 "));
+        assert_eq!(key(&requests[1]), key(&requests[2]));
+        assert!(requests[4].starts_with("POST /api/v1/artifacts/a1/versions "));
         assert_eq!(requests.len(), 6);
+    }
+
+    #[test]
+    fn a_page_whose_answer_was_lost_and_that_was_deleted_is_made_anew() {
+        let temp = Temp::new("page-lost-deleted");
+        let (server, requests) = serve(vec![
+            refreshed("b"),
+            ("502 Bad Gateway", json!({})),
+            refused("409 Conflict", "idempotency-key-used"),
+            uploaded("a2", "v1"),
+            ("200 OK", json!({})),
+        ]);
+        let share = temp.signed_in(&server);
+        let save = || save_once(&share, &temp.record(), "1", false);
+        assert!(save().is_err() && save().is_err());
+        save().unwrap();
+        let requests = requests.lock().unwrap();
+        assert_eq!(key(&requests[1]), key(&requests[2]));
+        assert_ne!(key(&requests[2]), key(&requests[3]));
     }
 
     #[test]
@@ -1140,10 +1247,8 @@ mod tests {
         let (server, requests) = serve(vec![
             refreshed("b"),
             ("413 Payload Too Large", json!({})),
-            refreshed("c"),
             uploaded("a1", "v1"),
-            ("404 Not Found", json!({})),
-            refreshed("d"),
+            gone(),
             uploaded("a2", "v1"),
             ("200 OK", json!({})),
         ]);
@@ -1153,13 +1258,13 @@ mod tests {
         save_once(&share, &temp.record(), "1", false).unwrap();
         save_once(&share, &temp.record(), "1", true).unwrap();
         let requests = requests.lock().unwrap();
-        assert_ne!(key(&requests[3]), key(&requests[6]));
+        assert_ne!(key(&requests[2]), key(&requests[4]));
     }
 
     #[test]
     fn a_page_that_is_no_longer_wanted_is_not_sent() {
         let temp = Temp::new("page-unwanted");
-        let (server, requests) = serve(vec![refreshed("b"), refreshed("c"), uploaded("a1", "v1")]);
+        let (server, requests) = serve(vec![refreshed("b"), uploaded("a1", "v1")]);
         let share = temp.signed_in(&server);
         let page = PageContent { markdown: "1", meeting: &json!({}), stamp: "s" };
         share.save_page(&temp.record(), &page, false, || Ok(false)).unwrap();
@@ -1169,28 +1274,22 @@ mod tests {
         let asked = std::cell::Cell::new(0);
         let is_wanted = || Ok(asked.replace(asked.get() + 1) == 0);
         share.save_page(&temp.record(), &page, false, is_wanted).unwrap();
-        assert_eq!(requests.lock().unwrap().len(), 3);
+        assert_eq!(requests.lock().unwrap().len(), 2);
         assert_eq!(shared(&temp.record()).unwrap().unwrap().stamp, "");
     }
 
     #[test]
     fn a_page_that_was_edited_there_is_left_alone() {
         let temp = Temp::new("page-edited");
-        let mut first = holds("v2", "edi");
-        first.1["next_offset"] = json!(3);
         let (server, requests) = serve(vec![
             refreshed("b"),
             uploaded("a1", "v1"),
             ("200 OK", json!({})),
-            refreshed("c"),
-            ("409 Conflict", json!({})),
-            first,
-            holds("v2", "ted"),
+            conflict(),
+            holds("v2", "edited"),
             // What only the user sees beside the text still goes there.
             ("200 OK", json!({})),
-            refreshed("d"),
-            refreshed("e"),
-            ("409 Conflict", json!({})),
+            conflict(),
             holds("v3", "1"),
             uploaded("a1", "v4"),
         ]);
@@ -1210,9 +1309,10 @@ mod tests {
         share.save_page(&temp.record(), &page, false, || Ok(true)).unwrap();
         assert_eq!((state().edited, state().version.as_str()), (false, "v4"));
         let requests = requests.lock().unwrap();
-        assert!(requests[6].contains("offset=3") && requests[7].starts_with("PUT /api/meetings/a1 "));
-        assert!(requests[12].contains("expected_version=v3"));
-        assert_eq!(requests.len(), 13);
+        assert!(requests[4].starts_with("GET /api/v1/artifacts/a1/content "));
+        assert!(requests[5].starts_with("PUT /api/v1/artifacts/a1/meeting "));
+        assert!(requests[8].contains(r#""expected_version":"v3""#));
+        assert_eq!(requests.len(), 9);
     }
 
     #[test]
@@ -1221,11 +1321,8 @@ mod tests {
         let (server, requests) = serve(vec![
             refreshed("b"),
             uploaded("a1", "v1"),
-            refreshed("c"),
             holds("v1", "empty"),
-            refreshed("d"),
             holds("v2", "minutes"),
-            refreshed("e"),
             uploaded("a1", "v3"),
         ]);
         let share = temp.signed_in(&server);
@@ -1236,20 +1333,13 @@ mod tests {
         assert_eq!(written.text, "minutes");
         share.take_over(&record, written.version, &written.text).unwrap();
         assert_eq!(share.save_file(&record, "minutes.md", "tidied").unwrap().version, "v3");
-        assert!(requests.lock().unwrap()[7].contains("expected_version=v2"));
+        assert!(requests.lock().unwrap()[4].contains(r#""expected_version":"v2""#));
     }
 
     #[test]
     fn a_file_that_was_deleted_there_is_made_anew_when_asked_for() {
         let temp = Temp::new("deleted-there");
-        let (server, _) = serve(vec![
-            refreshed("b"),
-            uploaded("a1", "v1"),
-            refreshed("c"),
-            ("404 Not Found", json!({})),
-            refreshed("d"),
-            uploaded("a2", "v1"),
-        ]);
+        let (server, _) = serve(vec![refreshed("b"), uploaded("a1", "v1"), gone(), uploaded("a2", "v1")]);
         let share = temp.signed_in(&server);
         let record = temp.record();
         share.save_file(&record, "minutes.md", "empty").unwrap();
@@ -1265,10 +1355,8 @@ mod tests {
             refreshed("b"),
             uploaded("a1", "v1"),
             ("200 OK", json!({})),
-            refreshed("c"),
             ("502 Bad Gateway", json!({})),
-            refreshed("d"),
-            ("409 Conflict", json!({})),
+            conflict(),
             holds("v2", "2"),
             uploaded("a1", "v3"),
         ]);
@@ -1279,7 +1367,7 @@ mod tests {
         let state = shared(&temp.record()).unwrap().unwrap();
         assert_eq!((state.edited, state.version.as_str()), (false, "v3"));
         assert!(state.unanswered.is_empty());
-        assert_eq!(requests.lock().unwrap().len(), 9);
+        assert_eq!(requests.lock().unwrap().len(), 7);
     }
 
     #[test]
@@ -1289,12 +1377,10 @@ mod tests {
             refreshed("b"),
             uploaded("a1", "v1"),
             ("200 OK", json!({})),
-            refreshed("c"),
-            ("200 OK", json!({})),
-            refreshed("d"),
-            ("500 Internal Server Error", json!({})),
-            refreshed("e"),
-            ("404 Not Found", json!({})),
+            uploaded("a1", "v1"),
+            // A server that does not know the address says nothing about the file.
+            refused("404 Not Found", "unknown-operation"),
+            gone(),
         ]);
         let share = temp.signed_in(&server);
         let is_gone = || shared(&temp.record()).unwrap().unwrap().gone;
@@ -1307,13 +1393,13 @@ mod tests {
         assert!(is_gone());
         share.look_for_page(&temp.record()).unwrap();
         let requests = requests.lock().unwrap();
-        assert!(requests[4].starts_with("GET /api/cli/artifacts/a1 "));
-        assert_eq!(requests.len(), 9);
+        assert!(requests[3].starts_with("GET /api/v1/artifacts/a1 "));
+        assert_eq!(requests.len(), 6);
     }
 
     fn project(id: &str) -> Value {
         json!({
-            "project_id": id, "name": "開発", "base_visibility": "workspace", "has_guests": false,
+            "id": id, "name": "開発", "base_visibility": "workspace", "has_guests": false,
             "slack_channel": "dev", "can_post": true,
         })
     }
@@ -1321,20 +1407,16 @@ mod tests {
     #[test]
     fn a_page_goes_to_a_project_and_back() {
         let temp = Temp::new("share");
-        let choices = json!({ "choose_url": "u", "destinations": [project("p1")] });
+        let choices = json!({ "choose_url": "u", "items": [project("p1")], "next_cursor": null });
         let (server, requests) = serve(vec![
             refreshed("b"),
             ("200 OK", choices.clone()),
-            refreshed("c"),
             uploaded("a1", "v1"),
             ("200 OK", json!({})),
-            refreshed("d"),
-            ("200 OK", json!({ "id": "a1" })),
-            refreshed("e"),
+            placed("a1", "v1", Some("p1")),
             ("200 OK", choices),
-            ("200 OK", json!({ "id": "a1", "visibility": "project", "project_id": "p1" })),
-            refreshed("f"),
-            ("200 OK", json!({ "id": "a1" })),
+            placed("a1", "v1", Some("p1")),
+            uploaded("a1", "v1"),
         ]);
         let share = temp.signed_in(&server);
         let record = temp.record();
@@ -1347,9 +1429,9 @@ mod tests {
         assert_eq!(share.places(&record).unwrap().place, Some(place));
         assert_eq!(share.share_with(&record, None, true).unwrap(), Moved::Done);
         let requests = requests.lock().unwrap();
-        assert!(requests[6].starts_with("PUT /api/cli/shareables/a1/destination "));
-        assert!(requests[6].contains(r#""notify":false"#) && requests[6].contains(r#""project_id":"p1""#));
-        assert!(requests[11].contains(r#""project_id":null"#));
+        assert!(requests[4].starts_with("PUT /api/v1/artifacts/a1/location "));
+        assert!(requests[4].contains(r#""notify":false"#) && requests[4].contains(r#""project_id":"p1""#));
+        assert!(requests[7].contains(r#""project_id":null"#));
     }
 
     #[test]
@@ -1359,14 +1441,10 @@ mod tests {
             refreshed("b"),
             uploaded("a1", "v1"),
             ("200 OK", json!({})),
-            refreshed("c"),
-            ("400 Bad Request", json!({ "error": "invalid-destination" })),
-            refreshed("d"),
-            ("409 Conflict", json!({ "error": "location-changed" })),
-            refreshed("e"),
-            ("500 Internal Server Error", json!({})),
-            refreshed("f"),
-            ("404 Not Found", json!({})),
+            refused("403 Forbidden", "project-not-allowed"),
+            refused("409 Conflict", "shared-elsewhere"),
+            refused("403 Forbidden", "insufficient-scope"),
+            gone(),
         ]);
         let share = temp.signed_in(&server);
         save_once(&share, &temp.record(), "1", false).unwrap();
@@ -1384,7 +1462,7 @@ mod tests {
         let temp = Temp::new("share-choose");
         let (server, _) = serve(vec![
             refreshed("b"),
-            ("200 OK", json!({ "choose_url": "https://other.test/", "destinations": [] })),
+            ("200 OK", json!({ "choose_url": "https://other.test/", "items": [] })),
         ]);
         assert!(temp.signed_in(&server).choose_url(&temp.record()).is_err());
     }
@@ -1394,11 +1472,9 @@ mod tests {
         let temp = Temp::new("pages");
         let (server, _) = serve(vec![
             refreshed("b"),
-            ("200 OK", json!({ "enabled": true })),
-            refreshed("c"),
+            i_am("a", true),
             ("500 Internal Server Error", json!({})),
-            refreshed("d"),
-            ("403 Forbidden", json!({})),
+            i_am("a", false),
         ]);
         let share = temp.signed_in(&server);
         assert!(!share.company("a").has_pages);
@@ -1413,7 +1489,7 @@ mod tests {
     #[test]
     fn a_revoked_sign_in_is_forgotten_and_its_account_stays() {
         let temp = Temp::new("revoked");
-        let (server, _) = serve(vec![("401 Unauthorized", json!({}))]);
+        let (server, _) = serve(vec![("400 Bad Request", json!({ "error": "invalid_grant" }))]);
         let share = temp.signed_in(&server);
         assert!(share.company("a").signed_in);
         assert!(share.save_file(&temp.record(), "transcript.md", "1").is_err());
@@ -1441,8 +1517,8 @@ mod tests {
         share.hand_over(std::slice::from_ref(&record), "b").unwrap();
         save_once(&share, &record, "1", false).unwrap();
         assert_eq!(owner(&record).as_deref(), Some("b"));
-        assert_eq!(read::<Credential>(&share.path("b")).unwrap().unwrap().refresh_token.unwrap(), "b2");
-        assert_eq!(read::<Credential>(&share.path("a")).unwrap().unwrap().refresh_token.unwrap(), "first");
+        assert_eq!(read::<Credential>(&share.path("b")).unwrap().unwrap().grant.unwrap(), "b2");
+        assert_eq!(read::<Credential>(&share.path("a")).unwrap().unwrap().grant.unwrap(), "first");
     }
 
     #[test]
@@ -1452,9 +1528,7 @@ mod tests {
             refreshed("a2"),
             uploaded("a1", "v1"),
             ("200 OK", json!({})),
-            refreshed("a3"),
             ("500 Internal Server Error", json!({})),
-            refreshed("a4"),
             ("200 OK", json!({ "id": "a1" })),
             refreshed("b2"),
             uploaded("b1", "v1"),
@@ -1474,8 +1548,8 @@ mod tests {
         save_once(&share, &record, "1", false).unwrap();
         assert_eq!(shared(&record).unwrap().unwrap().id, "b1");
         let requests = requests.lock().unwrap();
-        assert!(requests[6].starts_with("DELETE /api/cli/artifacts/a1 "), "{}", requests[6]);
-        assert!(requests[8].starts_with("POST /api/shareables/uploads"));
+        assert!(requests[4].starts_with("DELETE /api/v1/artifacts/a1 "), "{}", requests[4]);
+        assert!(requests[6].starts_with("POST /api/v1/artifacts "));
     }
 
     #[test]
@@ -1494,8 +1568,8 @@ mod tests {
         let temp = Temp::new("sign-out");
         let (server, requests) = serve(vec![
             ("503 Service Unavailable", json!({})),
-            ("200 OK", json!({ "revoked": true })),
-            ("401 Unauthorized", json!({})),
+            ("200 OK", Value::Null),
+            ("400 Bad Request", json!({ "error": "invalid_request" })),
         ]);
         let share = temp.signed_in(&server);
         let record = temp.record();
@@ -1509,6 +1583,7 @@ mod tests {
         // Only one account is left, but the meeting is not its own.
         assert!(save_once(&share, &record, "1", true).is_err());
         assert_eq!(requests.lock().unwrap().len(), 2);
+        assert!(requests.lock().unwrap()[1].starts_with("POST /api/auth/oauth2/revoke "));
         share.sign_out("b").unwrap();
         assert!(share.companies().unwrap().is_empty());
     }
@@ -1529,50 +1604,61 @@ mod tests {
         let company = share.company("a");
         assert_eq!(
             (company.name.as_str(), company.signed_in, company.has_pages),
-            ("a@example.com", true, true)
+            ("a@example.com", false, true)
         );
         assert!(!old.exists() && !old.with_extension("pages").exists());
         share.adopt(&old, |_| panic!("there is nothing left")).unwrap();
     }
 
-    #[test]
-    fn an_earlier_sign_in_without_an_account_asks_for_it() {
-        let temp = Temp::new("adopt-unknown");
-        let (server, requests) =
-            serve(vec![refreshed("b"), ("502 Bad Gateway", json!({})), refreshed("c"), i_am("a")]);
-        let share = ArtifactShare::new(&server, temp.0.join("accounts"));
-        let old = temp.0.join("artifact-share.json");
-        std::fs::write(&old, r#"{"refresh_token":"first","rotation_request_id":"r"}"#).unwrap();
-        assert!(share.adopt(&old, |_| ()).is_err());
-        share.adopt(&old, |_| ()).unwrap();
-        assert_eq!(share.company("a").name, "a.example");
-        let requests = requests.lock().unwrap();
-        assert!(requests[2].contains("\"b\""));
-        assert!(!old.exists());
+    /// Agrees in the browser, or not.
+    fn answer_with(answer: &'static str) -> impl Fn(&str) -> Result<()> {
+        move |page| {
+            let page = reqwest::Url::parse(page)?;
+            let get = |name: &str| page.query_pairs().find(|(key, _)| key == name).unwrap().1.into_owned();
+            assert!(page.path() == "/api/auth/oauth2/authorize" && get("client_id") == APP_ID);
+            assert_eq!(get("scope"), SCOPE);
+            let url = format!("{}?{answer}&state={}", get("redirect_uri"), get("state"));
+            std::thread::spawn(move || reqwest::blocking::get(url));
+            Ok(())
+        }
     }
 
     #[test]
     fn a_sign_in_waits_for_the_browser() {
         let temp = Temp::new("sign-in");
-        let code = json!({
-            "device_code": "d", "user_code": "ABCD", "verification_uri_complete": "https://as.test/device?user_code=ABCD",
-            "expires_in": 60, "interval": 1,
-        });
-        let (server, requests) = serve(vec![
-            ("200 OK", code),
-            ("400 Bad Request", json!({ "error": "authorization_pending" })),
-            ("200 OK", json!({ "access_token": "access" })),
-            i_am("a"),
-            ("200 OK", json!({ "refresh_token": "first" })),
-        ]);
+        let (server, requests) = serve(vec![refreshed("first"), i_am("a", true), uploaded("a1", "v1")]);
         let share = ArtifactShare::new(&server, temp.0.join("accounts"));
-        let sign_in = share.start_sign_in("Dana’s PC/1", Some("a")).unwrap();
-        assert_eq!(sign_in.verification_uri_complete, "https://as.test/device?user_code=ABCD&account=a");
-        assert!(share.finish_sign_in(&sign_in, "PC", || true).is_err());
-        assert!(share.companies().unwrap().is_empty());
-        let company = share.finish_sign_in(&sign_in, "PC", || false).unwrap();
-        assert_eq!((company.name.as_str(), company.signed_in), ("a.example", true));
+        assert!(share.sign_in("PC", |_| Ok(()), || true).is_err());
+        assert!(share.sign_in("PC", answer_with("error=access_denied"), || false).unwrap().is_none());
+        assert!(share.companies().unwrap().is_empty() && requests.lock().unwrap().is_empty());
+        let company = share.sign_in("Dana’s PC", answer_with("code=c"), || false).unwrap().unwrap();
+        assert_eq!((company.name.as_str(), company.signed_in, company.has_pages), ("a.example", true, true));
         assert_eq!(share.companies().unwrap(), [company]);
-        assert!(requests.lock().unwrap()[0].contains("Artifact Share Meetings Danas PC1"));
+        share.save_file(&temp.record(), "transcript.md", "1").unwrap();
+        let requests = requests.lock().unwrap();
+        assert!(requests[0].contains("code=c&code_verifier=") && requests[0].contains("device_name=Dana"));
+        assert!(requests[1].starts_with("GET /api/v1/connection "));
+    }
+
+    #[test]
+    fn the_sign_in_of_an_older_version_ends_once_the_user_signs_in_anew() {
+        let temp = Temp::new("sign-in-anew");
+        let (server, requests) =
+            serve(vec![refreshed("first"), i_am("a", true), ("200 OK", json!({ "revoked": true }))]);
+        let share = ArtifactShare::new(&server, temp.0.join("accounts"));
+        std::fs::create_dir_all(&share.accounts).unwrap();
+        std::fs::write(
+            share.path("a"),
+            r#"{"refresh_token":"old","rotation_request_id":"r","account":{"id":"a","email":"a@example.com"},"has_pages":true}"#,
+        )
+        .unwrap();
+        let before = share.company("a");
+        assert!(!before.signed_in && before.outdated && before.has_pages);
+        assert!(share.save_file(&temp.record(), "transcript.md", "1").is_err());
+        let company = share.sign_in("PC", answer_with("code=c"), || false).unwrap().unwrap();
+        assert!(company.signed_in && !company.outdated);
+        let requests = requests.lock().unwrap();
+        assert!(requests[2].starts_with("POST /api/cli/auth/revoke ") && requests[2].contains("\"old\""));
+        assert_eq!(read::<Credential>(&share.path("a")).unwrap().unwrap().old, None);
     }
 }
