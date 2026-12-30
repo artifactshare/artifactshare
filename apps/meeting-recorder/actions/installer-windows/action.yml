@@ -83,9 +83,9 @@ runs:
         if (-not (Select-String '"speaker": 0' 会議/transcript.json)) { throw 'the voices were not told apart' }
         New-Item -ItemType Directory -Force "$HOME/.claude" | Out-Null
         $running = Start-Process -PassThru "$app/ArtifactShareMeetings.exe"
-        ./scripts/press.ps1 読めるようにする -Press
+        ./scripts/press.ps1 使えるようにする -Press
         # Takes its place once the skill is there.
-        ./scripts/press.ps1 読めないようにする
+        ./scripts/press.ps1 使えないようにする
         $skill = Get-Content -Raw -Encoding UTF8 "$HOME/.claude/skills/meeting-recorder/SKILL.md"
         $lines = Invoke-Expression ([regex]::Match($skill, 'PowerShell: `(.+?)`').Groups[1].Value + ' meetings --json')
         if ($LASTEXITCODE -ne 0) { throw 'the command in the skill for AI agents does not work' }

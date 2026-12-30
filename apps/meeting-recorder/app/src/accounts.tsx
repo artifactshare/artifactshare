@@ -123,7 +123,7 @@ function Account({
               </p>
             }
             action="ログアウトする"
-            failure="ログアウトできませんでした。ネットワークを確かめて、もう一度お試しください"
+            failure="ログアウトできませんでした。ネットワークを確認して、もう一度お試しください"
             run={async () => {
               await signOut(id)
               await onDone(`${name} からログアウトしました`)
@@ -152,12 +152,12 @@ function Account({
         )}
         {meetings.length > 0 && (
           <Confirm
-            title={`${name} の会議を、この PC から消しますか？`}
+            title={`${name} の会議を、この PC から削除しますか？`}
             details={
               <>
                 <p>
                   会議 {meetings.length}{' '}
-                  件の音声、文字起こし、メモ、議事録を消します。元に戻せません。
+                  件の音声、文字起こし、メモ、議事録を削除します。元に戻せません。
                 </p>
                 {unsaved > 0 && (
                   <p className="text-foreground font-semibold">
@@ -165,12 +165,14 @@ function Account({
                     に保存していません。
                   </p>
                 )}
-                <p>Artifact Share のページとログインは残ります。</p>
+                <p>
+                  Artifact Share のページは残ります。ログインもそのままです。
+                </p>
               </>
             }
-            action="この PC から消す"
+            action="この PC から削除する"
             isDestructive
-            failure="一部の会議を消せませんでした。文字起こしが終わってから、もう一度お試しください"
+            failure="一部の会議を削除できませんでした。文字起こしが終わってから、もう一度お試しください"
             run={async () => {
               try {
                 await deleteMeetings(id)
@@ -178,7 +180,7 @@ function Account({
                 await onDone()
                 throw e
               }
-              await onDone(`${name} の会議を、この PC から消しました`)
+              await onDone(`${name} の会議を、この PC から削除しました`)
             }}
             focusAfter={focusAfter}
           >
@@ -186,9 +188,9 @@ function Account({
               variant="ghost"
               size="sm"
               className="text-muted-foreground"
-              aria-label={`${name} の、この PC の会議を消す`}
+              aria-label={`${name} の、この PC の会議を削除`}
             >
-              この PC の会議を消す
+              この PC の会議を削除
             </Button>
           </Confirm>
         )}

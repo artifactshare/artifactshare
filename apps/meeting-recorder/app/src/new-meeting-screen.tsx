@@ -11,8 +11,8 @@ import { MeetingBar } from './sidebar'
 import { UpdateNotice } from './update-notice'
 
 const consentRequest = (hasPages: boolean) =>
-  `この会議を録音して、文字起こしを作らせてください。音声は私の PC の中だけに保存します。${
-    hasPages ? '文字起こしは、私だけが見られる Web ページに置きます。' : ''
+  `この会議を録音して、文字起こしを作成してもよろしいでしょうか。音声は私の PC の中だけに保存します。${
+    hasPages ? '文字起こしは、私だけが見られる Web ページに保存します。' : ''
   }差し支えがあればお知らせください。`
 
 export function NewMeetingScreen({
@@ -76,7 +76,7 @@ export function NewMeetingScreen({
             />
           </div>
           <Facts className="mt-3">
-            このアプリを開いておくと、Zoom、Teams、ブラウザの会議が始まったときに、録音するかを聞きます。会議が終わると、録音は自動で止まります
+            このアプリを開いておくと、Zoom、Teams、ブラウザの会議が始まったときに、録音するかを確認します。会議が終わると、録音は自動で止まります
           </Facts>
           {startError && (
             <ErrorNote className="mt-4">

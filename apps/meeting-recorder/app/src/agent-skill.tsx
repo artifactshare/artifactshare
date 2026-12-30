@@ -39,7 +39,7 @@ export function AgentSkillSection() {
   return (
     <div className="flex flex-col gap-2">
       <Offer
-        title="AI エージェントから会議を読む"
+        title="AI エージェントで会議の内容を使う"
         action={
           <Button
             variant="outline"
@@ -48,7 +48,7 @@ export function AgentSkillSection() {
             }
             disabled={busy}
           >
-            {skill.installed ? '読めないようにする' : '読めるようにする'}
+            {skill.installed ? '使えないようにする' : '使えるようにする'}
           </Button>
         }
       >
@@ -57,12 +57,12 @@ export function AgentSkillSection() {
             {agents} で「今日の会議で決まったことは？」のように聞けます
           </Done>
         ) : (
-          `${agents} に、会議の探し方と読み方を教えるファイルを入れます。読んだ文字起こしと議事録は、その AI のサービスに送られます。音声は送りません`
+          `${agents} に、会議を探して読むためのファイルを追加します。読み取った文字起こしと議事録は、その AI のサービスに送られます。音声は送りません`
         )}
       </Offer>
       {failed && (
         <ErrorNote>
-          変えられませんでした。Mac
+          設定を変更できませんでした。Mac
           では、アプリを「アプリケーション」フォルダに入れてから、もう一度お試しください
         </ErrorNote>
       )}

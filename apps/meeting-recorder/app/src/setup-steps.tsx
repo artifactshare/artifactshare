@@ -26,7 +26,7 @@ export function SetupSteps({
             <>
               <p className="text-muted-foreground text-pretty">
                 {model.state === 'waiting'
-                  ? 'ダウンロードが止まっています。ネットワークと PC の空き容量を確かめてください。自動でやり直します'
+                  ? 'ダウンロードが止まっています。ネットワークと PC の空き容量を確認してください。自動でやり直します'
                   : '約 470 MB をダウンロードしています。終わる前でも録音できます'}
               </p>
               <div className="mt-2 flex items-center gap-3">
@@ -59,7 +59,7 @@ function Step({
     <li className="border-divider flex flex-wrap gap-x-4 gap-y-1 border-b py-3 text-sm">
       <h3 className="w-36 shrink-0 font-semibold">{name}</h3>
       <div className="min-w-0 flex-1 basis-72">
-        {done ? <Done>できました</Done> : children}
+        {done ? <Done>完了しました</Done> : children}
       </div>
     </li>
   )
@@ -88,8 +88,8 @@ function TryRecording({ onTried }: { onTried: () => Promise<void> }) {
           className="text-muted-foreground min-w-0 flex-1 basis-56 text-pretty"
         >
           {state === 'trying'
-            ? '確かめています。録音してよいか聞かれたら、許可してください'
-            : 'マイクの音が入るかを確かめます。ここで試した音は残しません'}
+            ? '確認しています。録音してよいか聞かれたら、許可してください'
+            : 'マイクの音が入るかを確認します。ここで試した音声は保存しません'}
         </p>
         <Button
           variant="outline"
@@ -98,13 +98,13 @@ function TryRecording({ onTried }: { onTried: () => Promise<void> }) {
           pending={state === 'trying'}
           pendingLabel="確認中"
         >
-          確かめる
+          確認する
         </Button>
       </div>
       {state === 'silent' && (
         <ErrorNote className="mt-3">
           マイクの音が入りませんでした。PC
-          の設定でマイクが許可されているか、ミュートになっていないかを確かめてから、もう一度お試しください
+          の設定でマイクが許可されているか、ミュートになっていないかを確認してから、もう一度お試しください
         </ErrorNote>
       )}
       {state === 'failed' && (

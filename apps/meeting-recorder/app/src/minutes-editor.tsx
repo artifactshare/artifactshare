@@ -161,7 +161,7 @@ function Decisions({
               onConfirm={() => setDecision(i, confirmed(decision.text))}
               onRemove={() =>
                 onRemove(
-                  '決まったことを消しました',
+                  '決まったことを削除しました',
                   `decision-${Math.max(0, i - 1)}`,
                   (m) => dropDecision(m, i),
                   (m) => ({
@@ -175,7 +175,7 @@ function Decisions({
                 field={`decision-${i}`}
                 label={`決まったこと ${i + 1}`}
                 value={decision.text}
-                placeholder="決まったことを書く"
+                placeholder="決まったことを入力"
                 locked={locked}
                 onChange={(text) => setDecision(i, text)}
                 onEnter={() => addDecision(i + 1)}
@@ -191,7 +191,7 @@ function Decisions({
       </ul>
       {!locked && (
         <AddButton onClick={() => addDecision(minutes.decisions.length)}>
-          決まったことを足す
+          決まったことを追加
         </AddButton>
       )}
     </section>
@@ -273,8 +273,8 @@ function Todos({
                     <div className="flex items-start gap-3">
                       <Checkbox
                         className="mt-2"
-                        aria-label={`やること ${i + 1} は済んだ`}
-                        title="済んだ"
+                        aria-label={`やること ${i + 1} を完了にする`}
+                        title="完了"
                         checked={todo.done}
                         disabled={locked}
                         onCheckedChange={(done) =>
@@ -290,7 +290,7 @@ function Todos({
                             ? 'text-muted-foreground line-through'
                             : undefined
                         }
-                        placeholder="やることを書く"
+                        placeholder="やることを入力"
                         locked={locked}
                         onChange={(what) => setTodo(i, { what })}
                         onEnter={() => addTodo(i + 1)}
@@ -339,7 +339,7 @@ function Todos({
                       }
                       onRemove={() =>
                         onRemove(
-                          'やることを消しました',
+                          'やることを削除しました',
                           `todo-${Math.max(0, i - 1)}`,
                           (m) => dropTodo(m, i),
                           (m) => ({
@@ -358,7 +358,7 @@ function Todos({
       )}
       {!locked && (
         <AddButton onClick={() => addTodo(minutes.todos.length)}>
-          やることを足す
+          やることを追加
         </AddButton>
       )}
     </section>
@@ -406,7 +406,7 @@ function Topics({
               }
               onRemove={() =>
                 onRemove(
-                  '話題を消しました',
+                  '話題を削除しました',
                   `topic-${Math.max(0, i - 1)}`,
                   (m) => ({ ...m, topics: without(m.topics, i) }),
                   (m) => ({ ...m, topics: inserted(m.topics, i, topic) }),
@@ -419,7 +419,7 @@ function Topics({
                   label={`話題 ${i + 1}`}
                   value={topic.title}
                   className="font-semibold"
-                  placeholder="話題を書く"
+                  placeholder="話題を入力"
                   locked={locked}
                   onChange={(title) =>
                     onChange((m) => inTopic(m, i, (t) => ({ ...t, title })))
@@ -438,7 +438,7 @@ function Topics({
                     onConfirm={() => setPoint(i, j, confirmed(point))}
                     onRemove={() =>
                       onRemove(
-                        '話したことを消しました',
+                        '話したことを削除しました',
                         j > 0 ? `point-${i}-${j - 1}` : `topic-${i}`,
                         (m) => dropPoint(m, i, j),
                         (m) =>
@@ -453,7 +453,7 @@ function Topics({
                       field={`point-${i}-${j}`}
                       label={`話題 ${i + 1} の ${j + 1} 行目`}
                       value={point}
-                      placeholder="話したことを書く"
+                      placeholder="話したことを入力"
                       locked={locked}
                       onChange={(text) => setPoint(i, j, text)}
                       onEnter={() => addPoint(i, j + 1)}
@@ -471,7 +471,7 @@ function Topics({
             {!locked && (
               <div className="pl-7">
                 <AddButton onClick={() => addPoint(i, topic.points.length)}>
-                  話したことを足す
+                  話したことを追加
                 </AddButton>
               </div>
             )}
@@ -487,7 +487,7 @@ function Topics({
             }))
           }
         >
-          話題を足す
+          話題を追加
         </AddButton>
       )}
     </section>
@@ -522,8 +522,8 @@ function CheckBar({
     <NoticeBanner kind="warning">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <p aria-live="polite" className="min-w-0 flex-1 basis-56">
-          AI が自信のないところが {count}{' '}
-          か所あります。時刻を押すと、音声で確かめられます
+          AI が書いた内容に、不確かなところが {count}{' '}
+          か所あります。時刻を押すと、音声で確認できます
         </p>
         <Button variant="outline" size="sm" onClick={goOn}>
           順に見る
@@ -570,20 +570,20 @@ function Tools({
           variant="outline"
           size="xs"
           onClick={onConfirm}
-          title="「要確認」の印を消す"
+          title="「要確認」の印を外す"
         >
           <CheckIcon aria-hidden="true" />
-          確認した
+          確認済みにする
         </Button>
       )}
       {time}
       {onRemove && !locked && (
-        <Hint label="消す">
+        <Hint label="削除">
           <IconButton
             icon={XIcon}
             size="sm"
             className="text-faint pointer-fine:opacity-0 pointer-fine:group-focus-within/row:opacity-100 pointer-fine:group-hover/row:opacity-100"
-            aria-label={`${name}を消す`}
+            aria-label={`${name}を削除`}
             onClick={onRemove}
           />
         </Hint>

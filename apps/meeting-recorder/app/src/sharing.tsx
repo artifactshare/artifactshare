@@ -27,7 +27,7 @@ export function SharingNotice({ sharing }: { sharing: SignInWork }) {
             <>
               <p className="text-lg font-semibold tracking-wider tabular-nums">{`${code.slice(0, 4)}-${code.slice(4)}`}</p>
               <Button variant="outline" onClick={sharing.giveUp}>
-                やめる
+                キャンセル
               </Button>
             </>
           }
@@ -39,8 +39,7 @@ export function SharingNotice({ sharing }: { sharing: SignInWork }) {
           )}
           <p>
             Artifact Share
-            の画面に、同じコードが出ていることを確かめて許可します。初めての PC
-            では「新しいクライアントを作成」を選びます
+            の画面に、同じコードが出ていることを確認してから許可してください
           </p>
         </Offer>
       )
@@ -73,12 +72,13 @@ export function SharingNotice({ sharing }: { sharing: SignInWork }) {
                 別の会社でログイン
               </Button>
               <Button variant="ghost" onClick={() => sharing.confirm?.('stop')}>
-                やめる
+                キャンセル
               </Button>
             </div>
           }
         >
-          {company.email} でログインしています。やめても、ログインは残ります
+          {company.email}{' '}
+          でログインしています。キャンセルしても、ログインはそのままです
         </Offer>
       )
     }
@@ -86,7 +86,7 @@ export function SharingNotice({ sharing }: { sharing: SignInWork }) {
       return (
         <ErrorNote>
           ログインしたのは {sharing.state.company.email}{' '}
-          でした（このログインも残ります）。{own?.name}{' '}
+          でした（こちらのログインもそのままです）。{own?.name}{' '}
           にはログインできていません。ブラウザで {own?.email}{' '}
           に切り替えてから、もう一度お試しください
         </ErrorNote>
@@ -95,7 +95,7 @@ export function SharingNotice({ sharing }: { sharing: SignInWork }) {
       return (
         <ErrorNote>
           Artifact Share
-          に保存できませんでした。ネットワークを確かめて、もう一度お試しください
+          に保存できませんでした。ネットワークを確認して、もう一度お試しください
         </ErrorNote>
       )
     case 'edited':

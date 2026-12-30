@@ -94,7 +94,7 @@ export function FinishingScreen({
                   className="text-destructive shrink-0"
                   aria-hidden="true"
                 />
-                文字にできませんでした
+                文字起こしできませんでした
               </Heading>
               <Lead>
                 録音{meeting.has_previous && 'と前の文字起こし'}
@@ -111,7 +111,7 @@ export function FinishingScreen({
                 {back}
               </div>
               <details className="text-muted-foreground w-full text-sm">
-                <summary className="cursor-pointer">詳しい内容</summary>
+                <summary className="cursor-pointer">詳細</summary>
                 <pre className="bg-muted mt-2 max-h-48 overflow-auto rounded-[var(--r-md)] p-3 text-xs whitespace-pre-wrap">
                   {meeting.failure}
                 </pre>
@@ -142,7 +142,7 @@ export function FinishingScreen({
                 value={meeting.status.progress * 100}
               />
               <Lead>
-                録音は保存してあります。ほかの画面に移っても続きます。アプリを終了すると、次に開いたときに最初から作り直します。
+                録音は保存してあります。ほかの画面に移っても続きます。アプリを終了すると、次に開いたときに最初からやり直します。
               </Lead>
               {back}
             </>
@@ -174,7 +174,7 @@ export function FinishingScreen({
 }
 
 function remaining(seconds: number | null): string {
-  if (seconds === null) return '残り時間を調べています'
+  if (seconds === null) return '残り時間を計算しています'
   return seconds < 60
     ? 'まもなく終わります'
     : `あと ${Math.ceil(seconds / 60)} 分ほど`

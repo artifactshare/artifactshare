@@ -83,7 +83,7 @@ export function Pick({
           data-stop
           aria-label={label}
           value={draft ?? ''}
-          placeholder={`${label}を書く`}
+          placeholder={`${label}を入力`}
           onFocus={(e) => e.target.select()}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
