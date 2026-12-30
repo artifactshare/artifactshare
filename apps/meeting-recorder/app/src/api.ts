@@ -1,7 +1,7 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 
-export type Status =
+type Status =
   | { state: 'empty' | 'interrupted' | 'recorded' | 'transcribed' }
   | {
       state: 'recording'
@@ -111,6 +111,13 @@ export type MinutesView = {
 export type Notice =
   | { kind: 'started'; app: 'zoom' | 'teams' | 'browser' }
   | { kind: 'ending' }
+
+export type Recording = Meeting & {
+  status: Extract<Status, { state: 'recording' }>
+}
+
+export const isRecording = (meeting: Meeting): meeting is Recording =>
+  meeting.status.state === 'recording'
 
 export const loadNotice = () => invoke<Notice | null>('notice')
 export const answerNotice = (accept: boolean) =>

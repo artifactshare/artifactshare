@@ -16,7 +16,7 @@ export const ownerOf = (meeting: Meeting): Company | null =>
 export const ALL_COMPANIES = 'all'
 export const NO_COMPANY = 'none'
 
-const filterOf = (meeting: Meeting) => ownerOf(meeting)?.id ?? NO_COMPANY
+export const filterOf = (meeting: Meeting) => ownerOf(meeting)?.id ?? NO_COMPANY
 
 export const isListed = (meeting: Meeting, filter: string): boolean =>
   filter === ALL_COMPANIES || filterOf(meeting) === filter

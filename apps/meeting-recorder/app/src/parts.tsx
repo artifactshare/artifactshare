@@ -114,6 +114,7 @@ export function CopyButton({
   variant = 'outline',
   size,
   icon = false,
+  isCompact = false,
   disabled,
 }: {
   label: string
@@ -121,6 +122,7 @@ export function CopyButton({
   variant?: ComponentProps<typeof Button>['variant']
   size?: ComponentProps<typeof Button>['size']
   icon?: boolean
+  isCompact?: boolean
   disabled?: boolean
 }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
@@ -182,7 +184,9 @@ export function CopyButton({
               )}
             >
               <Icon aria-hidden="true" />
-              {answers[name]}
+              <span className={isCompact ? 'max-tablet:sr-only' : undefined}>
+                {answers[name]}
+              </span>
             </span>
           )
         })}

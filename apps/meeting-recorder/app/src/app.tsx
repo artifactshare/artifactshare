@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { toast } from 'sonner'
 
 import {
   type Meeting,
   type Setup,
+  isRecording,
   listMeetings,
   loadSetup,
   onNewMeeting,
@@ -11,21 +13,22 @@ import {
   ALL_COMPANIES,
   accessOf,
   filterAfterMove,
+  filterOf,
   isListed,
   knownCompanies,
   usableFilter,
 } from './companies'
-import { usePolling, useSubscription } from './hooks'
+import { usePolling, useStaysTrue, useSubscription } from './hooks'
 import { MeetingScreen } from './meeting-screen'
 import { useMinutesQueue } from './minutes-queue'
 import { NewMeetingScreen } from './new-meeting-screen'
 import { usePages } from './page-sync'
-import { RecordingScreen } from './recording-screen'
 import { WithSidebar } from './sidebar'
 import { useAssistants } from './use-assistants'
 
 const RECORDING_POLL_MS = 200
 const POLL_MS = 1000
+const SILENT_MIC_MS = 10_000
 
 export function App() {
   const [meetings, setMeetings] = useState<Meeting[]>()
@@ -34,7 +37,7 @@ export function App() {
   const [company, setCompany] = useState(ALL_COMPANIES)
   const [openId, setOpenId] = useState<number>()
   const [arrivedId, setArrivedId] = useState<number>()
-  const recording = meetings?.find((m) => m.status.state === 'recording')
+  const recording = meetings?.find(isRecording)
 
   const { failingPages, updatePages } = usePages()
   const refresh = async () => {
@@ -44,11 +47,16 @@ export function App() {
         loadSetup(),
       ])
       setMeetings(nextMeetings)
-      const current = nextMeetings.find((m) => m.status.state === 'recording')
-      if (current) {
+      const current = nextMeetings.find(isRecording)
+      if (current && current.id !== recording?.id) {
         setOpenId(current.id)
         setArrivedId(current.id)
-        setCompany(ALL_COMPANIES)
+        setCompany(filterOf(current))
+      } else if (recording && !current) {
+        if (openId !== recording.id)
+          toast('録音が終わりました', {
+            action: { label: '開く', onClick: () => open(recording.id) },
+          })
       } else {
         const isOpen = ({ id }: Meeting) => id === openId
         const was = meetings?.find(isOpen)
@@ -64,8 +72,22 @@ export function App() {
       setError(true)
     }
   }
+  const open = (id: number) => {
+    const next = meetings?.find((m) => m.id === id)
+    if (next)
+      setCompany((chosen) => {
+        if (isListed(next, chosen)) return chosen
+        return recording ? filterOf(next) : ALL_COMPANIES
+      })
+    setArrivedId(id)
+    setOpenId(id)
+  }
   const { phaseOf, writeNext } = useMinutesQueue(refresh)
   useAssistants()
+  const micIsSilent = useStaysTrue(
+    recording?.status.mic_level === 0,
+    SILENT_MIC_MS,
+  )
   usePolling(refresh, recording ? RECORDING_POLL_MS : POLL_MS)
 
   const signedInTo = setup?.companies ?? []
@@ -74,20 +96,9 @@ export function App() {
 
   useSubscription(() => onNewMeeting(leave))
 
-  if (recording?.status.state === 'recording') {
-    return (
-      <RecordingScreen
-        key={recording.id}
-        meeting={recording}
-        meetings={meetings ?? []}
-        status={recording.status}
-        access={accessOf(recording, companies, signedInTo)}
-        onChanged={refresh}
-      />
-    )
-  }
   const filter = usableFilter(company, companies, meetings ?? [])
-  const meeting = meetings?.find((m) => m.id === openId && isListed(m, filter))
+  const meeting =
+    meetings?.find((m) => m.id === openId && isListed(m, filter)) ?? recording
   const access = meeting && accessOf(meeting, companies, signedInTo)
   return (
     <WithSidebar
@@ -101,6 +112,7 @@ export function App() {
       }}
       filter={filter}
       onFilter={setCompany}
+      recording={recording}
     >
       {!meeting || !access ? (
         <NewMeetingScreen
@@ -118,12 +130,9 @@ export function App() {
           meetings={meetings ?? []}
           access={access}
           pageFails={failingPages.has(meeting.id)}
-          onOpen={(id) => {
-            const next = meetings?.find((m) => m.id === id)
-            if (next && !isListed(next, filter)) setCompany(ALL_COMPANIES)
-            setArrivedId(id)
-            setOpenId(id)
-          }}
+          onOpen={open}
+          recording={recording}
+          micIsSilent={micIsSilent}
           modelReady={setup?.model.state === 'ready'}
           phase={phaseOf(meeting)}
           hasArrived={meeting.id === arrivedId}

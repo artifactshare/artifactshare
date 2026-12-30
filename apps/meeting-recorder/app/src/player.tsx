@@ -147,8 +147,12 @@ export function PlayFrom({
   onPlay,
 }: {
   seconds: number
-  onPlay: (seconds: number) => void
+  onPlay: ((seconds: number) => void) | undefined
 }) {
+  if (!onPlay)
+    return (
+      <Facts className="min-w-16 px-2 py-1 text-center">{clock(seconds)}</Facts>
+    )
   return (
     <Button
       variant="ghost"
