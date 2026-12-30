@@ -12,11 +12,12 @@ use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::tools::hide_console;
-use meeting_recorder::library::{AskedTodo, MeetingId, Minutes, Question, Todo, TodoPart};
+use meeting_recorder::library::{AskedTodo, Decision, MeetingId, Minutes, Question, Todo, TodoPart, Topic};
 
 /// Long enough for a meeting of several hours.
 const PATIENCE: Duration = Duration::from_secs(15 * 60);
@@ -32,8 +33,22 @@ pub enum Assistant {
 #[serde(tag = "state", rename_all = "lowercase")]
 pub enum Work {
     Idle,
-    Writing { assistant: Assistant },
-    Failed { assistant: Assistant },
+    Writing {
+        assistant: Assistant,
+    },
+    /// Changes the minutes as the user told it to.
+    Revising {
+        assistant: Assistant,
+    },
+    Failed {
+        assistant: Assistant,
+    },
+}
+
+impl Work {
+    pub fn is_busy(self) -> bool {
+        matches!(self, Self::Writing { .. } | Self::Revising { .. })
+    }
 }
 
 /// The minutes that are being written, at most one for each meeting.
@@ -48,7 +63,7 @@ impl Desk {
     }
 
     pub fn is_idle(&self) -> bool {
-        !self.works.lock().unwrap().values().any(|(_, work)| matches!(work, Work::Writing { .. }))
+        !self.works.lock().unwrap().values().any(|(_, work)| work.is_busy())
     }
 
     /// Returns at once. Once the minutes are written, `save` keeps them in place of older ones.
@@ -83,6 +98,33 @@ impl Desk {
             };
             works.insert(id, (turn, work));
         });
+    }
+
+    /// Answers once the assistant did, or `None` if it was stopped. `save` keeps what it changed.
+    pub fn revise(
+        &self,
+        id: MeetingId,
+        assistant: Assistant,
+        request: &str,
+        save: impl FnOnce(Revision) -> Result<()>,
+    ) -> Result<Option<String>> {
+        ensure!(!self.work(id).is_busy(), "an assistant is at work on the minutes");
+        let turn = self.enter(id, Work::Revising { assistant });
+        let revision = program(assistant)
+            .context("the assistant is not installed")
+            .and_then(|program| write(assistant, &program, request, || !self.is_current(id, turn)))
+            .and_then(|answer| from_json::<Revision>(&answer));
+        let mut works = self.works.lock().unwrap();
+        if works.get(&id).is_none_or(|(current, _)| *current != turn) {
+            return Ok(None);
+        }
+        works.insert(id, (turn, Work::Idle));
+        let revision = revision?;
+        let say = revision.say.clone();
+        if revision.has_changes() {
+            save(revision)?;
+        }
+        Ok(Some(say))
     }
 
     /// Ends the work on this meeting.
@@ -171,8 +213,64 @@ fn write(assistant: Assistant, program: &Path, request: &str, given_up: impl Fn(
     Ok(answer)
 }
 
+/// What the assistant answers to the words of the user. A part that is left out stays as it is.
+#[derive(Deserialize)]
+pub struct Revision {
+    say: String,
+    overview: Option<String>,
+    decisions: Option<Vec<Decision>>,
+    todos: Option<Vec<RevisedTodo>>,
+    topics: Option<Vec<Topic>>,
+}
+
+#[derive(Deserialize)]
+struct RevisedTodo {
+    /// Its place in the list of the request, from 1. A new one has none.
+    number: Option<usize>,
+    what: String,
+    who: String,
+    due: String,
+    at: Option<String>,
+    done: Option<bool>,
+}
+
+impl Revision {
+    fn has_changes(&self) -> bool {
+        self.overview.is_some() || self.decisions.is_some() || self.todos.is_some() || self.topics.is_some()
+    }
+
+    pub fn change(self, minutes: Minutes) -> Minutes {
+        let mut known: Vec<_> = minutes.todos.iter().cloned().map(Some).collect();
+        let todo = |RevisedTodo { number, what, who, due, at, done }: RevisedTodo| {
+            let same = number.and_then(|number| known.get_mut(number.checked_sub(1)?)?.take());
+            let is_done = done.unwrap_or(same.as_ref().is_some_and(|todo| todo.done));
+            match same {
+                Some(todo) => Todo { what, who, due, done: is_done, ..todo },
+                None => {
+                    let key = uuid::Uuid::new_v4().to_string();
+                    Todo { what, who, due, at, key, done: is_done, done_in: None, since: None }
+                }
+            }
+        };
+        let todos = self.todos.map(|todos| todos.into_iter().map(todo).collect());
+        Minutes {
+            overview: self.overview.unwrap_or(minutes.overview),
+            decisions: self.decisions.unwrap_or(minutes.decisions),
+            todos: todos.unwrap_or(minutes.todos),
+            topics: self.topics.unwrap_or(minutes.topics),
+            edited: true,
+            ..minutes
+        }
+    }
+}
+
 /// Assistants like to put a sentence or a code fence around the JSON.
-///
+fn from_json<T: DeserializeOwned>(answer: &str) -> Result<T> {
+    let json = answer.find('{').zip(answer.rfind('}')).and_then(|(start, end)| answer.get(start..=end));
+    let json = json.with_context(|| format!("there is no JSON in the answer: {answer}"))?;
+    serde_json::from_str(json).with_context(|| format!("the answer is not in the right form: {json}"))
+}
+
 /// The assistant only tells which of the `carried` to-dos are finished, by their numbers from 1, so it
 /// cannot lose or change one.
 fn parse(answer: &str, carried: Vec<Todo>) -> Result<Minutes> {
@@ -185,10 +283,7 @@ fn parse(answer: &str, carried: Vec<Todo>) -> Result<Minutes> {
         #[serde(default)]
         questions: Vec<serde_json::Value>,
     }
-    let json = answer.find('{').zip(answer.rfind('}')).and_then(|(start, end)| answer.get(start..=end));
-    let json = json.with_context(|| format!("the answer has no minutes: {answer}"))?;
-    let Answer { mut minutes, finished, questions } =
-        serde_json::from_str(json).with_context(|| format!("the answer is not in the right form: {json}"))?;
+    let Answer { mut minutes, finished, questions } = from_json(answer)?;
     minutes.questions =
         questions.into_iter().filter_map(|question| asked(question, &mut minutes.todos)).collect();
     let checked = (1..)
@@ -409,6 +504,28 @@ mod tests {
         assert!(!minutes.todos[0].key.is_empty());
         assert_eq!((words.was.as_str(), &words.todo), ("同じ条件", &None));
         assert_eq!(words.answers, ["同じ条件"]);
+    }
+
+    #[test]
+    fn a_revision_changes_only_what_it_names() {
+        let mut before = parse(ANSWER, vec![]).unwrap();
+        before.todos[0].key = "送る".into();
+        before.todos[0].since = Some(5);
+        let answer = r#"直しました。{"say":"担当を変えました","todos":[
+            {"number":1,"what":"送る","who":"佐藤","due":"金曜","at":null},
+            {"number":1,"what":"同じ番号","who":"自分","due":"未定","at":null},
+            {"what":"電話する","who":"自分","due":"未定","at":"00:20","done":true}
+        ]}"#;
+        let after = from_json::<Revision>(answer).unwrap().change(before.clone());
+        assert_eq!((&after.overview, &after.topics), (&before.overview, &before.topics));
+        assert!(after.edited);
+        let facts: Vec<_> =
+            after.todos.iter().map(|t| (t.who.as_str(), t.key == "送る", t.since, t.done)).collect();
+        assert_eq!(
+            facts,
+            [("佐藤", true, Some(5), false), ("自分", false, None, false), ("自分", false, None, true)]
+        );
+        assert!(!from_json::<Revision>(r#"{"say":"金曜です"}"#).unwrap().has_changes());
     }
 
     #[test]

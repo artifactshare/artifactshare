@@ -12,7 +12,10 @@
     --above-bars: 72px;
   }
   :root:has([data-ask]) {
-    --above-bars: 250px;
+    --above-bars: 170px;
+  }
+  :root:has([data-ask='tall']) {
+    --above-bars: 270px;
   }
 
   input[type='range'] {

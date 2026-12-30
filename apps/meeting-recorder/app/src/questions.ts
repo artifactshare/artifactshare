@@ -12,7 +12,7 @@ const replaceIn = (minutes: Minutes, change: (text: string) => string) => ({
   })),
 })
 
-const textsOf = (minutes: Minutes) => [
+export const textsOf = (minutes: Minutes) => [
   minutes.overview,
   ...minutes.decisions.map((d) => d.text),
   ...minutes.todos.map((t) => t.what),

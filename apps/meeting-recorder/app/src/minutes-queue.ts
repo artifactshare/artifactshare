@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import {
   type Assistant,
   type Meeting,
+  isBusy,
   loadDetail,
   openTodos,
   writeMinutes,
@@ -70,11 +71,11 @@ export function useMinutesQueue(refresh: () => Promise<void>) {
       )
         return false
       const earlier = meetings.find(({ id }) => id === meeting.follows)
-      const isBusy =
+      const mustWait =
         earlier &&
-        (earlier.work.state === 'writing' ||
+        (isBusy(earlier.work) ||
           ['waiting', 'starting'].includes(phaseOf(earlier) ?? ''))
-      return !isBusy
+      return !mustWait
     })
     if (next?.minutes_by) void start(next, next.minutes_by)
   }

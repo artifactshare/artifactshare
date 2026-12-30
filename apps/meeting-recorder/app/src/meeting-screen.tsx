@@ -83,6 +83,7 @@ import { PreviousField } from './previous-field'
 import { ProgressBar, TranscriptComing } from './transcript-coming'
 import { QuestionBar, useQuestions } from './question-bar'
 import { marked } from './questions'
+import { ReviseBar, useRevision } from './revise-bar'
 import { ShareField } from './share-field'
 import { SaveButton, SharingNotice } from './sharing'
 import { MeetingBar } from './sidebar'
@@ -131,6 +132,7 @@ function useReview(meeting: Meeting, access: Access) {
           carried: followed.todos,
         })
       : undefined
+  const revision = useRevision(meeting.id, minutes, source)
   const hasWords =
     segments.length > 0 || written !== undefined || !!notes?.memo.trim()
   const upload = hasWords || !isReady ? pageUpload(meeting, access) : null
@@ -164,6 +166,7 @@ function useReview(meeting: Meeting, access: Access) {
     failed,
     minutes,
     questions,
+    revision,
     title,
     segments,
     voices,
@@ -462,7 +465,7 @@ export function MeetingScreen({
         </Tabs>
       </Page>
       {tab === 'minutes' && (
-        <MinutesQuestions
+        <MinutesBars
           review={review}
           play={recording ? undefined : player.playFrom}
         />
@@ -834,7 +837,7 @@ function DeleteButton({
 }
 
 function WrittenMinutes({
-  review: { minutes, questions, written, people, source, isReady },
+  review: { minutes, questions, revision, written, people, source, isReady },
   uploads,
   play,
 }: {
@@ -853,7 +856,7 @@ function WrittenMinutes({
       <MinutesEditor
         minutes={written}
         people={people}
-        asked={questions}
+        marks={{ ...questions, changed: revision.marks }}
         locked={minutes.isLocked}
         onChange={minutes.change}
         onPlay={isReady ? play : undefined}
@@ -868,20 +871,26 @@ function WrittenMinutes({
   )
 }
 
-function MinutesQuestions({
-  review: { questions, segments, notes, isReady },
+function MinutesBars({
+  review: { questions, revision, minutes, written, segments, notes, isReady },
   play,
 }: {
   review: ReturnType<typeof useReview>
   play: ((seconds: number) => void) | undefined
 }) {
   return (
-    <QuestionBar
-      questions={questions}
-      segments={segments}
-      nameOf={namer(segments, notes?.speakers ?? [])}
-      onPlay={isReady ? play : undefined}
-    />
+    <>
+      <QuestionBar
+        questions={questions}
+        segments={segments}
+        nameOf={namer(segments, notes?.speakers ?? [])}
+        onPlay={isReady ? play : undefined}
+        onWords={revision.want}
+      />
+      {written && !questions.current && (
+        <ReviseBar revision={revision} minutes={minutes} />
+      )}
+    </>
   )
 }
 

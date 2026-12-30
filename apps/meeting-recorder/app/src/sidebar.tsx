@@ -31,7 +31,8 @@ import {
   useState,
 } from 'react'
 
-import type { Company, Meeting, Recording } from './api'
+import { type Company, type Meeting, type Recording, isBusy } from './api'
+import { talkOf, useTalks } from './revisions'
 import {
   ALL_COMPANIES,
   NO_COMPANY,
@@ -168,9 +169,8 @@ function Bar({
 function DrawerButton() {
   const { meetings, phaseOf, recording } = useContext(Meetings)
   const isFailed = meetings.some((m) => hasFailed(m, phaseOf(m)))
-  const isBusy = meetings.some(
-    ({ status, work }) =>
-      status.state === 'transcribing' || work.state === 'writing',
+  const isWorking = meetings.some(
+    ({ status, work }) => status.state === 'transcribing' || isBusy(work),
   )
   return (
     <SheetTrigger asChild>
@@ -180,7 +180,7 @@ function DrawerButton() {
       >
         <ListIcon aria-hidden="true" />
         会議
-        {(isFailed || isBusy) && (
+        {(isFailed || isWorking) && (
           <>
             <span
               className={cn(
@@ -202,6 +202,7 @@ function DrawerButton() {
 }
 
 function MeetingList({ onChosen }: { onChosen?: () => void }) {
+  useTalks()
   const {
     meetings,
     companies,
@@ -324,6 +325,11 @@ function factsOf(meeting: Meeting, phase: Phase | undefined): string {
     case 'transcribed':
       if (hasFailed(meeting, phase)) return '議事録を作れませんでした'
       if (phase === 'waiting') return '議事録の順番待ち'
+      if (talkOf(meeting.id).isUnseen)
+        return talkOf(meeting.id).hasFailed
+          ? 'AI の返事を受け取れませんでした'
+          : 'AI の返事があります'
+      if (meeting.work.state === 'revising') return 'AI が返事を書いています'
       return meeting.work.state === 'writing' || phase === 'starting'
         ? '議事録を作成中'
         : listFacts(meeting)

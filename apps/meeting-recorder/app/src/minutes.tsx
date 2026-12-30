@@ -15,9 +15,11 @@ import {
   type MinutesView,
   type Todo,
   askAssistant,
+  isBusy,
   loadMinutes,
   loadMinutesThere,
   openShared,
+  reviseMinutes,
   saveMinutes,
   saveShared,
   stopMinutes,
@@ -27,6 +29,7 @@ import {
 import {
   minutesFrom,
   minutesRequest,
+  revisionRequest,
   pageOf,
   tidied,
   writingRequest,
@@ -43,8 +46,13 @@ import {
   Page,
   useAutosave,
 } from './parts'
-import { type SharingWork, isBusy, sharingLabel } from './use-sharing'
+import {
+  type SharingWork,
+  isBusy as isSharing,
+  sharingLabel,
+} from './use-sharing'
 import { openQuestions } from './questions'
+import { type Change, changedSections } from './revisions'
 import { MeetingBar } from './sidebar'
 import { NAMES, rememberAssistant, useAssistants } from './use-assistants'
 
@@ -53,6 +61,11 @@ const POLL_THERE_MS = 10_000
 const LATE_MS = 10 * 60_000
 
 const noop = () => {}
+
+type Revised =
+  | { state: 'stopped' }
+  | { state: 'failed' }
+  | { state: 'answered'; say: string; change: Change | undefined }
 
 export type Source = { transcript: string; carried: Todo[] }
 export type Request = { assistant: Assistant; prompt: string; opened: boolean }
@@ -85,8 +98,8 @@ export function useMinutes({ id, work, has_minutes }: Meeting) {
       if (turn.current === mine) setFailed(true)
     }
   }
-  const writing = view?.work.state === 'writing'
-  usePolling(load, writing ? POLL_MS : undefined, () => {
+  const isLocked = view !== undefined && isBusy(view.work)
+  usePolling(load, isLocked ? POLL_MS : undefined, () => {
     turn.current += 1
   })
 
@@ -104,7 +117,7 @@ export function useMinutes({ id, work, has_minutes }: Meeting) {
   }
   const change = (update: (minutes: Minutes) => Minutes) => {
     const now = latest.current
-    if (!now?.minutes || now.work.state === 'writing') return
+    if (!now?.minutes || isBusy(now.work)) return
     turn.current += 1
     const minutes = { ...update(now.minutes), edited: true }
     show({ ...now, minutes })
@@ -112,7 +125,7 @@ export function useMinutes({ id, work, has_minutes }: Meeting) {
   }
   return {
     view,
-    isLocked: writing,
+    isLocked,
     failed,
     unsaved: error !== undefined,
     change,
@@ -127,6 +140,40 @@ export function useMinutes({ id, work, has_minutes }: Meeting) {
           carried,
         ),
       ),
+    revise: async ({
+      assistant,
+      transcript,
+      words,
+      last,
+    }: {
+      assistant: Assistant
+      transcript: string
+      words: string
+      last: { words: string; say: string } | undefined
+    }): Promise<Revised> => {
+      let say: string | null | undefined
+      let before: Minutes | null | undefined
+      await act(async () => {
+        before = latest.current?.minutes
+        if (!before) return
+        const asking = reviseMinutes(
+          id,
+          assistant,
+          revisionRequest(transcript, before, words, last),
+        )
+        show({ minutes: before, work: { state: 'revising', assistant } })
+        say = await asking
+      })
+      const after = latest.current?.minutes
+      if (say === null) return { state: 'stopped' }
+      if (say === undefined || !before || !after) return { state: 'failed' }
+      const made = { before, after }
+      return {
+        state: 'answered',
+        say,
+        change: changedSections(made).length > 0 ? made : undefined,
+      }
+    },
     stop: () => act(() => stopMinutes(id)),
   }
 }
@@ -277,7 +324,9 @@ export function MinutesMaker({
             key={assistant}
             variant={i === 0 ? 'default' : 'outline'}
             onClick={() => ask(assistant)}
-            disabled={!source || isBusy(sharing) || (inBrowser && mustChoose)}
+            disabled={
+              !source || isSharing(sharing) || (inBrowser && mustChoose)
+            }
           >
             {i === 0
               ? sharingLabel(sharing, label(assistant))
