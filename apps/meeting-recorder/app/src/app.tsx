@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 
 import {
+  type Calendar,
   type Meeting,
   type Setup,
   isRecording,
   listMeetings,
+  loadCalendar,
   loadSetup,
   onNewMeeting,
 } from './api'
@@ -28,6 +30,7 @@ import { useAssistants } from './use-assistants'
 
 const RECORDING_POLL_MS = 200
 const POLL_MS = 1000
+const CALENDAR_POLL_MS = 60_000
 const SILENT_MIC_MS = 10_000
 
 export function App() {
@@ -35,6 +38,7 @@ export function App() {
   const [setup, setSetup] = useState<Setup>()
   const [error, setError] = useState(false)
   const [company, setCompany] = useState(ALL_COMPANIES)
+  const [calendar, setCalendar] = useState<Calendar>()
   const [openId, setOpenId] = useState<number>()
   const [arrivedId, setArrivedId] = useState<number>()
   const recording = meetings?.find(isRecording)
@@ -90,6 +94,15 @@ export function App() {
   )
   usePolling(refresh, recording ? RECORDING_POLL_MS : POLL_MS)
 
+  const readCalendar = async () => {
+    try {
+      setCalendar(await loadCalendar())
+    } catch (e) {
+      console.error(e)
+    }
+  }
+  usePolling(readCalendar, CALENDAR_POLL_MS)
+
   const signedInTo = setup?.companies ?? []
   const companies = knownCompanies(meetings ?? [], signedInTo)
   const leave = () => setOpenId(undefined)
@@ -120,6 +133,9 @@ export function App() {
           meetings={meetings ?? []}
           companies={companies}
           error={error}
+          calendar={calendar}
+          onCalendar={readCalendar}
+          onOpen={open}
           onStarted={refresh}
           onTried={refresh}
         />

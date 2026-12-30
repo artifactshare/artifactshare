@@ -801,7 +801,7 @@ impl ArtifactShare {
     }
 }
 
-fn write_private(path: &Path, value: &impl Serialize) -> Result<()> {
+pub fn write_private(path: &Path, value: &impl Serialize) -> Result<()> {
     write_whole(path, &serde_json::to_vec(value)?)?;
     #[cfg(unix)]
     {
@@ -835,7 +835,7 @@ fn read_answer<T: DeserializeOwned>(response: Response) -> Result<T> {
     Ok(response.json()?)
 }
 
-fn read<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
+pub fn read<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
     match std::fs::read(path) {
         Ok(json) => Ok(Some(serde_json::from_slice(&json)?)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -868,7 +868,7 @@ pub fn is_unsure(record: &Path) -> bool {
     !record.exists() && sending(record).exists()
 }
 
-fn remove(path: &Path) -> Result<()> {
+pub fn remove(path: &Path) -> Result<()> {
     match std::fs::remove_file(path) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),
         _ => Ok(()),

@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::folder::write_whole;
-use crate::library::{Account, Library, MeetingId, Notes, account_path};
+use crate::library::{Account, Library, Meeting, MeetingId, Notes, account_path};
 
 impl Library {
     /// Lets the meeting go on from `earlier`, or from none.
@@ -56,6 +56,17 @@ impl Library {
         }
         self.save_notes(id, &notes)?;
         self.carry_todos(id, earlier)
+    }
+
+    /// Lets a meeting that repeats in the calendar go on from the last one of it.
+    pub fn follow_planned(&self, id: MeetingId) -> Result<()> {
+        let Some(planned) = self.notes(id)?.planned else { return Ok(()) };
+        for Meeting { id: earlier, .. } in self.meetings()?.into_iter().filter(|meeting| meeting.id < id) {
+            if self.notes(earlier)?.planned.is_some_and(|other| other.series == planned.series) {
+                return self.follow(id, Some(earlier));
+            }
+        }
+        Ok(())
     }
 
     /// The user chose the company of the meeting. It leaves the meetings that belong to another one.
@@ -233,6 +244,7 @@ fn fits(a: &Option<Account>, b: &Option<Account>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::library::PlannedMeeting;
     use crate::transcript::Transcript;
 
     struct Temp(Library);
@@ -301,6 +313,26 @@ mod tests {
 
     fn account(id: &str) -> Account {
         Account { id: id.into(), email: format!("{id}@example.com"), domain: None }
+    }
+
+    #[test]
+    fn a_planned_meeting_goes_on_from_the_last_of_its_kind() {
+        let temp = Temp::new("planned");
+        let plan = |id: MeetingId, title: &str, series: Option<&str>| {
+            temp.meeting(id, title, None);
+            let planned =
+                series.map(|series| PlannedMeeting { id: format!("{series}-{id}"), series: series.into() });
+            let notes = Notes { planned, ..temp.0.notes(id).unwrap() };
+            temp.0.save_notes(id, &notes).unwrap();
+            temp.0.follow_planned(id).unwrap();
+        };
+        plan(1, "朝会", Some("a"));
+        plan(2, "見積もり", Some("b"));
+        plan(3, "", Some("a"));
+        plan(4, "朝会", None);
+        plan(5, "朝会 12月", Some("a"));
+        assert_eq!([1, 2, 3, 4, 5].map(|id| temp.follows(id)), [None, None, Some(1), None, Some(3)]);
+        assert_eq!((temp.title(3), temp.title(5)), ("朝会".into(), "朝会 12月".into()));
     }
 
     #[test]

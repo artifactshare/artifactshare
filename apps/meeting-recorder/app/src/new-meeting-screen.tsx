@@ -4,11 +4,23 @@ import { useState } from 'react'
 
 import { AgentSkillSection } from './agent-skill'
 import { Accounts } from './accounts'
-import { type Company, type Meeting, type Setup, startMeeting } from './api'
+import {
+  type Calendar,
+  type Company,
+  type Meeting,
+  type PlannedEvent,
+  type Setup,
+  startMeeting,
+} from './api'
+import { CalendarLink } from './calendar-link'
 import { CopyButton, ErrorNote, Facts, Lead, Page } from './parts'
+import { LaterToday, NextMeeting, StartError } from './planned-meetings'
 import { SetupSteps } from './setup-steps'
 import { MeetingBar } from './sidebar'
+import { todayOf } from './today'
 import { UpdateNotice } from './update-notice'
+
+const UNPLANNED = 'unplanned'
 
 const consentRequest = (hasPages: boolean) =>
   `この会議を録音して、文字起こしを作成してもよろしいでしょうか。音声は私の PC の中だけに保存します。${
@@ -20,6 +32,9 @@ export function NewMeetingScreen({
   meetings,
   companies,
   error,
+  calendar,
+  onCalendar,
+  onOpen,
   onStarted,
   onTried,
 }: {
@@ -27,26 +42,34 @@ export function NewMeetingScreen({
   meetings: Meeting[]
   companies: Company[]
   error: boolean
+  calendar: Calendar | undefined
+  onCalendar: () => Promise<void>
+  onOpen: (id: number) => void
   onStarted: () => Promise<void>
   onTried: () => Promise<void>
 }) {
-  const [starting, setStarting] = useState(false)
-  const [startError, setStartError] = useState(false)
+  const [starting, setStarting] = useState<string>()
+  const today = todayOf(calendar, meetings)
+  const { next } = today
+  const [startError, setStartError] = useState<string>()
 
-  const start = async () => {
-    setStarting(true)
-    setStartError(false)
+  const start = async (event?: PlannedEvent) => {
+    const id = event?.id ?? UNPLANNED
+    setStarting(id)
+    setStartError(undefined)
     try {
-      await startMeeting()
+      await startMeeting(event ? { is: 'event', id: event.id } : { is: 'not' })
       await onStarted()
     } catch (e) {
       console.error(e)
-      setStartError(true)
+      setStartError(id)
     } finally {
-      setStarting(false)
+      setStarting(undefined)
     }
   }
 
+  const hasExpired = calendar?.state === 'off' && calendar.expired
+  const link = <CalendarLink calendar={calendar} onChanged={onCalendar} />
   return (
     <>
       <MeetingBar />
@@ -59,38 +82,36 @@ export function NewMeetingScreen({
             自分の声と、この PC
             から聞こえる相手の声を録音します。始める前に、参加者の同意を取ってください。
           </Lead>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <Button
-              size="lg"
-              className="px-4"
-              onClick={start}
-              pending={starting}
-              pendingLabel="準備しています"
-            >
-              <MicrophoneIcon weight="fill" aria-hidden="true" />
-              録音を始める
-            </Button>
-            <ConsentButton
-              size="lg"
-              hasPages={companies.some((company) => company.has_pages)}
-            />
-          </div>
-          <Facts className="mt-3">
-            このアプリを開いておくと、Zoom、Teams、ブラウザの会議が始まったときに、録音するかを確認します。会議が終わると、録音は自動で止まります
-          </Facts>
-          {startError && (
-            <ErrorNote className="mt-4">
-              録音を始められませんでした。もう一度お試しください
-            </ErrorNote>
-          )}
+          <StartButtons
+            next={next}
+            starting={starting}
+            failed={startError}
+            hasPages={companies.some((company) => company.has_pages)}
+            onStart={start}
+          />
           {error && (
             <ErrorNote className="mt-4">
               会議を読み込めませんでした。アプリを開き直してください
             </ErrorNote>
           )}
         </div>
-        {setup?.update_ready && <UpdateNotice />}
         {setup && <SetupSteps setup={setup} onTried={onTried} />}
+        {calendar?.state === 'on' && (
+          <LaterToday
+            today={today}
+            hasFailed={calendar.failed}
+            starting={starting}
+            failed={startError}
+            onStart={start}
+            onOpen={onOpen}
+          />
+        )}
+        {hasExpired && link}
+        <Facts>
+          このアプリを開いておくと、Zoom、Teams、ブラウザの会議が始まったときに、録音するかを確認します。会議が終わると、録音は自動で止まります
+        </Facts>
+        {setup?.update_ready && <UpdateNotice />}
+        {!hasExpired && link}
         {setup && (
           <Accounts
             companies={companies}
@@ -100,6 +121,51 @@ export function NewMeetingScreen({
         )}
         <AgentSkillSection />
       </Page>
+    </>
+  )
+}
+
+function StartButtons({
+  next,
+  starting,
+  failed,
+  hasPages,
+  onStart,
+}: {
+  next: PlannedEvent | undefined
+  starting: string | undefined
+  failed: string | undefined
+  hasPages: boolean
+  onStart: (event?: PlannedEvent) => void
+}) {
+  return (
+    <>
+      {next && (
+        <NextMeeting
+          event={next}
+          isStarting={starting === next.id}
+          isDisabled={starting !== undefined && starting !== next.id}
+          onStart={() => onStart(next)}
+        />
+      )}
+      <div className="mt-5 flex flex-wrap gap-2">
+        <Button
+          size="lg"
+          className="px-4"
+          variant={next ? 'outline' : 'default'}
+          onClick={() => onStart()}
+          pending={starting === UNPLANNED}
+          disabled={starting !== undefined && starting !== UNPLANNED}
+          pendingLabel="準備しています"
+        >
+          <MicrophoneIcon weight="fill" aria-hidden="true" />
+          {next ? '予定にない会議を録音する' : '録音を始める'}
+        </Button>
+        <ConsentButton size="lg" hasPages={hasPages} />
+      </div>
+      {(failed === UNPLANNED || (failed && failed === next?.id)) && (
+        <StartError className="mt-4" />
+      )}
     </>
   )
 }
