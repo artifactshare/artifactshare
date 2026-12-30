@@ -1,13 +1,25 @@
 import { Button } from '@artifactshare/ui/button'
-import { Field, FieldLabel } from '@artifactshare/ui/field'
+import { Checkbox } from '@artifactshare/ui/checkbox'
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+} from '@artifactshare/ui/field'
 import { Progress } from '@artifactshare/ui/progress'
-import { WarningCircleIcon } from '@phosphor-icons/react'
+import { MicrophoneIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 
-import { type Meeting, retryTranscript, takeBackTranscript } from './api'
+import {
+  type Assistant,
+  type Meeting,
+  retryTranscript,
+  startMeeting,
+  takeBackTranscript,
+} from './api'
 import type { Access } from './companies'
 import { CompanyField } from './company-field'
-import { duration, startedAt } from './format'
+import { duration, startedAt, titleOf } from './format'
 import { UploadField } from './pages'
 import {
   ErrorNote,
@@ -20,21 +32,25 @@ import {
   useNotes,
 } from './parts'
 import { MeetingBar } from './sidebar'
+import { NAMES, rememberAssistant, useAssistants } from './use-assistants'
 
 export function FinishingScreen({
   meeting,
   meetings,
+  hasArrived,
   modelReady,
   access,
   onChanged,
 }: {
   meeting: Meeting
   meetings: Meeting[]
+  hasArrived: boolean
   modelReady: boolean
   access: Access
   onChanged: () => Promise<void>
 }) {
   const { notes, change, flush, reload, error } = useNotes(meeting.id)
+  const assistants = useAssistants() ?? []
   const [asked, setAsked] = useState<'retry' | 'take-back'>()
   const [failure, setFailure] = useState<string>()
   const ask = async (what: 'retry' | 'take-back') => {
@@ -67,7 +83,11 @@ export function FinishingScreen({
   return (
     <>
       <MeetingBar />
-      <Page className="flex flex-col gap-8">
+      <Page
+        className="flex flex-col gap-8"
+        title={titleOf(meeting)}
+        hasArrived={hasArrived}
+      >
         <div>
           <TitleField
             notes={notes}
@@ -150,6 +170,12 @@ export function FinishingScreen({
               {back}
             </>
           )}
+          <AfterTranscript
+            assistants={assistants}
+            chosen={notes?.minutes_by ?? null}
+            onChange={(minutes_by) => change({ minutes_by })}
+          />
+          {!meeting.failure && <NextRecording onStarted={onChanged} />}
           {failure && <ErrorNote>{failure}。もう一度お試しください</ErrorNote>}
         </section>
         <Field>
@@ -172,6 +198,83 @@ export function FinishingScreen({
           />
         )}
       </Page>
+    </>
+  )
+}
+
+function AfterTranscript({
+  assistants,
+  chosen,
+  onChange,
+}: {
+  assistants: Assistant[]
+  chosen: Assistant | null
+  onChange: (assistant: Assistant | null) => void
+}) {
+  const assistant = chosen ?? assistants[0]
+  if (!assistant) return null
+  const other = assistants.find((name) => name !== assistant)
+  return (
+    <Field orientation="horizontal">
+      <Checkbox
+        id="minutes-by"
+        checked={chosen !== null}
+        onCheckedChange={(on) => onChange(on === true ? assistant : null)}
+      />
+      <FieldContent>
+        <FieldLabel htmlFor="minutes-by">
+          続けて {NAMES[assistant]} で議事録を作る
+        </FieldLabel>
+        <FieldDescription>
+          文字起こしとメモを送ります。音声は送りません
+        </FieldDescription>
+        {chosen && other && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2.5 self-start"
+            onClick={() => {
+              rememberAssistant(other)
+              onChange(other)
+            }}
+          >
+            {NAMES[other]} に変える
+          </Button>
+        )}
+      </FieldContent>
+    </Field>
+  )
+}
+
+function NextRecording({ onStarted }: { onStarted: () => Promise<void> }) {
+  const [state, setState] = useState<'idle' | 'starting' | 'failed'>('idle')
+  const start = async () => {
+    setState('starting')
+    try {
+      await startMeeting()
+      await onStarted()
+      setState('idle')
+    } catch (e) {
+      console.error(e)
+      setState('failed')
+    }
+  }
+  return (
+    <>
+      <Button
+        variant="outline"
+        pending={state === 'starting'}
+        pendingLabel="準備しています"
+        onClick={start}
+      >
+        <MicrophoneIcon weight="fill" aria-hidden="true" />
+        次の会議を録音する
+      </Button>
+      {state === 'failed' && (
+        <ErrorNote>
+          録音を始められませんでした。もう一度お試しください
+        </ErrorNote>
+      )}
     </>
   )
 }

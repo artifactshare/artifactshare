@@ -3,7 +3,7 @@ import { Field, FieldLabel } from '@artifactshare/ui/field'
 import { StopIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 
-import { type Meeting, type Status, stopMeeting } from './api'
+import { type Assistant, type Meeting, type Status, stopMeeting } from './api'
 import type { Access } from './companies'
 import { CompanyField } from './company-field'
 import { OpenTodos, useFollowed } from './follow'
@@ -22,6 +22,7 @@ import {
 import { LevelMeter, RecordingTime } from './recording-bar'
 import { PreviousField } from './previous-field'
 import { Bar, Brand } from './sidebar'
+import { NAMES, useAssistants } from './use-assistants'
 
 type Recording = Extract<Status, { state: 'recording' }>
 
@@ -42,18 +43,21 @@ export function RecordingScreen({
 }) {
   const { notes, change, flush, reload, error } = useNotes(meeting.id)
   const followed = useFollowed(meeting.id, notes)
-  const [stopping, setStopping] = useState(false)
+  const assistant = useAssistants()?.[0]
+  const [stopping, setStopping] = useState<'minutes' | 'only'>()
   const [stopFailed, setStopFailed] = useState(false)
   const micIsSilent = useStaysTrue(status.mic_level === 0, SILENT_MIC_MS)
 
-  const stop = async () => {
-    setStopping(true)
+  const stop = async (minutesBy: Assistant | null) => {
+    setStopping(minutesBy ? 'minutes' : 'only')
     setStopFailed(false)
     try {
+      change({ minutes_by: minutesBy })
+      await flush()
       await stopMeeting(meeting.id)
     } catch (e) {
       console.error(e)
-      setStopping(false)
+      setStopping(undefined)
       setStopFailed(true)
     }
   }
@@ -79,7 +83,9 @@ export function RecordingScreen({
             meeting={meeting}
             onChange={(title) => change({ title })}
           />
-          <Facts className="mt-1">{startedAt(meeting.id)} から</Facts>
+          <Facts className="mt-1">
+            {startedAt(meeting.id)} から。ウィンドウを閉じても録音は続きます
+          </Facts>
           <PreviousField
             meeting={meeting}
             meetings={meetings}
@@ -131,7 +137,7 @@ export function RecordingScreen({
             )}
             {stopFailed && (
               <ErrorNote>
-                録音を止められませんでした。もう一度「録音を終える」を押してください
+                録音を止められませんでした。もう一度押してください
               </ErrorNote>
             )}
           </div>
@@ -142,21 +148,80 @@ export function RecordingScreen({
             <LevelMeter name="自分" level={status.mic_level} />
             <LevelMeter name="相手" level={status.system_level} />
           </div>
-          <Facts className="max-tablet:hidden">
-            ウィンドウを閉じても続きます。文字起こしは、録音を終えたあとに始めます
-          </Facts>
-          <Button
-            size="lg"
-            className="ml-auto px-4"
-            pending={stopping}
-            pendingLabel="終了しています"
-            onClick={stop}
-          >
-            <StopIcon weight="fill" aria-hidden="true" />
-            録音を終える
-          </Button>
+          <StopButtons
+            assistant={assistant}
+            isReady={notes !== undefined}
+            stopping={stopping}
+            onStop={stop}
+          />
         </div>
       </footer>
     </div>
+  )
+}
+
+function StopButtons({
+  assistant,
+  isReady,
+  stopping,
+  onStop,
+}: {
+  assistant: Assistant | undefined
+  isReady: boolean
+  stopping: 'minutes' | 'only' | undefined
+  onStop: (minutesBy: Assistant | null) => void
+}) {
+  if (!assistant)
+    return (
+      <>
+        <Facts className="max-tablet:hidden min-w-0 flex-1 basis-40">
+          文字起こしは、録音を終えたあとに始めます
+        </Facts>
+        <Button
+          size="lg"
+          className="ml-auto px-4"
+          pending={stopping !== undefined}
+          pendingLabel="終了しています"
+          onClick={() => onStop(null)}
+        >
+          <StopIcon weight="fill" aria-hidden="true" />
+          録音を終える
+        </Button>
+      </>
+    )
+  return (
+    <>
+      <Facts
+        id="stop-hint"
+        className="max-tablet:order-2 max-tablet:basis-full min-w-0 flex-1 basis-40"
+      >
+        議事録を作るとき、{NAMES[assistant]}{' '}
+        に文字起こしとメモを送ります。音声は送りません
+      </Facts>
+      <div className="max-tablet:order-3 ml-auto flex flex-wrap items-center gap-2">
+        <Button
+          size="lg"
+          variant="ghost"
+          pending={stopping === 'only'}
+          pendingLabel="終了しています"
+          disabled={stopping === 'minutes'}
+          onClick={() => onStop(null)}
+        >
+          議事録なしで終える
+        </Button>
+        <Button
+          size="lg"
+          className="px-4"
+          pending={stopping === 'minutes'}
+          pendingLabel="終了しています"
+          disabled={stopping === 'only' || !isReady}
+          aria-describedby="stop-hint"
+          onClick={() => onStop(assistant)}
+        >
+          <StopIcon weight="fill" aria-hidden="true" />
+          終えて議事録を作る
+        </Button>
+      </div>
+    </>
   )
 }

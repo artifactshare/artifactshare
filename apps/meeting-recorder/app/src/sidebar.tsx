@@ -28,11 +28,13 @@ import {
   isListed,
   ownerOf,
 } from './companies'
+import type { Phase } from './minutes-queue'
 import { groups, listFacts, titleOf } from './format'
 
 type List = {
   meetings: Meeting[]
   companies: Company[]
+  phaseOf: (meeting: Meeting) => Phase | undefined
   openId: number | undefined
   onOpen: (id: number | undefined) => void
   filter: string
@@ -42,6 +44,7 @@ type List = {
 const Meetings = createContext<List>({
   meetings: [],
   companies: [],
+  phaseOf: () => undefined,
   filter: ALL_COMPANIES,
   onFilter: () => {},
   openId: undefined,
@@ -128,29 +131,30 @@ export function Bar({
 }
 
 function DrawerButton() {
-  const { meetings } = useContext(Meetings)
-  const hasFailed = meetings.some((meeting) => meeting.failure)
+  const { meetings, phaseOf } = useContext(Meetings)
+  const isFailed = meetings.some((m) => hasFailed(m, phaseOf(m)))
   const isBusy = meetings.some(
-    (meeting) => meeting.status.state === 'transcribing',
+    ({ status, work }) =>
+      status.state === 'transcribing' || work.state === 'writing',
   )
   return (
     <SheetTrigger asChild>
       <Button variant="ghost" className="stack:hidden">
         <ListIcon aria-hidden="true" />
         会議
-        {(hasFailed || isBusy) && (
+        {(isFailed || isBusy) && (
           <>
             <span
               className={cn(
                 'size-2 rounded-full',
-                hasFailed ? 'bg-destructive' : 'bg-primary',
+                isFailed ? 'bg-destructive' : 'bg-primary',
               )}
               aria-hidden="true"
             />
             <span className="sr-only">
-              {hasFailed
-                ? '文字起こしできなかった会議があります'
-                : '文字起こし中の会議があります'}
+              {isFailed
+                ? '文字起こしか議事録を作れなかった会議があります'
+                : '文字起こし中か、議事録を作成中の会議があります'}
             </span>
           </>
         )}
@@ -160,7 +164,7 @@ function DrawerButton() {
 }
 
 function MeetingList({ onChosen }: { onChosen?: () => void }) {
-  const { meetings, companies, openId, onOpen, filter, onFilter } =
+  const { meetings, companies, phaseOf, openId, onOpen, filter, onFilter } =
     useContext(Meetings)
   const hasSeveral = companies.length > 1
   const hasUnowned = meetings.some((meeting) => !ownerOf(meeting))
@@ -214,7 +218,7 @@ function MeetingList({ onChosen }: { onChosen?: () => void }) {
                   flush
                   label={titleOf(meeting)}
                   detail={[
-                    factsOf(meeting),
+                    factsOf(meeting, phaseOf(meeting)),
                     hasSeveral &&
                       filter === ALL_COMPANIES &&
                       (ownerOf(meeting)?.name ?? '会社が未設定'),
@@ -222,7 +226,7 @@ function MeetingList({ onChosen }: { onChosen?: () => void }) {
                     .filter(Boolean)
                     .join('、')}
                   trailing={
-                    meeting.failure && (
+                    hasFailed(meeting, phaseOf(meeting)) && (
                       <WarningCircleIcon
                         size={16}
                         className="text-destructive shrink-0"
@@ -242,11 +246,18 @@ function MeetingList({ onChosen }: { onChosen?: () => void }) {
   )
 }
 
-function factsOf(meeting: Meeting): string {
+const hasFailed = ({ failure, work }: Meeting, phase: Phase | undefined) =>
+  failure !== null || work.state === 'failed' || phase === 'failed'
+
+function factsOf(meeting: Meeting, phase: Phase | undefined): string {
   if (meeting.failure) return '文字起こし失敗'
   switch (meeting.status.state) {
     case 'transcribed':
-      return listFacts(meeting)
+      if (hasFailed(meeting, phase)) return '議事録を作れませんでした'
+      if (phase === 'waiting') return '議事録の順番待ち'
+      return meeting.work.state === 'writing' || phase === 'starting'
+        ? '議事録を作成中'
+        : listFacts(meeting)
     case 'transcribing':
       return `文字起こし中 ${Math.round(meeting.status.progress * 100)}%`
     case 'empty':
