@@ -118,7 +118,7 @@ function StopButtons({
       >
         {t().record.stopHint(NAMES[assistant])}
       </Facts>
-      <div className="max-tablet:order-3 ml-auto flex flex-wrap items-center gap-2">
+      <div className="max-tablet:order-3 ml-auto flex flex-wrap-reverse items-center justify-end gap-2">
         <Button
           size="lg"
           variant="ghost"

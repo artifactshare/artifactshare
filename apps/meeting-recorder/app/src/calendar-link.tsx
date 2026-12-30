@@ -99,7 +99,9 @@ function Connect({
       {hasExpired ? (
         <ErrorNote>{text.expired}</ErrorNote>
       ) : (
-        <p className="text-muted-foreground text-sm text-pretty">{text.body}</p>
+        <p className="text-muted-foreground max-w-[40em] text-sm text-pretty">
+          {text.body}
+        </p>
       )}
       {state === 'waiting' ? (
         <div className="flex flex-wrap items-center gap-3">

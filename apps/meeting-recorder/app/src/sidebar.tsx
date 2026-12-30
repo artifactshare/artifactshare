@@ -164,7 +164,7 @@ export function MeetingBar({ children }: { children?: ReactNode }) {
   const { recording } = useContext(Meetings)
   return (
     <Bar className={children || recording ? undefined : 'stack:hidden'}>
-      <DrawerButton />
+      <DrawerButton isCrowded={children !== undefined} />
       {children}
     </Bar>
   )
@@ -186,7 +186,7 @@ function Bar({
   )
 }
 
-function DrawerButton() {
+function DrawerButton({ isCrowded = false }: { isCrowded?: boolean }) {
   const { meetings, phaseOf, recording } = useContext(Meetings)
   const isFailed = meetings.some((m) => hasFailed(m, phaseOf(m)))
   const isWorking = meetings.some(
@@ -198,7 +198,10 @@ function DrawerButton() {
         variant="ghost"
         className={recording ? undefined : 'stack:hidden'}
       >
-        <ListIcon aria-hidden="true" /> {t().common.meetings}
+        <ListIcon aria-hidden="true" />
+        <span className={isCrowded ? 'max-tablet:sr-only' : undefined}>
+          {t().common.meetings}
+        </span>
         {(isFailed || isWorking) && (
           <>
             {isFailed ? (

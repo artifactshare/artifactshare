@@ -64,7 +64,7 @@ export const ja = {
 
   settings: {
     title: '設定',
-    language: '表示言語',
+    language: '表示言語 / Language',
     languageHint:
       '画面と、これから作る議事録の言語です。すでに作った議事録は変わりません。',
     languageFailed: '表示言語を変更できませんでした。もう一度お試しください',

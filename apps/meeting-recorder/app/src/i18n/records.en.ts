@@ -12,7 +12,7 @@ export const en: Records = {
     start.slice(-2) === end.slice(-2)
       ? `${start.slice(0, -2).trim()} – ${end}`
       : `${start} – ${end}`,
-  untitled: (day, time) => `Meeting on ${day} at ${time}`,
+  untitled: (day, time) => `${day}, ${time} meeting`,
   seconds: (n) => `${n} sec`,
   minutes: (n) => `${n} min`,
   hours: (hours, minutes) =>

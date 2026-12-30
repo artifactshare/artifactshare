@@ -30,49 +30,49 @@ export const en: Text = {
     transcription: 'Transcription setup',
     done: 'Done',
     downloadStuck:
-      'The download has stopped, and the app keeps trying. You can already record. If this goes on, check your network and the free space on this computer',
-    downloading: 'Downloading about 470 MB. You can record before it finishes',
+      'The download has stopped, and the app keeps trying. You can already record. If this keeps happening, check your network and the free space on this computer.',
+    downloading: 'Downloading about 470 MB. You can record before it finishes.',
     progress: 'Download progress',
     calls:
-      'While this app is open, it asks whether to record when a meeting starts in Zoom, Teams, or your browser. The recording stops by itself when the meeting ends.',
+      'While this app is open, it asks whether to record when a meeting starts in Zoom, Teams, or your browser. Recording stops automatically when the meeting ends.',
     trying:
-      'Checking. If you are asked to allow the microphone or recording, allow it',
+      'Checking. If you are asked to allow the microphone or recording, allow it.',
     tryMic:
-      'Checks that your microphone picks up sound. The test sound is not saved',
+      'Checks that your microphone picks up sound. The test sound is not saved.',
     check: 'Check',
     checking: 'Checking',
     heard: 'Your microphone works',
     silent:
-      'No sound came from the microphone. Make sure that it is not muted and that this app is allowed to use it, then select “Check” again',
+      'No sound came from the microphone. Make sure that it is not muted and that this app is allowed to use it, then select “Check” again.',
     failed:
-      'The microphone could not be used. Make sure that it is connected and that this app is allowed to use it, then select “Check” again',
+      'The microphone could not be used. Make sure that it is connected and that this app is allowed to use it, then select “Check” again.',
     openMicSettings: 'Open microphone settings',
     settingsFailed:
-      'The settings did not open. Search for “microphone” in the settings of this computer to check the permission',
+      'The settings did not open. Search for “microphone” in the settings of this computer to check the permission.',
     startFailed:
-      'The recording has not started. Make sure that the microphone is connected and that this app is allowed to use it, then try again',
+      'The recording has not started. Make sure that the microphone is connected and that this app is allowed to use it, then try again.',
   },
 
   update: {
     title: 'A new version is available',
     action: 'Update',
     updating: 'Updating',
-    body: 'The app closes and opens again to update. Your recorded meetings stay as they are',
+    body: 'The app closes and opens again to update. Your recorded meetings stay as they are.',
     failed:
-      'The update did not work. You can keep using this version. Try again later',
+      'The update did not work. You can keep using this version. Try again later.',
   },
 
   offer: {
     later: 'Not now',
-    laterHint: 'You can also do this later in Settings',
+    laterHint: 'You can also do this later in Settings.',
   },
 
   settings: {
     title: 'Settings',
     language: 'Language',
     languageHint:
-      'For the app and for new minutes. Minutes that you already have do not change.',
-    languageFailed: 'The language could not be changed. Try again',
+      'Used for the app and new minutes. Existing minutes don’t change.',
+    languageFailed: 'The language could not be changed. Try again.',
   },
 
   skill: {
@@ -82,9 +82,9 @@ export const en: Text = {
     installed: (agents) =>
       `You can ask ${agents} things like “What did we decide in today’s meeting?”`,
     body: (agents) =>
-      `Adds a file that lets ${agents} find and read your meetings. The transcripts and minutes they read are sent to the service of that AI. Audio is never sent`,
+      `Adds a file that lets ${agents} find and read your meetings. The transcripts and minutes they read are sent to the service of that AI. Audio is never sent.`,
     failed:
-      'The setting could not be changed. On a Mac, move the app to the Applications folder, then try again',
+      'The setting could not be changed. On a Mac, move the app to the Applications folder, then try again.',
   },
 
   calendar: {
@@ -98,15 +98,15 @@ export const en: Text = {
     disconnectBody:
       'Today’s events will no longer appear. Your recorded meetings stay as they are.',
     disconnectAction: 'Disconnect',
-    disconnectFailed: 'Could not disconnect. Try again',
+    disconnectFailed: 'Could not disconnect. Try again.',
     expired:
-      'Your calendar can no longer be read. Connect it again to see today’s events',
+      'Your calendar can no longer be read. Connect it again to see today’s events.',
     body: 'Connect to see today’s meetings under “New meeting”. Recordings get the name of the event, and weekly meetings are linked to the previous one. The app only reads the events in your own calendar and never changes them.',
-    waiting: 'Sign in to Google in your browser and allow access',
+    waiting: 'Sign in to Google in your browser and allow access.',
     connect: 'Connect Google Calendar',
     reconnect: 'Connect again',
     failed:
-      'Could not connect. Check your network and try again. On the Google page, select the box that allows seeing your calendar',
+      'Could not connect. Check your network and try again. On the Google page, select the box that allows seeing your calendar.',
   },
 
   plans: {
@@ -129,27 +129,27 @@ export const en: Text = {
   record: {
     title: 'Record a meeting',
     lead: 'Records your voice and the voices you hear from this computer, and turns them into a transcript and minutes. Audio never leaves this computer.',
-    consent: 'Ask everyone in the meeting for consent before you start.',
+    consent: 'Get everyone’s consent before you start.',
     spokenLanguage:
-      'For now, only meetings held in Japanese can be transcribed.',
+      'For now, only meetings in Japanese can be transcribed. You can still record in other languages.',
     start: 'Start recording',
-    startUnplanned: 'Record another meeting',
+    startUnplanned: 'Record an unscheduled meeting',
     listFailed:
-      'Your meetings could not be loaded, and the app keeps trying. No recordings were deleted. If this goes on, close the app and open it again',
+      'Your meetings could not be loaded, and the app keeps trying. No recordings were deleted. If this keeps happening, close the app and open it again.',
     copyConsent: 'Copy consent request',
     consentRequest: (hasPages) =>
-      `Is it all right if I record this meeting to make a transcript? The audio stays on my computer.${
+      `Is it OK if I record this meeting to make a transcript? The audio stays on my computer.${
         hasPages
           ? ' The transcript is saved to a web page that only I can see.'
           : ''
-      } Please let me know if you would rather I did not.`,
+      } Let me know if you’d rather I didn’t.`,
     now: 'Recording',
     ended: 'The recording has ended',
     open: 'Open',
     label: 'Recording',
     micSilent:
-      'Your voice is not being picked up. The recording goes on. Make sure that the microphone is not muted and that this app is allowed to use it',
-    stopFailed: 'The recording did not stop. Try again',
+      'Your voice is not being picked up. Recording continues. Make sure that the microphone is not muted and that this app is allowed to use it.',
+    stopFailed: 'The recording did not stop. Try again.',
     sound: {
       me: {
         name: 'Me',
@@ -158,33 +158,33 @@ export const en: Text = {
       },
       others: {
         name: 'Others',
-        on: 'The other voices are being picked up',
-        off: 'The other voices are not being picked up',
+        on: 'Other people’s voices are being picked up',
+        off: 'Other people’s voices are not being picked up',
       },
     },
     noPlayback: 'You cannot play audio while recording',
     back: 'Back to the recording',
-    transcribesLater: 'Transcription starts after the recording ends',
-    stopping: 'Ending the recording',
-    stop: 'End recording',
+    transcribesLater: 'Transcription starts after the recording ends.',
+    stopping: 'Stopping the recording',
+    stop: 'Stop recording',
     stopHint: (assistant) =>
-      `To write the minutes, the transcript and notes are sent to ${assistant}. Audio is never sent`,
-    stopOnly: 'End without minutes',
-    stopAndWrite: 'End and write minutes',
+      `To write the minutes, the transcript and notes are sent to ${assistant}. Audio is never sent.`,
+    stopOnly: 'Stop without minutes',
+    stopAndWrite: 'Stop and write minutes',
   },
 
   notice: {
     start: 'Record this meeting?',
     end: 'The meeting seems to be over',
-    startFailed: 'The recording did not start. Try again',
-    stopFailed: 'The recording did not stop. Try again',
+    startFailed: 'The recording did not start. Try again.',
+    stopFailed: 'The recording did not stop. Try again.',
     apps: { zoom: 'Zoom', teams: 'Teams', browser: 'Your browser' },
     usesMic: (app) =>
-      `${app} is using the microphone. Ask everyone for consent before you start`,
-    stopsSoon: 'The recording will stop soon, and transcription will start',
+      `${app} is using the mic. Get everyone’s consent. Only Japanese can be transcribed.`,
+    stopsSoon: 'The recording will stop soon, and transcription will start.',
     decline: 'Do not record',
     goOn: 'Keep recording',
-    stopNow: 'Stop now',
+    stopNow: 'Stop recording',
   },
 
   accounts: {
@@ -192,19 +192,19 @@ export const en: Text = {
     none: 'Sign in to save transcripts and minutes to pages that only you can see. You can use a different account for each company.',
     some: 'You can use a different account for each company. With two or more, you choose which company each meeting belongs to.',
     signIn: 'Sign in',
-    signInOther: 'Sign in with another company',
+    signInOther: 'Add another company account',
     signedIn: (email) => `Signed in as ${email}`,
     outdated: 'The app was updated, so you need to sign in again.',
     signedOut: 'You are signed out.',
     signedOutHint:
-      'Until you sign in, new changes are saved only on this computer',
+      'Until you sign in, new changes are saved only on this computer.',
     signOut: 'Sign out',
     signOutNamed: (name) => `Sign out of ${name}`,
     signOutTitle: (name) => `Sign out of ${name}?`,
     signOutBody: (email) =>
       `Your meetings stay on this computer and on Artifact Share. New changes are not saved there until you sign in again as ${email}.`,
     signOutAction: 'Sign out',
-    signOutFailed: 'Could not sign out. Check your network and try again',
+    signOutFailed: 'Could not sign out. Check your network and try again.',
     signOutDone: (name) => `Signed out of ${name}`,
     signInAgain: 'Sign in again',
     signInAgainNamed: (name) => `Sign in to ${name} again`,
@@ -218,30 +218,31 @@ export const en: Text = {
     removeKeeps: 'The pages on Artifact Share stay, and you stay signed in.',
     removeAction: 'Delete from this computer',
     removeFailed:
-      'Some meetings could not be deleted. Try again when their transcription is finished',
+      'Some meetings could not be deleted. Try again when their transcription is finished.',
     removeDone: (name) => `Deleted the meetings of ${name} from this computer`,
   },
 
   signIn: {
     label: 'Sign-in to Artifact Share',
-    title: 'Sign in in your browser',
+    title: 'Continue in your browser',
     asAccount: (email) =>
-      `If your browser shows ${email}, go on and sign in. If it shows another account, switch accounts in the browser first`,
-    comeBack: 'Come back to this app when you have signed in',
+      `If your browser shows ${email}, go on and sign in. If it shows another account, switch accounts in the browser first.`,
+    comeBack: 'Come back to this app when you have signed in.',
     cancelled: 'Sign-in cancelled',
-    failed: 'Could not sign in. Try again. If this goes on, check your network',
+    failed:
+      'Could not sign in. Try again. If this keeps happening, check your network.',
     wrongAccount: (actual, name, email) =>
-      `You signed in as ${actual}, and stay signed in there. You are not signed in to ${name} yet. Switch to ${email} in your browser, then try again`,
+      `You signed in as ${actual}, and stay signed in there. You are not signed in to ${name} yet. Switch to ${email} in your browser, then try again.`,
   },
 
   save: {
     label: 'Where to save',
     title: (company) => `Save this meeting to ${company}?`,
     body: (email) =>
-      `You are signed in as ${email}. If you cancel, you stay signed in`,
+      `You are signed in as ${email}. If you cancel, you stay signed in.`,
     action: 'Save',
     failed:
-      'Could not save to Artifact Share. Check your network and try again',
+      'Could not save to Artifact Share. Check your network and try again.',
     saving: 'Saving',
     open: (
       <>
@@ -262,11 +263,11 @@ export const en: Text = {
     auto: (account) =>
       `Save this meeting to Artifact Share${account ? ` (${account})` : ''} automatically`,
     keeps:
-      'The saved page is still there. If you no longer need it, delete it on Artifact Share',
-    hint: 'Saves the transcript, notes, and minutes. Only you can see them until you share them. Audio is never sent',
+      'The saved page is still there. If you no longer need it, delete it on Artifact Share.',
+    hint: 'Saves the transcript, notes, and minutes. Only you can see them until you share them. Audio is never sent.',
     editedTitle: 'Your changes in the app were not sent to Artifact Share',
     editedBody:
-      'The minutes were also edited on Artifact Share, so that version was kept. To use the version in the app, select “Copy minutes” at the top right and paste it on Artifact Share',
+      'The minutes were also edited on Artifact Share, so that version was kept. To use the version in the app, select “Copy minutes” at the top right and paste it on Artifact Share.',
     popover: 'Saving to Artifact Share',
     state: {
       off: 'Not saved automatically',
@@ -292,16 +293,16 @@ export const en: Text = {
       changesSaving: 'Saving changes',
     },
     ofAccount: (email) =>
-      `This page belongs to ${email}. If it does not open, switch accounts in your browser`,
+      `This page belongs to ${email}. If it does not open, switch accounts in your browser.`,
     belongsTo: (email) =>
-      `This meeting belongs to ${email}. It is not saved until you sign in with that account`,
+      `This meeting belongs to ${email}. It is not saved until you sign in with that account.`,
   },
 
   company: {
     label: 'Company',
     signedOut: 'signed out',
-    undecided: 'Until you choose a company, this stays on this computer',
-    failed: 'The company could not be set. Try again',
+    undecided: 'Until you choose a company, this stays on this computer.',
+    failed: 'The company could not be set. Try again.',
     moveTitle: (to) => `Move this meeting to ${to}?`,
     moveFiles: (from, to) =>
       `The page saved to ${from} is deleted and saved again to ${to}. Its URL changes, and its comments are lost.`,
@@ -309,7 +310,7 @@ export const en: Text = {
       'The meeting is no longer linked to the previous and next ones, and the to-dos carried over from the previous one are removed from it.',
     moveAction: 'Move',
     moveFailed: (from) =>
-      `Could not move the meeting. It still belongs to ${from}. Make sure that you are signed in to ${from} and connected to the network, then try again`,
+      `Could not move the meeting. It still belongs to ${from}. Make sure that you are signed in to ${from} and connected to the network, then try again.`,
   },
 
   sidebar: {
@@ -322,7 +323,7 @@ export const en: Text = {
     allCompanies: 'All companies',
     noCompany: 'No company',
     hidden:
-      'Meetings of other companies are hidden, in case you share your screen',
+      'Meetings of other companies are hidden, in case you share your screen.',
     empty: 'No meetings for this company yet',
     periods: {
       today: 'Today',
@@ -346,12 +347,13 @@ export const en: Text = {
     name: 'Meeting name',
     memoPlaceholder: 'Decisions, or things to check later',
     memoFailed:
-      'Your notes could not be saved. Check the free space on this computer',
+      'Your notes could not be saved. Check the free space on this computer.',
     showRequest: 'Show instructions',
     stopWaiting: 'Stop waiting',
-    noSpeech: 'No speech was found. The recording is still here.',
+    noSpeech:
+      'No Japanese speech was found. Only meetings in Japanese can be transcribed for now. The recording is still here.',
     recordingSince: (started) =>
-      `Since ${started}. Recording goes on even if you close the window`,
+      `Since ${started}. Recording continues even if you close the window.`,
     onlyHere: 'Only on this computer',
     alsoThere: (names) => (
       <>
@@ -364,7 +366,7 @@ export const en: Text = {
     redoBody:
       'This transcribes the recording from the start with the current version. Meetings recorded with an earlier version may become more accurate.',
     redoKeeps:
-      'The new transcript replaces the old one when it is ready. Until then, you can go back with “Restore previous transcript”. The names of the others, your notes, and the minutes stay.',
+      'The new transcript replaces the old one when it is ready. Until then, you can go back with “Restore previous transcript”. Speaker names, your notes, and the minutes stay.',
     redoAction: 'Transcribe again',
     remove: 'Delete',
     removeTitle: (title) => `Delete “${title}”?`,
@@ -372,16 +374,16 @@ export const en: Text = {
       'This deletes the audio, transcript, notes, and minutes from this computer. You cannot undo this.',
     removeKeeps: 'What you saved to Artifact Share stays.',
     removeAction: 'Delete',
-    removeFailed: 'Could not delete the meeting. Try again',
+    removeFailed: 'Could not delete the meeting. Try again.',
     saveFailed:
-      'Your changes could not be saved. Check the free space on this computer',
+      'Your changes could not be saved. Check the free space on this computer.',
     transcriptUnreadable:
-      'The transcript could not be loaded. Close the app and open it again',
+      'The transcript could not be loaded. Close the app and open it again.',
     minutesUnreadable:
-      'The minutes could not be loaded. Close the app and open it again',
+      'The minutes could not be loaded. Close the app and open it again.',
     copyMinutes: 'Copy minutes',
     copyTranscript: 'Copy transcript',
-    voices: 'Names of the others',
+    voices: 'Speaker names',
     voiceName: (voice) => `Name of ${voice}`,
   },
 
@@ -398,8 +400,8 @@ export const en: Text = {
   transcribing: {
     label: 'Transcription progress',
     takeBack: 'Restore previous transcript',
-    takeBackFailed: 'The previous transcript could not be restored. Try again',
-    redoing: 'Transcribing again. These minutes stay as they are',
+    takeBackFailed: 'The previous transcript could not be restored. Try again.',
+    redoing: 'Transcribing again. These minutes stay as they are.',
     failedBody: (hasPrevious, waitsForRecording) =>
       `Transcription failed. The recording ${
         hasPrevious ? 'and the previous transcript are' : 'is'
@@ -409,21 +411,21 @@ export const en: Text = {
           : ''
       }`,
     failedAgain:
-      'If it keeps failing, closing other apps to free up this computer may help.',
+      'If it keeps failing, try closing other apps. Only meetings in Japanese can be transcribed for now.',
     details: 'Details',
     kept: 'The recording of this meeting is saved.',
     goesOn:
-      'Transcription goes on while you use other screens. If you quit the app, it starts over the next time you open it.',
+      'Transcription continues while you use other screens. If you quit the app, it starts over the next time you open it.',
     startsAfter: {
       recording: 'Transcription starts when the current recording ends.',
       meeting: 'Transcription starts when the meeting before it is finished.',
       setup: 'Transcription starts when its setup is finished.',
     },
     thenMinutes: (assistant) => `Then write minutes with ${assistant}`,
-    thenMinutesHint: 'Sends the transcript and notes. Audio is never sent',
+    thenMinutesHint: 'Sends the transcript and notes. Audio is never sent.',
     changeTo: (assistant) => `Use ${assistant} instead`,
     retry: 'Transcribe again',
-    startFailed: 'Transcription did not start. Try again',
+    startFailed: 'Transcription did not start. Try again.',
     failed: 'Transcription failed',
     running: 'Transcribing',
     waiting: 'Waiting to transcribe',
@@ -445,14 +447,14 @@ export const en: Text = {
       </>
     ),
     sameCompany: (company) =>
-      `Set to ${company}, the company of the previous meeting`,
-    failed: 'The previous meeting could not be changed. Try again',
+      `Set to ${company}, the company of the previous meeting.`,
+    failed: 'The previous meeting could not be changed. Try again.',
     change: 'Change',
     changeLabel: 'Change previous meeting',
     choose: 'Choose previous meeting',
     search: 'Search previous meetings',
     searchHint: 'Search by name or date',
-    body: 'Carries over open to-dos and suggests the names of the people who spoke',
+    body: 'Carries over open to-dos and suggests speaker names.',
     list: 'Previous meetings',
     noMatch: 'No matching meetings',
     untitled: 'Untitled meeting',
@@ -468,16 +470,16 @@ export const en: Text = {
     with: 'Share with',
     problems: {
       'not-allowed':
-        'You cannot share with this project right now. Choose another one, or add it again with “Add project”',
-      gone: 'Page not found. Save it again to share it',
-      share: 'Could not share. Check your network and try again',
-      'take-back': 'Could not stop sharing. Check your network and try again',
-      browser: 'Your browser did not open. Try again',
+        'You cannot share with this project right now. Choose another one, or add it again with “Add project”.',
+      gone: 'Page not found. Save it again to share it.',
+      share: 'Could not share. Check your network and try again.',
+      'take-back': 'Could not stop sharing. Check your network and try again.',
+      browser: 'Your browser did not open. Try again.',
     },
     withMinutes: 'the minutes, transcript, and notes',
     withoutMinutes: 'the transcript and notes',
     elsewhere:
-      'The sharing was changed on Artifact Share, so you cannot change it here',
+      'The sharing was changed on Artifact Share, so you cannot change it here.',
     sharedThere: 'Shared on Artifact Share',
     openPage: 'Open page to check',
     unknown: 'Could not check who this is shared with',
@@ -485,7 +487,7 @@ export const en: Text = {
     checkAgain: 'Check again',
     add: 'Add project',
     addHint:
-      'Only you can see this. In your browser, add the projects that this app may share with. You do this once for each project',
+      'Only you can see this. In your browser, add the projects that this app may share with. You do this once for each project.',
     more: 'Add project (opens your browser)',
     cannotPost: 'you cannot post here',
     readers: (isWorkspace, hasGuests) =>
@@ -497,7 +499,7 @@ export const en: Text = {
     before: (readers, what, isSynced) => (
       <>
         Not shared yet. Once you share, {readers} can see {what}
-        {isSynced && '. Later changes are added automatically'}
+        {isSynced && '. Later changes are added automatically'}.
       </>
     ),
     notify: (channel) => `Post to #${channel} on Slack`,
@@ -516,15 +518,15 @@ export const en: Text = {
         <span className="inline-block first-letter:uppercase">{readers}</span>{' '}
         can see {what}
         {isSynced && '. Changes are added automatically'}. If you stop sharing,
-        only you can see this again. What people have already read and the posts
-        on Slack stay
+        only you can see this again. Slack posts stay, and people may already
+        have read it.
       </>
     ),
   },
 
   write: {
     title: 'Write minutes',
-    lead: 'Sums up the meeting as decisions, to-dos, and discussion.',
+    lead: 'Summarizes the meeting into decisions, to-dos, and discussion.',
     inBrowser: (place) =>
       `Saves the transcript and notes to ${place} as files that only you can see, and has the AI in your browser write the minutes. They appear here when they are ready.`,
     inApp:
@@ -533,11 +535,11 @@ export const en: Text = {
     companyPlace: (company) => `Artifact Share (${company})`,
     with: (assistant) => `Write with ${assistant}`,
     withBrowser: 'Use an AI in the browser',
-    startFailed: 'Writing did not start. Try again',
-    syncs: 'Your edits are also saved to the page on Artifact Share',
+    startFailed: 'Writing did not start. Try again.',
+    syncs: 'Your edits are also saved to the page on Artifact Share.',
     savesPrivately:
-      'On Artifact Share, this is saved as a file that only you can see. You choose there who to share it with',
-    redoLater: 'You can rewrite the minutes when transcription is finished',
+      'On Artifact Share, this is saved as a file that only you can see. You choose there who to share it with.',
+    redoLater: 'You can rewrite the minutes when transcription is finished.',
     redo: (assistant) => `Rewrite with ${assistant}`,
     redoTitle: 'Rewrite the minutes?',
     redoBody: (assistant) =>
@@ -546,24 +548,24 @@ export const en: Text = {
     label: 'Writing minutes',
     next: (assistant) => `${assistant} writes these minutes next`,
     startsAfter: (title) =>
-      `This starts when the minutes of the previous meeting, “${title}”, are ready. You can use other screens meanwhile`,
+      `This starts when the minutes of the previous meeting, “${title}”, are ready. You can use other screens meanwhile.`,
     writing: (assistant) => `${assistant} is writing the minutes`,
     writingHint:
-      'This can take a few minutes for a long meeting. It goes on while you use other screens',
+      'This can take a few minutes for a long meeting. You can use other screens in the meantime.',
     failed: (assistant) =>
-      `${assistant} could not write the minutes. The recording and transcript are still here. Make sure that you are signed in to ${assistant} and have not reached your usage limit`,
+      `${assistant} could not write the minutes. The recording and transcript are still here. Make sure that you are signed in to ${assistant} and have not reached your usage limit.`,
     offline:
-      'Could not reach Artifact Share. Check your network. The app keeps trying',
+      'Could not reach Artifact Share. Check your network. The app keeps trying.',
     late: (assistant) =>
-      `The minutes have not arrived yet. Look at ${assistant} to see whether you sent the instructions and whether it has stopped`,
+      `The minutes have not arrived yet. Look at ${assistant} to see whether you sent the instructions and whether it has stopped.`,
     showsHere:
-      'The minutes appear here when they are ready. You can use other screens meanwhile',
+      'The minutes appear here when they are ready. You can use other screens meanwhile.',
     receiving: 'Receiving minutes',
     waitingFor: (assistant) => `Waiting for ${assistant} to write the minutes`,
     reading: 'Reading minutes',
     unreadable: 'The minutes could not be read',
     unreadableBody:
-      'They were not written in the requested form. Paste the instructions for a rewrite into the same chat and send them, and the minutes appear here',
+      'They were not written in the requested form. Paste the instructions for a rewrite into the same chat and send them, and the minutes appear here.',
     copyRewrite: 'Copy rewrite instructions',
     openThere: 'Open on Artifact Share',
     copyRequest: 'Copy instructions',
@@ -573,11 +575,11 @@ export const en: Text = {
     sendBody: (assistant) =>
       `${assistant} is open in your browser, with the instructions filled in. Send them, and ${assistant} writes the minutes.`,
     pasteBody: (assistant) =>
-      `Your browser did not open. Copy the instructions, paste them into ${assistant}, and send them`,
+      `Your browser did not open. Copy the instructions, paste them into ${assistant}, and send them.`,
     firstTime: (assistant) =>
       `The first time, add Artifact Share as a connector in the settings of ${assistant}.`,
     openAgain: (assistant) => `Open ${assistant} again`,
-    emptyField: 'If the field is empty, copy the instructions and paste them',
+    emptyField: 'If the field is empty, copy the instructions and paste them.',
   },
 
   minutes: {
@@ -609,13 +611,14 @@ export const en: Text = {
     addPoint: 'Add point',
     pointRemoved: 'Point deleted',
     unsure: (n) =>
-      `The AI was not sure in ${count(n, 'place')}. Select a time to check the audio`,
-    goThrough: 'Go through them',
+      `The AI was not sure in ${count(n, 'place')}. Select a time to check the audio.`,
+    goThrough: 'Review',
     confirm: 'Mark as confirmed',
     confirmHint: 'Remove the “unconfirmed” mark',
     remove: 'Delete',
     removeNamed: (name) => `Delete ${name}`,
-    enter: (label) => `Enter ${label.toLowerCase()}`,
+    enter: (label) =>
+      label === 'Due' ? 'Enter a due date' : `Enter an ${label.toLowerCase()}`,
     pickDate: 'Pick a date',
     dueDays: { today: 'Today', tomorrow: 'Tomorrow', monday: 'Next Monday' },
   },
@@ -624,9 +627,9 @@ export const en: Text = {
     label: 'Questions from the AI',
     count: (n) => `The AI has ${count(n, 'question')} for you`,
     laterHint:
-      'Until you answer, shared pages and copies are marked “(unconfirmed)” there',
+      'Until you answer, shared pages and copies are marked “(unconfirmed)” there.',
     resume: 'Answer questions',
-    over: 'All questions are answered, and the minutes are updated',
+    over: 'All questions are answered, and the minutes are updated.',
     takeBack: 'Undo last answer',
     left: (n) => `${count(n, 'question')} left`,
     showPlace: 'Show in minutes',
@@ -646,23 +649,23 @@ export const en: Text = {
   revise: {
     label: 'Ask the AI',
     writing: (assistant) => `${assistant} is replying`,
-    late: 'Still working. You can open other meetings while you wait',
-    hint: 'This can take a minute or two. It goes on while you open other meetings',
+    late: 'Still working. You can open other meetings while you wait.',
+    hint: 'This can take a minute or two. You can open other meetings in the meantime.',
     asked: (words) => `You asked: ${words}`,
     failed: (assistant) =>
-      `No reply came, and the minutes have not changed. Send your request again. If this goes on, make sure that you are signed in to ${assistant} and have not reached your usage limit`,
+      `No reply came, and the minutes have not changed. Send your request again. If this keeps happening, make sure that you are signed in to ${assistant} and have not reached your usage limit.`,
     sendTo: (assistant) => `Send to ${assistant}`,
     closeReply: 'Close reply',
     unchanged: 'The minutes have not changed',
     removed: (texts) =>
-      `Removed from the minutes: ${texts.map((text) => `“${text}”`).join(', ')}`,
-    undoLast: 'Undo the change before',
-    showChanges: 'Go through the changes',
+      `Removed from the minutes: ${texts.map((text) => `“${text}”`).join(', ')}.`,
+    undoLast: 'Undo previous change',
+    showChanges: 'Review changes',
     field: 'What to change or ask',
     placeholder: 'Ask a question or say what to change',
     send: 'Send',
     sends: (assistant) =>
-      `Also sends the transcript, notes, and minutes to ${assistant}. Audio is never sent`,
-    examples: '. Example: “Make the summary shorter” or “When is the release?”',
+      `Also sends the transcript, notes, and minutes to ${assistant}. Audio is never sent.`,
+    examples: ' Example: “Make the summary shorter” or “When is the release?”',
   },
 }

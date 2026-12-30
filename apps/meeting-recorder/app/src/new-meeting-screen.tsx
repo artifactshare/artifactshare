@@ -80,9 +80,13 @@ export function NewMeetingScreen({
             {t().common.sentences([
               ...(isNew ? [text.lead] : []),
               text.consent,
-              ...(text.spokenLanguage ? [text.spokenLanguage] : []),
             ])}
           </Lead>
+          {text.spokenLanguage && (
+            <p className="mt-3 max-w-[40em] text-sm text-pretty">
+              {text.spokenLanguage}
+            </p>
+          )}
           <StartButtons
             next={next}
             starting={starting}
