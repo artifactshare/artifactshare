@@ -1,7 +1,9 @@
 import { type Kysely, sql } from 'kysely'
+import { nanoid } from 'nanoid'
 import { nowIso } from '~/lib/datetime'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import {
+  clientsOfSameAppSql,
   type PublisherAuthority,
   projectPlacementSql,
   publisherArtifacts,
@@ -79,20 +81,38 @@ export function findPublisherClient(
     .executeTakeFirst()
 }
 
+export async function clientOfInstalledApp(
+  db: Kysely<DB>,
+  user: Person,
+  app: { id: string; name: string },
+): Promise<string> {
+  const { id } = await db
+    .insertInto('publisher_clients')
+    .values({
+      id: nanoid(),
+      user_id: user.id,
+      workspace_id: user.workspaceId,
+      name: app.name,
+      app_id: app.id,
+      created_at: nowIso(),
+    })
+    .onConflict((conflict) =>
+      conflict
+        .columns(['user_id', 'workspace_id', 'name'])
+        .doUpdateSet({ app_id: app.id }),
+    )
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  return id
+}
+
 export async function listPublisherDestinations(
   db: Kysely<DB>,
   user: Person,
   clientId: string,
 ): Promise<PublisherDestination[]> {
   const rows = await db
-    .selectFrom('publisher_destinations as d')
-    .innerJoin('publisher_clients as client', (join) =>
-      join
-        .onRef('client.id', '=', 'd.publisher_client_id')
-        .on('client.user_id', '=', user.id)
-        .on('client.workspace_id', '=', user.workspaceId),
-    )
-    .innerJoin('artifact_containers as c', 'c.id', 'd.project_id')
+    .selectFrom('artifact_containers as c')
     .leftJoin('container_slack_channels as slack', (join) =>
       join
         .onRef('slack.container_id', '=', 'c.id')
@@ -106,7 +126,14 @@ export async function listPublisherDestinations(
       projectPlacementSql(user, sql.ref('c.id')).as('can_post'),
       hasGuestsSql.as('has_guests'),
     ])
-    .where('d.publisher_client_id', '=', clientId)
+    .where('c.id', 'in', (eb) =>
+      eb
+        .selectFrom('publisher_destinations')
+        .select('project_id')
+        .where(
+          sql<boolean>`publisher_client_id IN ${clientsOfSameAppSql(user, clientId)}`,
+        ),
+    )
     .orderBy(sql`c.name COLLATE NOCASE`)
     .orderBy('c.id')
     .execute()
@@ -158,13 +185,8 @@ export async function removePublisherDestination(
   await db
     .deleteFrom('publisher_destinations')
     .where('project_id', '=', projectId)
-    .where('publisher_client_id', 'in', (eb) =>
-      eb
-        .selectFrom('publisher_clients')
-        .select('id')
-        .where('id', '=', clientId)
-        .where('user_id', '=', user.id)
-        .where('workspace_id', '=', user.workspaceId),
+    .where(
+      sql<boolean>`publisher_client_id IN ${clientsOfSameAppSql(user, clientId)}`,
     )
     .execute()
 }
@@ -184,7 +206,7 @@ export async function setPublisherArtifactDestination(
   const now = nowIso()
   const visibility = projectId ? 'project' : 'private'
   const mayPlace = projectId
-    ? sql<boolean>`(${publisherDestinationSql(authority, projectId)} AND ${projectPlacementSql(user, projectId)})`
+    ? sql<boolean>`(${publisherDestinationSql(user.id, authority, projectId)} AND ${projectPlacementSql(user, projectId)})`
     : sql<boolean>`1 = 1`
   const mayChange = sql<boolean>`shareables.id = ${shareableId}
     AND ${publisherShareableArtifactSql(user.id, authority)} AND ${mayPlace}`

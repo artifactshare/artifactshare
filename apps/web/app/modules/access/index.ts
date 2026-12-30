@@ -25,6 +25,7 @@ export {
 export type { WritableShareable } from './write'
 export { recordedMeetings } from './meeting'
 export {
+  clientsOfSameAppSql,
   isPublisherArtifact,
   loadPublisherArtifact,
   publisherArtifactSql,

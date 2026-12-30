@@ -77,6 +77,563 @@
           }
         }
       }
+    },
+    "/artifacts/{id}": {
+      "get": {
+        "operationId": "getArtifact",
+        "summary": "Read the state of a file",
+        "description": "Costs 1 of the points an app has for each person per minute.",
+        "security": [{ "app": ["files:app"] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Artifact" }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: The access token is missing, expired, or revoked.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "`insufficient-scope`: The app was not granted this operation.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "404": {
+            "description": "`not-found`: Nothing is here, or this app may not see it.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate-limited`: Too many requests. Wait before retrying.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": { "type": "integer" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "`service-error`: The server failed. Try again later.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "503": {
+            "description": "`maintenance`: Artifact Share is currently under maintenance. `service-unavailable`: The server cannot answer now. Try again.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": { "type": "integer" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteArtifact",
+        "summary": "Delete a file and all its versions",
+        "description": "Costs 5 of the points an app has for each person per minute.",
+        "security": [{ "app": ["files:app"] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DeletedArtifact" }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: The access token is missing, expired, or revoked.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "`insufficient-scope`: The app was not granted this operation.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "404": {
+            "description": "`not-found`: Nothing is here, or this app may not see it.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate-limited`: Too many requests. Wait before retrying.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": { "type": "integer" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "`service-error`: The server failed. Try again later.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "503": {
+            "description": "`maintenance`: Artifact Share is currently under maintenance. `service-unavailable`: The server cannot answer now. Try again.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": { "type": "integer" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/artifacts/{id}/content": {
+      "get": {
+        "operationId": "getArtifactContent",
+        "summary": "Read the whole text of the current version of a file",
+        "description": "Costs 2 of the points an app has for each person per minute.",
+        "security": [{ "app": ["files:app"] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ArtifactContent" }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: The access token is missing, expired, or revoked.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "`insufficient-scope`: The app was not granted this operation.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "404": {
+            "description": "`not-found`: Nothing is here, or this app may not see it.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate-limited`: Too many requests. Wait before retrying.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": { "type": "integer" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "`service-error`: The server failed. Try again later.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "503": {
+            "description": "`maintenance`: Artifact Share is currently under maintenance. `service-unavailable`: The server cannot answer now. Try again.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": { "type": "integer" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects": {
+      "get": {
+        "operationId": "listProjects",
+        "summary": "List the projects the person chose for this app",
+        "description": "Costs 1 of the points an app has for each person per minute.",
+        "security": [{ "app": ["files:app"] }],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ProjectList" }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: The access token is missing, expired, or revoked.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "`insufficient-scope`: The app was not granted this operation.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate-limited`: Too many requests. Wait before retrying.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": { "type": "integer" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "`service-error`: The server failed. Try again later.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "503": {
+            "description": "`maintenance`: Artifact Share is currently under maintenance. `service-unavailable`: The server cannot answer now. Try again.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": { "type": "integer" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/artifacts/{id}/location": {
+      "put": {
+        "operationId": "setArtifactLocation",
+        "summary": "Share a file with a project, or make it private again",
+        "description": "Costs 5 of the points an app has for each person per minute.",
+        "security": [{ "app": ["files:app"] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1 }
+          }
+        ],
+        "requestBody": {
+          "description": "At most 10000 bytes.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ArtifactLocation" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Artifact" }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid-request`: The request does not match the documented shape.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: The access token is missing, expired, or revoked.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "`insufficient-scope`: The app was not granted this operation. `project-not-allowed`: The person did not choose this project for the app, or cannot post there.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "404": {
+            "description": "`not-found`: Nothing is here, or this app may not see it.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "409": {
+            "description": "`shared-elsewhere`: The file is shared somewhere this app may not change. The person can change it on its page.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": {
+            "description": "`file-too-large`: The body is larger than this operation takes.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate-limited`: Too many requests. Wait before retrying.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": { "type": "integer" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "`service-error`: The server failed. Try again later.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "503": {
+            "description": "`maintenance`: Artifact Share is currently under maintenance. `service-unavailable`: The server cannot answer now. Try again.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": { "type": "integer" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/artifacts/{id}/meeting": {
+      "put": {
+        "operationId": "setArtifactMeeting",
+        "summary": "Attach the record of a meeting to a file, or replace it",
+        "description": "Costs 10 of the points an app has for each person per minute.",
+        "security": [{ "app": ["meetings:write"] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1 }
+          }
+        ],
+        "requestBody": {
+          "description": "At most 1500000 bytes.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Meeting" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SavedMeeting" }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid-request`: The request does not match the documented shape.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: The access token is missing, expired, or revoked.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "`insufficient-scope`: The app was not granted this operation. `feature-unavailable`: The workspace does not have this feature.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "404": {
+            "description": "`not-found`: Nothing is here, or this app may not see it.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": {
+            "description": "`file-too-large`: The body is larger than this operation takes.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate-limited`: Too many requests. Wait before retrying.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": { "type": "integer" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "`service-error`: The server failed. Try again later.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "503": {
+            "description": "`maintenance`: Artifact Share is currently under maintenance. `service-unavailable`: The server cannot answer now. Try again.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": { "type": "integer" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -135,6 +692,131 @@
           }
         },
         "required": ["error"]
+      },
+      "Artifact": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "title": { "type": "string" },
+          "url": { "type": "string", "format": "uri" },
+          "format": { "type": "string", "enum": ["markdown", "html"] },
+          "version_id": { "type": "string", "minLength": 1 },
+          "visibility": {
+            "type": "string",
+            "enum": ["private", "project", "workspace", "link"]
+          },
+          "project_id": {
+            "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "url",
+          "format",
+          "version_id",
+          "visibility",
+          "project_id"
+        ]
+      },
+      "ArtifactContent": {
+        "type": "object",
+        "properties": {
+          "version_id": { "type": "string", "minLength": 1 },
+          "content": { "type": "string" }
+        },
+        "required": ["version_id", "content"]
+      },
+      "DeletedArtifact": {
+        "type": "object",
+        "properties": { "id": { "type": "string", "minLength": 1 } },
+        "required": ["id"]
+      },
+      "ProjectList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Project" }
+          },
+          "next_cursor": { "type": ["string", "null"] },
+          "choose_url": { "type": "string", "format": "uri" }
+        },
+        "required": ["items", "next_cursor", "choose_url"]
+      },
+      "Project": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": "string" },
+          "base_visibility": {
+            "type": "string",
+            "enum": ["workspace", "private"]
+          },
+          "has_guests": { "type": "boolean" },
+          "slack_channel": { "type": ["string", "null"] },
+          "can_post": { "type": "boolean" }
+        },
+        "required": [
+          "id",
+          "name",
+          "base_visibility",
+          "has_guests",
+          "slack_channel",
+          "can_post"
+        ]
+      },
+      "ArtifactLocation": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }]
+          },
+          "notify": { "default": true, "type": "boolean" }
+        },
+        "required": ["project_id"],
+        "additionalProperties": false
+      },
+      "Meeting": {
+        "type": "object",
+        "properties": {
+          "transcript": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "start": { "type": "number", "minimum": 0 },
+                "speaker": { "type": "string", "maxLength": 80 },
+                "text": { "type": "string" }
+              },
+              "required": ["start", "speaker", "text"],
+              "additionalProperties": false
+            }
+          },
+          "notes": { "type": "string" },
+          "app_data": {
+            "type": "object",
+            "propertyNames": { "type": "string" },
+            "additionalProperties": {}
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["transcript", "notes", "started_at", "seconds"],
+        "additionalProperties": false
+      },
+      "SavedMeeting": {
+        "type": "object",
+        "properties": { "artifact_id": { "type": "string", "minLength": 1 } },
+        "required": ["artifact_id"]
       }
     },
     "securitySchemes": {

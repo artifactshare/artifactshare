@@ -1,6 +1,7 @@
+import { MeetingContentSchema } from '@artifactshare/contract/v1'
 import { env } from 'cloudflare:workers'
 import { nanoid } from 'nanoid'
-import { z } from 'zod'
+import type { z } from 'zod'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import {
   deleteArtifact,
@@ -9,17 +10,6 @@ import {
   putArtifact,
 } from '~/services/storage.server'
 
-export const MeetingContentSchema = z.strictObject({
-  transcript: z.array(
-    z.strictObject({
-      start: z.number().nonnegative(),
-      speaker: z.string().max(80),
-      text: z.string(),
-    }),
-  ),
-  notes: z.string(),
-  app_data: z.record(z.string(), z.unknown()).optional(),
-})
 type MeetingContent = z.infer<typeof MeetingContentSchema>
 
 export async function putMeetingContent(

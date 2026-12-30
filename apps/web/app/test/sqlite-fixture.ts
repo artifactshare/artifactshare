@@ -85,7 +85,10 @@ export function createD1MockFromSqliteRef(sqliteRef: {
             return await Promise.resolve({
               success: true,
               results,
-              meta: { changes: 0, last_row_id: null },
+              meta: {
+                changes: /\breturning\b/i.test(sql) ? results.length : 0,
+                last_row_id: null,
+              },
             })
           }
           const result = stmt.run(...(params as never[]))

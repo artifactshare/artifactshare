@@ -8,10 +8,14 @@ import {
   createMigratedInMemoryDb,
 } from '~/test/sqlite-fixture'
 
+const meetings = vi.hoisted(() => ({ on: false }))
 const sqliteRef = vi.hoisted(() => ({ current: null as DatabaseSync | null }))
 
-vi.mock('cloudflare:workers', () => ({
+vi.mock('cloudflare:workers', async () => ({
   env: {
+    APP_ENV: 'production',
+    FLAGS: { getBooleanValue: async () => meetings.on },
+    BUCKET: (await import('~/test/r2-on-memory')).r2OnMemory(),
     DB: createD1MockFromSqliteRef(sqliteRef),
     BETTER_AUTH_SECRET: 'test-secret-with-enough-entropy-for-api-tests',
     BETTER_AUTH_URL: 'https://example.com',
@@ -22,7 +26,7 @@ import { env } from 'cloudflare:workers'
 import { handleApiV1 } from './server.server'
 
 const API = 'https://example.com/api/v1'
-const APP = 'app-1'
+const APP = 'artifactshare-meetings'
 const { privateKey, publicKey } = generateKeyPairSync('ed25519')
 
 const encode = (value: unknown) =>
@@ -45,11 +49,16 @@ function token(claims: Record<string, unknown> = {}) {
 
 function call(
   path: string,
-  { bearer, method = 'GET' }: { bearer?: string; method?: string } = {},
+  {
+    bearer,
+    method = 'GET',
+    body,
+  }: { bearer?: string; method?: string; body?: unknown } = {},
 ) {
   return handleApiV1(
     new Request(`${API}${path}`, {
       method,
+      ...(body !== undefined && { body: JSON.stringify(body) }),
       headers: {
         'cf-connecting-ip': '203.0.113.7',
         ...(bearer && { authorization: `Bearer ${bearer}` }),
@@ -98,6 +107,7 @@ describe('/api/v1', () => {
     appLimit.mockReset().mockResolvedValue({ success: true })
     refusedLimit.mockReset().mockResolvedValue({ success: true })
     log.mockReset()
+    meetings.on = false
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
     Object.assign(env, {
@@ -193,6 +203,171 @@ describe('/api/v1', () => {
     const wrong = await call('/connection', { method: 'POST' })
     expect(wrong.headers.get('Allow')).toBe('GET')
     expect(await refusal(wrong)).toEqual([405, 'method-not-allowed'])
+  })
+
+  describe('files of the app', () => {
+    const all = () => token({ scope: 'files:app meetings:write' })
+    const send = (method: string, path: string, body?: unknown) =>
+      call(path, { bearer: all(), method, body })
+
+    beforeEach(async () => {
+      await env.BUCKET.put('r2/mine', '# Weekly')
+      meetings.on = true
+      const now = '2026-01-01T00:00:00.000Z'
+      const workspace = (
+        sqlite
+          .prepare("SELECT workspace_id AS id FROM users WHERE id='u1'")
+          .get() as {
+          id: string
+        }
+      ).id
+      sqlite.exec(`
+        INSERT INTO publisher_clients(id,user_id,workspace_id,name,app_id,created_at) VALUES
+          ('old-pc','u1','${workspace}','Artifact Share Meetings (old)','${APP}','${now}'),
+          ('new-pc','u1','${workspace}','Artifact Share Meetings (new)','${APP}','${now}'),
+          ('reports','u1','${workspace}','Reports',NULL,'${now}');
+        INSERT INTO artifact_containers(id,workspace_id,kind,owner_user_id,name,base_visibility,created_at,updated_at) VALUES
+          ('home','${workspace}','inbox','u1','Home','private','${now}','${now}'),
+          ('sales','${workspace}','project','u1','Sales','workspace','${now}','${now}'),
+          ('hiring','${workspace}','project','u1','Hiring','workspace','${now}','${now}');
+        INSERT INTO publisher_destinations(publisher_client_id,project_id,created_at) VALUES
+          ('old-pc','sales','${now}'),('new-pc','sales','${now}'),('reports','hiring','${now}');
+        INSERT INTO shareables(id,workspace_id,owner_user_id,name,artifact_kind,visibility,container_id,created_by_publisher_client_id,current_version_id,created_at,updated_at) VALUES
+          ('mine','${workspace}','u1','minutes.md','markdown_page','private','home','old-pc','v1','${now}','${now}'),
+          ('other-app','${workspace}','u1','report.md','markdown_page','private','home','reports','v2','${now}','${now}'),
+          ('by-hand','${workspace}','u1','note.md','markdown_page','private','home',NULL,'v3','${now}','${now}');
+        INSERT INTO versions(id,shareable_id,artifact_kind,status,entrypoint_path,r2_key,size_bytes,sha256,created_by_id,created_at) VALUES
+          ('v1','mine','markdown_page','published','index.md','r2/mine',8,'hash','u1','${now}'),
+          ('v2','other-app','markdown_page','published','index.md','r2/other',8,'hash','u1','${now}'),
+          ('v3','by-hand','markdown_page','published','index.md','r2/hand',8,'hash','u1','${now}');
+      `)
+    })
+
+    test('reads a file that another PC of the same person made', async () => {
+      const response = await send('GET', '/artifacts/mine')
+      expect(await response.json()).toEqual({
+        id: 'mine',
+        title: 'minutes.md',
+        url: 'https://example.com/a/mine',
+        format: 'markdown',
+        version_id: 'v1',
+        visibility: 'private',
+        project_id: null,
+      })
+      const content = await send('GET', '/artifacts/mine/content')
+      expect(await content.json()).toEqual({
+        version_id: 'v1',
+        content: '# Weekly',
+      })
+    })
+
+    test('hides every file that this app did not make', async () => {
+      const meeting = {
+        transcript: [],
+        notes: '',
+        started_at: '2026-01-01T00:00:00Z',
+        seconds: 1,
+      }
+      for (const id of ['other-app', 'by-hand', 'missing']) {
+        const answers = await Promise.all([
+          send('GET', `/artifacts/${id}`),
+          send('GET', `/artifacts/${id}/content`),
+          send('DELETE', `/artifacts/${id}`),
+          send('PUT', `/artifacts/${id}/location`, { project_id: null }),
+          send('PUT', `/artifacts/${id}/meeting`, meeting),
+        ])
+        for (const answer of answers)
+          expect(await refusal(answer)).toEqual([404, 'not-found'])
+      }
+      expect(
+        sqlite.prepare('SELECT count(*) AS n FROM shareables').get(),
+      ).toEqual({ n: 3 })
+    })
+
+    test('lists the projects chosen on any PC once', async () => {
+      const response = await send('GET', '/projects')
+      const answer = (await response.json()) as {
+        items: { id: string }[]
+        choose_url: string
+      }
+      expect(answer.items.map(({ id }) => id)).toEqual(['sales'])
+      expect(answer.choose_url).toMatch(
+        /^https:\/\/example\.com\/destinations\/[\w-]+\?account=u1$/,
+      )
+      await send('GET', '/projects')
+      expect(
+        sqlite
+          .prepare(
+            "SELECT count(*) AS n FROM publisher_clients WHERE app_id = 'artifactshare-meetings'",
+          )
+          .get(),
+      ).toEqual({ n: 3 })
+    })
+
+    test('shares with a chosen project and nowhere else', async () => {
+      const move = (project_id: string | null) =>
+        send('PUT', '/artifacts/mine/location', { project_id })
+      expect(await (await move('sales')).json()).toMatchObject({
+        visibility: 'project',
+        project_id: 'sales',
+      })
+      expect(await refusal(await move('hiring'))).toEqual([
+        403,
+        'project-not-allowed',
+      ])
+      expect(await (await move(null)).json()).toMatchObject({
+        visibility: 'private',
+        project_id: null,
+      })
+      sqlite.exec(
+        "UPDATE shareables SET visibility='workspace' WHERE id='mine'",
+      )
+      expect(await refusal(await move('sales'))).toEqual([
+        409,
+        'shared-elsewhere',
+      ])
+    })
+
+    test('attaches the record of a meeting', async () => {
+      const meeting = {
+        transcript: [{ start: 0, speaker: 'A', text: 'Hello' }],
+        notes: 'n',
+        started_at: '2026-01-01T00:00:00Z',
+        seconds: 60,
+      }
+      const put = (body: unknown) =>
+        send('PUT', '/artifacts/mine/meeting', body)
+      expect(await (await put(meeting)).json()).toEqual({ artifact_id: 'mine' })
+      expect(
+        sqlite.prepare('SELECT shareable_id, seconds FROM meetings').all(),
+      ).toEqual([{ shareable_id: 'mine', seconds: 60 }])
+      const wrong = await put({ ...meeting, seconds: -1 })
+      expect(await wrong.clone().json()).toMatchObject({
+        error: { details: { issues: [{ path: 'seconds' }] } },
+      })
+      expect(await refusal(wrong)).toEqual([400, 'invalid-request'])
+      expect(
+        await refusal(await put({ ...meeting, notes: 'x'.repeat(1_500_000) })),
+      ).toEqual([413, 'file-too-large'])
+      meetings.on = false
+      expect(await refusal(await put(meeting))).toEqual([
+        403,
+        'feature-unavailable',
+      ])
+      const filesOnly = await call('/artifacts/mine/meeting', {
+        bearer: token(),
+        method: 'PUT',
+        body: meeting,
+      })
+      expect(await refusal(filesOnly)).toEqual([403, 'insufficient-scope'])
+    })
+
+    test('deletes a file once', async () => {
+      const remove = () => send('DELETE', '/artifacts/mine')
+      expect(await (await remove()).json()).toEqual({ id: 'mine' })
+      expect(await env.BUCKET.get('r2/mine')).toBeNull()
+      expect(await refusal(await remove())).toEqual([404, 'not-found'])
+    })
   })
 
   test('logs each call once without saying who made it', async () => {

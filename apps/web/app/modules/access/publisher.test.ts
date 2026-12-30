@@ -565,4 +565,22 @@ describe('the projects an app may share with', () => {
       visibility: 'project',
     })
   })
+
+  test('are the same for every sign-in of an installed app', async () => {
+    const { db, sqlite, share, allow } = setUp()
+    sqlite.exec(`
+      UPDATE publisher_clients SET app_id = 'meetings' WHERE id = 'app';
+      INSERT INTO publisher_clients (id, user_id, workspace_id, name, app_id, created_at)
+        SELECT 'other-pc', user_id, workspace_id, 'Other PC', 'meetings', created_at
+        FROM publisher_clients WHERE id = 'app';
+    `)
+    await allowPublisherDestination(db, user, 'other-pc', 'weekly')
+    await allow('weekly')
+    expect(await listPublisherDestinations(db, user, 'app')).toMatchObject([
+      { projectId: 'weekly' },
+    ])
+    expect(await share('mine', 'weekly')).toMatchObject({ kind: 'ok' })
+    await removePublisherDestination(db, user, 'app', 'weekly')
+    expect(await listPublisherDestinations(db, user, 'other-pc')).toEqual([])
+  })
 })
