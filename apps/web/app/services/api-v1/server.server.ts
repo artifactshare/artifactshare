@@ -16,7 +16,7 @@ import {
   takeRateLimit,
 } from '~/services/rate-limit.server'
 import { identifyCaller } from './caller.server'
-import { handlers } from './handlers.server'
+import { handlers, type HandlerInput } from './handlers.server'
 
 type Answer = { response: Response; code?: ErrorCode; appId?: string }
 
@@ -120,6 +120,43 @@ async function refuseUnidentified(
       })
 }
 
+async function readBody(
+  request: Request,
+  { schema, maxBytes }: NonNullable<Operation['body']>,
+): Promise<
+  { ok: unknown } | { refused: ErrorCode; details?: Record<string, unknown> }
+> {
+  const tooLarge = {
+    refused: 'file-too-large',
+    details: { max_bytes: maxBytes },
+  } as const
+  if (Number(request.headers.get('content-length')) > maxBytes) return tooLarge
+  const sent = await request.blob()
+  if (sent.size > maxBytes) return tooLarge
+  const body = schema.safeParse(
+    await new Response(sent).json().catch(() => undefined),
+  )
+  if (body.success) return { ok: body.data }
+  return {
+    refused: 'invalid-request',
+    details: {
+      issues: body.error.issues.slice(0, 10).map(({ path, message }) => ({
+        path: path.join('.'),
+        message,
+      })),
+    },
+  }
+}
+
+function runOperation<Id extends OperationId>(
+  id: Id,
+  input: Omit<HandlerInput<Id>, 'params' | 'body'>,
+  params: unknown,
+  body: unknown,
+) {
+  return handlers[id]({ ...input, params, body } as HandlerInput<Id>)
+}
+
 function answerOperation(
   request: Request,
   requestId: string,
@@ -156,9 +193,15 @@ function answerOperation(
         }),
         appId,
       }
-    const params = operations[id].params.safeParse(route.params)
+    const params = operation.params.safeParse(route.params)
     if (!params.success) return { ...refuse('not-found', requestId), appId }
-    const result = await handlers[id]({ db, caller, params: params.data })
+    const body = operation.body
+      ? await readBody(request, operation.body)
+      : { ok: undefined }
+    const result =
+      'refused' in body
+        ? body
+        : await runOperation(id, { db, caller }, params.data, body.ok)
     if ('refused' in result)
       return {
         ...refuse(result.refused, requestId, { details: result.details }),
@@ -166,7 +209,7 @@ function answerOperation(
       }
     return {
       appId,
-      response: Response.json(operations[id].response.parse(result.ok), {
+      response: Response.json(operation.response.parse(result.ok), {
         headers: {
           'Cache-Control': 'private, no-store',
           'X-Request-Id': requestId,

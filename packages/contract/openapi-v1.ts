@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  ANY_BODY_ERRORS,
   ANY_OPERATION_ERRORS,
   API_V1_PATH,
   ApiErrorBodySchema,
@@ -53,7 +54,11 @@ export function openApiV1(origin: string) {
   const paths: Record<string, Json> = {}
   const list = Object.entries(operations) as [string, Operation][]
   for (const [id, operation] of list) {
-    const codes = [...ANY_OPERATION_ERRORS, ...operation.errors]
+    const codes = [
+      ...ANY_OPERATION_ERRORS,
+      ...(operation.body ? ANY_BODY_ERRORS : []),
+      ...operation.errors,
+    ]
     const statuses = new Set<number>(codes.map((code) => ERRORS[code][0]))
     const describe = (status: number) =>
       codes
@@ -75,6 +80,13 @@ export function openApiV1(origin: string) {
             schema: reference(schema as z.ZodType, 'input'),
           }),
         ),
+        ...(operation.body && {
+          requestBody: {
+            description: `At most ${operation.body.maxBytes} bytes.`,
+            required: true,
+            content: json(reference(operation.body.schema, 'input')),
+          },
+        }),
         responses: {
           200: {
             description: 'Done.',

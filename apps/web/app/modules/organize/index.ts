@@ -30,6 +30,7 @@ export {
 } from './project-membership.server'
 export {
   allowPublisherDestination,
+  clientOfInstalledApp,
   findPublisherClient,
   listPublisherDestinations,
   type PublisherDestination,

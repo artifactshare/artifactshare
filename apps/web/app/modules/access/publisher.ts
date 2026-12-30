@@ -4,12 +4,38 @@ import { workspaceAccessRevokedSql } from './revocation'
 import type { DB } from '~/types/db'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 
-export type PublisherAuthority = Extract<CliAuthority, { kind: 'publisher' }>
+export type PublisherAuthority =
+  | Extract<CliAuthority, { kind: 'publisher' }>
+  | { kind: 'app'; appId: string; workspaceId: string }
+
+export function clientsOfSameAppSql(
+  person: { id: string; workspaceId: string },
+  clientId: string,
+) {
+  return sql`(SELECT mate.id FROM publisher_clients self
+    JOIN publisher_clients mate ON mate.user_id = self.user_id AND mate.workspace_id = self.workspace_id
+      AND (mate.id = self.id OR mate.app_id = self.app_id)
+    WHERE self.id = ${clientId} AND self.user_id = ${person.id} AND self.workspace_id = ${person.workspaceId})`
+}
+
+function clientsOfAppSql(
+  userId: string,
+  { appId, workspaceId }: Extract<PublisherAuthority, { kind: 'app' }>,
+) {
+  return sql`(SELECT app_client.id FROM publisher_clients app_client
+    WHERE app_client.user_id = ${userId} AND app_client.workspace_id = ${workspaceId}
+      AND app_client.app_id = ${appId})`
+}
 
 export function publisherAuthoritySql(
   userId: string,
   authority: PublisherAuthority,
 ) {
+  if (authority.kind === 'app')
+    return sql<boolean>`EXISTS (
+      SELECT 1 FROM users pu WHERE pu.id = ${userId}
+        AND pu.workspace_id = ${authority.workspaceId} AND pu.kind = 'human'
+    ) AND NOT ${workspaceAccessRevokedSql(sql.val(authority.workspaceId), userId)}`
   return sql<boolean>`EXISTS (
     SELECT 1 FROM publisher_clients pc
     JOIN users pu ON pu.id = pc.user_id AND pu.workspace_id = pc.workspace_id AND pu.kind = 'human'
@@ -27,11 +53,21 @@ export function publisherArtifactSql(
   userId: string,
   authority: PublisherAuthority,
 ) {
+  const [clients, kinds] =
+    authority.kind === 'app'
+      ? [
+          clientsOfAppSql(userId, authority),
+          sql`('html_page', 'markdown_page')`,
+        ]
+      : [
+          sql`(${authority.publisherClientId})`,
+          sql`('html_page', 'markdown_page', 'static_site', 'pdf', 'video')`,
+        ]
   return sql<boolean>`(${publisherAuthoritySql(userId, authority)})
     AND shareables.workspace_id = ${authority.workspaceId}
     AND shareables.owner_user_id = ${userId}
-    AND COALESCE(shareables.assigned_publisher_client_id, shareables.created_by_publisher_client_id) = ${authority.publisherClientId}
-    AND shareables.artifact_kind IN ('html_page', 'markdown_page', 'static_site', 'pdf', 'video')`
+    AND COALESCE(shareables.assigned_publisher_client_id, shareables.created_by_publisher_client_id) IN ${clients}
+    AND shareables.artifact_kind IN ${kinds}`
 }
 
 export function publisherArtifacts(
@@ -89,12 +125,20 @@ export function loadPublisherArtifact(
 }
 
 export function publisherDestinationSql(
+  userId: string,
   authority: PublisherAuthority,
   containerId: string | RawBuilder<unknown>,
 ) {
+  const clients =
+    authority.kind === 'app'
+      ? clientsOfAppSql(userId, authority)
+      : clientsOfSameAppSql(
+          { id: userId, workspaceId: authority.workspaceId },
+          authority.publisherClientId,
+        )
   return sql<boolean>`EXISTS (
     SELECT 1 FROM publisher_destinations destination
-    WHERE destination.publisher_client_id = ${authority.publisherClientId}
+    WHERE destination.publisher_client_id IN ${clients}
       AND destination.project_id = ${containerId}
   )`
 }
@@ -106,7 +150,7 @@ export function publisherShareableArtifactSql(
   return sql<boolean>`(${publisherArtifactSql(userId, authority)})
     AND shareables.visibility IN ('private', 'project')
     AND (
-      ${publisherDestinationSql(authority, sql.ref('shareables.container_id'))}
+      ${publisherDestinationSql(userId, authority, sql.ref('shareables.container_id'))}
       OR (shareables.visibility = 'private' AND NOT EXISTS (
         SELECT 1 FROM artifact_containers current_project
         WHERE current_project.id = shareables.container_id

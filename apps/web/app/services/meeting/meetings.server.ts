@@ -1,5 +1,6 @@
+import { operations } from '@artifactshare/contract/v1'
 import { sql, type Kysely } from 'kysely'
-import { z } from 'zod'
+import type { z } from 'zod'
 import { nowIso } from '~/lib/datetime'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import type { MeetingRecord } from '~/lib/meeting'
@@ -13,15 +14,11 @@ import { directGrantsSelect } from '~/services/home/home.server'
 import type { DB } from '~/types/db'
 import {
   deleteMeetingContent,
-  MeetingContentSchema,
   putMeetingContent,
   readMeetingContent,
 } from './meeting-content.server'
 
-export const MeetingInputSchema = MeetingContentSchema.extend({
-  started_at: z.iso.datetime(),
-  seconds: z.number().int().nonnegative(),
-})
+export const MeetingInputSchema = operations.setArtifactMeeting.body.schema
 type MeetingInput = z.infer<typeof MeetingInputSchema>
 
 export async function saveMeeting(
