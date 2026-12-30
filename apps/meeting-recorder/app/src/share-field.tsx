@@ -31,11 +31,11 @@ const MORE = 'more'
 
 const PROBLEMS = {
   'not-allowed':
-    'このプロジェクトには、いま共有できません。ほかの共有先を選ぶか、「共有先を追加」からもう一度追加してください',
+    'このプロジェクトには、今は共有できません。ほかの共有先を選ぶか、「共有先を追加」からもう一度追加してください',
   gone: 'ページが見つかりません。もう一度保存すると、共有できます',
-  share: '共有できませんでした。ネットワークを確かめて、もう一度お試しください',
+  share: '共有できませんでした。ネットワークを確認して、もう一度お試しください',
   'take-back':
-    '共有を取り消せませんでした。ネットワークを確かめて、もう一度お試しください',
+    '共有を取り消せませんでした。ネットワークを確認して、もう一度お試しください',
   browser: 'ブラウザを開けませんでした。もう一度お試しください',
 }
 type Problem = keyof typeof PROBLEMS | 'elsewhere'
@@ -170,7 +170,7 @@ export function ShareField({
         />
       ) : move.problem === 'elsewhere' ? (
         <Elsewhere id={meeting.id}>
-          サイトで共有先が変わったので、アプリからは変えられません
+          サイトで共有先が変わったので、アプリからは変更できません
         </Elsewhere>
       ) : places.destinations.length === 0 ? (
         <NoProjects onAdd={addProject} />
@@ -236,7 +236,7 @@ function Elsewhere({ id, children }: { id: number; children: ReactNode }) {
         size="sm"
         onClick={() => openShared(id, 'minutes').catch(console.error)}
       >
-        ページを開いて確かめる
+        ページを開いて確認
       </Button>
     </Row>
   )
@@ -264,8 +264,8 @@ function Loading({
     <div className="flex min-h-9 flex-wrap items-center gap-2">
       <p role="status" className="text-muted-foreground text-sm">
         {failed && !isBusy
-          ? 'いまの共有先を確かめられませんでした'
-          : '共有先を確かめています'}
+          ? '今の共有先を確認できませんでした'
+          : '共有先を確認しています'}
       </p>
       {failed && (
         <Button
@@ -274,7 +274,7 @@ function Loading({
           pending={isBusy}
           onClick={() => void retry()}
         >
-          もう一度確かめる
+          もう一度確認
         </Button>
       )}
     </div>
@@ -309,9 +309,7 @@ function Readers({
 }) {
   return (
     <span className="text-foreground font-medium">
-      {base_visibility === 'workspace'
-        ? '社内の全員'
-        : 'プロジェクトのメンバー'}
+      {base_visibility === 'workspace' ? '社内全員' : 'プロジェクトのメンバー'}
       {has_guests && 'と、招待された社外の人'}
     </span>
   )
@@ -397,10 +395,10 @@ function ShareForm({
             まだ共有していません。共有すると、
             <Readers project={target} />
             が、{what}を見られます
-            {isSynced && '。あとで直した内容も、自動で届きます'}
+            {isSynced && '。あとで直した内容も、自動で反映されます'}
           </>
         ) : (
-          'いま見られるのは自分だけです'
+          '今見られるのは自分だけです'
         )}
       </Effect>
       {target && (
@@ -486,8 +484,8 @@ function SharedWith({
       <Effect busy={isBusy ? '取り消しています' : undefined}>
         <Readers project={project} />
         が、{what}を見られます
-        {isSynced && '。直した内容も、自動で届きます'}
-        。取り消すと自分だけに戻りますが、もう読まれた内容と、Slack
+        {isSynced && '。直した内容も、自動で反映されます'}
+        。取り消すと、見られるのは自分だけに戻ります。すでに読まれた内容と、Slack
         に知らせた投稿は残ります
       </Effect>
     </>

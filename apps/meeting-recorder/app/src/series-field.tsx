@@ -158,12 +158,12 @@ export function SeriesField({
           />
         </Field>
         {own && (
-          <Hint label="定例の名前を変える">
+          <Hint label="定例の名前を変更">
             <IconButton
               ref={pencil}
               icon={PencilSimpleIcon}
               size="md"
-              aria-label="定例の名前を変える"
+              aria-label="定例の名前を変更"
               onClick={() => setAsked('name')}
             />
           </Hint>
@@ -267,7 +267,7 @@ function SeriesSelect({
           <>
             <SelectSeparator />
             <SelectGroup>
-              <SelectItem value={NEW}>新しい定例を作る</SelectItem>
+              <SelectItem value={NEW}>新しい定例を作成</SelectItem>
             </SelectGroup>
           </>
         )}
@@ -301,11 +301,11 @@ function AskedDialog({
   if (asked === 'new')
     return (
       <SeriesDialog
-        title="新しい定例を作る"
+        title="新しい定例を作成"
         details="次の回で同じ定例を選ぶと、終わっていない「やること」と、話した人の名前の候補を引き継ぎます。"
         name={title}
         taken={taken}
-        action="作る"
+        action="作成する"
         earlier={earlier.filter(
           (m) =>
             m.id < meeting.id &&
@@ -321,11 +321,11 @@ function AskedDialog({
   if (!own) return null
   return (
     <SeriesDialog
-      title="定例の名前を変える"
+      title="定例の名前を変更"
       details="これまでの会議の名前は変わりません。"
       name={own.name}
       taken={taken}
-      action="変える"
+      action="変更する"
       run={async (name) => {
         await renameSeries(own.id, name)
         reload()
@@ -363,7 +363,7 @@ function SeriesDialog({
   )
   const input = useRef<HTMLInputElement>(null)
   const problem = !name.trim()
-    ? '名前を入れてください'
+    ? '名前を入力してください'
     : taken.includes(name.trim())
       ? '同じ名前の定例があります。別の名前にするか、一覧から選んでください'
       : null
@@ -469,7 +469,7 @@ function SeriesDialog({
               disabled={state === 'busy'}
               onClick={onClose}
             >
-              やめる
+              キャンセル
             </Button>
             <Button type="submit" pending={state === 'busy'}>
               {action}

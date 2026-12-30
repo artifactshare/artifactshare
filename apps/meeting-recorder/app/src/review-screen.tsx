@@ -231,7 +231,7 @@ function MinutesToCome({
         action={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => asking.setIsShown(true)}>
-              依頼を見る
+              指示を見る
             </Button>
             <Button variant="ghost" onClick={asking.giveUp}>
               待つのをやめる
@@ -504,15 +504,15 @@ function RedoButton({
       details={
         <>
           <p>
-            いまのアプリで、最初から文字にします。以前の版で録音した会議は、前より正確になることがあります。
+            今のバージョンで、文字起こしを最初からやり直します。前のバージョンで録音した会議は、より正確になることがあります。
           </p>
           <p>
-            終わると、いまの文字起こしと入れ替わります。途中でやめれば元に戻せます。相手の名前、メモ、議事録は残ります。
+            終わると、新しい文字起こしに置き換わります。途中でも、「前の文字起こしに戻す」で元に戻せます。相手の名前、メモ、議事録は残ります。
           </p>
         </>
       }
       action="文字起こしをやり直す"
-      failure="始められませんでした。もう一度お試しください"
+      failure="文字起こしを始められませんでした。もう一度お試しください"
       run={async () => {
         await redoTranscript(id)
         await onRedone()
@@ -545,7 +545,7 @@ function DeleteButton({
         <>
           <p>
             音声、文字起こし、メモ、議事録をこの PC
-            から消します。元に戻せません。
+            から削除します。元に戻せません。
           </p>
           {detail &&
             (detail.transcript_shared ||
@@ -587,7 +587,7 @@ function WrittenMinutes({
     <>
       {minutes.unsaved && (
         <ErrorNote>
-          直した内容を保存できませんでした。PC の空き容量を確かめてください
+          直した内容を保存できませんでした。PC の空き容量を確認してください
         </ErrorNote>
       )}
       <MinutesEditor

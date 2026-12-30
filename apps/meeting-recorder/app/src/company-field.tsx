@@ -102,10 +102,10 @@ export function CompanyField({
       </Field>
       {mustChoose && (
         <Facts id="company-hint">
-          会社が決まるまで、この PC の中だけに置きます。
+          会社が決まるまで、この PC の中だけに保存します。
           {onScreen === 'shared'
             ? '定例は、そのあとに選べます'
-            : '新しい定例は、会社を選ぶと作れます'}
+            : '新しい定例は、会社を選ぶと作成できます'}
         </Facts>
       )}
       {failed && (
@@ -119,21 +119,21 @@ export function CompanyField({
             <>
               {hasFiles && (
                 <p>
-                  {own.name} に保存したページは消して、{asked.name}{' '}
+                  {own.name} に保存したページは削除し、{asked.name}{' '}
                   に保存し直します。ページの URL
                   は変わり、付いていたコメントは消えます。
                 </p>
               )}
               {inSeries && (
                 <p>
-                  定例と、前回から引き継いだやることを、この会議から外します。
+                  定例と、前回から引き継いだ「やること」を、この会議から外します。
                 </p>
               )}
             </>
           }
           action="移す"
           isDestructive={hasFiles}
-          failure={`移せませんでした。会議は ${own.name} のままです。${own.name} にログインしているかとネットワークを確かめて、もう一度お試しください`}
+          failure={`移せませんでした。会議は ${own.name} のままです。${own.name} にログインしているか、ネットワークにつながっているかを確認して、もう一度お試しください`}
           run={() => move(asked)}
           onClose={() => setAsked(undefined)}
           focusAfter={() => trigger.current?.focus()}

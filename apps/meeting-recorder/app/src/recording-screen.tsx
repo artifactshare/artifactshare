@@ -126,7 +126,7 @@ export function RecordingScreen({
           <div className="flex flex-col gap-2 px-4 pt-3">
             {micIsSilent && (
               <ErrorNote>
-                マイクの音が入っていません。マイクがミュートになっていないか、録音が許可されているかを確かめてください
+                マイクの音が入っていません。マイクがミュートになっていないか、録音が許可されているかを確認してください
               </ErrorNote>
             )}
             {stopFailed && (
@@ -143,13 +143,13 @@ export function RecordingScreen({
             <LevelMeter name="相手" level={status.system_level} />
           </div>
           <Facts className="max-tablet:hidden">
-            ウィンドウを閉じても続きます。文字起こしは、終えたあとに作ります
+            ウィンドウを閉じても続きます。文字起こしは、録音を終えたあとに始めます
           </Facts>
           <Button
             size="lg"
             className="ml-auto px-4"
             pending={stopping}
-            pendingLabel="止めています"
+            pendingLabel="終了しています"
             onClick={stop}
           >
             <StopIcon weight="fill" aria-hidden="true" />

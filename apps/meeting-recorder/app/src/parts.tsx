@@ -355,14 +355,14 @@ export function MemoField({
         id={id}
         aria-label={id ? undefined : 'メモ'}
         value={notes?.memo ?? ''}
-        placeholder="決まったことや、あとで確かめたいこと"
+        placeholder="決まったことや、あとで確認したいこと"
         disabled={!notes}
         onChange={(e) => onChange(e.target.value)}
         className="min-h-48 px-3 leading-(--lh-prose) md:text-base"
       />
       {error && (
         <ErrorNote>
-          メモを保存できませんでした。PC の空き容量を確かめてください
+          メモを保存できませんでした。PC の空き容量を確認してください
         </ErrorNote>
       )}
     </>

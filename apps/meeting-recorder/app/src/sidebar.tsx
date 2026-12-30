@@ -149,7 +149,7 @@ function DrawerButton() {
             />
             <span className="sr-only">
               {hasFailed
-                ? '文字にできなかった会議があります'
+                ? '文字起こしできなかった会議があります'
                 : '文字起こし中の会議があります'}
             </span>
           </>
@@ -243,7 +243,7 @@ function MeetingList({ onChosen }: { onChosen?: () => void }) {
 }
 
 function factsOf(meeting: Meeting): string {
-  if (meeting.failure) return '文字にできませんでした'
+  if (meeting.failure) return '文字起こし失敗'
   switch (meeting.status.state) {
     case 'transcribed':
       return listFacts(meeting)

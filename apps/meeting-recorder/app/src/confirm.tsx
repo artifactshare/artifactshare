@@ -77,7 +77,7 @@ export function Confirm({
         </AlertDialogHeader>
         {state === 'failed' && failure && <ErrorNote>{failure}</ErrorNote>}
         <AlertDialogFooter>
-          <AlertDialogCancel>やめる</AlertDialogCancel>
+          <AlertDialogCancel>キャンセル</AlertDialogCancel>
           <AlertDialogAction
             variant={isDestructive ? 'destructive' : 'default'}
             pending={state === 'busy'}

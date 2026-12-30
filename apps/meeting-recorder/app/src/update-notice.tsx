@@ -30,7 +30,7 @@ export function UpdateNotice() {
           </Button>
         }
       >
-        更新すると、アプリがいったん閉じて開き直します。録音した会議はそのまま残ります
+        更新すると、アプリがいったん閉じて、もう一度開きます。録音した会議はそのまま残ります
       </Offer>
       {state === 'failed' && (
         <ErrorNote>

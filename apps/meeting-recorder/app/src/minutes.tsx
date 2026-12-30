@@ -247,8 +247,7 @@ export function MinutesMaker({
     own && known.length > 1
       ? `${companyLabel(own, known)} の Artifact Share`
       : 'Artifact Share'
-  const label = (assistant: Assistant) =>
-    `${NAMES[assistant]} ${inBrowser ? 'に頼む' : 'で作る'}`
+  const label = (assistant: Assistant) => `${NAMES[assistant]} で作る`
 
   return (
     <section className="flex flex-col items-start gap-4">
@@ -256,7 +255,7 @@ export function MinutesMaker({
       <Lead>
         決まったこと、やること、話したことにまとめます。
         {inBrowser
-          ? `文字起こしとメモを、自分だけが見られるファイルとして ${there} に保存し、ブラウザの AI に頼みます。できた議事録は、ここに表示します。`
+          ? `文字起こしとメモを、自分だけが見られるファイルとして ${there} に保存し、ブラウザの AI で議事録を作ります。できた議事録は、ここに表示します。`
           : '文字起こしとメモを、この PC でログイン済みの AI に送ります。'}
         音声は送りません。
       </Lead>
@@ -276,7 +275,7 @@ export function MinutesMaker({
         ))}
         {!inBrowser && (
           <Button variant="ghost" onClick={() => setWantsBrowser(true)}>
-            ブラウザの AI に頼む
+            ブラウザの AI で作る
           </Button>
         )}
       </div>
@@ -319,7 +318,7 @@ export function MinutesRedo({
                 details={
                   <p>
                     直した内容は消えて、{NAMES[assistant]}{' '}
-                    が書く新しい議事録に入れ替わります。元に戻せません。
+                    が作る新しい議事録に置き換わります。元に戻せません。
                   </p>
                 }
                 action="作り直す"
@@ -357,12 +356,12 @@ function Writing({
 }) {
   return (
     <Offer
-      label="議事録づくり"
-      title={`${NAMES[assistant]} が議事録を書いています`}
+      label="議事録の作成"
+      title={`${NAMES[assistant]} で議事録を作っています`}
       live
       action={
         <Button variant="outline" onClick={onStop}>
-          やめる
+          中止する
         </Button>
       }
     >
@@ -376,17 +375,17 @@ function WriteError({ assistant }: { assistant: Assistant }) {
   return (
     <ErrorNote>
       {name} で議事録を作れませんでした。{name}{' '}
-      にログインしているか、使える量が残っているかを確かめてください
+      にログインしているか、利用上限に達していないかを確認してください
     </ErrorNote>
   )
 }
 
 function waitingText(name: string, fails: boolean, isLate: boolean): string {
   if (fails)
-    return 'Artifact Share を確かめられませんでした。ネットワークを確かめてください。自動でやり直します'
+    return 'Artifact Share に接続できませんでした。ネットワークを確認してください。自動でやり直します'
   return isLate
-    ? `まだ届いていません。${name} の画面で、依頼を送信したか、止まっていないかを確かめてください`
-    : 'できあがると、この会議に自動で表示します。ほかの画面に移ってもかまいません'
+    ? `議事録がまだ届いていません。${name} の画面で、指示を送信したか、処理が止まっていないかを確認してください`
+    : 'できあがると、ここに自動で表示します。ほかの画面に移ってもかまいません'
 }
 
 export function AskedNotice({
@@ -413,7 +412,7 @@ export function AskedNotice({
 }
 
 const REWRITE =
-  '議事録を、最初の依頼にある見出しと表の形のまま Markdown で書き直して、同じファイルに保存してください。'
+  '議事録を、最初の指示にある見出しと表の形のまま Markdown で書き直して、同じファイルに保存してください。'
 
 export function UnreadableNotice({ id }: { id: number }) {
   return (
@@ -423,7 +422,7 @@ export function UnreadableNotice({ id }: { id: number }) {
         title="議事録を読み込めませんでした"
         action={
           <div className="flex flex-wrap gap-2">
-            <CopyButton label="書き直しの依頼をコピー" text={() => REWRITE} />
+            <CopyButton label="書き直しの指示をコピー" text={() => REWRITE} />
             <Button
               variant="ghost"
               onClick={() =>
@@ -435,7 +434,7 @@ export function UnreadableNotice({ id }: { id: number }) {
           </div>
         }
       >
-        依頼と違う形で書かれていました。書き直しの依頼を同じチャットに貼り付けて送信すると、ここに表示します
+        指示と違う形で書かれていました。書き直しの指示を同じチャットに貼り付けて送信すると、ここに表示します
       </Offer>
     </div>
   )
@@ -446,7 +445,7 @@ function Prompt({ text, isMain }: { text: string; isMain: boolean }) {
     <div className="flex w-full flex-col items-start gap-3">
       <CopyButton
         variant={isMain ? 'default' : 'outline'}
-        label="依頼をコピー"
+        label="指示をコピー"
         text={() => text}
       />
       <pre className="bg-muted max-h-60 w-full overflow-auto rounded-[var(--r-md)] p-4 font-sans text-sm leading-(--lh-prose) whitespace-pre-wrap">
@@ -487,18 +486,18 @@ export function AskedScreen({
           className="text-2xl leading-(--lh-snug) font-semibold text-pretty outline-none"
         >
           {opened
-            ? `${name} で依頼を送信してください`
-            : `依頼を ${name} に貼り付けてください`}
+            ? `${name} で指示を送信してください`
+            : `指示を ${name} に貼り付けてください`}
         </h1>
         {opened ? (
           <Lead>
-            ブラウザで {name} を開き、入力欄に依頼を入れました。送信すると、
-            {name} が議事録を書きます。
+            ブラウザで {name} を開き、入力欄に指示を入れました。送信すると、
+            {name} が議事録を作ります。
           </Lead>
         ) : (
           <>
             <ErrorNote>
-              ブラウザを開けませんでした。依頼をコピーして、{name}{' '}
+              ブラウザを開けませんでした。指示をコピーして、{name}{' '}
               に貼り付けて送信してください
             </ErrorNote>
             <Prompt text={request.prompt} isMain />
@@ -520,7 +519,7 @@ export function AskedScreen({
         {opened && (
           <details className="w-full">
             <summary className="text-muted-foreground hover:text-foreground mb-3 w-fit cursor-pointer rounded-sm text-sm">
-              入力欄が空のときは、依頼をコピーして貼り付けてください
+              入力欄が空のときは、指示をコピーして貼り付けてください
             </summary>
             <Prompt text={request.prompt} isMain={false} />
           </details>

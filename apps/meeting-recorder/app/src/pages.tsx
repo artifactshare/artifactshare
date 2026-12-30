@@ -58,7 +58,7 @@ export function UploadField({
         </FieldLabel>
         <FieldDescription className="text-pretty">
           {!notes.uploads && hasPage(upload)
-            ? '保存したページは残っています。消すには、Artifact Share で削除してください'
+            ? '保存したページは残っています。不要なときは、Artifact Share で削除してください'
             : '文字起こし、メモ、議事録を保存します。共有するまで、見られるのは自分だけです。音声は保存しません'}
         </FieldDescription>
       </FieldContent>
@@ -71,7 +71,7 @@ export function EditedNotice() {
     <NoticeBanner kind="warning">
       <p className="font-semibold">アプリでの変更は、サイトに送っていません</p>
       <p>
-        議事録がサイトでも直されていたので、サイトの内容を残しました。アプリの内容を使うときは、右上の「議事録をコピー」で写し、サイトで貼り付けてください
+        議事録がサイトでも直されていたので、サイトの内容を残しました。アプリの内容を使うときは、右上の「議事録をコピー」を押して、サイトに貼り付けてください
       </p>
     </NoticeBanner>
   )
