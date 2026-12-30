@@ -715,9 +715,19 @@ fn write_minutes(
     id: MeetingId,
     assistant: Assistant,
     request: String,
-    carried: Vec<Todo>,
-) {
-    app.desk.start(id, assistant, request, carried, app.library.minutes_path(id));
+    mut carried: Vec<Todo>,
+) -> Answer<()> {
+    // The user may have changed them since the request was made.
+    if let Some(earlier) = app.library.notes(id).map_err(text)?.follows {
+        for current in app.library.open_todos(earlier, id).map_err(text)? {
+            if let Some(todo) = carried.iter_mut().find(|todo| todo.key == current.key) {
+                *todo = current;
+            }
+        }
+    }
+    let keeper = app.inner().clone();
+    app.desk.start(id, assistant, request, carried, move |minutes| keeper.library.save_minutes(id, minutes));
+    Ok(())
 }
 
 #[tauri::command(async)]
@@ -732,9 +742,10 @@ fn minutes(app: State<Arc<App>>, id: MeetingId) -> Answer<MinutesView> {
     Ok(MinutesView { work, minutes: app.library.minutes(id).map_err(text)? })
 }
 
+/// What the meeting `id` takes over from `earlier`.
 #[tauri::command(async)]
-fn open_todos(app: State<Arc<App>>, id: MeetingId) -> Answer<Vec<Todo>> {
-    app.library.open_todos(id).map_err(text)
+fn open_todos(app: State<Arc<App>>, earlier: MeetingId, id: MeetingId) -> Answer<Vec<Todo>> {
+    app.library.open_todos(earlier, id).map_err(text)
 }
 
 /// Keeps what the user changed in the minutes.

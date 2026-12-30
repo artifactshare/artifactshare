@@ -85,7 +85,7 @@ type Tab = keyof typeof TABS
 
 function useReview(meeting: Meeting, access: Access) {
   const { notes, change, flush, reload, error } = useNotes(meeting.id)
-  const followed = useFollowed(notes)
+  const followed = useFollowed(meeting.id, notes)
   const [detail, setDetail] = useState<Detail>()
   const [failed, setFailed] = useState(false)
   const minutes = useMinutes(meeting.id)

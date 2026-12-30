@@ -371,7 +371,10 @@ export function minutesFrom(
       .join('\n'),
     decisions: itemsOf(decisions).map(timed),
     todos: [
-      ...carried.map((t) => ({ ...t, done: finished.has(t.what.trim()) })),
+      ...carried.map((t) => ({
+        ...t,
+        done: t.done || finished.has(t.what.trim()),
+      })),
       ...rowsOf(todos).map(([what = '', who, due]) => {
         const { text: task, at } = timed(what)
         return {
@@ -379,7 +382,9 @@ export function minutesFrom(
           who: who || '未定',
           due: due || '未定',
           at,
+          key: '',
           done: false,
+          done_in: null,
           since: null,
         }
       }),

@@ -336,6 +336,8 @@ mod tests {
                 due: "未定".into(),
                 at: None,
                 done: false,
+                key: String::new(),
+                done_in: None,
                 since: None,
             }],
             topics: vec![Topic { title: "A 社".into(), points: vec!["年内".into()], at: None }],

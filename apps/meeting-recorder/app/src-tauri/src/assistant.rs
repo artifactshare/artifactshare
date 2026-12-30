@@ -13,7 +13,6 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, Result, bail};
-use meeting_recorder::folder::write_whole;
 use serde::{Deserialize, Serialize};
 
 use crate::tools::hide_console;
@@ -52,7 +51,7 @@ impl Desk {
         !self.works.lock().unwrap().values().any(|(_, work)| matches!(work, Work::Writing { .. }))
     }
 
-    /// Returns at once. The minutes appear in `file`, in place of older ones, once they are written.
+    /// Returns at once. Once the minutes are written, `save` keeps them in place of older ones.
     /// They start with the `carried` to-dos of the meeting before.
     pub fn start(
         self: &Arc<Self>,
@@ -60,7 +59,7 @@ impl Desk {
         assistant: Assistant,
         request: String,
         carried: Vec<Todo>,
-        file: PathBuf,
+        save: impl FnOnce(&Minutes) -> Result<()> + Send + 'static,
     ) {
         let turn = self.enter(id, Work::Writing { assistant });
         let desk = self.clone();
@@ -74,7 +73,7 @@ impl Desk {
             if works.get(&id).is_none_or(|(current, _)| *current != turn) {
                 return;
             }
-            let saved = written.and_then(|minutes| write_whole(&file, &serde_json::to_vec_pretty(&minutes)?));
+            let saved = written.and_then(|minutes| save(&minutes));
             let work = match saved {
                 Ok(()) => Work::Idle,
                 Err(error) => {
@@ -188,7 +187,9 @@ fn parse(answer: &str, carried: Vec<Todo>) -> Result<Minutes> {
     let json = json.with_context(|| format!("the answer has no minutes: {answer}"))?;
     let Answer { mut minutes, finished } =
         serde_json::from_str(json).with_context(|| format!("the answer is not in the right form: {json}"))?;
-    let checked = (1..).zip(carried).map(|(number, todo)| Todo { done: finished.contains(&number), ..todo });
+    let checked = (1..)
+        .zip(carried)
+        .map(|(number, todo)| Todo { done: todo.done || finished.contains(&number), ..todo });
     minutes.todos = checked.chain(minutes.todos).collect();
     Ok(minutes)
 }
@@ -346,7 +347,9 @@ mod tests {
             who: "自分".into(),
             due: "未定".into(),
             at: None,
+            key: what.into(),
             done: false,
+            done_in: None,
             since: Some(5),
         };
         let answer = ANSWER.replacen('{', r#"{"finished":[2,9],"#, 1);

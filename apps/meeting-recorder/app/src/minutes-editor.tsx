@@ -217,7 +217,9 @@ function Todos({
         who: UNKNOWN,
         due: UNKNOWN,
         at: null,
+        key: crypto.randomUUID(),
         done: false,
+        done_in: null,
         since: null,
       }),
     }))

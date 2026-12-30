@@ -11,7 +11,10 @@ type Followed = {
 const NONE = 'none'
 const NOTHING: Followed = { todos: [], speakers: [] }
 
-export function useFollowed(notes: Notes | undefined): Followed | undefined {
+export function useFollowed(
+  meeting: number,
+  notes: Notes | undefined,
+): Followed | undefined {
   const [loaded, setLoaded] = useState<Followed & { id: number }>()
   const id = notes?.follows
   useLoad(
@@ -19,7 +22,7 @@ export function useFollowed(notes: Notes | undefined): Followed | undefined {
     async () => {
       if (!id) return undefined
       const [todos, { speakers }] = await Promise.all([
-        openTodos(id),
+        openTodos(id, meeting),
         loadNotes(id),
       ])
       return { id, todos, speakers: speakers.filter((name) => name.trim()) }

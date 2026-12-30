@@ -41,7 +41,7 @@ export function RecordingScreen({
   onChanged: () => Promise<void>
 }) {
   const { notes, change, flush, reload, error } = useNotes(meeting.id)
-  const followed = useFollowed(notes)
+  const followed = useFollowed(meeting.id, notes)
   const [stopping, setStopping] = useState(false)
   const [stopFailed, setStopFailed] = useState(false)
   const micIsSilent = useStaysTrue(status.mic_level === 0, SILENT_MIC_MS)
