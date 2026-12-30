@@ -680,7 +680,7 @@ function Facts({ facts }: { facts: [title: string, body: string][] }) {
           <dt className="text-foreground text-[length:var(--lp-text-body)] font-bold">
             {title}
           </dt>
-          <dd className="text-muted-foreground m-0 text-[length:var(--lp-text-caption)] leading-[var(--lh-landing-body)]">
+          <dd className="text-muted-foreground m-0 text-[length:var(--lp-text-caption)] leading-[var(--lh-landing-body)] text-pretty">
             {body}
           </dd>
         </div>
