@@ -2,7 +2,8 @@ import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { scheduleWorkspaceSearch } from '../../services/search-index/schedule.server'
 import {
   cliWriteAuthority,
-  type CliAuthority,
+  publisherWriteAuthority,
+  type WriteAuthority,
 } from '~/lib/cli-authority-policy'
 import { pruneVersionsAfterPublish } from '~/services/version-retention.server'
 import type { Compilable, Kysely } from 'kysely'
@@ -73,7 +74,7 @@ const CONTRIBUTOR_GUARDRAIL_LIMIT = 10_000
 
 type UploadOptions = {
   images?: ReadonlyArray<File>
-  authority?: CliAuthority | null
+  authority?: WriteAuthority | null
   agentProfileId?: string | null
   contributorGuardrailLimit?: number
   linkExpiresAt?: string | null
@@ -86,7 +87,7 @@ type UploadOptions = {
 }
 
 export type UploadRequest = UploadOptions & {
-  createdVia: ActorChannel['via']
+  createdVia: Exclude<ActorChannel['via'], 'api'> | null
   file: File
   visibility: Visibility
   grantEmails?: ReadonlyArray<string>
@@ -198,10 +199,10 @@ export async function appendShareable(
   content: string,
   options: {
     waitUntil?: (promise: Promise<unknown>) => void
-    authority: CliAuthority | null
+    authority: WriteAuthority | null
   },
 ): Promise<AppendVersionResult | HiddenAppendPoint> {
-  if (options.authority?.kind === 'publisher') return { kind: 'not-found' }
+  if (publisherWriteAuthority(options.authority)) return { kind: 'not-found' }
   const shareableId = shareable.id
   if (shareable.workspace_id !== user.workspaceId) {
     return { kind: 'invalid-container' }
@@ -278,7 +279,7 @@ type CreateVersionArgs = {
   waitUntil?: (promise: Promise<unknown>) => void
   preserveName?: boolean
   expectedCurrentVersionId?: string
-  authority?: CliAuthority | null
+  authority?: WriteAuthority | null
   writable?: WritableShareable
   agentProfileId?: string | null
   auditQuery?: (input: {
@@ -317,7 +318,7 @@ export async function createVersion(
     args.writable ??
     (await findWritableShareable(db, user, shareableId, authority, 'version'))
   if (!shareable || shareable.id !== shareableId) return { kind: 'not-found' }
-  const publisher = authority?.kind === 'publisher' ? authority : null
+  const publisher = publisherWriteAuthority(authority)
   if (
     publisher &&
     (user.workspaceId !== publisher.workspaceId ||
@@ -593,7 +594,7 @@ async function createNewShareableFromFile(
     emailVerified: boolean
     workspaceId: string
   },
-  createdVia: ActorChannel['via'],
+  createdVia: Exclude<ActorChannel['via'], 'api'> | null,
   file: File,
   visibility: Visibility,
   initialGrantEmails: ReadonlyArray<string>,
@@ -607,7 +608,7 @@ async function createNewShareableFromFile(
   )
     return { kind: 'workspace-access-revoked' }
   const authority = options?.authority ?? null
-  const publisher = authority?.kind === 'publisher' ? authority : null
+  const publisher = publisherWriteAuthority(authority)
   if (
     publisher &&
     (user.workspaceId !== publisher.workspaceId ||

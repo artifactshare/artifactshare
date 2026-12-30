@@ -53,7 +53,8 @@ function call(
     bearer,
     method = 'GET',
     body,
-  }: { bearer?: string; method?: string; body?: unknown } = {},
+    key,
+  }: { bearer?: string; method?: string; body?: unknown; key?: string } = {},
 ) {
   return handleApiV1(
     new Request(`${API}${path}`, {
@@ -62,6 +63,7 @@ function call(
       headers: {
         'cf-connecting-ip': '203.0.113.7',
         ...(bearer && { authorization: `Bearer ${bearer}` }),
+        ...(key && { 'idempotency-key': key }),
       },
     }),
   )
@@ -207,8 +209,8 @@ describe('/api/v1', () => {
 
   describe('files of the app', () => {
     const all = () => token({ scope: 'files:app meetings:write' })
-    const send = (method: string, path: string, body?: unknown) =>
-      call(path, { bearer: all(), method, body })
+    const send = (method: string, path: string, body?: unknown, key?: string) =>
+      call(path, { bearer: all(), method, body, key })
 
     beforeEach(async () => {
       await env.BUCKET.put('r2/mine', '# Weekly')
@@ -259,6 +261,84 @@ describe('/api/v1', () => {
         version_id: 'v1',
         content: '# Weekly',
       })
+    })
+
+    const minutes = {
+      name: 'minutes',
+      format: 'markdown',
+      content: '# Kickoff',
+    }
+
+    test('makes one private file for one key', async () => {
+      const make = (key?: string, body: unknown = minutes) =>
+        send('POST', '/artifacts', body, key)
+      const first = (await (await make('k1')).json()) as { id: string }
+      expect(first).toMatchObject({
+        title: 'Kickoff',
+        format: 'markdown',
+        visibility: 'private',
+        project_id: null,
+      })
+      expect(
+        sqlite
+          .prepare(
+            'SELECT s.name, s.created_via, c.app_id FROM shareables s JOIN publisher_clients c ON c.id = s.created_by_publisher_client_id WHERE s.id = ?',
+          )
+          .get(first.id),
+      ).toEqual({ name: 'minutes.md', created_via: null, app_id: APP })
+      expect(await (await make('k1')).json()).toEqual(first)
+      expect(((await (await make('k2')).json()) as { id: string }).id).not.toBe(
+        first.id,
+      )
+      expect(await refusal(await make())).toEqual([400, 'invalid-request'])
+      expect(
+        await refusal(await make('k3', { ...minutes, name: 'a\0' })),
+      ).toEqual([400, 'invalid-request'])
+      sqlite
+        .prepare(
+          "UPDATE shareables SET created_by_publisher_client_id = 'reports' WHERE id = ?",
+        )
+        .run(first.id)
+      expect(await refusal(await make('k1'))).toEqual([
+        409,
+        'idempotency-key-used',
+      ])
+    })
+
+    test('makes one file when the same call arrives twice at once', async () => {
+      const answers = await Promise.all(
+        [1, 2].map(() => send('POST', '/artifacts', minutes, 'same')),
+      )
+      const ids = await Promise.all(
+        answers.map(
+          async (answer) => ((await answer.json()) as { id: string }).id,
+        ),
+      )
+      expect(ids[0]).toEqual(expect.any(String))
+      expect(ids[1]).toBe(ids[0])
+    })
+
+    test('adds a version only on top of the one the app has read', async () => {
+      const add = (id: string, expected_version: string, content: string) =>
+        send('POST', `/artifacts/${id}/versions`, { expected_version, content })
+      const added = (await (await add('mine', 'v1', '# Second')).json()) as {
+        version_id: string
+      }
+      expect(added).toMatchObject({ id: 'mine', title: 'Second' })
+      const stale = await add('mine', 'v1', '# Lost')
+      expect(await stale.clone().json()).toMatchObject({
+        error: { details: { current_version_id: added.version_id } },
+      })
+      expect(await refusal(stale)).toEqual([409, 'version-conflict'])
+      const content = await send('GET', '/artifacts/mine/content')
+      expect(await content.json()).toEqual({
+        version_id: added.version_id,
+        content: '# Second',
+      })
+      expect(await refusal(await add('other-app', 'v2', 'x'))).toEqual([
+        404,
+        'not-found',
+      ])
     })
 
     test('hides every file that this app did not make', async () => {

@@ -2,11 +2,11 @@ import { sql, type Kysely, type RawBuilder } from 'kysely'
 import { nowIso } from '~/lib/datetime'
 import { workspaceAccessRevokedSql } from './revocation'
 import type { DB } from '~/types/db'
-import type { CliAuthority } from '~/lib/cli-authority-policy'
+import type { AppAuthority, CliAuthority } from '~/lib/cli-authority-policy'
 
 export type PublisherAuthority =
   | Extract<CliAuthority, { kind: 'publisher' }>
-  | { kind: 'app'; appId: string; workspaceId: string }
+  | AppAuthority
 
 export function clientsOfSameAppSql(
   person: { id: string; workspaceId: string },
@@ -18,10 +18,7 @@ export function clientsOfSameAppSql(
     WHERE self.id = ${clientId} AND self.user_id = ${person.id} AND self.workspace_id = ${person.workspaceId})`
 }
 
-function clientsOfAppSql(
-  userId: string,
-  { appId, workspaceId }: Extract<PublisherAuthority, { kind: 'app' }>,
-) {
+function clientsOfAppSql(userId: string, { appId, workspaceId }: AppAuthority) {
   return sql`(SELECT app_client.id FROM publisher_clients app_client
     WHERE app_client.user_id = ${userId} AND app_client.workspace_id = ${workspaceId}
       AND app_client.app_id = ${appId})`

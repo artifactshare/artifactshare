@@ -1,4 +1,7 @@
-import type { CliAuthority } from '~/lib/cli-authority-policy'
+import type {
+  AppWriteAuthority,
+  CliAuthority,
+} from '~/lib/cli-authority-policy'
 
 export type ActorUser = {
   id: string
@@ -18,6 +21,7 @@ type AgentAuthority = Extract<CliAuthority, { kind: 'agent' }>
 export type ActorChannel =
   | { via: 'web' }
   | { via: 'cli' }
+  | { via: 'api' }
   | {
       via: 'mcp'
       client: { kind: 'oauth_client' | 'development'; id: string | null }
@@ -30,6 +34,12 @@ export type Actor =
       user: HumanActorUser
       channel: { via: 'cli' }
       authority: PublisherAuthority
+    }
+  | {
+      kind: 'app'
+      user: HumanActorUser
+      channel: { via: 'api' }
+      authority: AppWriteAuthority
     }
   | {
       kind: 'agent'

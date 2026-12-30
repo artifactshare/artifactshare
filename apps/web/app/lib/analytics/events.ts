@@ -73,7 +73,7 @@ type AnalyticsParamValues = {
   [ANALYTICS_PARAMS.utmCampaign]: string
   [ANALYTICS_PARAMS.utmTerm]: string
   [ANALYTICS_PARAMS.utmContent]: string
-  [ANALYTICS_PARAMS.channel]: 'web' | 'cli' | 'mcp'
+  [ANALYTICS_PARAMS.channel]: 'web' | 'cli' | 'mcp' | 'api'
   [ANALYTICS_PARAMS.visibility]: 'private' | 'workspace' | 'project' | 'link'
   [ANALYTICS_PARAMS.viewerState]: 'anonymous' | 'authenticated'
   [ANALYTICS_PARAMS.accountState]: 'new' | 'existing'
@@ -130,7 +130,7 @@ export type AnalyticsEventParams = {
   [ANALYTICS_EVENTS.aiConnectStarted]: {
     [ANALYTICS_PARAMS.channel]: Exclude<
       AnalyticsParamValues[typeof ANALYTICS_PARAMS.channel],
-      'web'
+      'web' | 'api'
     >
   }
 }

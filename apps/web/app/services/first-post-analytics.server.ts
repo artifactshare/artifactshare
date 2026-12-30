@@ -12,7 +12,7 @@ export async function recordFirstArtifactPost(
   db: Kysely<DB>,
   user: { id: string },
   opts: {
-    channel: 'web' | 'cli' | 'mcp'
+    channel: 'web' | 'cli' | 'mcp' | 'api'
     sendToGa: boolean
     waitUntil?: (p: Promise<unknown>) => void
   },
@@ -23,7 +23,7 @@ export async function recordFirstArtifactPost(
       .insertInto('first_post_analytics')
       .values({
         user_id: user.id,
-        channel: opts.channel,
+        channel: opts.channel === 'api' ? null : opts.channel,
         first_posted_at: nowIso(),
       })
       .onConflict((oc) => oc.column('user_id').doNothing())

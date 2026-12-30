@@ -29,11 +29,27 @@ export type CliAuthority =
       agentProfileId: string
     }
 
+export type AppAuthority = { kind: 'app'; appId: string; workspaceId: string }
+
+export type AppWriteAuthority = AppAuthority & { publisherClientId: string }
+
+export type WriteAuthority = CliAuthority | AppWriteAuthority
+
+export function publisherWriteAuthority(
+  authority: WriteAuthority | null | undefined,
+) {
+  return authority?.kind === 'publisher' || authority?.kind === 'app'
+    ? authority
+    : null
+}
+
 export function cliAgentAuthority(authority: CliAuthority | null | undefined) {
   return authority?.kind === 'agent' ? authority : null
 }
 
-export function cliWriteAuthority(authority: CliAuthority | null | undefined) {
+export function cliWriteAuthority(
+  authority: WriteAuthority | null | undefined,
+) {
   if (!authority) return null
   switch (authority.kind) {
     case 'agent':
@@ -42,6 +58,7 @@ export function cliWriteAuthority(authority: CliAuthority | null | undefined) {
     case 'bootstrap':
       return null
     case 'publisher':
+    case 'app':
       return 'denied'
     default: {
       authority satisfies never

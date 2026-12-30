@@ -1,4 +1,5 @@
 import type { Kysely } from 'kysely'
+import { publisherWriteAuthority } from '~/lib/cli-authority-policy'
 import { visibilityForNewArtifact } from '~/lib/shareable-types'
 import type { Visibility } from '~/lib/shareable-types'
 import { isOrgWorkspace } from '~/lib/user'
@@ -158,7 +159,7 @@ async function publishWithDb(
     hd: user.hd ?? null,
     msTenantId: user.msTenantId ?? null,
   }
-  const publisher = authority?.kind === 'publisher' ? authority : null
+  const publisher = publisherWriteAuthority(authority)
   if (publisher) {
     if (intent.content.kind === 'append' || intent.target.kind === 'append')
       return { kind: 'forbidden' }
@@ -216,6 +217,7 @@ async function publishWithDb(
       return { kind: 'expected-version-required' }
     }
     if (intent.content.kind === 'site') {
+      if (authority?.kind === 'app') return { kind: 'forbidden' }
       return await intent.content.session.publish({
         db,
         user: normalizedUser,
@@ -290,6 +292,7 @@ async function publishWithDb(
   }
 
   if (createIntent.content.kind === 'site') {
+    if (authority?.kind === 'app') return { kind: 'forbidden' }
     return await createIntent.content.session.publish({
       db,
       user: normalizedUser,
@@ -304,7 +307,7 @@ async function publishWithDb(
   }
 
   return await uploadShareable(db, normalizedUser, {
-    createdVia: actor.channel.via,
+    createdVia: actor.channel.via === 'api' ? null : actor.channel.via,
     file: fileFromEntry(createIntent.content),
     ...(createIntent.content.images
       ? { images: createIntent.content.images }

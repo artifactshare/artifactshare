@@ -5,6 +5,8 @@ import { nowIso } from '~/lib/datetime'
 import {
   type CliAuthority,
   cliWriteAuthority,
+  publisherWriteAuthority,
+  type WriteAuthority,
 } from '~/lib/cli-authority-policy'
 import { workspaceAccessRevokedSql } from './revocation'
 import { publisherAuthoritySql } from './publisher'
@@ -82,12 +84,13 @@ export function listBotPostableProjects(
 export function uploadPlacementSql(
   user: { id: string; workspaceId: string },
   containerId: string | RawBuilder<unknown>,
-  authority: CliAuthority | null = null,
+  authority: WriteAuthority | null = null,
 ): RawBuilder<boolean> {
-  if (authority?.kind === 'publisher') {
-    return sql<boolean>`${publisherAuthoritySql(user.id, authority)} AND EXISTS (SELECT 1 FROM artifact_containers placement_home
+  const publisher = publisherWriteAuthority(authority)
+  if (publisher) {
+    return sql<boolean>`${publisherAuthoritySql(user.id, publisher)} AND EXISTS (SELECT 1 FROM artifact_containers placement_home
       WHERE placement_home.id = ${containerId} AND placement_home.kind = 'inbox'
-        AND placement_home.workspace_id = ${authority.workspaceId}
+        AND placement_home.workspace_id = ${publisher.workspaceId}
         AND placement_home.owner_user_id = ${user.id})`
   }
   const agent = cliWriteAuthority(authority)
