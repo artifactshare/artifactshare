@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { ViewerRateLimiter } from '../viewer/viewer-rate-limit.server'
+import type { RateLimiter } from '~/services/rate-limit.server'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
@@ -110,7 +110,7 @@ seedArtifacts(marker.artifactId)
 function limiter(success = true) {
   return { limit: vi.fn(async () => ({ success })) }
 }
-function run(req: Request, binding: ViewerRateLimiter = limiter()) {
+function run(req: Request, binding: RateLimiter = limiter()) {
   return handleSandboxBlockReport(req, marker.artifactId, binding)
 }
 afterEach(() => {

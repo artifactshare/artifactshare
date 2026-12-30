@@ -2,8 +2,8 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   checkViewerRateLimit,
   isViewerRateLimitedPath,
-  type ViewerRateLimiter,
 } from './viewer-rate-limit.server'
+import type { RateLimiter } from '~/services/rate-limit.server'
 
 describe('checkViewerRateLimit', () => {
   test('uses the Cloudflare client IP as the counter key', async () => {
@@ -54,7 +54,7 @@ describe('checkViewerRateLimit', () => {
   test('fails open and logs without request credentials', async () => {
     const error = new Error('binding unavailable')
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const limiter: ViewerRateLimiter = {
+    const limiter: RateLimiter = {
       limit: vi.fn().mockRejectedValue(error),
     }
 
@@ -63,7 +63,8 @@ describe('checkViewerRateLimit', () => {
     ).resolves.toBeNull()
     expect(consoleError).toHaveBeenCalledWith(
       expect.objectContaining({
-        operation: 'viewer_rate_limit_failed',
+        operation: 'rate_limit_failed',
+        limit: 'viewer-ip',
         cause: 'Error',
       }),
     )
@@ -155,6 +156,6 @@ function request(method: string, clientIp: string | null): Request {
   })
 }
 
-function denyLimiter(): ViewerRateLimiter {
+function denyLimiter(): RateLimiter {
   return { limit: vi.fn().mockResolvedValue({ success: false }) }
 }

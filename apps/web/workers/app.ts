@@ -1,4 +1,6 @@
 import type { ApiErrorCode } from '@artifactshare/contract'
+import { API_V1_PATH } from '@artifactshare/contract/v1'
+import { apiV1Error } from '../app/lib/api-v1-error'
 import { createRequestContext } from '../app/lib/error-diagnostics.server'
 import {
   DECEPTION_PATH,
@@ -572,6 +574,7 @@ function isMaintenanceDiscoveryPath(pathname: string): boolean {
     normalized === '/capabilities.md' ||
     normalized === '/pricing.md' ||
     normalized === '/openapi.json' ||
+    normalized === `${API_V1_PATH}/openapi.json` ||
     isGuideMarkdownPath(normalized)
   )
 }
@@ -703,6 +706,10 @@ function requestWithoutAuthCookies(request: Request): Request {
 }
 
 function maintenanceResponse(url: URL): Response {
+  if (isApiV1Path(url.pathname))
+    return apiV1Error('maintenance', crypto.randomUUID(), {
+      headers: { 'Retry-After': String(MAINTENANCE_RETRY_AFTER_SECONDS) },
+    })
   if (isMaintenanceCliApiPath(url.pathname)) return maintenanceCliApiResponse()
   if (isMaintenanceMcpPath(url.pathname)) return maintenanceMcpResponse()
   return new Response(MAINTENANCE_HTML, {
@@ -751,6 +758,10 @@ function maintenanceHeaders(contentType: string): HeadersInit {
 
 function isMaintenanceCliApiPath(pathname: string): boolean {
   return pathname === '/api/cli' || pathname.startsWith('/api/cli/')
+}
+
+function isApiV1Path(pathname: string): boolean {
+  return pathname === API_V1_PATH || pathname.startsWith(`${API_V1_PATH}/`)
 }
 
 function isMaintenanceMcpPath(pathname: string): boolean {

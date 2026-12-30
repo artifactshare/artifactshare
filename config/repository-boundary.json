@@ -61,6 +61,8 @@
     "scripts/fixtures/access-lint/880e418.project-membership.server.ts.txt",
     "scripts/fixtures/access-lint/exemption-baseline.json",
     "scripts/fixtures/access-lint/fde8c8d.events.server.ts.txt",
+    "scripts/check-api-v1-breaking.mjs",
+    "scripts/check-api-v1-breaking.test.mjs",
     "scripts/check-cli-changelog.mjs",
     "scripts/check-cli-invocation.mjs",
     "scripts/check-cli-invocation.test.mjs",

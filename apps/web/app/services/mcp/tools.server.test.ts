@@ -103,11 +103,8 @@ import {
 import { createProjectContainer } from '~/modules/organize'
 import type { ProjectBaseVisibility } from '~/lib/shareable-types'
 import type { CommentThreadView } from '~/lib/comments'
-import {
-  loadMcpUser,
-  mcpUserAsSessionUser,
-  type RateLimiter,
-} from './identity.server'
+import { loadMcpUser, mcpUserAsSessionUser } from './identity.server'
+import type { RateLimiter } from '~/services/rate-limit.server'
 import { serveMcpRequest } from './server.server'
 import {
   buildArtifactFile,
@@ -1744,6 +1741,7 @@ describe('headless publish wiring', () => {
     expect(body.error).toEqual({
       code: -32001,
       message: 'Artifact resource read is rate limited.',
+      data: { retry_after_seconds: 60, retry_at: expect.any(String) },
     })
   })
 

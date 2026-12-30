@@ -1,4 +1,7 @@
-import { verifyOAuthJwt, verifyOAuthBinding } from './oauth-verification.server'
+import {
+  verifyOAuthJwt,
+  verifyOAuthBinding,
+} from '~/services/auth/oauth-verification.server'
 import { env } from 'cloudflare:workers'
 import { methodNotAllowed } from '~/lib/api-errors'
 import { isProduction } from '~/lib/hosts'

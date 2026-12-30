@@ -3,6 +3,7 @@ import type { BillingPlan } from '~/lib/billing-prices'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { type Kysely, sql } from 'kysely'
 import type { SessionUser } from '~/lib/user'
+import type { RateLimiter } from '~/services/rate-limit.server'
 import type { DB } from '~/types/db'
 
 export interface McpIdentity {
@@ -10,10 +11,6 @@ export interface McpIdentity {
   clientId: string | null
   scopes: string[]
   mode: 'oauth' | 'dev'
-}
-
-export interface RateLimiter {
-  limit(options: { key: string }): Promise<{ success: boolean }>
 }
 
 export interface McpRequestContext {
