@@ -13,7 +13,7 @@ export function Transcript({
   segments: Segment[]
   nameOf: (segment: Segment) => string
   playing: Segment | undefined
-  onPlay: (seconds: number) => void
+  onPlay: ((seconds: number) => void) | undefined
 }) {
   return (
     <ol className="-mx-3 flex flex-col">

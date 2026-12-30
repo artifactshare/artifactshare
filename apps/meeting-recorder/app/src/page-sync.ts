@@ -146,7 +146,7 @@ export function pageState(
         ? `ログインが必要です（${company.name}、未保存）`
         : 'ログインすると、自動で保存します'
     if (transcript === 'coming')
-      return '文字起こしのあと Artifact Share に保存します'
+      return `${company?.name ?? 'Artifact Share'} に自動で保存します`
     if (transcript === 'failed') return 'まだ保存していません'
     return fails
       ? 'まだ保存できていません。自動でやり直します'

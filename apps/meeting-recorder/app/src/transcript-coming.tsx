@@ -26,14 +26,14 @@ import { NAMES, rememberAssistant, useAssistants } from './use-assistants'
 export function TranscriptComing({
   meeting,
   notes,
-  modelReady,
+  after,
   place,
   onChange,
   onChanged,
 }: {
   meeting: Meeting
   notes: Notes | undefined
-  modelReady: boolean
+  after: '今の録音' | '前の会議' | '文字起こしの準備'
   place: 'minutes' | 'transcript' | 'above-minutes'
   onChange: (part: Pick<Notes, 'minutes_by'>) => void
   onChanged: () => Promise<void>
@@ -86,10 +86,10 @@ export function TranscriptComing({
       ) : (
         <>
           <Lead>
-            録音は保存してあります。
+            この会議の録音は保存してあります。
             {meeting.status.state === 'transcribing'
               ? 'ほかの画面に移っても、文字起こしは続きます。アプリを終了すると、次に開いたときに最初からやり直します。'
-              : `${modelReady ? '前の会議が終わりしだい' : '文字起こしの準備が終わりしだい'}、自動で始めます。`}
+              : `${after}が終わりしだい、文字起こしを始めます。`}
           </Lead>
           {back}
         </>

@@ -17,10 +17,21 @@ import {
   SheetTrigger,
 } from '@artifactshare/ui/sheet'
 import { cn } from '@artifactshare/ui/utils'
-import { ListIcon, PlusIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import { type ReactNode, createContext, useContext, useState } from 'react'
+import {
+  ListIcon,
+  PlusIcon,
+  RecordIcon,
+  WarningCircleIcon,
+} from '@phosphor-icons/react'
+import {
+  type ReactNode,
+  createContext,
+  useContext,
+  useRef,
+  useState,
+} from 'react'
 
-import type { Company, Meeting } from './api'
+import type { Company, Meeting, Recording } from './api'
 import {
   ALL_COMPANIES,
   NO_COMPANY,
@@ -28,6 +39,8 @@ import {
   isListed,
   ownerOf,
 } from './companies'
+import { focusPage } from './keep-focus'
+import { RecordingTime } from './recording-bar'
 import type { Phase } from './minutes-queue'
 import { groups, listFacts, titleOf } from './format'
 
@@ -39,6 +52,7 @@ type List = {
   onOpen: (id: number | undefined) => void
   filter: string
   onFilter: (id: string) => void
+  recording: Recording | undefined
 }
 
 const Meetings = createContext<List>({
@@ -47,6 +61,7 @@ const Meetings = createContext<List>({
   phaseOf: () => undefined,
   filter: ALL_COMPANIES,
   onFilter: () => {},
+  recording: undefined,
   openId: undefined,
   onOpen: () => {},
 })
@@ -56,25 +71,34 @@ export function WithSidebar({
   ...list
 }: List & { children: ReactNode }) {
   const [isDrawerOpen, setDrawerOpen] = useState(false)
+  const hasChosen = useRef(false)
   return (
     <Meetings value={list}>
       <Sheet open={isDrawerOpen} onOpenChange={setDrawerOpen}>
         <div className="flex h-full">
-          <aside className="border-border bg-surface-warm max-stack:hidden w-app-nav flex shrink-0 flex-col gap-3 border-r p-2">
-            <Brand />
-            <nav
-              aria-label="会議"
-              className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 py-1"
-            >
-              <MeetingList />
-            </nav>
-          </aside>
+          {!list.recording && (
+            <aside className="border-border bg-surface-warm max-stack:hidden w-app-nav flex shrink-0 flex-col gap-3 border-r p-2">
+              <Brand />
+              <nav
+                aria-label="会議"
+                className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 py-1"
+              >
+                <MeetingList />
+              </nav>
+            </aside>
+          )}
           <div className="flex min-w-0 flex-1 flex-col">{children}</div>
         </div>
         <SheetContent
           side="left"
           aria-describedby={undefined}
           className="gap-0"
+          onCloseAutoFocus={(event) => {
+            if (!hasChosen.current) return
+            hasChosen.current = false
+            event.preventDefault()
+            focusPage()
+          }}
         >
           <SheetHeader>
             <SheetTitle>会議</SheetTitle>
@@ -82,8 +106,18 @@ export function WithSidebar({
               <Button variant="ghost">閉じる</Button>
             </SheetClose>
           </SheetHeader>
+          {list.recording && (
+            <div className="border-divider bg-surface-warm border-b px-4 py-2">
+              <RecordingTime seconds={list.recording.status.seconds} />
+            </div>
+          )}
           <nav aria-label="会議" className="min-h-0 flex-1 overflow-y-auto p-2">
-            <MeetingList onChosen={() => setDrawerOpen(false)} />
+            <MeetingList
+              onChosen={() => {
+                hasChosen.current = true
+                setDrawerOpen(false)
+              }}
+            />
           </nav>
         </SheetContent>
       </Sheet>
@@ -91,7 +125,7 @@ export function WithSidebar({
   )
 }
 
-export function Brand() {
+function Brand() {
   return (
     <div className="flex min-w-0 items-center gap-2 px-1.5 py-1 text-sm">
       <BrandMark size={20} aria-hidden="true" />
@@ -106,15 +140,16 @@ export function Brand() {
 }
 
 export function MeetingBar({ children }: { children?: ReactNode }) {
+  const { recording } = useContext(Meetings)
   return (
-    <Bar className={children ? undefined : 'stack:hidden'}>
+    <Bar className={children || recording ? undefined : 'stack:hidden'}>
       <DrawerButton />
       {children}
     </Bar>
   )
 }
 
-export function Bar({
+function Bar({
   className = '',
   children,
 }: {
@@ -131,7 +166,7 @@ export function Bar({
 }
 
 function DrawerButton() {
-  const { meetings, phaseOf } = useContext(Meetings)
+  const { meetings, phaseOf, recording } = useContext(Meetings)
   const isFailed = meetings.some((m) => hasFailed(m, phaseOf(m)))
   const isBusy = meetings.some(
     ({ status, work }) =>
@@ -139,7 +174,10 @@ function DrawerButton() {
   )
   return (
     <SheetTrigger asChild>
-      <Button variant="ghost" className="stack:hidden">
+      <Button
+        variant="ghost"
+        className={recording ? undefined : 'stack:hidden'}
+      >
         <ListIcon aria-hidden="true" />
         会議
         {(isFailed || isBusy) && (
@@ -164,8 +202,16 @@ function DrawerButton() {
 }
 
 function MeetingList({ onChosen }: { onChosen?: () => void }) {
-  const { meetings, companies, phaseOf, openId, onOpen, filter, onFilter } =
-    useContext(Meetings)
+  const {
+    meetings,
+    companies,
+    phaseOf,
+    openId,
+    onOpen,
+    filter,
+    onFilter,
+    recording,
+  } = useContext(Meetings)
   const hasSeveral = companies.length > 1
   const hasUnowned = meetings.some((meeting) => !ownerOf(meeting))
   const shown = meetings.filter((meeting) => isListed(meeting, filter))
@@ -175,12 +221,14 @@ function MeetingList({ onChosen }: { onChosen?: () => void }) {
   }
   return (
     <div className="flex flex-col gap-4">
-      <MenuRow
-        icon={PlusIcon}
-        label="新しい会議"
-        current={openId === undefined}
-        onClick={() => choose(undefined)}
-      />
+      {!recording && (
+        <MenuRow
+          icon={PlusIcon}
+          label="新しい会議"
+          current={openId === undefined}
+          onClick={() => choose(undefined)}
+        />
+      )}
       {hasSeveral && (
         <Select value={filter} onValueChange={onFilter}>
           <SelectTrigger
@@ -202,6 +250,11 @@ function MeetingList({ onChosen }: { onChosen?: () => void }) {
             ))}
           </SelectContent>
         </Select>
+      )}
+      {hasSeveral && recording && filter !== ALL_COMPANIES && (
+        <p className="text-muted-foreground px-2 text-xs text-pretty">
+          画面共有で見えないように、ほかの会社の会議を隠しています
+        </p>
       )}
       {hasSeveral && shown.length === 0 && (
         <p className="text-muted-foreground px-2 text-xs">
@@ -226,13 +279,7 @@ function MeetingList({ onChosen }: { onChosen?: () => void }) {
                     .filter(Boolean)
                     .join('、')}
                   trailing={
-                    hasFailed(meeting, phaseOf(meeting)) && (
-                      <WarningCircleIcon
-                        size={16}
-                        className="text-destructive shrink-0"
-                        aria-hidden="true"
-                      />
-                    )
+                    <RowMark meeting={meeting} phase={phaseOf(meeting)} />
                   }
                   current={meeting.id === openId}
                   onClick={() => choose(meeting.id)}
@@ -244,6 +291,28 @@ function MeetingList({ onChosen }: { onChosen?: () => void }) {
       ))}
     </div>
   )
+}
+
+function RowMark({
+  meeting,
+  phase,
+}: {
+  meeting: Meeting
+  phase: Phase | undefined
+}) {
+  const className = 'text-destructive shrink-0'
+  if (meeting.status.state === 'recording')
+    return (
+      <RecordIcon
+        size={16}
+        weight="fill"
+        className={className}
+        aria-hidden="true"
+      />
+    )
+  return hasFailed(meeting, phase) ? (
+    <WarningCircleIcon size={16} className={className} aria-hidden="true" />
+  ) : null
 }
 
 const hasFailed = ({ failure, work }: Meeting, phase: Phase | undefined) =>
@@ -260,10 +329,11 @@ function factsOf(meeting: Meeting, phase: Phase | undefined): string {
         : listFacts(meeting)
     case 'transcribing':
       return `文字起こし中 ${Math.round(meeting.status.progress * 100)}%`
+    case 'recording':
+      return '録音中'
     case 'empty':
     case 'interrupted':
     case 'recorded':
-    case 'recording':
       return '文字起こしの順番待ち'
   }
 }

@@ -16,12 +16,13 @@ import { useState } from 'react'
 import {
   type Detail,
   type Meeting,
-  type Minutes,
   type Notes,
+  type Recording,
   type Segment,
   type SharedText,
   type Upload,
   deleteMeeting,
+  isRecording,
   loadDetail,
   openShared,
   redoTranscript,
@@ -30,7 +31,7 @@ import {
 import type { Access } from './companies'
 import { CompanyField } from './company-field'
 import { Confirm } from './confirm'
-import { useFollowed } from './follow'
+import { OpenTodos, useFollowed } from './follow'
 import {
   duration,
   markdown,
@@ -48,7 +49,6 @@ import {
   MinutesComing,
   MinutesMaker,
   MinutesRedo,
-  type Source,
   UnreadableNotice,
   useMinutes,
   useMinutesThere,
@@ -76,6 +76,8 @@ import {
 } from './parts'
 import { keepFocus } from './keep-focus'
 import { PlayerBar, usePlayer } from './player'
+import { ConsentButton } from './new-meeting-screen'
+import { RecordingDock } from './recording-dock'
 import type { Phase } from './minutes-queue'
 import { PreviousField } from './previous-field'
 import { ProgressBar, TranscriptComing } from './transcript-coming'
@@ -128,6 +130,10 @@ function useReview(meeting: Meeting, access: Access) {
   const hasWords =
     segments.length > 0 || written !== undefined || !!notes?.memo.trim()
   const upload = hasWords || !isReady ? pageUpload(meeting, access) : null
+  const beforeStop = async (minutes_by: Notes['minutes_by']) => {
+    change({ minutes_by })
+    await flush()
+  }
   const beforeBelongs = async () => {
     await Promise.all([flush(), minutes.flush()])
   }
@@ -137,8 +143,10 @@ function useReview(meeting: Meeting, access: Access) {
   }
   return {
     isReady,
+    openTodos: followed?.todos ?? [],
     notes,
     change,
+    beforeStop: notes && beforeStop,
     beforeBelongs,
     onBelongs,
     error,
@@ -277,11 +285,18 @@ function MinutesToCome({
   )
 }
 
+const waitsFor = (recording: Recording | undefined, modelReady: boolean) => {
+  if (recording) return '今の録音'
+  return modelReady ? '前の会議' : '文字起こしの準備'
+}
+
 export function MeetingScreen({
   meeting,
   meetings,
   access,
   pageFails,
+  recording,
+  micIsSilent,
   modelReady,
   hasArrived,
   phase,
@@ -293,6 +308,8 @@ export function MeetingScreen({
   meetings: Meeting[]
   access: Access
   pageFails: boolean
+  recording: Recording | undefined
+  micIsSilent: boolean
   modelReady: boolean
   hasArrived: boolean
   phase: Phase | undefined
@@ -305,8 +322,6 @@ export function MeetingScreen({
     isReady,
     notes,
     change,
-    error,
-    people,
     detail,
     failed,
     minutes,
@@ -314,36 +329,50 @@ export function MeetingScreen({
     segments,
     voices,
     written,
-    source,
     upload,
   } = review
-  const [tab, setTab] = useState<Tab>('minutes')
+  const isOnAir = recording?.id === meeting.id
+  const [chosen, setTab] = useState<Tab>()
+  const tab = isOnAir ? 'memo' : (chosen ?? 'minutes')
   const sharing = useSharing(meeting.id, access)
-  const player = usePlayer(detail?.audio)
+  const player = usePlayer(recording ? undefined : detail?.audio)
 
   const asking = useAsk(meeting, review, access.signedIn, () =>
     setTab('minutes'),
   )
+  const dock = (
+    <Dock
+      meeting={meeting}
+      recording={recording}
+      micIsSilent={micIsSilent}
+      review={review}
+      player={player}
+      onOpen={onOpen}
+      onChanged={onChanged}
+    />
+  )
   if (asking.request && asking.isShown)
     return (
-      <AskedScreen
-        request={asking.request}
-        fails={asking.fails}
-        onBack={() => asking.setIsShown(false)}
-      />
+      <>
+        <AskedScreen
+          request={asking.request}
+          fails={asking.fails}
+          onBack={() => asking.setIsShown(false)}
+        />
+        {recording && dock}
+      </>
     )
 
   const comingIn = (where: 'minutes' | 'transcript') => (
     <TranscriptComing
       meeting={meeting}
       notes={notes}
-      modelReady={modelReady}
+      after={waitsFor(recording, modelReady)}
       place={where === 'minutes' && written ? 'above-minutes' : where}
       onChange={change}
       onChanged={onChanged}
     />
   )
-  const nobodySpoke = !written && detail !== undefined && segments.length === 0
   return (
     <>
       <TopBar
@@ -367,6 +396,7 @@ export function MeetingScreen({
           meetings={meetings}
           access={access}
           review={review}
+          isShared={recording !== undefined}
           onOpen={onOpen}
           onCompany={asking.giveUp}
           onChanged={onChanged}
@@ -376,27 +406,15 @@ export function MeetingScreen({
           onValueChange={(name) => setTab(name as Tab)}
           className="mt-6 gap-6"
         >
-          <TabsList>
-            {(Object.keys(TABS) as Tab[]).map((name) => (
-              <TabsTrigger key={name} value={name} className="px-3">
-                {TABS[name]}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+          {!isOnAir && <TabNames />}
           <LoadErrors transcript={failed} minutes={minutes.failed} />
           <TabsContent value="minutes" className="flex flex-col gap-8">
             {!isReady && comingIn('minutes')}
-            {written && (
-              <WrittenMinutes
-                minutes={minutes}
-                written={written}
-                people={people}
-                source={source}
-                uploads={access.hasPages && notes?.uploads === true}
-                isReady={isReady}
-                onPlay={isReady ? player.playFrom : undefined}
-              />
-            )}
+            <WrittenMinutes
+              review={review}
+              uploads={access.hasPages && notes?.uploads === true}
+              play={recording ? undefined : player.playFrom}
+            />
             <MinutesToCome
               meeting={meeting}
               earlier={meetings.find(({ id }) => id === meeting.follows)}
@@ -409,32 +427,116 @@ export function MeetingScreen({
                 asking.ask(next)
               }}
             />
-            {nobodySpoke && <Lead>話し声は見つかりませんでした。</Lead>}
+            <NobodySpoke review={review} />
           </TabsContent>
           <TabsContent value="transcript">
-            {nobodySpoke && <Lead>話し声は見つかりませんでした。</Lead>}
+            <NobodySpoke review={review} />
             {!isReady && comingIn('transcript')}
             <TranscriptTab
               segments={segments}
               voices={voices}
               notes={notes}
               player={player}
+              canPlay={!recording}
               onChange={change}
             />
           </TabsContent>
-          <TabsContent value="memo" className="flex flex-col gap-3">
-            <MemoField
-              notes={notes}
-              onChange={(memo) => change({ memo })}
-              error={error}
-            />
+          <TabsContent
+            value="memo"
+            {...(isOnAir && {
+              'aria-label': 'メモ',
+              'aria-labelledby': undefined,
+              tabIndex: -1,
+            })}
+            className="flex flex-col gap-3"
+            onFocus={() => setTab('memo')}
+            onBlur={() => isOnAir && setTab(undefined)}
+          >
+            <Memo review={review} isOnAir={isOnAir} />
           </TabsContent>
         </Tabs>
       </Page>
-      {isReady && <PlayerBar player={player} length={meeting.seconds ?? 0} />}
-      <ProgressBar meeting={meeting} onChanged={onChanged} />
+      {dock}
     </>
   )
+}
+
+function NobodySpoke({
+  review: { written, detail, segments },
+}: {
+  review: ReturnType<typeof useReview>
+}) {
+  if (written || !detail || segments.length > 0) return null
+  return <Lead>話し声は見つかりませんでした。</Lead>
+}
+
+function TabNames() {
+  return (
+    <TabsList>
+      {(Object.keys(TABS) as Tab[]).map((name) => (
+        <TabsTrigger key={name} value={name} className="px-3">
+          {TABS[name]}
+        </TabsTrigger>
+      ))}
+    </TabsList>
+  )
+}
+
+function Memo({
+  review: { openTodos, notes, change, error },
+  isOnAir,
+}: {
+  review: ReturnType<typeof useReview>
+  isOnAir: boolean
+}) {
+  return (
+    <>
+      {isOnAir && (
+        <>
+          <OpenTodos todos={openTodos} />
+          <h2 className="mt-3 text-sm font-semibold first:mt-0">メモ</h2>
+        </>
+      )}
+      <MemoField
+        notes={notes}
+        onChange={(memo) => change({ memo })}
+        error={error}
+      />
+    </>
+  )
+}
+
+function Dock({
+  meeting,
+  recording,
+  micIsSilent,
+  review: { isReady, beforeStop },
+  player,
+  onOpen,
+  onChanged,
+}: {
+  meeting: Meeting
+  recording: Recording | undefined
+  micIsSilent: boolean
+  review: ReturnType<typeof useReview>
+  player: ReturnType<typeof usePlayer>
+  onOpen: (id: number) => void
+  onChanged: () => Promise<void>
+}) {
+  if (recording)
+    return (
+      <RecordingDock
+        recording={recording}
+        micIsSilent={micIsSilent}
+        beforeStop={beforeStop}
+        onBack={
+          recording.id === meeting.id ? undefined : () => onOpen(recording.id)
+        }
+      />
+    )
+  if (isReady)
+    return <PlayerBar player={player} length={meeting.seconds ?? 0} />
+  return <ProgressBar meeting={meeting} onChanged={onChanged} />
 }
 
 function About({
@@ -442,6 +544,7 @@ function About({
   meetings,
   access,
   review,
+  isShared,
   onOpen,
   onCompany,
   onChanged,
@@ -450,6 +553,7 @@ function About({
   meetings: Meeting[]
   access: Access
   review: ReturnType<typeof useReview>
+  isShared: boolean
   onOpen: (id: number) => void
   onCompany: () => void
   onChanged: () => Promise<void>
@@ -464,6 +568,7 @@ function About({
       />
       <Facts className="mt-1">
         {startedAt(meeting.id)}
+        {isRecording(meeting) && ' から。ウィンドウを閉じても録音は続きます'}
         {meeting.seconds !== null && `、${duration(meeting.seconds)}`}
       </Facts>
       <PreviousField
@@ -471,6 +576,7 @@ function About({
         meetings={meetings}
         access={access}
         notes={notes}
+        onScreen={isShared ? 'shared' : undefined}
         onOpen={onOpen}
         beforeChange={review.beforeBelongs}
         onChanged={async () => {
@@ -553,6 +659,13 @@ function TopBar({
         <Whereabouts id={meeting.id} detail={detail} isReady={isReady} />
       )}
       <div className="ml-auto flex shrink-0 items-center gap-1">
+        {isRecording(meeting) && (
+          <ConsentButton
+            size="sm"
+            isCompact
+            hasPages={access.hasPages && notes?.uploads === true}
+          />
+        )}
         <TabActions
           tab={tab}
           isReady={isReady}
@@ -661,7 +774,7 @@ function RedoButton({
         className="text-muted-foreground"
       >
         <ArrowClockwiseIcon aria-hidden="true" />
-        やり直す
+        <span className="max-tablet:sr-only">やり直す</span>
       </Button>
     </Confirm>
   )
@@ -710,22 +823,15 @@ function DeleteButton({
 }
 
 function WrittenMinutes({
-  minutes,
-  written,
-  people,
-  source,
+  review: { minutes, written, people, source, isReady },
   uploads,
-  isReady,
-  onPlay,
+  play,
 }: {
-  minutes: ReturnType<typeof useMinutes>
-  written: Minutes
-  people: string[]
-  source: (() => Source) | undefined
+  review: ReturnType<typeof useReview>
   uploads: boolean
-  isReady: boolean
-  onPlay: ((seconds: number) => void) | undefined
+  play: ((seconds: number) => void) | undefined
 }) {
+  if (!written) return null
   return (
     <>
       {minutes.unsaved && (
@@ -738,7 +844,7 @@ function WrittenMinutes({
         people={people}
         locked={minutes.view?.work.state === 'writing'}
         onChange={minutes.change}
-        onPlay={onPlay}
+        onPlay={isReady ? play : undefined}
       />
       <MinutesRedo
         minutes={minutes}
@@ -837,12 +943,15 @@ function TranscriptTab({
   voices,
   notes,
   player,
+  canPlay,
+
   onChange,
 }: {
   segments: Segment[]
   voices: string[]
   notes: Notes | undefined
   player: ReturnType<typeof usePlayer>
+  canPlay: boolean
   onChange: (part: Pick<Notes, 'speakers'>) => void
 }) {
   const playing = segments.findLast((s) => s.start <= player.time)
@@ -862,7 +971,7 @@ function TranscriptTab({
         segments={segments}
         nameOf={namer(segments, notes?.speakers ?? [])}
         playing={player.started ? playing : undefined}
-        onPlay={player.playFrom}
+        onPlay={canPlay ? player.playFrom : undefined}
       />
     </>
   )

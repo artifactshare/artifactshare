@@ -106,14 +106,17 @@ export function NewMeetingScreen({
 
 export function ConsentButton({
   size,
+  isCompact,
   hasPages,
 }: {
   size: 'sm' | 'lg'
+  isCompact?: boolean
   hasPages: boolean
 }) {
   return (
     <CopyButton
       size={size}
+      isCompact={isCompact}
       label="同意のお願いをコピー"
       text={() => consentRequest(hasPages)}
     />

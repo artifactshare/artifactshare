@@ -121,7 +121,7 @@ function Time({
   onPlay: Section['onPlay']
 }) {
   const seconds = at ? secondsAt(at) : undefined
-  return seconds === undefined || !onPlay ? null : (
+  return seconds === undefined ? null : (
     <PlayFrom seconds={seconds} onPlay={onPlay} />
   )
 }
