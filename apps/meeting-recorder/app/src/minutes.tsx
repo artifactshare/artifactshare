@@ -293,10 +293,12 @@ export function MinutesRedo({
   minutes,
   source,
   uploads,
+  isReady,
 }: {
   minutes: ReturnType<typeof useMinutes>
   source: (() => Source) | undefined
   uploads: boolean
+  isReady: boolean
 }) {
   const assistants = useAssistants()
   const work = minutes.view?.work
@@ -316,37 +318,43 @@ export function MinutesRedo({
             : 'Artifact Share には、自分だけが見られるファイルとして保存します。共有する相手は、そこで選びます'}
         </p>
         <div className="flex flex-wrap gap-2">
-          {assistants?.map((assistant) =>
-            isEdited ? (
-              <Confirm
-                key={assistant}
-                title="議事録を作り直しますか？"
-                details={
-                  <p>
-                    直した内容は消えて、{NAMES[assistant]}{' '}
-                    が作る新しい議事録に置き換わります。元に戻せません。
-                  </p>
-                }
-                action="作り直す"
-                isDestructive
-                run={() => redo(assistant)}
-              >
-                <Button variant="outline" size="sm" disabled={!source}>
+          {!isReady && (
+            <p className="text-muted-foreground text-sm">
+              文字起こしが終わると作り直せます
+            </p>
+          )}
+          {isReady &&
+            assistants?.map((assistant) =>
+              isEdited ? (
+                <Confirm
+                  key={assistant}
+                  title="議事録を作り直しますか？"
+                  details={
+                    <p>
+                      直した内容は消えて、{NAMES[assistant]}{' '}
+                      が作る新しい議事録に置き換わります。元に戻せません。
+                    </p>
+                  }
+                  action="作り直す"
+                  isDestructive
+                  run={() => redo(assistant)}
+                >
+                  <Button variant="outline" size="sm" disabled={!source}>
+                    {NAMES[assistant]} で作り直す
+                  </Button>
+                </Confirm>
+              ) : (
+                <Button
+                  key={assistant}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => redo(assistant)}
+                  disabled={!source}
+                >
                   {NAMES[assistant]} で作り直す
                 </Button>
-              </Confirm>
-            ) : (
-              <Button
-                key={assistant}
-                variant="outline"
-                size="sm"
-                onClick={() => redo(assistant)}
-                disabled={!source}
-              >
-                {NAMES[assistant]} で作り直す
-              </Button>
-            ),
-          )}
+              ),
+            )}
         </div>
       </div>
     </footer>
