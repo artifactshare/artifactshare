@@ -8,6 +8,7 @@ import {
 import { env } from 'cloudflare:workers'
 import { nanoid } from 'nanoid'
 import { nowIso } from '~/lib/datetime'
+import { appOfPublisherClient } from '~/lib/installed-apps'
 import { projectPlacementSql } from '~/modules/access'
 
 export type DeviceAuthorizationIntent = {
@@ -462,8 +463,8 @@ export async function selectPublisherApprovalClient(input: {
   if (choice.data.mode === 'create-new') {
     statements.push(
       env.DB.prepare(
-        `INSERT OR IGNORE INTO publisher_clients (id, user_id, workspace_id, name, created_at)
-      SELECT ?, ?, ?, deviceName, ? FROM deviceCode
+        `INSERT OR IGNORE INTO publisher_clients (id, user_id, workspace_id, name, created_at, app_id)
+      SELECT ?, ?, ?, deviceName, ?, ? FROM deviceCode
       WHERE userCode = ? AND userId = ? AND status = 'pending' AND preset = 'publisher'
         AND selectedPublisherClientId IS NULL AND expiresAt > ?
         AND EXISTS (SELECT 1 FROM users WHERE id = ? AND workspace_id = ? AND kind = 'human')`,
@@ -472,6 +473,7 @@ export async function selectPublisherApprovalClient(input: {
         input.userId,
         input.workspaceId,
         nowIso(),
+        appOfPublisherClient(context.requestedName),
         input.userCode,
         input.userId,
         nowIso(),

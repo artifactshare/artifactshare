@@ -588,6 +588,28 @@ describe('CLI device authorization intent', () => {
     expect(await isPublisherDeviceApproval('UNKNOWN1', 'u2')).toBe(false)
   })
 
+  test.each([
+    ['Artifact Share Meetings Danas PC', 'artifactshare-meetings'],
+    ['議事録アプリ Danas PC', 'artifactshare-meetings'],
+    ['Artifact Share Meetingsの集計', null],
+    ['Dashboard', null],
+  ])('a new publisher named %s belongs to app %s', async (name, appId) => {
+    await storeDeviceAuthorizationIntent('device-1', {
+      preset: 'publisher',
+      deviceName: name,
+      projectSelector: null,
+    })
+    await selectPublisherApprovalClient({
+      userCode: 'ABCD1234',
+      userId: 'u1',
+      workspaceId: 'ws1',
+      choice: { mode: 'create-new' },
+    })
+    expect(
+      sqlite.prepare('SELECT name, app_id FROM publisher_clients').all(),
+    ).toEqual([{ name, app_id: appId }])
+  })
+
   test('publisher approval creates a stable owned identity and only explicit continuation reuses it', async () => {
     await storeDeviceAuthorizationIntent('device-1', {
       preset: 'publisher',
