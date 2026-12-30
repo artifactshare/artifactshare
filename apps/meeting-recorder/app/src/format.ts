@@ -93,7 +93,7 @@ export function titleOf(meeting: Pick<Meeting, 'id' | 'title'>): string {
 
 export function duration(seconds: number, words = records()): string {
   const minutes = Math.round(seconds / 60)
-  if (minutes < 1) return words.seconds(Math.round(seconds))
+  if (minutes < 1) return words.seconds(Math.floor(seconds))
   return minutes < 60
     ? words.minutes(minutes)
     : words.hours(Math.floor(minutes / 60), minutes % 60)
