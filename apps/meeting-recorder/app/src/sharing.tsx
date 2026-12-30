@@ -1,5 +1,5 @@
 import { Button } from '@artifactshare/ui/button'
-import type { ComponentProps } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 
 import { openShared } from './api'
 import { EditedNotice } from './pages'
@@ -10,94 +10,88 @@ import {
   isBusy,
   sharingLabel,
 } from './use-sharing'
+import { t } from './i18n/text.ts'
 
 export function SharingNotice({ sharing }: { sharing: SignInWork }) {
   const { own } = sharing
+  const text = t()
   switch (sharing.state.step) {
     case 'signing-in':
       return (
         <Offer
           key="signing-in"
-          label="Artifact Share へのログイン"
-          title="ブラウザでログインしてください"
+          label={text.signIn.label}
+          title={text.signIn.title}
           live
           takesFocus
           action={
             <Button variant="outline" onClick={sharing.giveUp}>
-              キャンセル
+              {' '}
+              {text.common.cancel}
             </Button>
           }
         >
           {own ? (
             <p className="text-foreground">
-              ブラウザに {own.email}{' '}
-              と表示されていれば、そのままログインしてください。別のアカウントのときは、ブラウザでアカウントを切り替えてください
+              {text.signIn.asAccount(own.email)}
             </p>
           ) : (
-            <p>ログインが終わったら、このアプリに戻ってください</p>
+            <p>{text.signIn.comeBack}</p>
           )}
         </Offer>
       )
     case 'stopped':
       return (
         <p role="status" className="text-muted-foreground text-sm">
-          ログインをキャンセルしました
+          {text.signIn.cancelled}
         </p>
       )
     case 'sign-in-failed':
-      return (
-        <ErrorNote>
-          ログインできませんでした。もう一度お試しください。問題が続くときは、ネットワークを確認してください
-        </ErrorNote>
-      )
+      return <ErrorNote>{text.signIn.failed}</ErrorNote>
     case 'confirm': {
       const { company } = sharing.state
       return (
         <Offer
           key={company.id}
-          label="保存先の確認"
-          title={`この会議を ${company.name} に保存しますか？`}
+          label={text.save.label}
+          title={text.save.title(company.name)}
           live
           isWaiting={false}
           takesFocus
           action={
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => sharing.confirm?.('save')}>
-                保存する
+                {text.save.action}{' '}
               </Button>
               <Button
                 variant="outline"
                 onClick={() => sharing.confirm?.('sign-in')}
               >
-                別の会社でログイン
+                {text.accounts.signInOther}{' '}
               </Button>
               <Button variant="ghost" onClick={() => sharing.confirm?.('stop')}>
-                キャンセル
+                {' '}
+                {text.common.cancel}
               </Button>
             </div>
           }
         >
-          {company.email}{' '}
-          でログインしています。キャンセルしても、ログインはそのままです
+          {text.save.body(company.email)}
         </Offer>
       )
     }
     case 'wrong-account':
       return (
         <ErrorNote>
-          ログインしたのは {sharing.state.company.email}{' '}
-          でした（こちらのログインもそのままです）。{own?.name}{' '}
-          にはログインできていません。ブラウザで {own?.email}{' '}
-          に切り替えてから、もう一度お試しください
+          {text.signIn.wrongAccount(
+            sharing.state.company.email,
+            own?.name,
+            own?.email,
+          )}
         </ErrorNote>
       )
     case 'save-failed':
-      return (
-        <ErrorNote>
-          Artifact Share
-          に保存できませんでした。ネットワークを確認して、もう一度お試しください
-        </ErrorNote>
-      )
+      return <ErrorNote>{text.save.failed}</ErrorNote>
     case 'edited':
       return <EditedNotice />
     case 'idle':
@@ -118,7 +112,7 @@ export function SaveButton<T>({
   id: number
   sharing: SharingWork
   variant?: ComponentProps<typeof Button>['variant']
-  label: string
+  label: ReactNode
   needsSignIn?: boolean
   save: () => Promise<T>
   onSaved: (saved: T) => void
@@ -129,8 +123,7 @@ export function SaveButton<T>({
     onSaved(saved)
     await openShared(id, 'minutes').catch(console.error)
   }
-  const shown = sharingLabel(sharing, label)
-  const place = /^Artifact Share [でに]/.exec(shown)?.[0] ?? ''
+
   return (
     <Button
       variant={variant}
@@ -139,10 +132,7 @@ export function SaveButton<T>({
       onClick={open}
       disabled={isBusy(sharing) || sharing.access.mustChoose}
     >
-      <span aria-live="polite">
-        <span className="max-tablet:sr-only">{place}</span>
-        {shown.slice(place.length)}
-      </span>
+      <span aria-live="polite">{sharingLabel(sharing, label)}</span>
     </Button>
   )
 }

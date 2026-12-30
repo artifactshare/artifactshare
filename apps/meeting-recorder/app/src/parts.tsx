@@ -26,6 +26,7 @@ import {
 import { type Meeting, type Notes, loadNotes, saveNotes } from './api'
 import { titleOf } from './format'
 import { focusOnce, useLoad, useOnLeave } from './hooks'
+import { t } from './i18n/text.ts'
 
 export function Page({
   className,
@@ -140,8 +141,8 @@ export function CopyButton({
     )
   const answers = {
     idle: label,
-    copied: 'コピーしました',
-    failed: 'コピーできません',
+    copied: t().common.copied,
+    failed: t().common.copyFailed,
   }
   const icons = { idle: CopyIcon, copied: CheckIcon, failed: WarningCircleIcon }
   if (icon) {
@@ -340,7 +341,7 @@ export function TitleField({
   return (
     <h1 className="-mx-2">
       <input
-        aria-label="会議の名前"
+        aria-label={t().meeting.name}
         value={notes?.title ?? meeting.title}
         placeholder={titleOf({ ...meeting, title: '' })}
         disabled={!notes}
@@ -366,18 +367,14 @@ export function MemoField({
     <>
       <Textarea
         id={id}
-        aria-label={id ? undefined : 'メモ'}
+        aria-label={id ? undefined : t().meeting.tabs.memo}
         value={notes?.memo ?? ''}
-        placeholder="決まったことや、あとで確認したいこと"
+        placeholder={t().meeting.memoPlaceholder}
         disabled={!notes}
         onChange={(e) => onChange(e.target.value)}
         className="min-h-48 px-3 leading-(--lh-prose) md:text-base"
       />
-      {error && (
-        <ErrorNote>
-          メモを保存できませんでした。PC の空き容量を確認してください
-        </ErrorNote>
-      )}
+      {error && <ErrorNote>{t().meeting.memoFailed}</ErrorNote>}
     </>
   )
 }

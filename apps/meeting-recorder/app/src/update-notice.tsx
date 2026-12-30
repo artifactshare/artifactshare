@@ -3,9 +3,11 @@ import { useState } from 'react'
 
 import { updateApp } from './api'
 import { ErrorNote, Offer } from './parts'
+import { t } from './i18n/text.ts'
 
 export function UpdateNotice() {
   const [state, setState] = useState<'idle' | 'updating' | 'failed'>('idle')
+  const text = t().update
   const update = async () => {
     setState('updating')
     try {
@@ -18,25 +20,22 @@ export function UpdateNotice() {
   return (
     <div className="flex flex-col gap-2">
       <Offer
-        title="新しいバージョンがあります"
+        title={text.title}
         action={
           <Button
             variant="outline"
             onClick={update}
             pending={state === 'updating'}
-            pendingLabel="更新しています"
+            pendingLabel={text.updating}
           >
-            更新する
+            {' '}
+            {text.action}
           </Button>
         }
       >
-        更新すると、アプリがいったん閉じて、もう一度開きます。録音した会議はそのまま残ります
+        {text.body}
       </Offer>
-      {state === 'failed' && (
-        <ErrorNote>
-          更新できませんでした。今のバージョンはそのまま使えます。時間をおいて、もう一度お試しください
-        </ErrorNote>
-      )}
+      {state === 'failed' && <ErrorNote>{text.failed}</ErrorNote>}
     </div>
   )
 }

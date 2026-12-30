@@ -7,13 +7,14 @@ import {
 } from '@phosphor-icons/react'
 
 import { clock } from './format'
+import { t } from './i18n/text.ts'
 
 export function RecordingTime({ seconds }: { seconds: number }) {
   return (
     <p className="flex items-center gap-2 whitespace-nowrap">
       <span className="text-destructive flex items-center gap-1.5 text-sm font-semibold">
         <RecordIcon weight="fill" aria-hidden="true" />
-        録音中
+        {t().record.now}
       </span>
       <span className="text-lg font-semibold tabular-nums">
         {clock(seconds)}
@@ -25,16 +26,17 @@ export function RecordingTime({ seconds }: { seconds: number }) {
 const BARS = 12
 
 export function LevelMeter({
-  name,
+  of,
   level,
 }: {
-  name: '自分' | '相手'
+  of: 'me' | 'others'
   level: number
 }) {
+  const { name, on, off } = t().record.sound[of]
   const share = level > 0 ? (20 * Math.log10(level) + 60) / 48 : 0
   const lit = Math.round(Math.min(Math.max(share, 0), 1) * BARS)
   const Icon =
-    name === '相手'
+    of === 'others'
       ? SpeakerHighIcon
       : level > 0
         ? MicrophoneIcon
@@ -43,13 +45,7 @@ export function LevelMeter({
     <div className="text-muted-foreground flex items-center gap-2 text-xs whitespace-nowrap">
       <Icon size={14} aria-hidden="true" />
       <span>{name}</span>
-      <span
-        className="flex gap-0.5"
-        role="img"
-        aria-label={
-          lit > 0 ? `${name}の声が入っています` : `${name}の声は入っていません`
-        }
-      >
+      <span className="flex gap-0.5" role="img" aria-label={lit > 0 ? on : off}>
         {Array.from({ length: BARS }, (_, i) => (
           <span
             key={i}

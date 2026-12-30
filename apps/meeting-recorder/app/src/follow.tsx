@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { type Notes, type Todo, loadNotes, openTodos } from './api'
 import { useLoad } from './hooks'
 import { sinceText } from './format'
+import { t } from './i18n/text.ts'
 
 type Followed = {
   todos: Todo[]
@@ -43,7 +44,7 @@ export function OpenTodos({ todos }: { todos: Todo[] }) {
   return (
     <section>
       <h2 className="mb-2 text-sm font-semibold">
-        前回までのやること{' '}
+        {t().previous.openTodos}{' '}
         <span className="text-faint ml-1 text-xs font-medium">
           {todos.length}
         </span>
@@ -56,8 +57,11 @@ export function OpenTodos({ todos }: { todos: Todo[] }) {
           >
             <span>{todo.what}</span>
             <span className="text-faint text-xs">
-              担当 {todo.who}、期限 {todo.due}
-              {todo.since !== null && `、${sinceText(todo.since)}`}
+              {t().previous.todoFacts(
+                todo.who,
+                todo.due,
+                todo.since === null ? undefined : sinceText(todo.since),
+              )}
             </span>
           </li>
         ))}

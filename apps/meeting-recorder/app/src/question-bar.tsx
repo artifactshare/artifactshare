@@ -17,6 +17,7 @@ import {
 } from './questions'
 import { isComposing } from './typing'
 import { useAssistants } from './use-assistants'
+import { t } from './i18n/text.ts'
 
 export function useQuestions({
   view,
@@ -79,7 +80,8 @@ export function QuestionBar(props: {
   onWords: () => void
 }) {
   const { open, current, takeBack, resume, close } = props.questions
-  const count = `AI から確認したいことが ${open.length} 件あります`
+  const text = t().questions
+  const count = text.count(open.length)
   return (
     <>
       <p role="status" className="sr-only">
@@ -93,25 +95,22 @@ export function QuestionBar(props: {
         />
       ) : open.length > 0 ? (
         <Bar key="later">
-          <Line
-            text={count}
-            details="答えるまで、共有するページとコピーには「（要確認）」と付きます"
-          >
+          <Line text={count} details={text.laterHint}>
             <TakeBack onClick={takeBack} />
             <Button variant="outline" ref={keepFocus} onClick={resume}>
-              質問に答える
+              {text.resume}
             </Button>
           </Line>
         </Bar>
       ) : (
         takeBack && (
           <Bar key="over">
-            <Line text="確認が終わりました。議事録に反映しました">
+            <Line text={text.over}>
               <TakeBack onClick={takeBack} />
               <IconButton
                 icon={XIcon}
                 size="md"
-                aria-label="閉じる"
+                aria-label={t().common.close}
                 onClick={close}
               />
             </Line>
@@ -126,7 +125,7 @@ function TakeBack({ onClick }: { onClick: (() => void) | undefined }) {
   return (
     onClick && (
       <Button variant="ghost" ref={keepFocus} onClick={onClick}>
-        前の答えを取り消す
+        {t().questions.takeBack}
       </Button>
     )
   )
@@ -144,10 +143,10 @@ function Asking({
   return (
     <Bar>
       <div className="flex items-center justify-between gap-4">
-        <Facts>AI からの確認、残り {open.length} 件</Facts>
+        <Facts>{t().questions.left(open.length)}</Facts>
         <span className="text-muted-foreground -mr-2 flex">
           <Button variant="ghost" size="xs" onClick={showPlace}>
-            場所を見る
+            {t().questions.showPlace}
           </Button>
           {canAsk && (
             <Button
@@ -159,7 +158,7 @@ function Asking({
                 putOff()
               }}
             >
-              ほかのことを頼む
+              {t().questions.askElse}
             </Button>
           )}
         </span>
@@ -193,7 +192,7 @@ const showPlace = () => bringIntoView('[data-asked]')
 function Bar({ children }: { children: ReactNode }) {
   return (
     <section
-      aria-label="AI からの確認"
+      aria-label={t().questions.label}
       data-ask="tall"
       className="border-divider bg-surface-warm max-h-[45vh] shrink-0 overflow-y-auto border-t"
     >
@@ -254,17 +253,15 @@ function Said({
     <Button
       variant="ghost"
       className="-mx-2.5 h-auto items-start justify-start gap-2 py-1"
-      title="この発言を聞く"
+      title={t().questions.listen}
       onClick={() => onPlay(said.start)}
     >
       <PlayIcon weight="fill" className="mt-1 shrink-0" aria-hidden="true" />
-      <span className="sr-only">この発言を聞く</span>
+      <span className="sr-only">{t().questions.listen}</span>
       {words}
     </Button>
   )
 }
-
-const EXAMPLES = { who: '例: 佐藤さん', due: '例: 来週の水曜' }
 
 function OwnAnswer({
   question: { was, todo },
@@ -292,27 +289,27 @@ function OwnAnswer({
       }}
     >
       <label htmlFor="own-answer" className="text-muted-foreground text-sm">
-        {todo ? '正しい内容' : `「${was}」の代わりに入れる言葉`}
+        {todo ? t().questions.rightAnswer : t().questions.instead(was)}
       </label>
       <div className="flex flex-wrap items-center gap-2">
         <Input
           id="own-answer"
           ref={focusField}
           className="min-w-0 flex-1 basis-48"
-          placeholder={todo ? EXAMPLES[todo.part] : undefined}
+          placeholder={todo ? t().questions.examples[todo.part] : undefined}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
         <Button type="submit" disabled={!answer}>
-          答える
+          {t().questions.answer}{' '}
         </Button>
         <Button type="button" variant="ghost" onClick={onBack}>
-          選択肢に戻る
+          {t().questions.back}
         </Button>
       </div>
       {result && (
         <p className="text-sm wrap-anywhere">
-          <span className="text-muted-foreground">直したあと: </span>
+          <span className="text-muted-foreground">{t().questions.result}</span>
           {result}
         </p>
       )}
@@ -359,7 +356,7 @@ function Answers({
           {choice}
           {choice === was && (
             <span className="text-muted-foreground shrink-0 text-xs font-normal">
-              今のままにする
+              {t().questions.keep}
             </span>
           )}
         </Button>
@@ -369,12 +366,12 @@ function Answers({
         ref={own === 'left' ? focusField : undefined}
         onClick={() => setOwn('writing')}
       >
-        自分で入力する
+        {t().questions.own}
       </Button>
       <span className="ml-auto flex flex-wrap gap-2">
         <TakeBack onClick={onTakeBack} />
         <Button variant="ghost" ref={keepFocus} onClick={onLater}>
-          あとで
+          {t().questions.later}{' '}
         </Button>
       </span>
     </div>

@@ -28,6 +28,7 @@ import { usePages } from './page-sync'
 import { SettingsScreen } from './settings-screen'
 import { type OpenPage, WithSidebar } from './sidebar'
 import { useAssistants } from './use-assistants'
+import { t } from './i18n/text.ts'
 
 const RECORDING_POLL_MS = 200
 const POLL_MS = 1000
@@ -62,8 +63,11 @@ export function App() {
         setCompany(filterOf(current))
       } else if (recording && !current) {
         if (openId !== recording.id)
-          toast('録音が終わりました', {
-            action: { label: '開く', onClick: () => open(recording.id) },
+          toast(t().record.ended, {
+            action: {
+              label: t().record.open,
+              onClick: () => open(recording.id),
+            },
           })
       } else {
         const isOpen = ({ id }: Meeting) => id === openId

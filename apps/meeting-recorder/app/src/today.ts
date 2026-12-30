@@ -1,4 +1,5 @@
 import type { Calendar, Meeting, PlannedEvent } from './api'
+import { t } from './i18n/text.ts'
 
 const NEAR_MS = 10 * 60_000
 const WHOLE_SHIFT_MS = 4 * 60 * 60_000
@@ -39,7 +40,7 @@ export function untilText(
   event: PlannedEvent,
   now = Date.now(),
 ): string | undefined {
-  if (isRunning(event, now)) return '始まっています'
+  if (isRunning(event, now)) return t().plans.running
   const minutes = Math.ceil((event.start - now) / 60_000)
-  return minutes <= 60 ? `あと ${minutes} 分` : undefined
+  return minutes <= 60 ? t().plans.until(minutes) : undefined
 }

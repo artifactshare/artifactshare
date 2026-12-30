@@ -20,13 +20,9 @@ import { SetupSteps } from './setup-steps'
 import { MeetingBar } from './sidebar'
 import { todayOf } from './today'
 import { UpdateNotice } from './update-notice'
+import { t } from './i18n/text.ts'
 
 const UNPLANNED = 'unplanned'
-
-const consentRequest = (hasPages: boolean) =>
-  `この会議を録音して、文字起こしを作成してもよろしいでしょうか。音声は私の PC の中だけに保存します。${
-    hasPages ? '文字起こしは、私だけが見られる Web ページに保存します。' : ''
-  }差し支えがあればお知らせください。`
 
 export function NewMeetingScreen({
   setup,
@@ -69,6 +65,7 @@ export function NewMeetingScreen({
     }
   }
 
+  const text = t().record
   const hasExpired = calendar?.state === 'off' && calendar.expired
   const isNew = meetings.length === 0
   return (
@@ -77,12 +74,14 @@ export function NewMeetingScreen({
       <Page className="flex flex-col gap-8">
         <div>
           <h1 className="text-2xl leading-(--lh-snug) font-semibold">
-            会議を録音する
+            {text.title}{' '}
           </h1>
           <Lead className="mt-2">
-            {isNew &&
-              '自分の声と、この PC から聞こえる相手の声を録音して、文字起こしと議事録にします。音声はこの PC の外に送りません。'}
-            始める前に、参加者の同意を取ってください。
+            {t().common.sentences([
+              ...(isNew ? [text.lead] : []),
+              text.consent,
+              ...(text.spokenLanguage ? [text.spokenLanguage] : []),
+            ])}
           </Lead>
           <StartButtons
             next={next}
@@ -91,11 +90,7 @@ export function NewMeetingScreen({
             hasPages={companies.some((company) => company.has_pages)}
             onStart={start}
           />
-          {error && (
-            <ErrorNote className="mt-4">
-              会議の一覧を読み込めませんでした。録音は消していません。自動でやり直しています。続くときは、アプリを開き直してください
-            </ErrorNote>
-          )}
+          {error && <ErrorNote className="mt-4">{text.listFailed}</ErrorNote>}
         </div>
         {setup && !error && <SetupSteps setup={setup} onTried={onTried} />}
         {calendar?.state === 'on' && (
@@ -156,10 +151,10 @@ function StartButtons({
           onClick={() => onStart()}
           pending={starting === UNPLANNED}
           disabled={starting !== undefined && starting !== UNPLANNED}
-          pendingLabel="準備しています"
+          pendingLabel={t().common.preparing}
         >
           <MicrophoneIcon weight="fill" aria-hidden="true" />
-          {next ? '予定にない会議を録音する' : '録音を始める'}
+          {next ? t().record.startUnplanned : t().record.start}
         </Button>
         <ConsentButton size="lg" hasPages={hasPages} />
       </div>
@@ -183,8 +178,8 @@ export function ConsentButton({
     <CopyButton
       size={size}
       isCompact={isCompact}
-      label="同意のお願いをコピー"
-      text={() => consentRequest(hasPages)}
+      label={t().record.copyConsent}
+      text={() => t().record.consentRequest(hasPages)}
     />
   )
 }

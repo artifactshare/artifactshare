@@ -11,6 +11,8 @@ use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use reqwest::Url;
 use sha2::{Digest, Sha256};
 
+use crate::language::Language;
+
 const PATIENCE: Duration = Duration::from_secs(300);
 
 pub struct Question<'a> {
@@ -22,6 +24,7 @@ pub struct Question<'a> {
     /// What the user reads there once they agreed.
     pub agreed: &'a str,
     pub refused: &'a str,
+    pub language: Language,
 }
 
 /// What a server exchanges for the tokens.
@@ -106,9 +109,10 @@ impl Question<'_> {
             _ => ("404 Not Found", ""),
         };
         let page = format!(
-            "<!doctype html><html lang=ja><meta charset=utf-8><meta name=viewport content='width=device-width'>\
+            "<!doctype html><html lang={}><meta charset=utf-8><meta name=viewport content='width=device-width'>\
              <title>Artifact Share</title><body style='font:16px/1.8 system-ui;max-width:32em;margin:20vh auto;padding:0 24px'>\
-             <p>{text}</p>"
+             <p>{text}</p>",
+            self.language.pick("ja", "en")
         );
         write!(
             stream,

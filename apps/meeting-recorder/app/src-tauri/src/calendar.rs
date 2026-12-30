@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::artifact_share::{read, remove, write_private};
 use crate::browser::Question;
+use crate::language::Language;
 
 const SCOPE: &str = "https://www.googleapis.com/auth/calendar.events.owned.readonly";
 const FRESH: Duration = Duration::from_secs(45);
@@ -177,7 +178,12 @@ impl Calendar {
     }
 
     /// Lets the user sign in. `open` shows a page in the browser.
-    pub fn connect(&self, open: impl FnOnce(&str) -> Result<()>, cancelled: impl Fn() -> bool) -> Result<()> {
+    pub fn connect(
+        &self,
+        language: Language,
+        open: impl FnOnce(&str) -> Result<()>,
+        cancelled: impl Fn() -> bool,
+    ) -> Result<()> {
         let identity = self.identity.as_ref().context("this build cannot sign in to Google")?;
         let question = Question {
             page: &self.google.sign_in,
@@ -189,8 +195,15 @@ impl Calendar {
                 ("prompt", "consent"),
             ],
             path: "",
-            agreed: "カレンダーを読めるようになりました。このページを閉じて、アプリに戻ってください。",
-            refused: "カレンダーにはつないでいません。このページを閉じて、アプリに戻ってください。",
+            agreed: language.pick(
+                "カレンダーを読めるようになりました。このページを閉じて、アプリに戻ってください。",
+                "Your calendar is connected. Close this page and go back to the app.",
+            ),
+            refused: language.pick(
+                "カレンダーにはつないでいません。このページを閉じて、アプリに戻ってください。",
+                "Your calendar is not connected. Close this page and go back to the app.",
+            ),
+            language,
         };
         let grant = question.ask(open, cancelled)?.context("the user did not agree")?;
         let tokens = self
@@ -499,7 +512,7 @@ mod tests {
             });
             Ok(())
         };
-        calendar.connect(open, || false).unwrap();
+        calendar.connect(Language::Ja, open, || false).unwrap();
         let asked = told.recv().unwrap();
         assert!(asked.contains("code=c&") && asked.contains("code_verifier="), "{asked}");
         let View::On { account, events, failed } = calendar.view().unwrap() else { panic!("not connected") };
@@ -525,8 +538,8 @@ mod tests {
             std::thread::spawn(move || visit(&url));
             Ok(())
         };
-        assert!(calendar.connect(refuse, || false).is_err());
-        assert!(calendar.connect(|_| Ok(()), || true).is_err());
+        assert!(calendar.connect(Language::Ja, refuse, || false).is_err());
+        assert!(calendar.connect(Language::Ja, |_| Ok(()), || true).is_err());
         assert_eq!(calendar.view().unwrap(), View::Off { expired: false });
         write_private(&calendar.credential, &Credential { refresh_token: Some("old".into()) }).unwrap();
         assert_eq!(calendar.view().unwrap(), View::Off { expired: true });

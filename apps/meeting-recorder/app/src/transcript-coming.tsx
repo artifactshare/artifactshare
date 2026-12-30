@@ -23,6 +23,7 @@ import { StartError } from './mic-error'
 import { ErrorNote, Facts, Lead } from './parts'
 import { keepFocus } from './keep-focus'
 import { NAMES, rememberAssistant, useAssistants } from './use-assistants'
+import { t } from './i18n/text.ts'
 
 export function TranscriptComing({
   meeting,
@@ -34,7 +35,7 @@ export function TranscriptComing({
 }: {
   meeting: Meeting
   notes: Notes | undefined
-  after: '今の録音' | '前の会議' | '文字起こしの準備'
+  after: 'recording' | 'meeting' | 'setup'
   place: 'minutes' | 'transcript' | 'above-minutes'
   onChange: (part: Pick<Notes, 'minutes_by'>) => void
   onChanged: () => Promise<void>
@@ -54,39 +55,32 @@ export function TranscriptComing({
     }
     setIsAsked(false)
   }
+  const text = t().transcribing
   const retry = useRetry(meeting, onChanged)
-  const canRetry = after !== '今の録音'
+  const canRetry = after !== 'recording'
   const back = meeting.has_previous && (
     <Button variant="outline" onClick={takeBack} pending={isAsked}>
-      前の文字起こしに戻す
+      {text.takeBack}
     </Button>
   )
 
   if (place === 'above-minutes' && !meeting.failure)
-    return (
-      <Lead>文字起こしをやり直しています。この議事録はそのまま残ります</Lead>
-    )
+    return <Lead>{text.redoing}</Lead>
   return (
     <section className="flex flex-col items-start gap-3">
       {meeting.failure ? (
         <>
-          <Lead>
-            文字起こしできませんでした。録音
-            {meeting.has_previous && 'と前の文字起こし'}
-            は残っています。
-            {!canRetry && '今の録音が終わると、もう一度文字起こしできます。'}
-          </Lead>
+          <Lead>{text.failedBody(meeting.has_previous, !canRetry)}</Lead>
           <RetryError retry={retry} />
           <div className="flex flex-wrap gap-2">
             {canRetry && <RetryButton retry={retry} />}
             {back}
           </div>
           <p className="text-muted-foreground text-sm text-pretty">
-            続けて失敗するときは、ほかのアプリを閉じて PC
-            に余裕を作ると、うまくいくことがあります。
+            {text.failedAgain}
           </p>
           <details className="text-muted-foreground w-full text-sm">
-            <summary className="cursor-pointer">詳細</summary>
+            <summary className="cursor-pointer">{text.details}</summary>
             <pre className="bg-muted mt-2 max-h-48 overflow-auto rounded-[var(--r-md)] p-3 text-xs whitespace-pre-wrap">
               {meeting.failure}
             </pre>
@@ -95,10 +89,12 @@ export function TranscriptComing({
       ) : (
         <>
           <Lead>
-            この会議の録音は保存してあります。
-            {meeting.status.state === 'transcribing'
-              ? 'ほかの画面に移っても、文字起こしは続きます。アプリを終了すると、次に開いたときに最初からやり直します。'
-              : `${after}が終わりしだい、文字起こしを始めます。`}
+            {t().common.sentences([
+              text.kept,
+              meeting.status.state === 'transcribing'
+                ? text.goesOn
+                : text.startsAfter[after],
+            ])}
           </Lead>
           {back}
         </>
@@ -110,9 +106,7 @@ export function TranscriptComing({
           onChange={(minutes_by) => onChange({ minutes_by })}
         />
       )}
-      {failed && (
-        <ErrorNote>元に戻せませんでした。もう一度お試しください</ErrorNote>
-      )}
+      {failed && <ErrorNote>{text.takeBackFailed}</ErrorNote>}
     </section>
   )
 }
@@ -138,11 +132,9 @@ function AfterTranscript({
       />
       <FieldContent>
         <FieldLabel htmlFor="minutes-by">
-          続けて {NAMES[assistant]} で議事録を作る
+          {t().transcribing.thenMinutes(NAMES[assistant])}
         </FieldLabel>
-        <FieldDescription>
-          文字起こしとメモを送ります。音声は送りません
-        </FieldDescription>
+        <FieldDescription>{t().transcribing.thenMinutesHint}</FieldDescription>
         {chosen && other && (
           <Button
             variant="ghost"
@@ -153,7 +145,7 @@ function AfterTranscript({
               onChange(other)
             }}
           >
-            {NAMES[other]} に変える
+            {t().transcribing.changeTo(NAMES[other])}
           </Button>
         )}
       </FieldContent>
@@ -192,7 +184,7 @@ type Retry = ReturnType<typeof useRetry>
 function RetryButton({ retry }: { retry: Retry }) {
   return (
     <Button onClick={retry.start} pending={retry.state === 'asked'}>
-      もう一度文字起こしする
+      {t().transcribing.retry}
     </Button>
   )
 }
@@ -200,9 +192,7 @@ function RetryButton({ retry }: { retry: Retry }) {
 function RetryError({ retry }: { retry: Retry }) {
   if (retry.state !== 'failed') return null
   return (
-    <ErrorNote className="basis-full">
-      文字起こしを始められませんでした。もう一度お試しください
-    </ErrorNote>
+    <ErrorNote className="basis-full">{t().transcribing.startFailed}</ErrorNote>
   )
 }
 
@@ -233,7 +223,7 @@ export function ProgressBar({
   return (
     <footer
       ref={keepFocus}
-      aria-label="文字起こしの進み具合"
+      aria-label={t().transcribing.label}
       className="border-divider bg-background flex min-h-14 shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-t px-4 py-2"
     >
       {state === 'failed' && <StartError className="basis-full" />}
@@ -243,10 +233,10 @@ export function ProgressBar({
           <span role="status" className="flex items-center gap-2">
             {transcript === 'failed' && <FailureIcon />}
             {transcript === 'failed'
-              ? '文字起こしできませんでした'
+              ? t().transcribing.failed
               : isRunning
-                ? '文字起こしをしています'
-                : '文字起こしの順番を待っています'}
+                ? t().transcribing.running
+                : t().transcribing.waiting}
           </span>
           {isRunning && (
             <Facts className="tabular-nums">
@@ -256,7 +246,7 @@ export function ProgressBar({
         </div>
         {isRunning && (
           <Progress
-            aria-label="文字起こしの進み具合"
+            aria-label={t().transcribing.label}
             value={status.progress * 100}
           />
         )}
@@ -267,11 +257,11 @@ export function ProgressBar({
         <Button
           variant="outline"
           pending={state === 'asked'}
-          pendingLabel="準備しています"
+          pendingLabel={t().common.preparing}
           onClick={record}
         >
           <MicrophoneIcon weight="fill" aria-hidden="true" />
-          次の会議を録音する
+          {t().transcribing.recordNext}
         </Button>
       )}
     </footer>
@@ -279,8 +269,7 @@ export function ProgressBar({
 }
 
 function remaining(seconds: number | null): string {
-  if (seconds === null) return '残り時間を計算しています'
-  return seconds < 60
-    ? 'まもなく終わります'
-    : `あと ${Math.ceil(seconds / 60)} 分ほど`
+  const text = t().transcribing.remaining
+  if (seconds === null) return text.unknown
+  return seconds < 60 ? text.soon : text.minutes(Math.ceil(seconds / 60))
 }

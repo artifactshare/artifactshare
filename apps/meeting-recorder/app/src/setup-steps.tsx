@@ -6,6 +6,7 @@ import { type ReactNode, useState } from 'react'
 import { type Setup, isSetUp, tryRecording } from './api'
 import { MicError } from './mic-error'
 import { Done, Heading } from './parts'
+import { t } from './i18n/text.ts'
 
 export function SetupSteps({
   setup,
@@ -14,16 +15,17 @@ export function SetupSteps({
   setup: Setup
   onTried: () => Promise<void>
 }) {
+  const text = t().setup
   const { model, mic_heard } = setup
   if (isSetUp(setup)) return null
   return (
     <section>
-      <Heading>はじめに</Heading>
+      <Heading>{text.title}</Heading>
       <ul className="border-divider mt-2 border-t">
-        <Step name="マイクの確認" done={mic_heard}>
+        <Step name={text.mic} done={mic_heard}>
           <MicCheck onTried={onTried} />
         </Step>
-        <Step name="文字起こしの準備" done={model.state === 'ready'}>
+        <Step name={text.transcription} done={model.state === 'ready'}>
           {model.state !== 'ready' && (
             <>
               {model.state === 'waiting' ? (
@@ -33,19 +35,16 @@ export function SetupSteps({
                     className="text-warning mt-0.5 shrink-0"
                     aria-hidden="true"
                   />
-                  <p className="text-pretty">
-                    ダウンロードが止まっています。録音はできます。自動でやり直しています。続くときは、ネットワークと
-                    PC の空き容量を確認してください
-                  </p>
+                  <p className="text-pretty">{text.downloadStuck}</p>
                 </div>
               ) : (
                 <p className="text-muted-foreground text-pretty">
-                  約 470 MB をダウンロードしています。終わる前でも録音できます
+                  {text.downloading}
                 </p>
               )}
               <div className="mt-2 flex items-center gap-3">
                 <Progress
-                  aria-label="ダウンロードの進み具合"
+                  aria-label={text.progress}
                   className={model.state === 'waiting' ? 'opacity-40' : ''}
                   value={model.share * 100}
                 />
@@ -58,7 +57,7 @@ export function SetupSteps({
         </Step>
       </ul>
       <p className="text-muted-foreground mt-3 max-w-[40em] text-sm text-pretty">
-        このアプリを開いておくと、Zoom、Teams、ブラウザの会議が始まったときに、録音するかを確認します。会議が終わると、録音は自動で止まります。
+        {text.calls}
       </p>
     </section>
   )
@@ -77,13 +76,14 @@ function Step({
     <li className="border-divider flex flex-wrap gap-x-4 gap-y-1 border-b py-3 text-sm">
       <h3 className="w-36 shrink-0 font-semibold">{name}</h3>
       <div className="min-w-0 flex-1 basis-72">
-        {done ? <Done>完了しました</Done> : children}
+        {done ? <Done>{t().setup.done}</Done> : children}
       </div>
     </li>
   )
 }
 
 export function MicCheck({ onTried }: { onTried: () => Promise<void> }) {
+  const text = t().setup
   const [state, setState] = useState<
     'idle' | 'trying' | 'heard' | 'silent' | 'failed'
   >('idle')
@@ -105,34 +105,29 @@ export function MicCheck({ onTried }: { onTried: () => Promise<void> }) {
           aria-live="polite"
           className="text-muted-foreground min-w-0 flex-1 basis-56 text-pretty"
         >
-          {state === 'trying'
-            ? '確認しています。マイクや録音の許可を求められたら、許可してください'
-            : 'マイクの音が入るかを確認します。ここで試した音声は保存しません'}
+          {state === 'trying' ? text.trying : text.tryMic}
         </p>
         <Button
           variant="outline"
           size="sm"
           onClick={run}
           pending={state === 'trying'}
-          pendingLabel="確認中"
+          pendingLabel={text.checking}
         >
-          確認する
+          {' '}
+          {text.check}
         </Button>
       </div>
       {state === 'heard' && (
         <div role="status" className="mt-3">
-          <Done>マイクの音が入りました</Done>
+          <Done>{text.heard}</Done>
         </div>
       )}
       {state === 'silent' && (
-        <MicError className="mt-3">
-          マイクの音が入りませんでした。マイクがミュートになっていないか、このアプリにマイクが許可されているかを確認して、もう一度「確認する」を押してください
-        </MicError>
+        <MicError className="mt-3">{text.silent}</MicError>
       )}
       {state === 'failed' && (
-        <MicError className="mt-3">
-          マイクを使えませんでした。マイクがつながっているか、このアプリにマイクが許可されているかを確認して、もう一度「確認する」を押してください
-        </MicError>
+        <MicError className="mt-3">{text.failed}</MicError>
       )}
     </>
   )

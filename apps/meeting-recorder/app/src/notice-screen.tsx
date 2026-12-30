@@ -6,9 +6,9 @@ import { useState } from 'react'
 import { type Notice, answerNotice, loadNotice } from './api'
 import { usePolling } from './hooks'
 import { ErrorNote } from './parts'
+import { t } from './i18n/text.ts'
 
 const POLL_MS = 1000
-const APPS = { zoom: 'Zoom ', teams: 'Teams ', browser: 'ブラウザ' }
 
 export function NoticeScreen() {
   const [notice, setNotice] = useState<Notice>()
@@ -33,25 +33,19 @@ export function NoticeScreen() {
     }
     setBusy(false)
   }
+  const text = t().notice
   const isStart = notice.kind === 'started'
   return (
     <main className="border-border-strong flex h-full flex-col gap-2 border p-5">
       <h1 className="flex items-center gap-2 text-base font-semibold">
         <BrandMark size={20} aria-hidden="true" />
-        {isStart ? '会議を録音しますか？' : '会議が終わったようです'}
+        {isStart ? text.start : text.end}
       </h1>
       {failed ? (
-        <ErrorNote>
-          {isStart
-            ? '録音を始められませんでした'
-            : '録音を止められませんでした'}
-          。もう一度お試しください
-        </ErrorNote>
+        <ErrorNote>{isStart ? text.startFailed : text.stopFailed}</ErrorNote>
       ) : (
         <p className="text-muted-foreground text-sm text-pretty">
-          {isStart
-            ? `${APPS[notice.app]}がマイクを使っています。参加者の同意を取ってから始めてください`
-            : 'まもなく録音を止めて、文字起こしを始めます'}
+          {isStart ? text.usesMic(text.apps[notice.app]) : text.stopsSoon}
         </p>
       )}
       <div className="mt-auto flex gap-2">
@@ -59,14 +53,14 @@ export function NoticeScreen() {
           <>
             <Button onClick={() => answer(true)} disabled={busy}>
               <MicrophoneIcon weight="fill" aria-hidden="true" />
-              録音を始める
+              {t().record.start}{' '}
             </Button>
             <Button
               variant="ghost"
               onClick={() => answer(false)}
               disabled={busy}
             >
-              録音しない
+              {text.decline}
             </Button>
           </>
         ) : (
@@ -76,14 +70,14 @@ export function NoticeScreen() {
               onClick={() => answer(false)}
               disabled={busy}
             >
-              録音を続ける
+              {text.goOn}
             </Button>
             <Button
               variant="ghost"
               onClick={() => answer(true)}
               disabled={busy}
             >
-              今すぐ止める
+              {text.stopNow}
             </Button>
           </>
         )}

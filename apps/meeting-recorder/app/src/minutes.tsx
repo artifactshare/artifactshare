@@ -55,6 +55,8 @@ import { openQuestions } from './questions'
 import { type Change, changedSections } from './revisions'
 import { MeetingBar } from './sidebar'
 import { NAMES, rememberAssistant, useAssistants } from './use-assistants'
+import { records } from './i18n/records.ts'
+import { t } from './i18n/text.ts'
 
 const POLL_MS = 1000
 const POLL_THERE_MS = 10_000
@@ -292,31 +294,28 @@ export function MinutesMaker({
     rememberAssistant(assistant)
     return minutes.write(assistant, source())
   }
+  const text = t().write
   const { own, known, mustChoose } = sharing.access
   const there =
     own && known.length > 1
-      ? `${companyLabel(own, known)} の Artifact Share`
+      ? text.companyPlace(companyLabel(own, known))
       : 'Artifact Share'
-  const label = (assistant: Assistant) => `${NAMES[assistant]} で作る`
+  const label = (assistant: Assistant) => text.with(NAMES[assistant])
 
   return (
     <section className="flex flex-col items-start gap-4">
-      <Heading>議事録を作る</Heading>
+      <Heading>{text.title}</Heading>
       <Lead>
-        決まったこと、やること、話したことにまとめます。
-        {inBrowser
-          ? `文字起こしとメモを、自分だけが見られるファイルとして ${there} に保存し、ブラウザの AI で議事録を作ります。できた議事録は、ここに表示されます。`
-          : '文字起こしとメモを、この PC でログイン済みの AI に送ります。'}
-        音声は送りません。
+        {t().common.sentences([
+          text.lead,
+          inBrowser ? text.inBrowser(there) : text.inApp,
+          text.noAudio,
+        ])}
       </Lead>
       {work?.state === 'failed' ? (
         <WriteError assistant={work.assistant} />
       ) : (
-        hasFailed && (
-          <ErrorNote>
-            議事録を作り始められませんでした。もう一度お試しください
-          </ErrorNote>
-        )
+        hasFailed && <ErrorNote>{text.startFailed}</ErrorNote>
       )}
       <div className="flex flex-wrap gap-2">
         {choices.map((assistant, i) => (
@@ -335,7 +334,7 @@ export function MinutesMaker({
         ))}
         {!inBrowser && (
           <Button variant="ghost" onClick={() => setWantsBrowser(true)}>
-            ブラウザの AI で作る
+            {text.withBrowser}
           </Button>
         )}
       </div>
@@ -367,14 +366,12 @@ export function MinutesRedo({
       {work?.state === 'failed' && <WriteError assistant={work.assistant} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted-foreground min-w-0 flex-1 basis-64 text-sm text-pretty">
-          {uploads
-            ? '直した内容は、Artifact Share のページにも自動で保存します'
-            : 'Artifact Share には、自分だけが見られるファイルとして保存します。共有する相手は、そこで選びます'}
+          {uploads ? t().write.syncs : t().write.savesPrivately}
         </p>
         <div className="flex flex-wrap gap-2">
           {!isReady && (
             <p className="text-muted-foreground text-sm">
-              文字起こしが終わると作り直せます
+              {t().write.redoLater}
             </p>
           )}
           {isReady &&
@@ -382,19 +379,14 @@ export function MinutesRedo({
               isEdited ? (
                 <Confirm
                   key={assistant}
-                  title="議事録を作り直しますか？"
-                  details={
-                    <p>
-                      この議事録で直した内容は消えて、{NAMES[assistant]}{' '}
-                      が作る新しい議事録に置き換わります。元に戻せません。
-                    </p>
-                  }
-                  action="作り直す"
+                  title={t().write.redoTitle}
+                  details={<p>{t().write.redoBody(NAMES[assistant])}</p>}
+                  action={t().write.redoAction}
                   isDestructive
                   run={() => redo(assistant)}
                 >
                   <Button variant="outline" size="sm" disabled={!source}>
-                    {NAMES[assistant]} で作り直す
+                    {t().write.redo(NAMES[assistant])}
                   </Button>
                 </Confirm>
               ) : (
@@ -405,7 +397,7 @@ export function MinutesRedo({
                   onClick={() => redo(assistant)}
                   disabled={!source}
                 >
-                  {NAMES[assistant]} で作り直す
+                  {t().write.redo(NAMES[assistant])}
                 </Button>
               ),
             )}
@@ -428,18 +420,17 @@ export function MinutesComing({
     return <Writing assistant={assistant} onStop={onStop} />
   return (
     <Offer
-      label="議事録の作成"
-      title={`このあと ${NAMES[assistant]} で議事録を作ります`}
+      label={t().write.label}
+      title={t().write.next(NAMES[assistant])}
       live
       isWaiting={false}
       action={
         <Button variant="outline" onClick={onStop}>
-          中止する
+          {t().common.stop}
         </Button>
       }
     >
-      前回の「{after}
-      」の議事録ができたら始めます。ほかの画面に移ってもかまいません
+      {t().write.startsAfter(after)}
     </Offer>
   )
 }
@@ -453,36 +444,27 @@ function Writing({
 }) {
   return (
     <Offer
-      label="議事録の作成"
-      title={`${NAMES[assistant]} で議事録を作っています`}
+      label={t().write.label}
+      title={t().write.writing(NAMES[assistant])}
       live
       action={
         <Button variant="outline" onClick={onStop}>
-          中止する
+          {t().common.stop}
         </Button>
       }
     >
-      長い会議では数分かかります。ほかの画面に移っても続きます
+      {t().write.writingHint}
     </Offer>
   )
 }
 
 function WriteError({ assistant }: { assistant: Assistant }) {
-  const name = NAMES[assistant]
-  return (
-    <ErrorNote>
-      {name} で議事録を作れませんでした。録音と文字起こしは残っています。{name}{' '}
-      にログインしているか、利用上限に達していないかを確認してください
-    </ErrorNote>
-  )
+  return <ErrorNote>{t().write.failed(NAMES[assistant])}</ErrorNote>
 }
 
 function waitingText(name: string, fails: boolean, isLate: boolean): string {
-  if (fails)
-    return 'Artifact Share に接続できませんでした。ネットワークを確認してください。自動でやり直します'
-  return isLate
-    ? `議事録がまだ届いていません。${name} の画面で、指示を送信したか、処理が止まっていないかを確認してください`
-    : 'できあがると、ここに自動で表示します。ほかの画面に移ってもかまいません'
+  if (fails) return t().write.offline
+  return isLate ? t().write.late(name) : t().write.showsHere
 }
 
 export function AskedNotice({
@@ -498,8 +480,8 @@ export function AskedNotice({
   const name = NAMES[assistant]
   return (
     <Offer
-      label="議事録の受け取り"
-      title={`${name} が議事録を作るのを待っています`}
+      label={t().write.receiving}
+      title={t().write.waitingFor(name)}
       live
       action={action}
     >
@@ -508,30 +490,30 @@ export function AskedNotice({
   )
 }
 
-const REWRITE =
-  '議事録を、最初の指示にある見出しと表の形のまま Markdown で書き直して、同じファイルに保存してください。'
-
 export function UnreadableNotice({ id }: { id: number }) {
   return (
     <div role="status">
       <Offer
-        label="議事録の読み込み"
-        title="議事録を読み込めませんでした"
+        label={t().write.reading}
+        title={t().write.unreadable}
         action={
           <div className="flex flex-wrap gap-2">
-            <CopyButton label="書き直しの指示をコピー" text={() => REWRITE} />
+            <CopyButton
+              label={t().write.copyRewrite}
+              text={() => records().rewriteRequest}
+            />
             <Button
               variant="ghost"
               onClick={() =>
                 void openShared(id, 'minutes', true).catch(console.error)
               }
             >
-              Artifact Share で開く
+              {t().write.openThere}
             </Button>
           </div>
         }
       >
-        指示と違う形で書かれていました。書き直しの指示を同じチャットに貼り付けて送信すると、ここに表示されます
+        {t().write.unreadableBody}
       </Offer>
     </div>
   )
@@ -542,7 +524,7 @@ function Prompt({ text, isMain }: { text: string; isMain: boolean }) {
     <div className="flex w-full flex-col items-start gap-3">
       <CopyButton
         variant={isMain ? 'default' : 'outline'}
-        label="指示をコピー"
+        label={t().write.copyRequest}
         text={() => text}
       />
       <pre className="bg-muted max-h-60 w-full overflow-auto rounded-[var(--r-md)] p-4 font-sans text-sm leading-(--lh-prose) whitespace-pre-wrap">
@@ -575,48 +557,37 @@ export function AskedScreen({
       <Page className="flex flex-col items-start gap-4">
         <Button variant="ghost" className="-ml-2.5" onClick={onBack}>
           <ArrowLeftIcon aria-hidden="true" />
-          会議に戻る
+          {t().write.back}
         </Button>
         <h1
           ref={focusOnce}
           tabIndex={-1}
           className="text-2xl leading-(--lh-snug) font-semibold text-pretty outline-none"
         >
-          {opened
-            ? `${name} で指示を送信してください`
-            : `指示を ${name} に貼り付けてください`}
+          {opened ? t().write.send(name) : t().write.paste(name)}
         </h1>
         {opened ? (
-          <Lead>
-            ブラウザで {name} を開き、入力欄に指示を入れました。送信すると、
-            {name} が議事録を作ります。
-          </Lead>
+          <Lead>{t().write.sendBody(name)}</Lead>
         ) : (
           <>
-            <ErrorNote>
-              ブラウザを開けませんでした。指示をコピーして、{name}{' '}
-              に貼り付けて送信してください
-            </ErrorNote>
+            <ErrorNote>{t().write.pasteBody(name)}</ErrorNote>
             <Prompt text={request.prompt} isMain />
           </>
         )}
-        <p className="text-sm text-pretty">
-          初めて使うときは、先に {name} の設定で Artifact Share
-          をコネクタに追加してください。
-        </p>
+        <p className="text-sm text-pretty">{t().write.firstTime(name)}</p>
         <AskedNotice
           assistant={request.assistant}
           fails={fails}
           action={
             <Button variant="outline" onClick={reopen}>
-              {name} をもう一度開く
+              {t().write.openAgain(name)}
             </Button>
           }
         />
         {opened && (
           <details className="w-full">
             <summary className="text-muted-foreground hover:text-foreground mb-3 w-fit cursor-pointer rounded-sm text-sm">
-              入力欄が空のときは、指示をコピーして貼り付けてください
+              {t().write.emptyField}
             </summary>
             <Prompt text={request.prompt} isMain={false} />
           </details>

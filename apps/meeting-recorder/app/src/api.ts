@@ -1,6 +1,8 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 
+import type { Language } from './i18n/language.ts'
+
 type Status =
   | { state: 'empty' | 'interrupted' | 'recorded' | 'transcribed' }
   | {
@@ -294,3 +296,7 @@ export async function loadDetail(id: number): Promise<Detail> {
     audio: [convertFileSrc(audio[0]), convertFileSrc(audio[1])],
   }
 }
+
+export const loadLanguage = () => invoke<Language>('language')
+export const chooseLanguage = (language: Language) =>
+  invoke<void>('choose_language', { language })

@@ -5,6 +5,7 @@ import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import type { Detail } from './api'
 import { clock } from './format'
 import { ErrorNote, Facts } from './parts'
+import { t } from './i18n/text.ts'
 
 const INAUDIBLE_DRIFT_S = 0.1
 
@@ -91,17 +92,17 @@ export function PlayerBar({
 }) {
   return (
     <footer
-      aria-label="音声"
+      aria-label={t().player.label}
       className="border-divider bg-background flex min-h-14 shrink-0 items-center gap-3 border-t px-3 py-2"
     >
       {player.failed ? (
-        <ErrorNote className="flex-1">音声を再生できませんでした</ErrorNote>
+        <ErrorNote className="flex-1">{t().player.failed}</ErrorNote>
       ) : (
         <>
           <Button
             variant="ghost"
             size="icon-lg"
-            aria-label={player.playing ? '一時停止' : '音声を聞く'}
+            aria-label={player.playing ? t().player.pause : t().player.play}
             onClick={player.playing ? player.pause : player.play}
             disabled={!player.ready}
           >
@@ -113,7 +114,7 @@ export function PlayerBar({
           </Button>
           <input
             type="range"
-            aria-label="再生する位置"
+            aria-label={t().player.position}
             aria-valuetext={clock(player.time)}
             min={0}
             max={length}
@@ -134,7 +135,7 @@ export function PlayerBar({
           </span>
           <Facts className="border-divider flex items-center gap-1 border-l pl-3 whitespace-nowrap">
             <LockSimpleIcon size={14} aria-hidden="true" />
-            音声はこの PC だけ
+            {t().player.onlyHere}
           </Facts>
         </>
       )}
@@ -158,7 +159,7 @@ export function PlayFrom({
       variant="ghost"
       size="xs"
       className="text-faint hover:text-foreground min-w-16 font-normal tabular-nums"
-      aria-label={`${clock(seconds)} から聞く`}
+      aria-label={t().player.playFrom(clock(seconds))}
       onClick={() => onPlay(seconds)}
     >
       <PlayIcon weight="fill" aria-hidden="true" />

@@ -24,6 +24,7 @@ import type { ReactNode } from 'react'
 import { type Meeting, type Notes, type Upload, chooseCompany } from './api'
 import type { Access } from './companies'
 import { type Progress, accountNote, hasPage, pageState } from './page-sync'
+import { t } from './i18n/text.ts'
 
 export function UploadField({
   meeting,
@@ -53,13 +54,10 @@ export function UploadField({
       />
       <FieldContent>
         <FieldLabel htmlFor="upload">
-          この会議を {account ? `${account.name} の ` : ''}Artifact Share
-          に自動で保存する
+          {t().pages.auto(account?.name)}
         </FieldLabel>
         <FieldDescription className="text-pretty">
-          {!notes.uploads && hasPage(upload)
-            ? '保存したページは残っています。不要なときは、Artifact Share で削除してください'
-            : '文字起こし、メモ、議事録を保存します。共有するまで、見られるのは自分だけです。音声は送りません'}
+          {!notes.uploads && hasPage(upload) ? t().pages.keeps : t().pages.hint}
         </FieldDescription>
       </FieldContent>
     </Field>
@@ -69,14 +67,8 @@ export function UploadField({
 export function EditedNotice() {
   return (
     <NoticeBanner kind="warning">
-      <p className="font-semibold">
-        アプリでの変更は、Artifact Share に送っていません
-      </p>
-      <p>
-        Artifact Share でも議事録が直されていたので、Artifact Share
-        の内容を残しました。アプリの内容を使うときは、右上の「議事録をコピー」を押して、Artifact
-        Share に貼り付けてください
-      </p>
+      <p className="font-semibold">{t().pages.editedTitle}</p>
+      <p>{t().pages.editedBody}</p>
     </NoticeBanner>
   )
 }
@@ -137,13 +129,13 @@ export function PageState({
       <PopoverContent
         align="start"
         className="flex w-80 flex-col gap-3"
-        aria-label="Artifact Share への保存"
+        aria-label={t().pages.popover}
       >
         {note && <p className="text-sm text-pretty">{note}</p>}
         {upload.on && upload.page === 'old' && !access.signedIn && (
           <PopoverClose asChild>
             <Button size="sm" className="self-start" onClick={onSave}>
-              ログインして保存
+              {t().save.afterSignIn}
             </Button>
           </PopoverClose>
         )}

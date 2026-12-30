@@ -11,7 +11,7 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["Japanese"],
+        "languages": ["English", "Japanese"],
         "installerHooks": "installer.nsh"
       }
     }

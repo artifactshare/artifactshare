@@ -6,6 +6,7 @@ mod browser;
 mod calendar;
 mod calls;
 mod finisher;
+mod language;
 mod model;
 #[cfg(any(target_os = "macos", test))]
 mod old_name;
@@ -37,6 +38,7 @@ use crate::assistant::{Assistant, Desk, Revision, Work};
 use crate::calendar::{Calendar, Event, Google, Identity};
 use crate::calls::{Calls, Notice};
 use crate::finisher::Finisher;
+use crate::language::{Choice, Language};
 use crate::model::{ModelState, Models};
 use crate::skill::Skill;
 use crate::tools::Speech;
@@ -58,6 +60,7 @@ enum Planned {
 }
 
 struct App {
+    language: Choice,
     library: Library,
     trials: Library,
     finisher: Finisher,
@@ -258,7 +261,7 @@ fn show_notice(tauri: &AppHandle) -> tauri::Result<()> {
     const HEIGHT: f64 = 168.0;
     const MARGIN: f64 = 16.0;
     let window = WebviewWindowBuilder::new(tauri, NOTICE, WebviewUrl::App("index.html#notice".into()))
-        .title("Artifact Share Meetings からのお知らせ")
+        .title("Artifact Share Meetings")
         .inner_size(WIDTH, HEIGHT)
         .decorations(false)
         .resizable(false)
@@ -425,6 +428,16 @@ fn open_mic_settings() -> Answer<()> {
 }
 
 #[tauri::command(async)]
+fn language(app: State<Arc<App>>) -> Language {
+    app.language.now()
+}
+
+#[tauri::command(async)]
+fn choose_language(app: State<Arc<App>>, language: Language) -> Answer<()> {
+    app.language.choose(language).map_err(text)
+}
+
+#[tauri::command(async)]
 fn start(app: State<Arc<App>>, planned: Planned) -> Answer<MeetingId> {
     let event = match planned {
         Planned::Current => app.calendar.current(),
@@ -445,7 +458,9 @@ fn calendar(app: State<Arc<App>>) -> Answer<calendar::View> {
 fn connect_calendar(app: State<Arc<App>>) -> Answer<()> {
     let turn = app.calendar_sign_ins.fetch_add(1, Ordering::Relaxed) + 1;
     let cancelled = || app.calendar_sign_ins.load(Ordering::Relaxed) != turn;
-    app.calendar.connect(|page| Ok(open_url(page, None::<&str>)?), cancelled).map_err(text)
+    app.calendar
+        .connect(app.language.now(), |page| Ok(open_url(page, None::<&str>)?), cancelled)
+        .map_err(text)
 }
 
 #[tauri::command]
@@ -543,7 +558,7 @@ fn sign_in(app: State<Arc<App>>) -> Answer<Option<Company>> {
     let turn = app.sign_ins.fetch_add(1, Ordering::Relaxed) + 1;
     let cancelled = || app.sign_ins.load(Ordering::Relaxed) != turn;
     let open = |page: &str| Ok(open_url(page, None::<&str>)?);
-    app.share.sign_in(&computer_name(), open, cancelled).map_err(text)
+    app.share.sign_in(&computer_name(), app.language.now(), open, cancelled).map_err(text)
 }
 
 /// Ends the sign-in to one company. Its meetings stay on this PC.
@@ -837,6 +852,8 @@ fn main() {
             update,
             try_recording,
             open_mic_settings,
+            language,
+            choose_language,
             start,
             calendar,
             connect_calendar,
@@ -884,6 +901,7 @@ fn main() {
             let data = tauri.path().app_local_data_dir()?;
             let models = data.join("models");
             let app = Arc::new(App {
+                language: Choice(data.join("language.json")),
                 library: Library::new(data.join("meetings")),
                 trials: Library::new(data.join("trials")),
                 finisher: Finisher::default(),

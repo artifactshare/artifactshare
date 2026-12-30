@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 
 import {
   type Company,
@@ -8,6 +8,7 @@ import {
 } from './api'
 import type { Access } from './companies'
 import { useOnLeave } from './hooks'
+import { t } from './i18n/text.ts'
 
 type Sharing =
   | {
@@ -117,7 +118,7 @@ export const isBusy = ({ state }: Pick<SharingWork, 'state'>) =>
 
 export function sharingLabel(
   { state }: Pick<SharingWork, 'state'>,
-  label: string,
-): string {
-  return state.step === 'saving' ? '保存しています' : label
+  label: ReactNode,
+): ReactNode {
+  return state.step === 'saving' ? t().save.saving : label
 }

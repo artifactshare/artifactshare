@@ -24,6 +24,7 @@ use sha2::{Digest, Sha256};
 
 use crate::browser::{Grant, Question};
 use crate::calendar::lasting;
+use crate::language::Language;
 use crate::model::hex;
 
 pub const SERVER: &str = "https://artifactshare.com";
@@ -539,6 +540,7 @@ impl ArtifactShare {
     pub fn sign_in(
         &self,
         computer: &str,
+        language: Language,
         open: impl FnOnce(&str) -> Result<()>,
         cancelled: impl Fn() -> bool,
     ) -> Result<Option<Company>> {
@@ -546,8 +548,15 @@ impl ArtifactShare {
             page: &self.url("/api/auth/oauth2/authorize"),
             params: &[("client_id", APP_ID), ("scope", SCOPE)],
             path: "/callback",
-            agreed: "ログインしました。このページを閉じて、アプリに戻ってください。",
-            refused: "ログインをキャンセルしました。このページを閉じて、アプリに戻ってください。",
+            agreed: language.pick(
+                "ログインしました。このページを閉じて、アプリに戻ってください。",
+                "You are signed in. Close this page and go back to the app.",
+            ),
+            refused: language.pick(
+                "ログインをキャンセルしました。このページを閉じて、アプリに戻ってください。",
+                "Sign-in was cancelled. Close this page and go back to the app.",
+            ),
+            language,
         };
         let Some(Grant { code, verifier, redirect }) = question.ask(open, cancelled)? else {
             return Ok(None);
@@ -1628,10 +1637,16 @@ mod tests {
         let temp = Temp::new("sign-in");
         let (server, requests) = serve(vec![refreshed("first"), i_am("a", true), uploaded("a1", "v1")]);
         let share = ArtifactShare::new(&server, temp.0.join("accounts"));
-        assert!(share.sign_in("PC", |_| Ok(()), || true).is_err());
-        assert!(share.sign_in("PC", answer_with("error=access_denied"), || false).unwrap().is_none());
+        assert!(share.sign_in("PC", Language::En, |_| Ok(()), || true).is_err());
+        assert!(
+            share
+                .sign_in("PC", Language::En, answer_with("error=access_denied"), || false)
+                .unwrap()
+                .is_none()
+        );
         assert!(share.companies().unwrap().is_empty() && requests.lock().unwrap().is_empty());
-        let company = share.sign_in("Dana’s PC", answer_with("code=c"), || false).unwrap().unwrap();
+        let company =
+            share.sign_in("Dana’s PC", Language::En, answer_with("code=c"), || false).unwrap().unwrap();
         assert_eq!((company.name.as_str(), company.signed_in, company.has_pages), ("a.example", true, true));
         assert_eq!(share.companies().unwrap(), [company]);
         share.save_file(&temp.record(), "transcript.md", "1").unwrap();
@@ -1655,7 +1670,7 @@ mod tests {
         let before = share.company("a");
         assert!(!before.signed_in && before.outdated && before.has_pages);
         assert!(share.save_file(&temp.record(), "transcript.md", "1").is_err());
-        let company = share.sign_in("PC", answer_with("code=c"), || false).unwrap().unwrap();
+        let company = share.sign_in("PC", Language::En, answer_with("code=c"), || false).unwrap().unwrap();
         assert!(company.signed_in && !company.outdated);
         let requests = requests.lock().unwrap();
         assert!(requests[2].starts_with("POST /api/cli/auth/revoke ") && requests[2].contains("\"old\""));
