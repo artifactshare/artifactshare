@@ -4,12 +4,12 @@ import { IconButton } from '@artifactshare/ui/icon-button'
 import { NoticeBanner } from '@artifactshare/ui/notice-banner'
 import { cn } from '@artifactshare/ui/utils'
 import { CheckIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
-import { type ReactNode, useRef } from 'react'
+import { type ReactNode, createContext, use, useRef } from 'react'
 // react-doctor-disable-next-line react-doctor/no-flush-sync -- the new field has to exist before it gets the focus, and the app has no view transitions
 import { flushSync } from 'react-dom'
 import { toast } from 'sonner'
 
-import type { Minutes } from './api'
+import type { Minutes, Question } from './api'
 import {
   confirmed,
   dueChoices,
@@ -19,12 +19,26 @@ import {
 } from './format'
 import { useOnLeave } from './hooks'
 import { Facts, Heading, Hint } from './parts'
-import { Pick } from './pick'
+import { type Doubt, Pick } from './pick'
 import { PlayFrom } from './player'
+import { isAbout } from './questions'
 import { UNKNOWN, isComposing } from './typing'
 
 type Change = (change: (minutes: Minutes) => Minutes) => void
 type Topic = Minutes['topics'][number]
+
+const Asked = createContext<{
+  open: Question[]
+  current?: Question
+}>({ open: [] })
+
+const doubtOf = (
+  { open, current }: { open: Question[]; current?: Question },
+  isHere: (question: Question) => boolean,
+): Doubt | undefined => {
+  if (current && isHere(current)) return 'asked'
+  return open.some(isHere) ? 'open' : undefined
+}
 
 const UNDO_MS = 8000
 const UNDO = 'undo'
@@ -55,12 +69,14 @@ type Section = {
 export function MinutesEditor({
   minutes,
   people,
+  asked,
   locked,
   onChange,
   onPlay,
 }: {
   minutes: Minutes
   people: string[]
+  asked: { open: Question[]; current?: Question }
   locked: boolean
   onChange: Change
   onPlay: ((seconds: number) => void) | undefined
@@ -87,29 +103,31 @@ export function MinutesEditor({
   const section = { minutes, locked, onChange, onRemove, onGo, onPlay }
 
   return (
-    <div className="flex flex-col gap-8" ref={root}>
-      <div className="flex flex-col gap-4">
-        <CheckBar minutes={minutes} root={root} />
-        <Row
-          flagged={needsCheck(minutes.overview)}
-          locked={locked}
-          onConfirm={() =>
-            onChange((m) => ({ ...m, overview: confirmed(m.overview) }))
-          }
-        >
-          <Text
-            field="overview"
-            label="要点"
-            value={minutes.overview}
+    <Asked value={asked}>
+      <div className="flex flex-col gap-8" ref={root}>
+        <div className="flex flex-col gap-4">
+          <CheckBar minutes={minutes} root={root} />
+          <Row
+            flagged={needsCheck(minutes.overview)}
             locked={locked}
-            onChange={(overview) => onChange((m) => ({ ...m, overview }))}
-          />
-        </Row>
+            onConfirm={() =>
+              onChange((m) => ({ ...m, overview: confirmed(m.overview) }))
+            }
+          >
+            <Text
+              field="overview"
+              label="要点"
+              value={minutes.overview}
+              locked={locked}
+              onChange={(overview) => onChange((m) => ({ ...m, overview }))}
+            />
+          </Row>
+        </div>
+        <Decisions {...section} />
+        <Todos {...section} people={people} />
+        <Topics {...section} />
       </div>
-      <Decisions {...section} />
-      <Todos {...section} people={people} />
-      <Topics {...section} />
-    </div>
+    </Asked>
   )
 }
 
@@ -228,6 +246,9 @@ function Todos({
     todos: without(m.todos, i),
   })
 
+  const doubts = use(Asked)
+  const doubtIn = (key: string, part: 'who' | 'due') =>
+    doubtOf(doubts, ({ todo }) => todo?.key === key && todo.part === part)
   const names = [
     ...new Set([...people, ...minutes.todos.map((todo) => todo.who)]),
   ]
@@ -311,6 +332,7 @@ function Todos({
                     <Pick
                       label="担当"
                       value={todo.who}
+                      doubt={doubtIn(todo.key, 'who')}
                       choices={who}
                       disabled={locked}
                       onChange={(v) => setTodo(i, { who: v })}
@@ -320,6 +342,7 @@ function Todos({
                     <Pick
                       label="期限"
                       value={todo.due}
+                      doubt={doubtIn(todo.key, 'due')}
                       choices={due}
                       withDate
                       disabled={locked}
@@ -615,6 +638,7 @@ function Text({
   onEnter?: () => void
   onEmpty?: () => void
 }) {
+  const doubt = doubtOf(use(Asked), (question) => isAbout(question, value))
   return (
     <span
       className={cn(
@@ -625,11 +649,13 @@ function Text({
     >
       <textarea
         className={cn(
-          'placeholder:text-faint focus:ring-ring/50 col-start-1 row-start-1 m-0 min-w-0 resize-none overflow-hidden rounded-[var(--r-sm)] bg-transparent px-2 py-0.5 wrap-anywhere text-inherit outline-none [font:inherit] focus:ring-3',
+          'placeholder:text-faint focus:ring-ring/50 col-start-1 row-start-1 m-0 min-w-0 resize-none overflow-hidden rounded-[var(--r-sm)] bg-transparent px-2 py-0.5 wrap-anywhere text-inherit transition-colors duration-(--duration-base) outline-none [font:inherit] focus:ring-3',
           !locked && 'hover:bg-accent focus:bg-transparent',
-          needsCheck(value) && 'bg-search-highlight',
+          doubt === 'open' && 'bg-search-highlight/50',
+          (doubt === 'asked' || needsCheck(value)) && 'bg-search-highlight',
         )}
         data-field={field}
+        data-asked={doubt === 'asked' || undefined}
         aria-label={label}
         rows={1}
         value={value}

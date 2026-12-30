@@ -16,7 +16,7 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 
 use crate::tools::hide_console;
-use meeting_recorder::library::{MeetingId, Minutes, Todo};
+use meeting_recorder::library::{AskedTodo, MeetingId, Minutes, Question, Todo, TodoPart};
 
 /// Long enough for a meeting of several hours.
 const PATIENCE: Duration = Duration::from_secs(15 * 60);
@@ -182,16 +182,51 @@ fn parse(answer: &str, carried: Vec<Todo>) -> Result<Minutes> {
         minutes: Minutes,
         #[serde(default)]
         finished: Vec<usize>,
+        #[serde(default)]
+        questions: Vec<serde_json::Value>,
     }
     let json = answer.find('{').zip(answer.rfind('}')).and_then(|(start, end)| answer.get(start..=end));
     let json = json.with_context(|| format!("the answer has no minutes: {answer}"))?;
-    let Answer { mut minutes, finished } =
+    let Answer { mut minutes, finished, questions } =
         serde_json::from_str(json).with_context(|| format!("the answer is not in the right form: {json}"))?;
+    minutes.questions =
+        questions.into_iter().filter_map(|question| asked(question, &mut minutes.todos)).collect();
     let checked = (1..)
         .zip(carried)
         .map(|(number, todo)| Todo { done: todo.done || finished.contains(&number), ..todo });
     minutes.todos = checked.chain(minutes.todos).collect();
     Ok(minutes)
+}
+
+/// A question in the wrong form is left out, since the minutes are good without it.
+fn asked(question: serde_json::Value, todos: &mut [Todo]) -> Option<Question> {
+    #[derive(Deserialize)]
+    struct Asked {
+        ask: String,
+        at: Option<String>,
+        text: Option<String>,
+        todo: Option<usize>,
+        part: Option<TodoPart>,
+        answers: Vec<String>,
+    }
+    let Asked { ask, at, text, todo, part, mut answers } = serde_json::from_value(question).ok()?;
+    let (was, todo) = match (todo, part) {
+        (Some(number), Some(part)) => {
+            let todo = todos.get_mut(number.checked_sub(1)?)?;
+            if todo.key.is_empty() {
+                todo.key = uuid::Uuid::new_v4().to_string();
+            }
+            let was = match part {
+                TodoPart::Who => &todo.who,
+                TodoPart::Due => &todo.due,
+            };
+            (was.clone(), Some(AskedTodo { key: todo.key.clone(), part }))
+        }
+        _ => (text?, None),
+    };
+    answers.retain(|answer| !answer.trim().is_empty());
+    let is_clear = !ask.trim().is_empty() && !was.trim().is_empty() && !answers.is_empty();
+    is_clear.then_some(Question { ask, at, was, todo, answers })
 }
 
 fn read_all(mut pipe: impl Read + Send + 'static) -> std::thread::JoinHandle<std::io::Result<String>> {
@@ -356,6 +391,24 @@ mod tests {
         let todos = parse(&answer, vec![todo("前の 1"), todo("前の 2")]).unwrap().todos;
         let facts: Vec<_> = todos.iter().map(|t| (t.what.as_str(), t.done, t.since)).collect();
         assert_eq!(facts, [("前の 1", false, Some(5)), ("前の 2", true, Some(5)), ("送る", false, None)]);
+    }
+
+    #[test]
+    fn questions_point_at_what_they_ask_about() {
+        let questions = r#"{"questions":[
+            {"ask":"いつですか","at":"00:20","todo":1,"part":"due","answers":["明日の昼","金曜"]},
+            {"ask":"条件は同じですか","at":null,"text":"同じ条件","answers":["同じ条件",""]},
+            {"ask":"どれですか","todo":7,"part":"who","answers":["自分"]},
+            {"ask":"答えがない","text":"年内","answers":[]},
+            "これは質問ではない"
+        ],"#;
+        let minutes = parse(&ANSWER.replacen('{', questions, 1), vec![]).unwrap();
+        let [due, words] = minutes.questions.as_slice() else { panic!("{:?}", minutes.questions) };
+        assert_eq!(due.was, "明日の昼");
+        assert_eq!(due.todo, Some(AskedTodo { key: minutes.todos[0].key.clone(), part: TodoPart::Due }));
+        assert!(!minutes.todos[0].key.is_empty());
+        assert_eq!((words.was.as_str(), &words.todo), ("同じ条件", &None));
+        assert_eq!(words.answers, ["同じ条件"]);
     }
 
     #[test]

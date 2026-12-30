@@ -17,8 +17,8 @@ createRoot(root).render(
         {location.hash === '#notice' ? <NoticeScreen /> : <App />}
         <Toaster
           position="bottom-center"
-          offset={{ bottom: 72 }}
-          mobileOffset={{ bottom: 72 }}
+          offset={{ bottom: 'var(--above-bars)' }}
+          mobileOffset={{ bottom: 'var(--above-bars)' }}
           closeLabel="通知を閉じる"
         />
       </TooltipProvider>

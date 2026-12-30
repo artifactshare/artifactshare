@@ -6,6 +6,12 @@ import {
   minutesRequest,
   pageOf,
 } from '../apps/meeting-recorder/app/src/format.ts'
+import {
+  answered,
+  marked,
+  openQuestions,
+  takenBack,
+} from '../apps/meeting-recorder/app/src/questions.ts'
 
 const meeting = { id: new Date(2026, 11, 29, 21, 40).getTime(), seconds: 360 }
 const urls = {
@@ -68,6 +74,7 @@ test('an answer in the requested shape becomes minutes', () => {
       todo('予約する', { who: '未定' }),
     ],
     topics: [{ title: '公開', points: ['写真を大きくする'], at: '00:04' }],
+    questions: [],
     edited: false,
   })
 })
@@ -89,6 +96,7 @@ test('minutes without a decision or a to-do are read as empty', () => {
     decisions: [],
     todos: [],
     topics: [{ title: '車', points: ['視点の高さ'], at: null }],
+    questions: [],
     edited: false,
   }
   const page = minutesMarkdown(meeting, '定例', empty)
@@ -101,4 +109,76 @@ test('a page in another shape is not taken for minutes', () => {
     '<!doctype html><h2>やること</h2>',
   ])
     assert.equal(minutesFrom(page, meeting, []), undefined)
+})
+
+const asked = () => ({
+  overview: '公開は 29 日。',
+  decisions: [{ text: '29 日に公開する', at: null }],
+  todos: [todo('送る', { key: 'a', due: '金曜' })],
+  topics: [],
+  questions: [
+    {
+      ask: '公開は 29 日ですか',
+      at: null,
+      was: '29 日',
+      todo: null,
+      answers: ['20 日'],
+    },
+    {
+      ask: 'いつ送りますか',
+      at: null,
+      was: '金曜',
+      todo: { key: 'a', part: 'due' },
+      answers: ['月曜'],
+    },
+  ],
+  edited: false,
+})
+
+test('an answer changes every place that it is about and settles the question', () => {
+  const minutes = asked()
+  const [day, due] = minutes.questions
+  const next = answered(answered(minutes, day, '$& 日'), due, '月曜')
+  assert.equal(next.overview, '公開は $& 日。')
+  assert.equal(next.decisions[0].text, '$& 日に公開する')
+  assert.equal(next.todos[0].due, '月曜')
+  assert.deepEqual(next.questions, [])
+})
+
+test('a number is not found inside a longer one', () => {
+  const minutes = asked()
+  const overview = '129 日後、29 日に。'
+  const [day] = minutes.questions
+  const next = answered({ ...minutes, overview }, day, '20 日')
+  assert.equal(next.overview, '129 日後、20 日に。')
+})
+
+test('an answer is taken back without what the user changed since', () => {
+  const before = asked()
+  const [question, due] = before.questions
+  const next = answered(before, question, '20 日')
+  const edited = { ...next, overview: '書き直した。' }
+  const back = takenBack(edited, { question, answer: '20 日', before })
+  assert.equal(back.overview, '書き直した。')
+  assert.equal(back.decisions[0].text, '29 日に公開する')
+  assert.deepEqual(back.questions, [question, due])
+})
+
+test('a question is over once the user changed or finished what it asks about', () => {
+  const minutes = asked()
+  const [day, due] = minutes.questions
+  const settled = (more) =>
+    openQuestions({ ...minutes, todos: [{ ...minutes.todos[0], ...more }] })
+  assert.deepEqual(settled({}), [day, due])
+  assert.deepEqual(settled({ due: '月曜' }), [day])
+  assert.deepEqual(settled({ done: true }), [day])
+  assert.deepEqual(openQuestions({ ...minutes, overview: '', decisions: [] }), [
+    due,
+  ])
+})
+
+test('shared minutes tell what nobody has confirmed', () => {
+  const page = minutesMarkdown(meeting, '定例', marked(asked()))
+  assert.ok(page.includes('公開は 29 日（要確認）。'))
+  assert.ok(page.includes('| 送る | 佐藤 | 金曜（要確認） |'))
 })

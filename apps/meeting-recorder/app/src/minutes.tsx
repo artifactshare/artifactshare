@@ -44,6 +44,7 @@ import {
   useAutosave,
 } from './parts'
 import { type SharingWork, isBusy, sharingLabel } from './use-sharing'
+import { openQuestions } from './questions'
 import { MeetingBar } from './sidebar'
 import { NAMES, rememberAssistant, useAssistants } from './use-assistants'
 
@@ -60,7 +61,10 @@ export function useMinutes({ id, work, has_minutes }: Meeting) {
   const [view, setView] = useState<MinutesView>()
   const [failed, setFailed] = useState(false)
   const { queue, flush, error } = useAutosave((minutes: Minutes) =>
-    saveMinutes(id, tidied(minutes)),
+    saveMinutes(id, {
+      ...tidied(minutes),
+      questions: openQuestions(minutes),
+    }),
   )
   const turn = useRef(0)
   const latest = useRef<MinutesView>(undefined)
@@ -108,6 +112,7 @@ export function useMinutes({ id, work, has_minutes }: Meeting) {
   }
   return {
     view,
+    isLocked: writing,
     failed,
     unsaved: error !== undefined,
     change,

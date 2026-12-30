@@ -12,6 +12,7 @@ import {
 import type { Access } from './companies'
 import { minutesMarkdown, namer, pageOf, titleOf } from './format'
 import { useOnReturn } from './hooks'
+import { marked } from './questions'
 
 const QUIET_MS = 10_000
 const RETRY_MS = 30_000
@@ -33,7 +34,7 @@ export async function updatePage(
   await savePage({
     id: meeting.id,
     markdown: minutes
-      ? minutesMarkdown(meeting, title, minutes)
+      ? minutesMarkdown(meeting, title, marked(minutes))
       : pageOf(meeting, title),
     meeting: {
       started_at: new Date(meeting.id).toISOString(),
