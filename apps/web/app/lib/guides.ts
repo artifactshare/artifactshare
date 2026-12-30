@@ -62,6 +62,12 @@ export const GUIDES = defineGuides([
     next: 'team',
   },
   {
+    slug: 'meetings',
+    group: 'feature',
+    verifiedDate: '2026-12-30',
+    next: 'team',
+  },
+  {
     slug: 'team',
     group: 'feature',
     verifiedDate: '2026-12-24',
@@ -152,6 +158,12 @@ const COPY: Record<Locale, Record<GuideSlug, GuideCopy>> = {
         'What you can instruct an AI tool to do: post and update files, and read and answer comments. Also covers when to use the CLI and when to use MCP.',
       card: 'Post, update, and answer comments by giving instructions to an AI tool.',
     },
+    meetings: {
+      title: 'Record meetings and write minutes',
+      description:
+        'Artifact Share Meetings is a desktop app that records meetings and transcribes them on your computer. This guide covers what it does, how to start, the Google Calendar connection, and your data.',
+      card: 'Record a meeting with the Artifact Share Meetings desktop app, then share the minutes with your team.',
+    },
     team: {
       title: 'Use it as a team',
       description:
@@ -237,6 +249,12 @@ const COPY: Record<Locale, Record<GuideSlug, GuideCopy>> = {
       description:
         'ファイルの投稿と更新、コメントの確認と返信を AI に指示する方法と、CLI と MCP の使い分けを説明します。',
       card: '投稿、更新、コメントへの返信を、AI への指示で進められます。',
+    },
+    meetings: {
+      title: '会議を録音して議事録にする',
+      description:
+        '会議を録音し、PC の中で文字起こしするアプリ Artifact Share Meetings について、できること、始め方、Google カレンダーとの接続、データの扱いを説明します。',
+      card: 'PC のアプリ Artifact Share Meetings で会議を録音し、議事録をチームに共有できます。',
     },
     team: {
       title: 'チームで使う',
