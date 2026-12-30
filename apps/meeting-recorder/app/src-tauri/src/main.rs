@@ -2,6 +2,7 @@
 
 mod artifact_share;
 mod assistant;
+mod calendar;
 mod calls;
 mod finisher;
 mod model;
@@ -20,7 +21,7 @@ use meeting_recorder::audio_use;
 use meeting_recorder::folder::{Source, Status};
 use meeting_recorder::transcript::Segment;
 use reqwest::Url;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, RunEvent, State, WebviewUrl, WebviewWindowBuilder,
@@ -31,13 +32,28 @@ use tauri_plugin_opener::open_url;
 
 use crate::artifact_share::{ArtifactShare, Company, Moved, PageContent, Places, Shared, SignIn, Written};
 use crate::assistant::{Assistant, Desk, Work};
+use crate::calendar::{Calendar, Event, Google, Identity};
 use crate::calls::{Calls, Notice};
 use crate::finisher::Finisher;
 use crate::model::{ModelState, Models};
 use crate::skill::Skill;
 use crate::tools::Speech;
 use crate::updates::Updates;
-use meeting_recorder::library::{Account, Library, Meeting, MeetingId, Minutes, Notes, SharedText, Todo};
+use meeting_recorder::library::{
+    Account, Library, Meeting, MeetingId, Minutes, Notes, PlannedMeeting, SharedText, Todo,
+};
+
+/// Which meeting of the calendar the user records.
+#[derive(Deserialize)]
+#[serde(tag = "is", rename_all = "snake_case")]
+enum Planned {
+    /// The one that takes place now, if there is one.
+    Current,
+    Event {
+        id: String,
+    },
+    Not,
+}
 
 struct App {
     library: Library,
@@ -51,6 +67,9 @@ struct App {
     old_sign_in: PathBuf,
     desk: Arc<Desk>,
     calls: Calls,
+    calendar: Calendar,
+    /// How often the user started or stopped signing in to the calendar. A new one ends the last.
+    calendar_sign_ins: AtomicU64,
     /// The sign-in that waits for the browser, and how many there were. A new one ends the last.
     sign_in: Mutex<Option<Arc<SignIn>>>,
     sign_ins: AtomicU64,
@@ -67,13 +86,16 @@ impl App {
     }
 
     /// Answers the recording that already runs, if there is one.
-    fn start(&self) -> anyhow::Result<MeetingId> {
+    fn start(&self, planned: Option<Event>) -> anyhow::Result<MeetingId> {
         let _starting = self.starting.lock().unwrap();
         match self.active_recording()? {
             Some(id) => Ok(id),
             None => {
                 let uploads = self.companies().iter().any(|company| company.has_pages);
-                let id = tools::record(&self.library, &Notes { uploads, ..Notes::default() }, None)?;
+                let title = planned.as_ref().map(|event| event.title.clone()).unwrap_or_default();
+                let planned = planned.as_ref().map(PlannedMeeting::from);
+                let notes = Notes { title, planned, uploads, ..Notes::default() };
+                let id = tools::record(&self.library, &notes, None)?;
                 if uploads && let Err(error) = self.share.claim(&self.minutes_record(id)) {
                     eprintln!("cannot tell whose meeting {id} is: {error:#}");
                 }
@@ -391,8 +413,37 @@ fn try_recording(app: State<Arc<App>>) -> Answer<bool> {
 }
 
 #[tauri::command(async)]
-fn start(app: State<Arc<App>>) -> Answer<MeetingId> {
-    app.start().map_err(text)
+fn start(app: State<Arc<App>>, planned: Planned) -> Answer<MeetingId> {
+    let event = match planned {
+        Planned::Current => app.calendar.current(),
+        Planned::Event { id } => app.calendar.event(&id),
+        Planned::Not => None,
+    };
+    app.start(event).map_err(text)
+}
+
+/// What is left of today in the calendar.
+#[tauri::command(async)]
+fn calendar(app: State<Arc<App>>) -> Answer<calendar::View> {
+    app.calendar.view().map_err(text)
+}
+
+/// Returns once the user has agreed in the browser.
+#[tauri::command(async)]
+fn connect_calendar(app: State<Arc<App>>) -> Answer<()> {
+    let turn = app.calendar_sign_ins.fetch_add(1, Ordering::Relaxed) + 1;
+    let cancelled = || app.calendar_sign_ins.load(Ordering::Relaxed) != turn;
+    app.calendar.connect(|page| Ok(open_url(page, None::<&str>)?), cancelled).map_err(text)
+}
+
+#[tauri::command]
+fn cancel_calendar(app: State<Arc<App>>) {
+    app.calendar_sign_ins.fetch_add(1, Ordering::Relaxed);
+}
+
+#[tauri::command(async)]
+fn disconnect_calendar(app: State<Arc<App>>) -> Answer<()> {
+    app.calendar.disconnect().map_err(text)
 }
 
 #[tauri::command(async)]
@@ -405,7 +456,7 @@ fn notice(app: State<Arc<App>>) -> Option<Notice> {
 fn answer_notice(app: State<Arc<App>>, tauri: AppHandle, accept: bool) -> Answer<()> {
     match app.calls.notice() {
         Some(Notice::Started { .. }) if accept => {
-            app.start().map_err(text)?;
+            app.start(app.calendar.current()).map_err(text)?;
             // The recording runs, so a window that does not come up is no failure.
             let _ = show_main(&tauri);
         }
@@ -771,6 +822,10 @@ fn main() {
             update,
             try_recording,
             start,
+            calendar,
+            connect_calendar,
+            cancel_calendar,
+            disconnect_calendar,
             stop,
             notice,
             answer_notice,
@@ -822,6 +877,12 @@ fn main() {
                 old_sign_in: data.join("artifact-share.json"),
                 desk: Arc::default(),
                 calls: Calls::default(),
+                calendar: Calendar::new(
+                    Identity::of_this_build(),
+                    Google::default(),
+                    data.join("google-calendar.json"),
+                ),
+                calendar_sign_ins: AtomicU64::new(0),
                 sign_in: Mutex::default(),
                 sign_ins: AtomicU64::new(0),
                 speech: Speech {

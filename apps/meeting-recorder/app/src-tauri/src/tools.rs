@@ -45,6 +45,10 @@ pub fn try_recording(trials: &Library) -> Result<bool> {
 pub fn record(library: &Library, notes: &Notes, limit: Option<Duration>) -> Result<MeetingId> {
     let id = library.create()?;
     library.save_notes(id, notes)?;
+    // Before the recording shows, since the screen saves the notes as it first read them.
+    if let Err(error) = library.follow_planned(id) {
+        eprintln!("cannot tell what came before {id}: {error:#}");
+    }
     // Not a pipe: the recorder may outlive the app, and writing to a closed pipe would end it.
     let log = library.path(id).join("recorder.log");
     let mut command = tool()?;

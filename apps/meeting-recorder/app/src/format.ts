@@ -20,6 +20,9 @@ export function startedAt(id: number, now = new Date()): string {
   return `${dateOf(id, now)}（${weekday.format(id)}）${time.format(id)}`
 }
 
+export const clockRange = (start: number, end: number): string =>
+  `${time.format(start)}〜${time.format(end)}`
+
 export function dayName(date: Date, now = new Date()): string {
   return `${dateOf(date.getTime(), now)}（${weekday.format(date)}）`
 }

@@ -10,9 +10,12 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 anyhow = "1"
+base64 = "0.23"
+jiff = { version = "1.1.1", features = ["serde"] }
 meeting-recorder = { path = "../.." }
 reqwest = { version = "0.13", default-features = false, features = [
   "blocking",
+  "form",
   "json",
   "multipart",
   "query",

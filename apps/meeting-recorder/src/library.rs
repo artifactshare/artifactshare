@@ -33,6 +33,16 @@ pub struct Meeting {
     /// The assistant that writes the minutes as soon as there is a transcript.
     pub minutes_by: Option<String>,
     pub has_minutes: bool,
+    /// The id of the meeting in the calendar that this one records.
+    pub planned: Option<String>,
+}
+
+/// A meeting in the user's calendar.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct PlannedMeeting {
+    pub id: String,
+    /// The same for all that repeat.
+    pub series: String,
 }
 
 /// An account of one company on Artifact Share. A person has one for each company they work with.
@@ -76,6 +86,8 @@ pub struct Notes {
     /// The user asked this assistant for the minutes when the recording ended.
     #[serde(default)]
     pub minutes_by: Option<String>,
+    #[serde(default)]
+    pub planned: Option<PlannedMeeting>,
     /// The meeting goes to its page on Artifact Share. No meeting from before that existed does so by
     /// itself.
     #[serde(default)]
@@ -207,9 +219,18 @@ impl Library {
             let status = folder.status()?;
             let recording = folder.recording()?;
             let seconds = recording.map(|r| r.mic.track.seconds.max(r.system.track.seconds));
-            let Notes { title, follows, minutes_by, .. } = self.notes(id)?;
+            let Notes { title, follows, minutes_by, planned, .. } = self.notes(id)?;
             let has_minutes = self.minutes_path(id).exists();
-            Ok(Meeting { id, title, seconds, status, follows, minutes_by, has_minutes })
+            Ok(Meeting {
+                id,
+                title,
+                seconds,
+                status,
+                follows,
+                minutes_by,
+                has_minutes,
+                planned: planned.map(|planned| planned.id),
+            })
         };
         read().with_context(|| format!("cannot read {}", self.path(id).display()))
     }

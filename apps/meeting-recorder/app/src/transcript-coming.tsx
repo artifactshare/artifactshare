@@ -180,7 +180,9 @@ export function ProgressBar({
     setAsked(what)
     setFailed(undefined)
     try {
-      await (what === 'record' ? startMeeting() : retryTranscript(meeting.id))
+      await (what === 'record'
+        ? startMeeting({ is: 'current' })
+        : retryTranscript(meeting.id))
       await onChanged()
     } catch (e) {
       console.error(e)

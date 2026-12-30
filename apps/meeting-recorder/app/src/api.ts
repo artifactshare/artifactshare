@@ -24,7 +24,27 @@ export type Meeting = {
   has_minutes: boolean
   work: MinutesView['work']
   upload: Upload | null
+  planned: string | null
 }
+
+export type PlannedEvent = {
+  id: string
+  title: string
+  start: number
+  end: number
+}
+
+export type Calendar =
+  | { state: 'unavailable' }
+  | { state: 'off'; expired: boolean }
+  | {
+      state: 'on'
+      account: string | null
+      events: PlannedEvent[]
+      failed: boolean
+    }
+
+type Planned = { is: 'current' } | { is: 'not' } | { is: 'event'; id: string }
 
 export type Upload = {
   on: boolean
@@ -130,7 +150,12 @@ export function onNewMeeting(show: () => void) {
   const stop = listen('new-meeting', show)
   return () => void stop.then((unlisten) => unlisten())
 }
-export const startMeeting = () => invoke<number>('start')
+export const startMeeting = (planned: Planned) =>
+  invoke<number>('start', { planned })
+export const loadCalendar = () => invoke<Calendar>('calendar')
+export const connectCalendar = () => invoke<void>('connect_calendar')
+export const cancelCalendar = () => invoke<void>('cancel_calendar')
+export const disconnectCalendar = () => invoke<void>('disconnect_calendar')
 export const stopMeeting = (id: number) => invoke<void>('stop', { id })
 export const loadNotes = (id: number) => invoke<Notes>('notes', { id })
 export const saveNotes = (id: number, notes: Notes) =>
