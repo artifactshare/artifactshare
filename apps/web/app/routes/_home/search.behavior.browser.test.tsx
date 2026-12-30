@@ -22,6 +22,7 @@ import { parseSearchQuery } from '~/lib/search-query'
 import { continueReturnedSearch } from '~/lib/search-view-state'
 import { viewerReturnTo, viewerReturnState } from '~/lib/viewer-return'
 import { waitForBrowserLayout } from '~/test/browser-layout'
+import { withReproHeldPortMessages } from '~/test/repro-hold'
 import '~/app.css'
 
 const result: Exclude<SearchResponse, { error: unknown }> = {
@@ -647,22 +648,24 @@ test.each([
     expect(server).toHaveBeenCalledTimes(1)
     await page.getByRole('link', { name: 'Alpha report', exact: true }).click()
     await expect.element(page.getByText('Viewer')).toBeVisible()
-    window.history.back()
-    await expect
-      .element(page.getByRole('link', { name: 'Alpha report', exact: true }))
-      .toBeInTheDocument()
-    // Back continues the search through its token instead of a new search.
-    expect(
-      fetcher.mock.calls.some(
-        ([url]) =>
-          String(url).startsWith('/api/search?') &&
-          String(url).includes('resume=resume-a'),
-      ),
-    ).toBe(true)
-    expect(server).toHaveBeenCalledTimes(1)
-    // Searching again for the same words is a new search.
-    await router.navigate('/search?q=alpha')
-    await vi.waitFor(() => expect(server).toHaveBeenCalledTimes(2))
+    await withReproHeldPortMessages('react-scheduler', async () => {
+      window.history.back()
+      await expect
+        .element(page.getByRole('link', { name: 'Alpha report', exact: true }))
+        .toBeInTheDocument()
+      // Back continues the search through its token instead of a new search.
+      expect(
+        fetcher.mock.calls.some(
+          ([url]) =>
+            String(url).startsWith('/api/search?') &&
+            String(url).includes('resume=resume-a'),
+        ),
+      ).toBe(true)
+      expect(server).toHaveBeenCalledTimes(1)
+      // Searching again for the same words is a new search.
+      await router.navigate('/search?q=alpha')
+      await vi.waitFor(() => expect(server).toHaveBeenCalledTimes(2))
+    })
   },
 )
 
