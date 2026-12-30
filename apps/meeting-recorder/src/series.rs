@@ -214,7 +214,7 @@ impl Library {
     /// Puts what `earlier` left open in the place of what the minutes took over before.
     fn carry_todos(&self, id: MeetingId, earlier: Option<MeetingId>) -> Result<()> {
         let Some(mut minutes) = self.minutes(id)? else { return Ok(()) };
-        let mut todos = earlier.map(|earlier| self.open_todos(earlier)).transpose()?.unwrap_or_default();
+        let mut todos = earlier.map(|earlier| self.open_todos(earlier, id)).transpose()?.unwrap_or_default();
         todos.extend(minutes.todos.iter().filter(|todo| todo.since.is_none()).cloned());
         if todos == minutes.todos {
             return Ok(());

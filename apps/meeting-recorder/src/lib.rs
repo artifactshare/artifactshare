@@ -15,5 +15,6 @@ mod power;
 pub mod series;
 pub mod speakers;
 mod speech;
+pub mod todos;
 mod track;
 pub mod transcript;

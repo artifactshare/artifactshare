@@ -2,16 +2,20 @@
 //! the right state after a crash or a restart.
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::folder::{RecordingFolder, Status, write_whole};
 use crate::series::SeriesId;
+use crate::todos;
 use crate::transcript::Segment;
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 
 pub struct Library {
     pub(crate) root: PathBuf,
+    /// Held while minutes are saved, because a to-do changes the files of several meetings.
+    pub(crate) saving: Mutex<()>,
 }
 
 /// The time of the start in milliseconds since 1970, which is also the name of the folder.
@@ -99,8 +103,14 @@ pub struct Todo {
     pub who: String,
     pub due: String,
     pub at: Option<String>,
+    /// The same for every copy of the to-do, however many meetings it goes through.
+    #[serde(default)]
+    pub key: String,
     #[serde(default)]
     pub done: bool,
+    /// The meeting in which it was finished.
+    #[serde(default)]
+    pub done_in: Option<MeetingId>,
     /// The earlier meeting that it comes from, if it was carried over.
     #[serde(default)]
     pub since: Option<MeetingId>,
@@ -123,7 +133,7 @@ pub enum SharedText {
 
 impl Library {
     pub fn new(root: PathBuf) -> Self {
-        Self { root }
+        Self { root, saving: Mutex::default() }
     }
 
     /// The library of the installed app.
@@ -237,22 +247,14 @@ impl Library {
     /// What the assistant wrote, if it did.
     pub fn minutes(&self, id: MeetingId) -> Result<Option<Minutes>> {
         match std::fs::read(self.minutes_path(id)) {
-            Ok(json) => Ok(Some(serde_json::from_slice(&json)?)),
+            Ok(json) => {
+                let mut minutes: Minutes = serde_json::from_slice(&json)?;
+                todos::name(id, &mut minutes.todos);
+                Ok(Some(minutes))
+            }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(error.into()),
         }
-    }
-
-    pub fn save_minutes(&self, id: MeetingId, minutes: &Minutes) -> Result<()> {
-        write_whole(&self.minutes_path(id), &serde_json::to_vec_pretty(minutes)?)
-    }
-
-    /// What a meeting that continues this one takes over. Empty if this one is gone or has no minutes.
-    pub fn open_todos(&self, id: MeetingId) -> Result<Vec<Todo>> {
-        let todos = self.minutes(id)?.map(|minutes| minutes.todos).unwrap_or_default();
-        // The time is one in the recording of the earlier meeting.
-        let carry = |todo: Todo| Todo { at: None, since: todo.since.or(Some(id)), ..todo };
-        Ok(todos.into_iter().filter(|todo| !todo.done).map(carry).collect())
     }
 
     pub fn minutes_path(&self, id: MeetingId) -> PathBuf {
@@ -358,21 +360,6 @@ mod tests {
         assert!(!library.notes(id).unwrap().uploads);
         std::fs::write(library.path(id).join("notes.json"), r#"{"title":"定例","memo":""}"#).unwrap();
         assert!(!library.notes(id).unwrap().uploads);
-    }
-
-    #[test]
-    fn open_todos_are_carried_from_meeting_to_meeting() {
-        let Temp(library) = &Temp::new("carry");
-        let id = library.create().unwrap();
-        assert!(library.open_todos(id).unwrap().is_empty());
-        let written = r#"{"overview":"","decisions":[],"topics":[],"todos":[
-            {"what":"送る","who":"自分","due":"未定","at":"00:10"},
-            {"what":"古い","who":"相手","due":"未定","at":null,"since":5},
-            {"what":"済んだ","who":"自分","due":"未定","at":null,"done":true}]}"#;
-        std::fs::write(library.minutes_path(id), written).unwrap();
-        let open = library.open_todos(id).unwrap();
-        let facts: Vec<_> = open.iter().map(|t| (t.what.as_str(), t.at.as_deref(), t.since)).collect();
-        assert_eq!(facts, [("送る", None, Some(id)), ("古い", None, Some(5))]);
     }
 
     #[test]

@@ -90,7 +90,9 @@ export type Todo = {
   who: string
   due: string
   at: string | null
+  key: string
   done: boolean
+  done_in: number | null
   since: number | null
 }
 
@@ -212,17 +214,27 @@ export const openShared = (id: number, text: SharedText, hasMinutes = false) =>
   invoke<void>('open_shared', { id, text, hasMinutes })
 
 export const loadAssistants = () => invoke<Assistant[]>('assistants')
-export const loadMinutes = (id: number) =>
-  invoke<MinutesView>('minutes', { id })
+// agent-allow(comment): a to-do changes the minutes of other meetings too, so nothing is read before the last change is kept
+let kept: Promise<unknown> = Promise.resolve()
+export const loadMinutes = async (id: number) => {
+  await kept
+  return invoke<MinutesView>('minutes', { id })
+}
 export const writeMinutes = (
   id: number,
   assistant: Assistant,
   request: string,
   carried: Todo[],
 ) => invoke<void>('write_minutes', { id, assistant, request, carried })
-export const openTodos = (id: number) => invoke<Todo[]>('open_todos', { id })
-export const saveMinutes = (id: number, minutes: Minutes) =>
-  invoke<void>('save_minutes', { id, minutes })
+export const openTodos = async (earlier: number, id: number) => {
+  await kept
+  return invoke<Todo[]>('open_todos', { earlier, id })
+}
+export const saveMinutes = (id: number, minutes: Minutes) => {
+  const saving = invoke<void>('save_minutes', { id, minutes })
+  kept = saving.catch(() => {})
+  return saving
+}
 export const stopMinutes = (id: number) => invoke<void>('stop_minutes', { id })
 
 export type AgentSkill = { agents: string[]; installed: boolean }
