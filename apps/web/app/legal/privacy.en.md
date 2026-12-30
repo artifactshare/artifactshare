@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-30
 
 Artifact Share is provided by TechTalk, Inc. The service lets signed-in users
 upload HTML and Markdown files, store them in Artifact Share infrastructure, and
@@ -91,6 +91,33 @@ records from before this feature became available.
 Artifact Share uses Google for sign-in and for analytics (see Analytics below).
 Sign-in uses the OIDC scopes `openid`, `email`, and `profile`. We do not request
 permission to read or write user files.
+
+If you connect Google Calendar in the Artifact Share Meetings desktop app, the
+app uses the `calendar.events.owned.readonly` scope to read today's events from
+your primary calendar. It reads each event's ID, title, status, type, start and
+end times, and whether you declined it, and the calendar's name, which is
+usually your email address. It never changes or deletes events.
+
+The app uses events only to list today's meetings, to name recordings, and to
+link recurring meetings. Events go directly from Google to your computer and do
+not pass through our servers. The title and event ID of a meeting you record are
+stored with the recording on your computer. The credentials for connecting to
+Google are also stored only on your computer.
+
+A meeting's title leaves your computer when you ask an AI assistant to write or
+revise the minutes, in which case it goes to the assistant you chose (Claude or
+ChatGPT), and when the meeting is saved to Artifact Share, including automatic
+saving.
+
+You can disconnect at any time in the app, which deletes the credentials from
+your computer, or revoke access in your Google Account. Titles of recorded
+meetings stay on your computer until you delete the meetings.
+
+Artifact Share Meetings' use of information received from Google APIs adheres to
+the [Google API Services User Data
+Policy](https://developers.google.com/terms/api-services-user-data-policy),
+including the Limited Use requirements. We do not use it for advertising or sell
+it.
 
 ## Analytics
 
