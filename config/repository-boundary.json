@@ -195,6 +195,7 @@
     "plugins/antigravity/",
     "scripts/fixtures/agent-pattern-ratchet/",
     "proposals/",
+    "patches/",
     "tools/static-site-fixtures/"
   ],
   "canonical_prefix_exclusions": {
