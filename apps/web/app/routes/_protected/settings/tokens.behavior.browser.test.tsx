@@ -62,6 +62,7 @@ function TokensPage({ tabBar }: { tabBar: boolean }) {
         loaderData={{
           tokens: loaded.tokens,
           mcpConnections: [],
+          appSignIns: [],
           cliFamilies: families,
           createdToken: null,
         }}

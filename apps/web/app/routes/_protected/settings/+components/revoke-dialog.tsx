@@ -12,6 +12,13 @@ export type RevokeTarget =
   | { intent: 'revoke-all-cli-families' }
   | { intent: 'disconnect-mcp'; clientId: string; name: string }
   | { intent: 'disconnect-all-mcp' }
+  | {
+      intent: 'sign-out-app'
+      signInId: string
+      name: string
+      hasOthers: boolean
+    }
+  | { intent: 'sign-out-all-apps' }
 
 const REVOKE = {
   title: 'team.tokens.revoke.title',
@@ -25,6 +32,13 @@ const DISCONNECT = {
   action: 'settings.mcp.disconnect',
   pending: 'settings.mcp.disconnecting',
   failed: 'settings.mcp.disconnect.failed',
+} as const
+const SIGN_OUT = {
+  title: 'settings.apps.signOut.title',
+  body: 'settings.apps.signOut.body',
+  action: 'settings.apps.signOut',
+  pending: 'settings.apps.signingOut',
+  failed: 'settings.apps.signOut.failed',
 } as const
 const COPY = {
   revoke: { ...REVOKE, body: 'team.tokens.revoke.body' },
@@ -41,6 +55,13 @@ const COPY = {
     title: 'settings.mcp.disconnectAll.title',
     body: 'settings.mcp.disconnectAll.body',
     action: 'settings.mcp.disconnectAll',
+  },
+  'sign-out-app': SIGN_OUT,
+  'sign-out-all-apps': {
+    ...SIGN_OUT,
+    title: 'settings.apps.signOutAll.title',
+    body: 'settings.apps.signOutAll.body',
+    action: 'settings.apps.signOutAll',
   },
 } satisfies Record<
   RevokeTarget['intent'],
@@ -72,6 +93,10 @@ export function RevokeDialog({
   })
   const copy = COPY[target.intent]
   const name = 'name' in target ? target.name : ''
+  const body =
+    target.intent === 'sign-out-app' && target.hasOthers
+      ? 'settings.apps.signOut.bodyWithOthers'
+      : copy.body
   const unavailable = result === 'revoke-unavailable'
   let actionLabel: string | null = t(copy.action)
   let banner
@@ -106,7 +131,7 @@ export function RevokeDialog({
       }}
       contentClassName="max-h-dvh overflow-y-auto [overflow-wrap:anywhere]"
       title={t(copy.title, { name })}
-      description={t(copy.body, { name })}
+      description={t(body, { name })}
       dismissLabel={unavailable ? t('common.close') : undefined}
       action={actionLabel}
       pendingLabel={t(copy.pending)}
@@ -120,6 +145,8 @@ export function RevokeDialog({
           form.set('familyId', target.familyId)
         if (target.intent === 'disconnect-mcp')
           form.set('clientId', target.clientId)
+        if (target.intent === 'sign-out-app')
+          form.set('signInId', target.signInId)
         void fetcher.submit(form, {
           method: 'post',
           action: '/settings/tokens',

@@ -15,6 +15,7 @@ import {
   ConsentErrorAlert,
   ConsentScopeList,
 } from '~/components/app/consent-panel'
+import { DeviceAccount } from '~/components/app/device-account'
 import { LandingHero, LandingShell } from '~/components/app/landing-shell'
 import {
   landingSubClassName,
@@ -32,14 +33,29 @@ import {
   oauthClientInfo,
   oauthConsent,
 } from '~/lib/auth-client'
+import { installedApp } from '~/lib/installed-apps'
 import { mcpAccessSchema, type McpAccess } from '~/lib/mcp-connection'
-import { pageTitleMeta } from '~/lib/page-title'
+import { catalogPageTitle } from '~/lib/page-title'
+import { userContext } from '~/middleware/context'
+import type { Route } from './+types/consent'
+
 const SCOPE_LABEL: Record<string, TKey> = {
   openid: 'oa.scope.openid',
   profile: 'oa.scope.profile',
   email: 'oa.scope.email',
   offline_access: 'oa.scope.offline_access',
 }
+
+const APP_SCOPES = [
+  ['files:app', 'oa.app.scope.files'],
+  ['meetings:write', 'oa.app.scope.meetings'],
+] as const satisfies readonly (readonly [string, TKey])[]
+
+const OWN_APP_LABELS = { allow: 'oa.app.allow', deny: 'oa.app.deny' } as const
+const OTHER_APP_LABELS = {
+  allow: 'oa.consent.allow',
+  deny: 'oa.consent.deny',
+} as const
 
 const FILES_SCOPE = 'artifactshare:access'
 
@@ -140,13 +156,23 @@ function useConsentRequest(params: URLSearchParams) {
   }
 }
 
-export default function Consent() {
+export function loader({ context }: Route.LoaderArgs) {
+  const user = context.get(userContext)
+  return { account: user && { email: user.email, workspace: user.hd } }
+}
+
+type Account = Awaited<ReturnType<typeof loader>>['account']
+
+export default function Consent({
+  loaderData,
+}: Pick<Route.ComponentProps, 'loaderData'>) {
   const { t } = useT()
   const [params] = useSearchParams()
   const [choice, setChoice] = useState<{ app: string; access: McpAccess }>()
   const { clientInfo, state, expired, available, retryableFailure, decide } =
     useConsentRequest(params)
   const app = params.get('client_id') ?? ''
+  const ownApp = installedApp(app)
   const earlier = clientInfo.kind === 'ready' ? clientInfo.access : null
   const access = earlier && choice?.app === app ? choice.access : earlier
 
@@ -161,29 +187,27 @@ export default function Consent() {
     <LandingShell>
       <LandingHero>
         <FocusedFlowBrand />
-        <h1 className={landingTitleClassName}>{t('oa.consent.title')}</h1>
-        <p className={landingSubClassName}>{t('oa.consent.sub')}</p>
+        <ConsentHeading
+          appName={ownApp?.name}
+          unavailable={clientInfo.kind === 'unavailable'}
+        />
 
         {clientInfo.kind === 'ready' ? (
-          <>
-            <ConsentDetailList>
-              <ConsentDetailTerm>{t('oa.consent.app')}</ConsentDetailTerm>
-              <ConsentDetailValue>
-                <span className="font-medium">{clientInfo.name}</span>
-                <span className="text-muted-foreground block text-sm">
-                  {t('oa.consent.appNote')}
-                </span>
-              </ConsentDetailValue>
-            </ConsentDetailList>
-            {access ? (
-              <AccessChoice
-                access={access}
-                disabled={state.busy}
-                onChange={(next) => setChoice({ app, access: next })}
-              />
-            ) : null}
-            <AccountScopes scopes={clientInfo.scopes} />
-          </>
+          ownApp ? (
+            <OwnAppRequest
+              account={loaderData.account}
+              scopes={clientInfo.scopes}
+              busy={state.busy}
+            />
+          ) : (
+            <OtherAppRequest
+              name={clientInfo.name}
+              scopes={clientInfo.scopes}
+              access={access}
+              busy={state.busy}
+              onAccessChange={(next) => setChoice({ app, access: next })}
+            />
+          )
         ) : null}
 
         {clientInfo.kind === 'loading' ? (
@@ -194,19 +218,42 @@ export default function Consent() {
           <UnavailableConsent busy={state.busy} onClose={() => decide(false)} />
         ) : null}
 
-        {retryableFailure ? (
-          <ConsentErrorAlert>{t('oa.consent.error')}</ConsentErrorAlert>
-        ) : null}
-
-        {available ? (
-          <ConsentDecision
-            busy={state.busy}
-            onAllow={() => decide(true, access)}
-            onDeny={() => decide(false)}
-          />
-        ) : null}
+        <ConsentDecision
+          available={available}
+          busy={state.busy}
+          failed={retryableFailure}
+          isOwnApp={Boolean(ownApp)}
+          onAllow={() => decide(true, access)}
+          onDeny={() => decide(false)}
+        />
       </LandingHero>
     </LandingShell>
+  )
+}
+
+function ConsentHeading({
+  appName,
+  unavailable,
+}: {
+  appName: string | undefined
+  unavailable: boolean
+}) {
+  const { t } = useT()
+  if (unavailable)
+    return (
+      <h1 className={landingTitleClassName}>
+        {t('oa.consent.unavailable.title')}
+      </h1>
+    )
+  return (
+    <>
+      <h1 className={landingTitleClassName}>
+        {appName ? t('oa.app.title', { app: appName }) : t('oa.consent.title')}
+      </h1>
+      <p className={landingSubClassName}>
+        {t(appName ? 'oa.app.sub' : 'oa.consent.sub')}
+      </p>
+    </>
   )
 }
 
@@ -220,11 +267,7 @@ function UnavailableConsent({
   const { t } = useT()
   return (
     <>
-      <ConsentErrorAlert>
-        <strong>{t('oa.consent.unavailable.title')}</strong>
-        <br />
-        {t('oa.consent.unavailable.body')}
-      </ConsentErrorAlert>
+      <ConsentErrorAlert>{t('oa.consent.unavailable.body')}</ConsentErrorAlert>
       <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
         {t('oa.consent.close')}
       </Button>
@@ -232,25 +275,120 @@ function UnavailableConsent({
   )
 }
 
-function ConsentDecision({
+function OwnAppRequest({
+  account,
+  scopes,
   busy,
+}: {
+  account: Account
+  scopes: string[]
+  busy: boolean
+}) {
+  const { t } = useT()
+  const requested = new Set(scopes)
+  return (
+    <>
+      {account ? <DeviceAccount account={account} disabled={busy} /> : null}
+      <div className="grid w-full max-w-80 gap-4 text-left text-sm">
+        <section aria-labelledby="own-app-can" className="grid gap-1.5">
+          <h2 id="own-app-can" className="m-0 text-sm font-semibold">
+            {t('oa.app.can')}
+          </h2>
+          <ConsentScopeList>
+            {APP_SCOPES.filter(([scope]) => requested.has(scope)).map(
+              ([scope, label]) => (
+                <li key={scope}>{t(label)}</li>
+              ),
+            )}
+          </ConsentScopeList>
+          <p className="m-0">{t('oa.app.limit')}</p>
+        </section>
+        <p className="text-muted-foreground m-0">{t('oa.app.later')}</p>
+        <p className="m-0 font-medium">{t('oa.app.caution')}</p>
+      </div>
+    </>
+  )
+}
+
+function OtherAppRequest({
+  name,
+  scopes,
+  access,
+  busy,
+  onAccessChange,
+}: {
+  name: string
+  scopes: string[]
+  access: McpAccess | null
+  busy: boolean
+  onAccessChange: (access: McpAccess) => void
+}) {
+  const { t } = useT()
+  return (
+    <>
+      <ConsentDetailList>
+        <ConsentDetailTerm>{t('oa.consent.app')}</ConsentDetailTerm>
+        <ConsentDetailValue>
+          <span className="font-medium">{name}</span>
+          <span className="text-muted-foreground block text-sm">
+            {t('oa.consent.appNote')}
+          </span>
+        </ConsentDetailValue>
+      </ConsentDetailList>
+      {access ? (
+        <AccessChoice
+          access={access}
+          disabled={busy}
+          onChange={onAccessChange}
+        />
+      ) : null}
+      <AccountScopes scopes={scopes} />
+    </>
+  )
+}
+
+function ConsentDecision({
+  available,
+  busy,
+  failed,
+  isOwnApp,
   onAllow,
   onDeny,
 }: {
+  available: boolean
   busy: boolean
+  failed: boolean
+  isOwnApp: boolean
   onAllow: () => void
   onDeny: () => void
 }) {
   const { t } = useT()
+  const labels = isOwnApp ? OWN_APP_LABELS : OTHER_APP_LABELS
   return (
-    <ConsentActions>
-      <Button type="button" disabled={busy} onClick={onAllow}>
-        {busy ? t('oa.consent.working') : t('oa.consent.allow')}
-      </Button>
-      <Button type="button" variant="outline" disabled={busy} onClick={onDeny}>
-        {t('oa.consent.deny')}
-      </Button>
-    </ConsentActions>
+    <>
+      {failed ? (
+        <ConsentErrorAlert className={isOwnApp ? 'mt-4 max-w-80' : undefined}>
+          {t('oa.consent.error')}
+        </ConsentErrorAlert>
+      ) : null}
+      {available ? (
+        <ConsentActions
+          className={isOwnApp ? 'w-full max-w-80 *:flex-1' : undefined}
+        >
+          <Button type="button" disabled={busy} onClick={onAllow}>
+            {busy ? t('oa.consent.working') : t(labels.allow)}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={onDeny}
+          >
+            {t(labels.deny)}
+          </Button>
+        </ConsentActions>
+      ) : null}
+    </>
   )
 }
 
@@ -454,4 +592,11 @@ function canonicalQueryIdentity(params: URLSearchParams): string {
   return canonical.toString()
 }
 
-export const meta = pageTitleMeta('oa.consent.title')
+export function meta({ matches, location }: Route.MetaArgs) {
+  const app = installedApp(
+    new URLSearchParams(location.search).get('client_id'),
+  )
+  return app
+    ? catalogPageTitle(matches, 'oa.app.title', { app: app.name })
+    : catalogPageTitle(matches, 'oa.consent.title')
+}

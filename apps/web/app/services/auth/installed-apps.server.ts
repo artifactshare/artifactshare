@@ -5,7 +5,7 @@ import { encodeBase64Url } from '~/lib/base64url'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import { nowIso } from '~/lib/datetime'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
-import { INSTALLED_APPS, type InstalledApp } from '~/lib/installed-apps'
+import { installedApp, type InstalledApp } from '~/lib/installed-apps'
 import { oauthAuthorizePath } from '~/lib/mcp-metadata'
 import type { DB } from '~/types/db'
 
@@ -14,12 +14,6 @@ const NAME_MAX_LENGTH = 100
 
 export const apiV1Resource = (baseUrl: string) =>
   new URL(API_V1_PATH, baseUrl).href
-
-function installedApp(clientId: unknown): InstalledApp | undefined {
-  return typeof clientId === 'string' && Object.hasOwn(INSTALLED_APPS, clientId)
-    ? INSTALLED_APPS[clientId]
-    : undefined
-}
 
 export async function prepareAppSignIn(
   db: Kysely<DB>,

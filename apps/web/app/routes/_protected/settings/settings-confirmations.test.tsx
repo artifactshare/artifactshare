@@ -247,6 +247,7 @@ function screenFor(type: keyof typeof pages, intent: string) {
               },
             ],
             mcpConnections: [],
+            appSignIns: [],
             cliFamilies: [
               {
                 familyId: 'target',

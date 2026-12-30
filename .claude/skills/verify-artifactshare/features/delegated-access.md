@@ -14,6 +14,7 @@ A person can let a program act for them: a personal API token, a CLI sign-in, an
 - API token: Settings › MCP and CLI › Create token.
 - CLI sign-in, agent key, and publisher app: the program opens `/device?user_code=<code>`. The person answers `Did you start this sign-in?`, then reviews what the program can do and allows it. `Settings > MCP and CLI` lists all three under `Devices signed in with the CLI`, each with `Revoke`, and offers `Revoke all CLI sessions`.
 - MCP connection: the AI service opens the `Allow MCP connection` page, where the person picks `Read and write` or `Read only`. `Settings > MCP and CLI` switches or disconnects it later, and offers `Disconnect all` with two or more connections.
+- Installed app (Artifact Share Meetings): the app opens `/api/auth/oauth2/authorize` with `client_id=artifactshare-meetings`. The `Sign in to Artifact Share Meetings` page shows the account and what the app can do. `Settings > MCP and CLI` lists each computer under `Signed-in apps`, only while one is signed in, with `Sign out` per computer and `Sign out all` for two or more.
 - Bot: a workspace admin opens Settings › Bots › `Create a bot`.
 
 ## Driving it with Playwright and the CLI

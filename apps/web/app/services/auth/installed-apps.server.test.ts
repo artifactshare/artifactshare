@@ -21,6 +21,7 @@ vi.mock('cloudflare:workers', () => ({
 }))
 
 import { handleApiV1 } from '~/services/api-v1/server.server'
+import { endAppSignIn, listAppSignIns } from './app-sign-ins.server'
 import { handleAuthRequest } from './auth.server'
 
 const AUTH = 'https://example.com/api/auth/oauth2'
@@ -155,6 +156,62 @@ describe('signing in to an installed app', () => {
     expect(
       sqlite.prepare('SELECT name FROM app_installations ORDER BY name').all(),
     ).toEqual([{ name: 'First' }, { name: 'Second' }])
+  })
+
+  const connection = async ({ access_token }: Tokens) =>
+    (
+      await handleApiV1(
+        new Request('https://example.com/api/v1/connection', {
+          headers: { authorization: `Bearer ${access_token}` },
+        }),
+      )
+    ).status
+  const deviceNames = async (userId = 'u1') =>
+    (await listAppSignIns(db, userId)).map((row) => row.deviceName).sort()
+
+  test('lists each computer once, also after its key was renewed', async () => {
+    const mac = await signIn('Mac')
+    await refresh(mac.refresh_token)
+    await signIn('')
+    seedUser(sqlite, 'u2')
+    expect(await deviceNames()).toEqual(['Mac', null])
+    expect(await deviceNames('u2')).toEqual([])
+    expect((await listAppSignIns(db, 'u1'))[0]).toMatchObject({
+      appName: 'Artifact Share Meetings',
+      signedInAt: expect.any(String),
+      lastUsedAt: expect.any(String),
+    })
+
+    vi.useFakeTimers({ now: Date.now() + 181 * 86_400_000, toFake: ['Date'] })
+    expect(await deviceNames()).toEqual([])
+  })
+
+  test('signs out one computer and leaves the other working', async () => {
+    const [mac, pc] = [await signIn('Mac'), await signIn('PC')]
+    const rows = await listAppSignIns(db, 'u1')
+    const target = rows.find((row) => row.deviceName === 'Mac')!
+    await endAppSignIn(db, 'u2', { id: target.id })
+    expect(await deviceNames()).toEqual(['Mac', 'PC'])
+
+    await endAppSignIn(db, 'u1', { id: target.id })
+    expect(await deviceNames()).toEqual(['PC'])
+    expect((await refresh(mac.refresh_token)).status).toBe(400)
+    expect(await connection(pc)).toBe(200)
+    expect((await refresh(pc.refresh_token)).status).toBe(200)
+
+    await endAppSignIn(db, 'u1', {
+      id: (await listAppSignIns(db, 'u1'))[0]!.id,
+    })
+    expect(await connection(pc)).toBe(401)
+  })
+
+  test('signs out every computer at once and allows signing in again', async () => {
+    const [mac, pc] = [await signIn('Mac'), await signIn('PC')]
+    await endAppSignIn(db, 'u1', 'all')
+    expect(await deviceNames()).toEqual([])
+    expect([await connection(mac), await connection(pc)]).toEqual([401, 401])
+    expect((await refresh(pc.refresh_token)).status).toBe(400)
+    expect(await connection(await signIn('Mac'))).toBe(200)
   })
 
   test('answers a repeated refresh and stays signed in for 180 days', async () => {

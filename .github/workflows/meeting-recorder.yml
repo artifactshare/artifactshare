@@ -98,9 +98,11 @@ jobs:
       # repository.
       VERSION: 0.2.${{ github.run_number }}
       # Google knows the app by these. They are not secret: everyone can read them
-      # in the installed app. Without them, the app offers no calendar.
-      GOOGLE_CALENDAR_CLIENT_ID: ${{ github.ref == 'refs/heads/main' && vars.GOOGLE_CALENDAR_CLIENT_ID || '' }}
-      GOOGLE_CALENDAR_CLIENT_SECRET: ${{ github.ref == 'refs/heads/main' && vars.GOOGLE_CALENDAR_CLIENT_SECRET || '' }}
+      # in the installed app. Without them, the app offers no calendar. An app that
+      # Google has not approved can use up a limit that also stops Google sign-in on
+      # the web, so set GOOGLE_CALENDAR_APPROVED to true only after the approval.
+      GOOGLE_CALENDAR_CLIENT_ID: ${{ github.ref == 'refs/heads/main' && vars.GOOGLE_CALENDAR_APPROVED == 'true' && vars.GOOGLE_CALENDAR_CLIENT_ID || '' }}
+      GOOGLE_CALENDAR_CLIENT_SECRET: ${{ github.ref == 'refs/heads/main' && vars.GOOGLE_CALENDAR_APPROVED == 'true' && vars.GOOGLE_CALENDAR_CLIENT_SECRET || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

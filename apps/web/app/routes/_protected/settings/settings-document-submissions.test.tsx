@@ -125,6 +125,7 @@ const TokensPage = () => (
     loaderData={{
       tokens: [],
       mcpConnections: [],
+      appSignIns: [],
       createdToken: null,
       cliFamilies: [],
     }}

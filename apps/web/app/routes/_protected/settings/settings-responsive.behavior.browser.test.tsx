@@ -1433,6 +1433,7 @@ const ledgerPages = () => [
         loaderData={{
           tokens: [],
           mcpConnections: [],
+          appSignIns: [],
           cliFamilies: [],
           createdToken: null,
         }}

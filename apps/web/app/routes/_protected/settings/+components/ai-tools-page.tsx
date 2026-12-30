@@ -21,6 +21,7 @@ import {
   API_TOKEN_UNUSED_EXPIRY_DAYS,
   API_TOKEN_UNUSED_NOTICE_DAYS,
 } from '~/lib/api-token-expiry'
+import type { AppSignIn } from '~/lib/installed-apps'
 import type { McpConnection } from '~/lib/mcp-connection'
 import { withLang } from '~/lib/connect-link'
 import { useForm } from '~/lib/forms'
@@ -32,6 +33,7 @@ import { NoticeBanner } from '@artifactshare/ui/notice-banner'
 import { StatusBanner } from './settings-banner'
 import { CreatedTokenPanel, ExistingTokenPanel } from './created-token-panel'
 import { RevokeDialog } from './revoke-dialog'
+import { AppSignInsSection } from './app-sign-ins-section'
 import { CliSessionsSection } from './cli-sessions-section'
 import { McpConnectionsSection } from './mcp-connections-section'
 import type { clientAction } from '../_content/tokens'
@@ -42,6 +44,7 @@ export interface TokensLoaderData {
   createdToken: { name: string; token: string } | null
   cliFamilies: CliRefreshCredentialFamily[]
   mcpConnections: McpConnection[]
+  appSignIns: AppSignIn[]
 }
 
 export default function ApiTokensPage({
@@ -52,20 +55,24 @@ export default function ApiTokensPage({
   const [target, setTarget] = useState<RevokeTokenTarget | null>(null)
   const [success, setSuccess] = useState(NO_SUCCESS)
   useSettingsEntryChangeIgnoringReplace(() => setSuccess(NO_SUCCESS))
-  const onRevoked = (restart: string | null = null) =>
-    setSuccess(({ count }) => ({ count: count + 1, restart }))
+  const onRevoked = (message: string | null = null) =>
+    setSuccess(({ count }) => ({ count: count + 1, message }))
   const { locale, t } = useT()
 
   return (
     <SettingsPage>
-      {success.count === 0 ? null : success.restart === null ? (
+      {success.count === 0 ? null : success.message === null ? (
         <StatusBanner key={success.count} status="ok" />
       ) : (
         <NoticeBanner key={success.count} kind="success">
-          {t('team.tokens.revokedRestart', { name: success.restart })}
+          {success.message}
         </NoticeBanner>
       )}
       <SettingsSection description={t('settings.connections.body')} />
+      <AppSignInsSection
+        signIns={loaderData.appSignIns}
+        onSignedOut={onRevoked}
+      />
       <McpConnectionsSection
         connections={loaderData.mcpConnections}
         onDisconnected={() => onRevoked()}
@@ -107,7 +114,11 @@ export default function ApiTokensPage({
           <RevokeDialog
             onRevoked={() => {
               target.restart?.()
-              onRevoked(target.restart ? target.name : null)
+              onRevoked(
+                target.restart
+                  ? t('team.tokens.revokedRestart', { name: target.name })
+                  : null,
+              )
             }}
             target={{ intent: 'revoke', tokenId: target.id, name: target.name }}
             fallbackFocusId={
@@ -130,7 +141,7 @@ export default function ApiTokensPage({
   )
 }
 
-const NO_SUCCESS = { count: 0, restart: null as string | null }
+const NO_SUCCESS = { count: 0, message: null as string | null }
 const TOKEN_NAME_ID = 'token-name'
 
 type RevokeTokenTarget = Pick<ApiTokenListItem, 'id' | 'name'> & {
