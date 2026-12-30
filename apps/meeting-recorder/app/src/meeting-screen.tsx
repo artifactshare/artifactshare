@@ -355,6 +355,7 @@ export function MeetingScreen({
       micIsSilent={micIsSilent}
       review={review}
       player={player}
+      isExplained={tab !== 'memo'}
       onOpen={onOpen}
       onChanged={onChanged}
     />
@@ -481,7 +482,7 @@ function NobodySpoke({
   review: ReturnType<typeof useReview>
 }) {
   if (written || !detail || segments.length > 0) return null
-  return <Lead>話し声は見つかりませんでした。</Lead>
+  return <Lead>話し声は見つかりませんでした。録音は残っています。</Lead>
 }
 
 function TabNames() {
@@ -526,6 +527,7 @@ function Dock({
   micIsSilent,
   review: { isReady, beforeStop },
   player,
+  isExplained,
   onOpen,
   onChanged,
 }: {
@@ -534,6 +536,7 @@ function Dock({
   micIsSilent: boolean
   review: ReturnType<typeof useReview>
   player: ReturnType<typeof usePlayer>
+  isExplained: boolean
   onOpen: (id: number) => void
   onChanged: () => Promise<void>
 }) {
@@ -550,6 +553,7 @@ function Dock({
     )
   if (isReady)
     return <PlayerBar player={player} length={meeting.seconds ?? 0} />
+  if (meeting.failure && isExplained) return null
   return <ProgressBar meeting={meeting} onChanged={onChanged} />
 }
 

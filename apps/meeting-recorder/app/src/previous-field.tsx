@@ -281,7 +281,7 @@ function PreviousPicker({
                 <CommandSeparator />
                 <CommandGroup>
                   <CommandItem value={NONE} onSelect={() => pick(null)}>
-                    前回の会議なしにする
+                    前回の会議を設定しない
                   </CommandItem>
                 </CommandGroup>
               </>

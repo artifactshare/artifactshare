@@ -4,6 +4,7 @@ import { useState } from 'react'
 
 import { type Assistant, type Recording, stopMeeting } from './api'
 import { keepFocus } from './keep-focus'
+import { MicError } from './mic-error'
 import { ErrorNote, Facts } from './parts'
 import { LevelMeter, RecordingTime } from './recording-bar'
 import { NAMES, useAssistants } from './use-assistants'
@@ -43,13 +44,13 @@ export function RecordingDock({
       {(micIsSilent || stopFailed) && (
         <div className="flex flex-col gap-2 px-4 pt-3">
           {micIsSilent && (
-            <ErrorNote>
-              マイクの音が入っていません。マイクがミュートになっていないか、録音が許可されているかを確認してください
-            </ErrorNote>
+            <MicError>
+              自分の声が入っていません。録音は続いています。マイクがミュートになっていないか、このアプリにマイクが許可されているかを確認してください
+            </MicError>
           )}
           {stopFailed && (
             <ErrorNote>
-              録音を止められませんでした。もう一度押してください
+              録音を終えられませんでした。もう一度押してください
             </ErrorNote>
           )}
         </div>
@@ -108,7 +109,7 @@ function StopButtons({
           size="lg"
           className="ml-auto px-4"
           pending={stopping !== undefined}
-          pendingLabel="終了しています"
+          pendingLabel="録音を終了中"
           onClick={() => onStop(null)}
         >
           <StopIcon weight="fill" aria-hidden="true" />
@@ -130,7 +131,7 @@ function StopButtons({
           size="lg"
           variant="ghost"
           pending={stopping === 'only'}
-          pendingLabel="終了しています"
+          pendingLabel="録音を終了中"
           disabled={stopping === 'minutes'}
           onClick={() => onStop(null)}
         >
@@ -140,7 +141,7 @@ function StopButtons({
           size="lg"
           className="px-4"
           pending={stopping === 'minutes'}
-          pendingLabel="終了しています"
+          pendingLabel="録音を終了中"
           disabled={stopping === 'only' || !isReady}
           aria-describedby="stop-hint"
           onClick={() => onStop(assistant)}

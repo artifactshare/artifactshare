@@ -19,7 +19,8 @@ import {
   takeBackTranscript,
 } from './api'
 import { progressOf } from './page-sync'
-import { ErrorNote, Facts, Heading, Lead } from './parts'
+import { StartError } from './mic-error'
+import { ErrorNote, Facts, Lead } from './parts'
 import { keepFocus } from './keep-focus'
 import { NAMES, rememberAssistant, useAssistants } from './use-assistants'
 
@@ -53,6 +54,8 @@ export function TranscriptComing({
     }
     setIsAsked(false)
   }
+  const retry = useRetry(meeting, onChanged)
+  const canRetry = after !== '今の録音'
   const back = meeting.has_previous && (
     <Button variant="outline" onClick={takeBack} pending={isAsked}>
       前の文字起こしに戻す
@@ -67,15 +70,21 @@ export function TranscriptComing({
     <section className="flex flex-col items-start gap-3">
       {meeting.failure ? (
         <>
-          <Heading className="flex items-center gap-2">
-            <FailureIcon />
-            文字起こしできませんでした
-          </Heading>
           <Lead>
-            録音{meeting.has_previous && 'と前の文字起こし'}
-            は残っています。ほかのアプリを閉じてから、もう一度お試しください。
+            文字起こしできませんでした。録音
+            {meeting.has_previous && 'と前の文字起こし'}
+            は残っています。
+            {!canRetry && '今の録音が終わると、もう一度文字起こしできます。'}
           </Lead>
-          {back}
+          <RetryError retry={retry} />
+          <div className="flex flex-wrap gap-2">
+            {canRetry && <RetryButton retry={retry} />}
+            {back}
+          </div>
+          <p className="text-muted-foreground text-sm text-pretty">
+            続けて失敗するときは、ほかのアプリを閉じて PC
+            に余裕を作ると、うまくいくことがあります。
+          </p>
           <details className="text-muted-foreground w-full text-sm">
             <summary className="cursor-pointer">詳細</summary>
             <pre className="bg-muted mt-2 max-h-48 overflow-auto rounded-[var(--r-md)] p-3 text-xs whitespace-pre-wrap">
@@ -94,7 +103,7 @@ export function TranscriptComing({
           {back}
         </>
       )}
-      {place === 'minutes' && (
+      {place === 'minutes' && !meeting.failure && (
         <AfterTranscript
           assistants={assistants}
           chosen={notes?.minutes_by ?? null}
@@ -152,11 +161,6 @@ function AfterTranscript({
   )
 }
 
-const FAILURES = {
-  record: '録音を始められませんでした',
-  retry: 'やり直せませんでした',
-}
-
 function FailureIcon() {
   return (
     <WarningCircleIcon
@@ -167,6 +171,41 @@ function FailureIcon() {
   )
 }
 
+function useRetry({ id }: Meeting, onChanged: () => Promise<void>) {
+  const [state, setState] = useState<'idle' | 'asked' | 'failed'>('idle')
+  const start = async () => {
+    setState('asked')
+    try {
+      await retryTranscript(id)
+      await onChanged()
+      setState('idle')
+    } catch (e) {
+      console.error(e)
+      setState('failed')
+    }
+  }
+  return { state, start }
+}
+
+type Retry = ReturnType<typeof useRetry>
+
+function RetryButton({ retry }: { retry: Retry }) {
+  return (
+    <Button onClick={retry.start} pending={retry.state === 'asked'}>
+      もう一度文字起こしする
+    </Button>
+  )
+}
+
+function RetryError({ retry }: { retry: Retry }) {
+  if (retry.state !== 'failed') return null
+  return (
+    <ErrorNote className="basis-full">
+      文字起こしを始められませんでした。もう一度お試しください
+    </ErrorNote>
+  )
+}
+
 export function ProgressBar({
   meeting,
   onChanged,
@@ -174,21 +213,18 @@ export function ProgressBar({
   meeting: Meeting
   onChanged: () => Promise<void>
 }) {
-  const [asked, setAsked] = useState<keyof typeof FAILURES>()
-  const [failed, setFailed] = useState<keyof typeof FAILURES>()
-  const ask = async (what: keyof typeof FAILURES) => {
-    setAsked(what)
-    setFailed(undefined)
+  const [state, setState] = useState<'idle' | 'asked' | 'failed'>('idle')
+  const retry = useRetry(meeting, onChanged)
+  const record = async () => {
+    setState('asked')
     try {
-      await (what === 'record'
-        ? startMeeting({ is: 'current' })
-        : retryTranscript(meeting.id))
+      await startMeeting({ is: 'current' })
       await onChanged()
+      setState('idle')
     } catch (e) {
       console.error(e)
-      setFailed(what)
+      setState('failed')
     }
-    setAsked(undefined)
   }
   const { status } = meeting
   const transcript = progressOf(meeting)
@@ -200,12 +236,9 @@ export function ProgressBar({
       aria-label="文字起こしの進み具合"
       className="border-divider bg-background flex min-h-14 shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-t px-4 py-2"
     >
-      {failed && (
-        <ErrorNote className="basis-full">
-          {FAILURES[failed]}。もう一度お試しください
-        </ErrorNote>
-      )}
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+      {state === 'failed' && <StartError className="basis-full" />}
+      <RetryError retry={retry} />
+      <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1.5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
           <span role="status" className="flex items-center gap-2">
             {transcript === 'failed' && <FailureIcon />}
@@ -229,15 +262,13 @@ export function ProgressBar({
         )}
       </div>
       {transcript === 'failed' ? (
-        <Button onClick={() => ask('retry')} pending={asked === 'retry'}>
-          やり直す
-        </Button>
+        <RetryButton retry={retry} />
       ) : (
         <Button
           variant="outline"
-          pending={asked === 'record'}
+          pending={state === 'asked'}
           pendingLabel="準備しています"
-          onClick={() => ask('record')}
+          onClick={record}
         >
           <MicrophoneIcon weight="fill" aria-hidden="true" />
           次の会議を録音する

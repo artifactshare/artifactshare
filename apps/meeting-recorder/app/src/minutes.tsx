@@ -305,7 +305,7 @@ export function MinutesMaker({
       <Lead>
         決まったこと、やること、話したことにまとめます。
         {inBrowser
-          ? `文字起こしとメモを、自分だけが見られるファイルとして ${there} に保存し、ブラウザの AI で議事録を作ります。できた議事録は、ここに表示します。`
+          ? `文字起こしとメモを、自分だけが見られるファイルとして ${there} に保存し、ブラウザの AI で議事録を作ります。できた議事録は、ここに表示されます。`
           : '文字起こしとメモを、この PC でログイン済みの AI に送ります。'}
         音声は送りません。
       </Lead>
@@ -385,7 +385,7 @@ export function MinutesRedo({
                   title="議事録を作り直しますか？"
                   details={
                     <p>
-                      直した内容は消えて、{NAMES[assistant]}{' '}
+                      この議事録で直した内容は消えて、{NAMES[assistant]}{' '}
                       が作る新しい議事録に置き換わります。元に戻せません。
                     </p>
                   }
@@ -471,7 +471,7 @@ function WriteError({ assistant }: { assistant: Assistant }) {
   const name = NAMES[assistant]
   return (
     <ErrorNote>
-      {name} で議事録を作れませんでした。{name}{' '}
+      {name} で議事録を作れませんでした。録音と文字起こしは残っています。{name}{' '}
       にログインしているか、利用上限に達していないかを確認してください
     </ErrorNote>
   )
@@ -499,7 +499,7 @@ export function AskedNotice({
   return (
     <Offer
       label="議事録の受け取り"
-      title={`${name} の議事録を待っています`}
+      title={`${name} が議事録を作るのを待っています`}
       live
       action={action}
     >
@@ -531,7 +531,7 @@ export function UnreadableNotice({ id }: { id: number }) {
           </div>
         }
       >
-        指示と違う形で書かれていました。書き直しの指示を同じチャットに貼り付けて送信すると、ここに表示します
+        指示と違う形で書かれていました。書き直しの指示を同じチャットに貼り付けて送信すると、ここに表示されます
       </Offer>
     </div>
   )

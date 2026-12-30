@@ -1,5 +1,5 @@
 import { Button } from '@artifactshare/ui/button'
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 
 import { type Company, type Meeting, deleteMeetings, signOut } from './api'
 import { ownerOf } from './companies'
@@ -12,10 +12,12 @@ export function Accounts({
   companies,
   meetings,
   onChanged,
+  later,
 }: {
   companies: Company[]
   meetings: Meeting[]
   onChanged: () => Promise<void>
+  later?: ReactNode
 }) {
   const [target, setTarget] = useState<Company | null>(null)
   const [done, setDone] = useState<string>()
@@ -34,7 +36,7 @@ export function Accounts({
     <section className="flex flex-col gap-3">
       <div>
         <Heading>Artifact Share のアカウント</Heading>
-        <p className="text-muted-foreground mt-1 text-sm text-pretty">
+        <p className="text-muted-foreground mt-3 text-sm text-pretty">
           {companies.length === 0
             ? 'ログインすると、文字起こしと議事録を、自分だけが見られるページに保存できます。会社ごとに別のアカウントを使えます。'
             : '会社ごとに別のアカウントを使えます。2 つ以上あるときは、会議ごとに、どの会社のものかを選びます。'}
@@ -68,14 +70,16 @@ export function Accounts({
         <SharingNotice sharing={{ ...work, own: target }} />
         {done && <Done role="status">{done}</Done>}
       </div>
-      <Button
-        variant="outline"
-        className="self-start"
-        onClick={() => signIn(null)}
-        disabled={isBusy(work)}
-      >
-        {companies.length === 0 ? 'ログイン' : '別の会社でログイン'}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          onClick={() => signIn(null)}
+          disabled={isBusy(work)}
+        >
+          {companies.length === 0 ? 'ログイン' : '別の会社でログイン'}
+        </Button>
+        {!isBusy(work) && later}
+      </div>
     </section>
   )
 }

@@ -1,5 +1,5 @@
 import { Button } from '@artifactshare/ui/button'
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 
 import {
   type Calendar,
@@ -13,9 +13,11 @@ import { ErrorNote, Heading } from './parts'
 export function CalendarLink({
   calendar,
   onChanged,
+  later,
 }: {
   calendar: Calendar | undefined
   onChanged: () => Promise<void>
+  later?: ReactNode
 }) {
   const section = useRef<HTMLElement>(null)
   if (!calendar || calendar.state === 'unavailable') return null
@@ -31,14 +33,14 @@ export function CalendarLink({
         <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 text-sm">
           <p className="text-muted-foreground min-w-0 flex-1 basis-56 wrap-anywhere">
             {calendar.account
-              ? `${calendar.account} の今日の予定を出しています`
-              : '今日の予定を出しています'}
+              ? `${calendar.account} の今日の予定を表示しています`
+              : '今日の予定を表示しています'}
           </p>
           <Confirm
             title="カレンダーとの接続を解除しますか？"
             details={
               <p>
-                今日の予定が出なくなります。録音した会議はそのまま残ります。
+                今日の予定が表示されなくなります。録音した会議はそのまま残ります。
               </p>
             }
             action="解除する"
@@ -57,6 +59,7 @@ export function CalendarLink({
       ) : (
         <Connect
           hasExpired={calendar.expired}
+          later={later}
           onConnected={async () => {
             await onChanged()
             section.current?.focus()
@@ -71,9 +74,11 @@ const focusNow = (button: HTMLButtonElement | null) => button?.focus()
 
 function Connect({
   hasExpired,
+  later,
   onConnected,
 }: {
   hasExpired: boolean
+  later: ReactNode
   onConnected: () => Promise<void>
 }) {
   const [state, setState] = useState<'idle' | 'waiting' | 'failed'>('idle')
@@ -96,11 +101,11 @@ function Connect({
     <>
       {hasExpired ? (
         <ErrorNote>
-          カレンダーを読めなくなりました。もう一度つなぐと、今日の予定がまた出ます
+          カレンダーを読み込めなくなりました。もう一度つなぐと、今日の予定がまた表示されます
         </ErrorNote>
       ) : (
         <p className="text-muted-foreground text-sm text-pretty">
-          つなぐと、今日の会議がここに並びます。録音に予定の名前が付き、毎週の会議なら前回とつながります。自分のカレンダーの予定を読むだけで、変更はしません。
+          つなぐと、今日の会議が「新しい会議」に並びます。録音に予定の名前が付き、毎週の会議なら前回とつながります。自分のカレンダーの予定を読むだけで、変更はしません。
         </p>
       )}
       {state === 'waiting' ? (
@@ -117,17 +122,20 @@ function Connect({
               void cancelCalendar()
             }}
           >
-            やめる
+            キャンセル
           </Button>
         </div>
       ) : (
-        <Button
-          ref={hasTried ? focusNow : undefined}
-          variant="outline"
-          onClick={connect}
-        >
-          {hasExpired ? 'もう一度つなぐ' : 'Google カレンダーにつなぐ'}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            ref={hasTried ? focusNow : undefined}
+            variant="outline"
+            onClick={connect}
+          >
+            {hasExpired ? 'もう一度つなぐ' : 'Google カレンダーにつなぐ'}
+          </Button>
+          {later}
+        </div>
       )}
       {state === 'failed' && (
         <ErrorNote>

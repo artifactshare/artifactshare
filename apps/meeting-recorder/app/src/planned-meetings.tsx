@@ -4,6 +4,7 @@ import { MicrophoneIcon } from '@phosphor-icons/react'
 
 import type { PlannedEvent } from './api'
 import { clockRange } from './format'
+import { StartError } from './mic-error'
 import { ErrorNote, Facts, Heading, Hint } from './parts'
 import { type Today, isRunning, untilText } from './today'
 
@@ -73,7 +74,7 @@ export function LaterToday({
       {hasFailed && (
         <ErrorNote className="mt-2">
           カレンダーを読み込めませんでした。
-          {!isEmpty && '前に読んだ予定を出しています。'}自動でやり直します
+          {!isEmpty && '前回読み込んだ予定を表示しています。'}自動でやり直します
         </ErrorNote>
       )}
       {isEmpty && !hasFailed && (
@@ -102,10 +103,10 @@ export function LaterToday({
               <Button
                 variant="ghost"
                 size="sm"
-                aria-label={`${nameOf(event)}の録音を開く`}
+                aria-label={`${nameOf(event)}を開く`}
                 onClick={() => onOpen(recorded)}
               >
-                録音を開く
+                会議を開く
               </Button>
             ) : starting === event.id ? (
               <Button variant="ghost" size="sm" pending>
@@ -127,13 +128,5 @@ export function LaterToday({
         ))}
       </ul>
     </section>
-  )
-}
-
-export function StartError({ className }: { className?: string }) {
-  return (
-    <ErrorNote className={className}>
-      録音は始まっていません。マイクがつながっているか、録音が許可されているかを確認して、もう一度お試しください
-    </ErrorNote>
   )
 }

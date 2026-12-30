@@ -413,6 +413,17 @@ fn try_recording(app: State<Arc<App>>) -> Answer<bool> {
     try_it().map_err(text)
 }
 
+/// Where the user allows the app to use the microphone.
+#[tauri::command(async)]
+fn open_mic_settings() -> Answer<()> {
+    const PAGE: &str = if cfg!(windows) {
+        "ms-settings:privacy-microphone"
+    } else {
+        "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Microphone"
+    };
+    open_url(PAGE, None::<&str>).map_err(|e| e.to_string())
+}
+
 #[tauri::command(async)]
 fn start(app: State<Arc<App>>, planned: Planned) -> Answer<MeetingId> {
     let event = match planned {
@@ -838,6 +849,7 @@ fn main() {
             setup,
             update,
             try_recording,
+            open_mic_settings,
             start,
             calendar,
             connect_calendar,

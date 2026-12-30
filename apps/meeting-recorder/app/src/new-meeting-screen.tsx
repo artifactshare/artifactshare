@@ -2,19 +2,20 @@ import { Button } from '@artifactshare/ui/button'
 import { MicrophoneIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 
-import { AgentSkillSection } from './agent-skill'
-import { Accounts } from './accounts'
 import {
   type Calendar,
   type Company,
   type Meeting,
   type PlannedEvent,
   type Setup,
+  isSetUp,
   startMeeting,
 } from './api'
 import { CalendarLink } from './calendar-link'
-import { CopyButton, ErrorNote, Facts, Lead, Page } from './parts'
-import { LaterToday, NextMeeting, StartError } from './planned-meetings'
+import { StartError } from './mic-error'
+import { NextOffer } from './next-offer'
+import { CopyButton, ErrorNote, Lead, Page } from './parts'
+import { LaterToday, NextMeeting } from './planned-meetings'
 import { SetupSteps } from './setup-steps'
 import { MeetingBar } from './sidebar'
 import { todayOf } from './today'
@@ -69,7 +70,7 @@ export function NewMeetingScreen({
   }
 
   const hasExpired = calendar?.state === 'off' && calendar.expired
-  const link = <CalendarLink calendar={calendar} onChanged={onCalendar} />
+  const isNew = meetings.length === 0
   return (
     <>
       <MeetingBar />
@@ -79,8 +80,9 @@ export function NewMeetingScreen({
             会議を録音する
           </h1>
           <Lead className="mt-2">
-            自分の声と、この PC
-            から聞こえる相手の声を録音します。始める前に、参加者の同意を取ってください。
+            {isNew &&
+              '自分の声と、この PC から聞こえる相手の声を録音して、文字起こしと議事録にします。音声はこの PC の外に送りません。'}
+            始める前に、参加者の同意を取ってください。
           </Lead>
           <StartButtons
             next={next}
@@ -91,11 +93,11 @@ export function NewMeetingScreen({
           />
           {error && (
             <ErrorNote className="mt-4">
-              会議を読み込めませんでした。アプリを開き直してください
+              会議の一覧を読み込めませんでした。録音は消していません。自動でやり直しています。続くときは、アプリを開き直してください
             </ErrorNote>
           )}
         </div>
-        {setup && <SetupSteps setup={setup} onTried={onTried} />}
+        {setup && !error && <SetupSteps setup={setup} onTried={onTried} />}
         {calendar?.state === 'on' && (
           <LaterToday
             today={today}
@@ -106,20 +108,18 @@ export function NewMeetingScreen({
             onOpen={onOpen}
           />
         )}
-        {hasExpired && link}
-        <Facts>
-          このアプリを開いておくと、Zoom、Teams、ブラウザの会議が始まったときに、録音するかを確認します。会議が終わると、録音は自動で止まります
-        </Facts>
+        {hasExpired && (
+          <CalendarLink calendar={calendar} onChanged={onCalendar} />
+        )}
         {setup?.update_ready && <UpdateNotice />}
-        {!hasExpired && link}
-        {setup && (
-          <Accounts
+        {calendar && setup && isSetUp(setup) && !hasExpired && !startError && (
+          <NextOffer
+            calendar={calendar}
             companies={companies}
-            meetings={meetings}
-            onChanged={onTried}
+            onCalendar={onCalendar}
+            onAccounts={onTried}
           />
         )}
-        <AgentSkillSection />
       </Page>
     </>
   )
