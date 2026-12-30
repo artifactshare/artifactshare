@@ -122,6 +122,21 @@ const publisherClient = sqlRow(
   HOURS_AGO(24 * 90),
 )
 
+const appClient = sqlRow(
+  `INSERT INTO publisher_clients (id, user_id, workspace_id, name, created_at, app_id)
+   VALUES ('app-1', ?, 'ws1', 'Artifact Share Meetings PC', ?, 'artifactshare-meetings')`,
+  USER,
+  HOURS_AGO(24 * 3),
+)
+const appLogin = sqlRow(
+  `INSERT INTO cli_family_authorities (family_id, user_id, preset, workspace_id, publisher_client_id, approved_at, status, created_at, updated_at)
+   VALUES ('app-family', ?, 'publisher', 'ws1', 'app-1', ?, 'active', ?, ?)`,
+  USER,
+  HOURS_AGO(24 * 3),
+  HOURS_AGO(24 * 3),
+  HOURS_AGO(24 * 3),
+)
+
 describe('homeAiEntry', () => {
   let sqlite: DatabaseSync
   let db: Kysely<DB>
@@ -313,6 +328,18 @@ describe('homeAiEntry', () => {
       'an MCP consent renewed this week',
       [mcpConsent(HOURS_AGO(24 * 40), HOURS_AGO(24))],
       { kind: 'waiting' },
+    ],
+    [
+      'minutes from the meeting app, which is not an AI',
+      [
+        appClient,
+        appLogin,
+        file('minutes', HOURS_AGO(1), {
+          created_via: 'cli',
+          created_by_publisher_client_id: 'app-1',
+        }),
+      ],
+      { kind: 'connect' },
     ],
     [
       'a sign-in to an installed app, which is not an AI',

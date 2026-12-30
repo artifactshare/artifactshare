@@ -124,6 +124,7 @@ export interface DB {
     workspace_id: string
     name: string
     created_at: string
+    app_id: string | null
   }
   app_installations: {
     id: string

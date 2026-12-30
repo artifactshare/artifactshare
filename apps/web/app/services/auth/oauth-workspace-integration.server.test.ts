@@ -283,6 +283,7 @@ describe('OAuth workspace integration', () => {
       workspace_id: 'ws-duplicate',
       name: 'Reports',
       created_at: NOW,
+      app_id: null,
     }
     await db.insertInto('publisher_clients').values(client).execute()
     const plan = await planOAuthWorkspaceIntegration(db, {

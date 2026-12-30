@@ -526,6 +526,7 @@ export interface SchemaColumns {
     updated_at: 'notnull'
   }
   publisher_clients: {
+    app_id: 'nullable'
     created_at: 'notnull'
     id: 'notnull'
     name: 'notnull'

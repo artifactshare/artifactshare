@@ -424,9 +424,11 @@ CREATE TABLE publisher_clients (
   workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE RESTRICT,
   name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 100 AND name = trim(name)),
   created_at TEXT NOT NULL,
+  app_id TEXT,
   UNIQUE (user_id, workspace_id, name)
 );
 CREATE INDEX publisher_clients_workspace_id ON publisher_clients(workspace_id);
+CREATE INDEX publisher_clients_app ON publisher_clients(user_id, workspace_id, app_id);
 
 CREATE TABLE publisher_destinations (
   publisher_client_id TEXT NOT NULL REFERENCES publisher_clients(id) ON DELETE CASCADE,

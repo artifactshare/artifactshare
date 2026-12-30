@@ -22,6 +22,13 @@ const maxTime = (values: (string | null | undefined)[]) =>
     .map((at) => Date.parse(at))
     .reduce((latest, at) => Math.max(latest, at), Number.NEGATIVE_INFINITY)
 
+const appClients = (db: Kysely<DB>, userId: string) =>
+  db
+    .selectFrom('publisher_clients')
+    .select('publisher_clients.id')
+    .where('publisher_clients.user_id', '=', userId)
+    .where('publisher_clients.app_id', 'is not', null)
+
 export async function homeAiEntry(
   db: Kysely<DB>,
   userId: string,
@@ -29,7 +36,20 @@ export async function homeAiEntry(
 ): Promise<HomeAiEntry> {
   if (inHomeAiEntryHoldout(userId)) return { kind: 'holdout' }
   const owned = () =>
-    visibleFiles(db, { kind: 'owned', viewerUserId: userId }, now.toISOString())
+    visibleFiles(
+      db,
+      { kind: 'owned', viewerUserId: userId },
+      now.toISOString(),
+    ).where((eb) =>
+      eb.or([
+        eb('shareables.created_by_publisher_client_id', 'is', null),
+        eb(
+          'shareables.created_by_publisher_client_id',
+          'not in',
+          appClients(db, userId),
+        ),
+      ]),
+    )
   const [recorded, legacy, user] = await Promise.all([
     owned()
       .where('shareables.created_via', 'in', ['cli', 'mcp'])
@@ -78,6 +98,12 @@ export async function homeAiEntry(
           )
           .where('cli_family_authorities.user_id', '=', userId)
           .where('cli_family_authorities.status', '=', 'active')
+          .where((family) =>
+            family.or([
+              family('publisher_client_id', 'is', null),
+              family('publisher_client_id', 'not in', appClients(db, userId)),
+            ]),
+          )
           .as('cli_connected_at'),
         eb
           .selectFrom('cli_family_authorities')
@@ -85,6 +111,12 @@ export async function homeAiEntry(
             cli.fn.min('cli_family_authorities.approved_at').as('at'),
           )
           .where('cli_family_authorities.user_id', '=', userId)
+          .where((family) =>
+            family.or([
+              family('publisher_client_id', 'is', null),
+              family('publisher_client_id', 'not in', appClients(db, userId)),
+            ]),
+          )
           .as('cli_first_connected_at'),
         eb
           .selectFrom('oauthConsent')
