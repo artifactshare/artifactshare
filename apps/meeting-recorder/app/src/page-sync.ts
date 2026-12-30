@@ -120,10 +120,16 @@ export function useLookForPage(id: number, isOn: boolean) {
 export const hasPage = (upload: Upload | null) =>
   upload !== null && ['old', 'current', 'edited'].includes(upload.page)
 
+export type Progress = 'coming' | 'failed' | 'ready'
+
+export const progressOf = ({ status, failure }: Meeting): Progress =>
+  failure ? 'failed' : status.state === 'transcribed' ? 'ready' : 'coming'
+
 export function pageState(
   { on, page, company }: Upload,
   fails: boolean,
   { signedIn, mustChoose }: Access,
+  transcript: Progress,
 ): string {
   if (!on && (page === 'none' || page === 'gone')) return '自動では保存しません'
   if (!on)
@@ -139,6 +145,9 @@ export function pageState(
       return company
         ? `ログインが必要です（${company.name}、未保存）`
         : 'ログインすると、自動で保存します'
+    if (transcript === 'coming')
+      return '文字起こしのあと Artifact Share に保存します'
+    if (transcript === 'failed') return 'まだ保存していません'
     return fails
       ? 'まだ保存できていません。自動でやり直します'
       : page === 'none'
@@ -149,6 +158,8 @@ export function pageState(
     return company
       ? `ログインが必要です（${company.name}、未保存の変更あり）`
       : '未保存の変更があります。ログインが必要です'
+  if (transcript === 'coming') return '変更は文字起こしのあとに保存します'
+  if (transcript === 'failed') return '保存していない変更があります'
   return fails
     ? '最新の変更をまだ保存できていません。自動でやり直します'
     : '変更を保存しています'

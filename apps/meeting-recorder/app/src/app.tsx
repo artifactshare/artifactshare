@@ -15,13 +15,12 @@ import {
   knownCompanies,
   usableFilter,
 } from './companies'
-import { FinishingScreen } from './finishing-screen'
 import { usePolling, useSubscription } from './hooks'
+import { MeetingScreen } from './meeting-screen'
 import { useMinutesQueue } from './minutes-queue'
 import { NewMeetingScreen } from './new-meeting-screen'
 import { usePages } from './page-sync'
 import { RecordingScreen } from './recording-screen'
-import { ReviewScreen } from './review-screen'
 import { WithSidebar } from './sidebar'
 import { useAssistants } from './use-assistants'
 
@@ -112,8 +111,8 @@ export function App() {
           onStarted={refresh}
           onTried={refresh}
         />
-      ) : meeting.status.state === 'transcribed' ? (
-        <ReviewScreen
+      ) : (
+        <MeetingScreen
           key={meeting.id}
           meeting={meeting}
           meetings={meetings ?? []}
@@ -125,19 +124,10 @@ export function App() {
             setArrivedId(id)
             setOpenId(id)
           }}
+          modelReady={setup?.model.state === 'ready'}
           phase={phaseOf(meeting)}
           hasArrived={meeting.id === arrivedId}
           onDeleted={leave}
-          onChanged={refresh}
-        />
-      ) : (
-        <FinishingScreen
-          key={meeting.id}
-          meeting={meeting}
-          meetings={meetings ?? []}
-          hasArrived={meeting.id === arrivedId}
-          modelReady={setup?.model.state === 'ready'}
-          access={access}
           onChanged={refresh}
         />
       )}

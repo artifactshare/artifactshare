@@ -39,6 +39,10 @@ export function usePlayer(files: Detail['audio'] | undefined) {
         track.load()
       }
       tracks.current = undefined
+      setPlaying(false)
+      setStarted(false)
+      setFailed(false)
+      setTime(0)
     }
   }, [files])
 

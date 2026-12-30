@@ -59,6 +59,7 @@ import {
   hasPage,
   pageLabel,
   pageUpload,
+  progressOf,
   updatePage,
   useLookForPage,
 } from './page-sync'
@@ -73,9 +74,11 @@ import {
   TitleField,
   useNotes,
 } from './parts'
+import { keepFocus } from './keep-focus'
 import { PlayerBar, usePlayer } from './player'
 import type { Phase } from './minutes-queue'
 import { PreviousField } from './previous-field'
+import { ProgressBar, TranscriptComing } from './transcript-coming'
 import { ShareField } from './share-field'
 import { SaveButton, SharingNotice } from './sharing'
 import { MeetingBar } from './sidebar'
@@ -99,11 +102,11 @@ function useReview(meeting: Meeting, access: Access) {
     },
   }
 
-  useLoad(
-    meeting.id,
-    () => loadDetail(meeting.id),
-    setDetail,
-    () => setFailed(true),
+  const isReady = meeting.status.state === 'transcribed'
+  const readDetail = async () =>
+    isReady ? await loadDetail(meeting.id) : undefined
+  useLoad(`${meeting.id} ${isReady}`, readDetail, setDetail, () =>
+    setFailed(true),
   )
 
   const title = titleOf({
@@ -124,19 +127,16 @@ function useReview(meeting: Meeting, access: Access) {
       : undefined
   const hasWords =
     segments.length > 0 || written !== undefined || !!notes?.memo.trim()
-  const upload = hasWords ? pageUpload(meeting, access) : null
+  const upload = hasWords || !isReady ? pageUpload(meeting, access) : null
   const beforeBelongs = async () => {
     await Promise.all([flush(), minutes.flush()])
   }
   const onBelongs = async () => {
-    const [next] = await Promise.all([
-      loadDetail(meeting.id),
-      reload(),
-      minutes.reload(),
-    ])
+    const [next] = await Promise.all([readDetail(), reload(), minutes.reload()])
     setDetail(next)
   }
   return {
+    isReady,
     notes,
     change,
     beforeBelongs,
@@ -277,11 +277,12 @@ function MinutesToCome({
   )
 }
 
-export function ReviewScreen({
+export function MeetingScreen({
   meeting,
   meetings,
   access,
   pageFails,
+  modelReady,
   hasArrived,
   phase,
   onOpen,
@@ -292,6 +293,7 @@ export function ReviewScreen({
   meetings: Meeting[]
   access: Access
   pageFails: boolean
+  modelReady: boolean
   hasArrived: boolean
   phase: Phase | undefined
   onOpen: (id: number) => void
@@ -300,19 +302,18 @@ export function ReviewScreen({
 }) {
   const review = useReview(meeting, access)
   const {
+    isReady,
     notes,
     change,
     error,
     people,
     detail,
-    setDetail,
     failed,
     minutes,
     title,
     segments,
     voices,
     written,
-    document,
     source,
     upload,
   } = review
@@ -332,100 +333,44 @@ export function ReviewScreen({
       />
     )
 
+  const comingIn = (where: 'minutes' | 'transcript') => (
+    <TranscriptComing
+      meeting={meeting}
+      notes={notes}
+      modelReady={modelReady}
+      place={where === 'minutes' && written ? 'above-minutes' : where}
+      onChange={change}
+      onChanged={onChanged}
+    />
+  )
   const nobodySpoke = !written && detail !== undefined && segments.length === 0
   return (
     <>
-      <MeetingBar>
-        {upload ? (
-          <PageState
-            upload={upload}
-            fails={pageFails}
-            access={access}
-            onSave={() => sharing.share(() => updatePage(meeting, true))}
-          >
-            <UploadField
-              meeting={meeting}
-              access={access}
-              notes={notes}
-              onChange={change}
-            />
-          </PageState>
-        ) : (
-          <Whereabouts id={meeting.id} detail={detail} />
-        )}
-        <div className="ml-auto flex shrink-0 items-center gap-1">
-          <TabActions
-            tab={tab}
-            review={review}
-            id={meeting.id}
-            onRedone={onChanged}
-          />
-          <DeleteButton
-            meeting={meeting}
-            title={title}
-            detail={detail}
-            onDeleted={onDeleted}
-          />
-          <ShareButton
-            meeting={meeting}
-            upload={upload}
-            document={document}
-            detail={detail}
-            sharing={sharing}
-            onPageSaved={() => !notes?.uploads && change({ uploads: true })}
-            onMinutesSaved={() =>
-              setDetail(
-                (loaded) => loaded && { ...loaded, minutes_shared: true },
-              )
-            }
-          />
-        </div>
-      </MeetingBar>
+      <TopBar
+        meeting={meeting}
+        access={access}
+        review={review}
+        tab={tab}
+        sharing={sharing}
+        pageFails={pageFails}
+        onDeleted={onDeleted}
+        onChanged={onChanged}
+      />
       <PageNotices
         sharing={sharing}
         upload={upload}
         written={written !== undefined}
       />
       <Page className="@container" title={title} hasArrived={hasArrived}>
-        <TitleField
-          notes={notes}
-          meeting={meeting}
-          onChange={(t) => change({ title: t })}
-        />
-        <Facts className="mt-1">
-          {startedAt(meeting.id)}
-          {meeting.seconds !== null && `、${duration(meeting.seconds)}`}
-        </Facts>
-        <PreviousField
+        <About
           meeting={meeting}
           meetings={meetings}
           access={access}
-          notes={notes}
+          review={review}
           onOpen={onOpen}
-          beforeChange={review.beforeBelongs}
-          onChanged={async () => {
-            await Promise.all([review.onBelongs(), onChanged()])
-          }}
+          onCompany={asking.giveUp}
+          onChanged={onChanged}
         />
-        <CompanyField
-          meeting={meeting}
-          meetings={meetings}
-          access={access}
-          beforeChange={review.beforeBelongs}
-          onChanged={async () => {
-            asking.giveUp()
-            await Promise.all([review.onBelongs(), onChanged()])
-          }}
-        />
-        {access.signedIn && hasPage(upload) && (
-          <ShareField
-            key={access.own?.id}
-            meeting={meeting}
-            follows={notes?.follows ?? null}
-            hasMinutes={written !== undefined}
-            beforeShare={review.beforeBelongs}
-          />
-        )}
         <Tabs
           value={tab}
           onValueChange={(name) => setTab(name as Tab)}
@@ -440,6 +385,7 @@ export function ReviewScreen({
           </TabsList>
           <LoadErrors transcript={failed} minutes={minutes.failed} />
           <TabsContent value="minutes" className="flex flex-col gap-8">
+            {!isReady && comingIn('minutes')}
             {written && (
               <WrittenMinutes
                 minutes={minutes}
@@ -447,7 +393,8 @@ export function ReviewScreen({
                 people={people}
                 source={source}
                 uploads={access.hasPages && notes?.uploads === true}
-                onPlay={player.playFrom}
+                isReady={isReady}
+                onPlay={isReady ? player.playFrom : undefined}
               />
             )}
             <MinutesToCome
@@ -466,6 +413,7 @@ export function ReviewScreen({
           </TabsContent>
           <TabsContent value="transcript">
             {nobodySpoke && <Lead>話し声は見つかりませんでした。</Lead>}
+            {!isReady && comingIn('transcript')}
             <TranscriptTab
               segments={segments}
               voices={voices}
@@ -483,28 +431,184 @@ export function ReviewScreen({
           </TabsContent>
         </Tabs>
       </Page>
-      <PlayerBar player={player} length={meeting.seconds ?? 0} />
+      {isReady && <PlayerBar player={player} length={meeting.seconds ?? 0} />}
+      <ProgressBar meeting={meeting} onChanged={onChanged} />
     </>
+  )
+}
+
+function About({
+  meeting,
+  meetings,
+  access,
+  review,
+  onOpen,
+  onCompany,
+  onChanged,
+}: {
+  meeting: Meeting
+  meetings: Meeting[]
+  access: Access
+  review: ReturnType<typeof useReview>
+  onOpen: (id: number) => void
+  onCompany: () => void
+  onChanged: () => Promise<void>
+}) {
+  const { isReady, notes, change, written, upload } = review
+  return (
+    <>
+      <TitleField
+        notes={notes}
+        meeting={meeting}
+        onChange={(t) => change({ title: t })}
+      />
+      <Facts className="mt-1">
+        {startedAt(meeting.id)}
+        {meeting.seconds !== null && `、${duration(meeting.seconds)}`}
+      </Facts>
+      <PreviousField
+        meeting={meeting}
+        meetings={meetings}
+        access={access}
+        notes={notes}
+        onOpen={onOpen}
+        beforeChange={review.beforeBelongs}
+        onChanged={async () => {
+          await Promise.all([review.onBelongs(), onChanged()])
+        }}
+      />
+      <CompanyField
+        meeting={meeting}
+        meetings={meetings}
+        access={access}
+        beforeChange={review.beforeBelongs}
+        onChanged={async () => {
+          onCompany()
+          await Promise.all([review.onBelongs(), onChanged()])
+        }}
+      />
+      {isReady && access.signedIn && hasPage(upload) && (
+        <ShareField
+          key={access.own?.id}
+          meeting={meeting}
+          follows={notes?.follows ?? null}
+          hasMinutes={written !== undefined}
+          beforeShare={review.beforeBelongs}
+        />
+      )}
+    </>
+  )
+}
+
+function TopBar({
+  meeting,
+  access,
+  review: {
+    isReady,
+    notes,
+    change,
+    detail,
+    setDetail,
+    title,
+    document,
+    upload,
+  },
+  review,
+  tab,
+  sharing,
+  pageFails,
+  onDeleted,
+  onChanged,
+}: {
+  meeting: Meeting
+  access: Access
+  review: ReturnType<typeof useReview>
+  tab: Tab
+  sharing: ReturnType<typeof useSharing>
+  pageFails: boolean
+  onDeleted: () => void
+  onChanged: () => Promise<void>
+}) {
+  const canDelete = isReady || meeting.failure !== null
+  const canOpen =
+    isReady || (upload && ['current', 'edited'].includes(upload.page))
+  return (
+    <MeetingBar>
+      {upload ? (
+        <PageState
+          upload={upload}
+          fails={pageFails}
+          access={access}
+          transcript={progressOf(meeting)}
+          onSave={() => sharing.share(() => updatePage(meeting, true))}
+        >
+          <UploadField
+            meeting={meeting}
+            access={access}
+            notes={notes}
+            onChange={change}
+          />
+        </PageState>
+      ) : (
+        <Whereabouts id={meeting.id} detail={detail} isReady={isReady} />
+      )}
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        <TabActions
+          tab={tab}
+          isReady={isReady}
+          review={review}
+          id={meeting.id}
+          onRedone={onChanged}
+        />
+        {canDelete && (
+          <DeleteButton
+            meeting={meeting}
+            title={title}
+            detail={detail}
+            onDeleted={onDeleted}
+          />
+        )}
+        {canOpen && (
+          <ShareButton
+            meeting={meeting}
+            upload={upload}
+            document={document}
+            detail={detail}
+            sharing={sharing}
+            onPageSaved={() => !notes?.uploads && change({ uploads: true })}
+            onMinutesSaved={() =>
+              setDetail(
+                (loaded) => loaded && { ...loaded, minutes_shared: true },
+              )
+            }
+          />
+        )}
+      </div>
+    </MeetingBar>
   )
 }
 
 function Whereabouts({
   id,
   detail,
+  isReady,
 }: {
   id: number
   detail: Detail | undefined
+  isReady: boolean
 }) {
   const shared = (['transcript', 'minutes'] as SharedText[]).filter(
     (text) => detail?.[`${text}_shared`],
   )
   return (
     <p className="text-muted-foreground flex min-w-0 items-center gap-1.5 px-2 text-xs">
-      {detail && (
+      {(detail || !isReady) && (
         <LockSimpleIcon size={14} className="shrink-0" aria-hidden="true" />
       )}
       <span className="truncate">
-        {detail && shared.length === 0 && 'この PC だけにあります'}
+        {(detail || !isReady) &&
+          shared.length === 0 &&
+          'この PC だけにあります'}
         {shared.map((text, i) => (
           <span key={text}>
             {i > 0 && 'と'}
@@ -550,7 +654,12 @@ function RedoButton({
         await onRedone()
       }}
     >
-      <Button variant="ghost" size="sm" className="text-muted-foreground">
+      <Button
+        ref={keepFocus}
+        variant="ghost"
+        size="sm"
+        className="text-muted-foreground"
+      >
         <ArrowClockwiseIcon aria-hidden="true" />
         やり直す
       </Button>
@@ -606,6 +715,7 @@ function WrittenMinutes({
   people,
   source,
   uploads,
+  isReady,
   onPlay,
 }: {
   minutes: ReturnType<typeof useMinutes>
@@ -613,7 +723,8 @@ function WrittenMinutes({
   people: string[]
   source: (() => Source) | undefined
   uploads: boolean
-  onPlay: (seconds: number) => void
+  isReady: boolean
+  onPlay: ((seconds: number) => void) | undefined
 }) {
   return (
     <>
@@ -629,7 +740,12 @@ function WrittenMinutes({
         onChange={minutes.change}
         onPlay={onPlay}
       />
-      <MinutesRedo minutes={minutes} source={source} uploads={uploads} />
+      <MinutesRedo
+        minutes={minutes}
+        source={source}
+        uploads={uploads}
+        isReady={isReady}
+      />
     </>
   )
 }
@@ -793,18 +909,20 @@ function ShareButton({
 
 function TabActions({
   tab,
+  isReady,
   review: { title, segments, notes, document },
   id,
   onRedone,
 }: {
   tab: Tab
+  isReady: boolean
   review: ReturnType<typeof useReview>
   id: number
   onRedone: () => Promise<void>
 }) {
   if (tab === 'minutes' && document)
     return <CopyButton icon label="議事録をコピー" text={document} />
-  if (tab !== 'transcript') return null
+  if (tab !== 'transcript' || !isReady) return null
   return (
     <>
       <RedoButton id={id} onRedone={onRedone} />

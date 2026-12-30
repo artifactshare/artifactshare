@@ -49,7 +49,7 @@ type Section = {
     back: Parameters<Change>[0],
   ) => void
   onGo: (field: string, change: Parameters<Change>[0]) => void
-  onPlay: (seconds: number) => void
+  onPlay: ((seconds: number) => void) | undefined
 }
 
 export function MinutesEditor({
@@ -63,7 +63,7 @@ export function MinutesEditor({
   people: string[]
   locked: boolean
   onChange: Change
-  onPlay: (seconds: number) => void
+  onPlay: ((seconds: number) => void) | undefined
 }) {
   const root = useRef<HTMLDivElement>(null)
   useOnLeave(() => void toast.dismiss(UNDO))
@@ -121,7 +121,7 @@ function Time({
   onPlay: Section['onPlay']
 }) {
   const seconds = at ? secondsAt(at) : undefined
-  return seconds === undefined ? null : (
+  return seconds === undefined || !onPlay ? null : (
     <PlayFrom seconds={seconds} onPlay={onPlay} />
   )
 }

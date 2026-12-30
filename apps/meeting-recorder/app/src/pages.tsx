@@ -23,7 +23,7 @@ import type { ReactNode } from 'react'
 
 import { type Meeting, type Notes, type Upload, chooseCompany } from './api'
 import type { Access } from './companies'
-import { accountNote, hasPage, pageState } from './page-sync'
+import { type Progress, accountNote, hasPage, pageState } from './page-sync'
 
 export function UploadField({
   meeting,
@@ -99,18 +99,20 @@ export function PageState({
   upload,
   fails,
   access,
+  transcript,
   onSave,
   children,
 }: {
   upload: Upload
   fails: boolean
+  transcript: Progress
   access: Access
   onSave: () => void
   children: ReactNode
 }) {
   const tone = pageTone(upload, fails, access)
   const { Icon, className } = PAGE_MARKS[tone]
-  const state = pageState(upload, fails, access)
+  const state = pageState(upload, fails, access, transcript)
   const note = accountNote(upload) ?? (tone === 'warning' ? state : null)
   return (
     <Popover>
