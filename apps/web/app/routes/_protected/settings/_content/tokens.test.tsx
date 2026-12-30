@@ -29,6 +29,7 @@ vi.mock('~/services/api-tokens.server', () => ({
 vi.mock('~/services/cli/cli-refresh-credentials.server', () => ({
   listCliRefreshCredentialFamilies: services.listCliRefreshCredentialFamilies,
 }))
+import { listAppSignIns } from '~/services/auth/app-sign-ins.server'
 import { listMcpConnections } from '~/services/mcp/connections.server'
 import { seedUser, seedWorkspace } from '~/test/db-seed-fixture'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
@@ -158,6 +159,43 @@ test('disconnects only the app the person named, and rejects a request that name
   expect(await connections()).toEqual([])
 })
 
+test('signs out one computer or all of them from the app', async () => {
+  const { db, sqlite } = createMigratedInMemoryDb()
+  seedWorkspace(sqlite)
+  seedUser(sqlite, viewer.id)
+  sqlite.exec(`
+    INSERT INTO oauthClient(id,clientId,redirectUris) VALUES
+      ('app','artifactshare-meetings','[]');
+    INSERT INTO oauthRefreshToken(id,token,clientId,userId,scopes,expiresAt,authorizationCodeId) VALUES
+      ('r1','t1','artifactshare-meetings','${viewer.id}','[]','2999-01-01T00:00:00.000Z','mac'),
+      ('r2','t2','artifactshare-meetings','${viewer.id}','[]','2999-01-01T00:00:00.000Z','pc');
+  `)
+  const previous = database.current
+  database.current = db
+  const submit = (values: Record<string, string>) =>
+    action({
+      request: request(values),
+      context: routeContext({ user: viewer }),
+      params: {},
+      url: new URL('https://example.test/settings/tokens'),
+      pattern: '/settings/tokens',
+    })
+  const signedIn = async () =>
+    (await listAppSignIns(db, viewer.id)).map((row) => row.id)
+  try {
+    expect(await submit({ intent: 'sign-out-app' })).toMatchObject({
+      init: { status: 400 },
+    })
+    expect(await signedIn()).toEqual(['mac', 'pc'])
+    await submit({ intent: 'sign-out-app', signInId: 'mac' })
+    expect(await signedIn()).toEqual(['pc'])
+    await submit({ intent: 'sign-out-all-apps' })
+    expect(await signedIn()).toEqual([])
+  } finally {
+    database.current = previous
+  }
+})
+
 test('loads both current-user metadata lists without stored credentials', async () => {
   const tokens = [
     {
@@ -194,6 +232,7 @@ test('loads both current-user metadata lists without stored credentials', async 
       createdToken: null,
       cliFamilies,
       mcpConnections: [],
+      appSignIns: [],
     }),
   )
   expect(JSON.stringify(result)).not.toMatch(
@@ -346,6 +385,7 @@ test('renders the tokens route with router-owned loader data', () => {
               },
             ],
             mcpConnections: [],
+            appSignIns: [],
             cliFamilies: [],
             createdToken: null,
           },

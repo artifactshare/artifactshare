@@ -41,6 +41,7 @@ export function SettingsFixture({
                 token: 'as_dev_screen_created_secret',
               },
               mcpConnections: [],
+              appSignIns: [],
               cliFamilies: [
                 {
                   familyId: 'session-a1234567',

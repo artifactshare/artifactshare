@@ -278,6 +278,22 @@ const OWNER_TOKENS: TokensLoaderData = {
     },
   ],
   createdToken: null,
+  appSignIns: [
+    {
+      id: 'mT4xQ9bLr2Vn7KcWz6Hy',
+      appName: 'Artifact Share Meetings',
+      deviceName: 'Studio MacBook Pro',
+      signedInAt: '2026-11-05T01:00:00.000Z',
+      lastUsedAt: '2026-11-26T00:15:00.000Z',
+    },
+    {
+      id: 'Rk8Jd3Yf5Ps1Gw6Nt0Ce',
+      appName: 'Artifact Share Meetings',
+      deviceName: 'Meeting room PC',
+      signedInAt: '2026-09-18T04:00:00.000Z',
+      lastUsedAt: '2026-11-12T05:40:00.000Z',
+    },
+  ],
   mcpConnections: [
     {
       clientId: 'vQ3mZt8LkRw2Yx7NcBd4',
@@ -341,6 +357,7 @@ const MEMBER_TOKENS: TokensLoaderData = {
   ],
   createdToken: null,
   mcpConnections: [],
+  appSignIns: [],
   cliFamilies: [
     {
       familyId: 'Hs4Gk8Xv1Np6Cq3Zt7Lm2',

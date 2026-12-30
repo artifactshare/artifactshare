@@ -41,6 +41,7 @@ test.each(['token', 'session', 'session-noop'] as const)(
       ],
       createdToken: null,
       mcpConnections: [],
+      appSignIns: [],
       cliFamilies: [
         {
           familyId: 'session-12345678',
@@ -213,6 +214,7 @@ test('create shows the token without a generic notice, and a later revoke keeps 
                   },
                 ],
                 mcpConnections: [],
+                appSignIns: [],
                 cliFamilies: [],
                 createdToken: null,
               }}
@@ -343,6 +345,7 @@ test('a token whose owner was warned shows when it expires', async () => {
                 },
               ],
               mcpConnections: [],
+              appSignIns: [],
               cliFamilies: [],
               createdToken: null,
             }}

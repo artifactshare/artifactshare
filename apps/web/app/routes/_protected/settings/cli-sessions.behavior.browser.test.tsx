@@ -164,6 +164,7 @@ test.each(['en', 'ja'] as const)(
               loaderData={{
                 tokens: [],
                 mcpConnections: [],
+                appSignIns: [],
                 cliFamilies: [],
                 createdToken: null,
               }}
@@ -230,6 +231,7 @@ for (const locale of ['en', 'ja'] as const)
           },
         ],
         mcpConnections: [],
+        appSignIns: [],
         cliFamilies: [
           {
             familyId: 'family-12345678',
@@ -282,6 +284,7 @@ for (const locale of ['en', 'ja'] as const)
         currentData = {
           ...data,
           mcpConnections: [],
+          appSignIns: [],
           cliFamilies:
             intent === 'revoke-all-cli-families'
               ? []

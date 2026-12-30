@@ -22,6 +22,10 @@ import {
   revokeCliRefreshCredentialFamily,
   revokeAllCliRefreshCredentialFamilies,
 } from '~/services/cli/cli-refresh-credentials.server'
+import {
+  endAppSignIn,
+  listAppSignIns,
+} from '~/services/auth/app-sign-ins.server'
 import { createDb } from '~/services/db.server'
 import {
   disconnectMcp,
@@ -41,12 +45,13 @@ export async function loader({
 }: Route.LoaderArgs): Promise<TokensLoaderData> {
   const user = requireUser(context)
   const db = createDb()
-  const [tokens, cliFamilies, mcpConnections] = await Promise.all([
+  const [tokens, cliFamilies, mcpConnections, appSignIns] = await Promise.all([
     listApiTokens(db, user.id),
     listCliRefreshCredentialFamilies(db, user.id),
     listMcpConnections(db, user.id),
+    listAppSignIns(db, user.id),
   ])
-  return { tokens, createdToken: null, cliFamilies, mcpConnections }
+  return { tokens, createdToken: null, cliFamilies, mcpConnections, appSignIns }
 }
 
 export function action({ request, context }: Route.ActionArgs) {
@@ -174,6 +179,16 @@ async function revokeCredential(
     await disconnectMcp(db, user.id, { clientId })
   } else if (intent === 'disconnect-all-mcp') {
     await disconnectMcp(db, user.id, 'all')
+  } else if (intent === 'sign-out-app') {
+    const id = stringValue(form.get('signInId'))
+    if (!id)
+      return data(
+        { ok: false as const, code: 'revoke-failed', intent },
+        { status: 400 },
+      )
+    await endAppSignIn(db, user.id, { id })
+  } else if (intent === 'sign-out-all-apps') {
+    await endAppSignIn(db, user.id, 'all')
   } else {
     await revokeAllCliRefreshCredentialFamilies(db, user.id)
   }
@@ -189,7 +204,9 @@ function isRevokeIntent(intent: string) {
     intent === 'revoke-cli-family' ||
     intent === 'revoke-all-cli-families' ||
     intent === 'disconnect-mcp' ||
-    intent === 'disconnect-all-mcp'
+    intent === 'disconnect-all-mcp' ||
+    intent === 'sign-out-app' ||
+    intent === 'sign-out-all-apps'
   )
 }
 

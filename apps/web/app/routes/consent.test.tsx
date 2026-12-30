@@ -14,7 +14,8 @@ import {
 } from '~/lib/auth-client'
 import type { AuthFetchResult } from '~/lib/auth-client'
 
-vi.mock('react-router', () => ({
+vi.mock('react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router')>()),
   useSearchParams: () => [consentParams],
 }))
 vi.mock('~/lib/auth-client', () => ({
@@ -40,6 +41,7 @@ vi.mock('@artifactshare/ui/button', () => ({
   ),
 }))
 
+const ACCOUNT = { email: 'person@example.com', workspace: 'example.com' }
 let consentParams = new URLSearchParams()
 const oauthClientInfoMock = vi.mocked(oauthClientInfo)
 const oauthConsentMock = vi.mocked(oauthConsent)
@@ -81,7 +83,9 @@ describe('/consent', () => {
     oauthConsentMock.mockResolvedValue({ data: {} })
     const container = document.createElement('div')
     const root = createRoot(container)
-    await React.act(async () => root.render(<Consent />))
+    await React.act(async () =>
+      root.render(<Consent loaderData={{ account: ACCOUNT }} />),
+    )
     const click = (selector: string) =>
       React.act(async () => {
         container.querySelector<HTMLButtonElement>(selector)!.click()
@@ -139,8 +143,43 @@ describe('/consent', () => {
     })
     const container = document.createElement('div')
     const root = createRoot(container)
-    await React.act(async () => root.render(<Consent />))
+    await React.act(async () =>
+      root.render(<Consent loaderData={{ account: ACCOUNT }} />),
+    )
     expect(container.querySelector('[role="radio"]')).toBeNull()
+    await React.act(async () => root.unmount())
+  })
+
+  test('our own app asks to sign in and names the account it will use', async () => {
+    consentParams = new URLSearchParams(
+      'client_id=artifactshare-meetings&scope=offline_access+files%3Aapp+meetings%3Awrite',
+    )
+    oauthClientInfoMock.mockResolvedValue({
+      data: { client_name: 'Artifact Share Meetings' },
+    })
+    oauthConsentMock.mockResolvedValue({ data: {} })
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    await React.act(async () =>
+      root.render(<Consent loaderData={{ account: ACCOUNT }} />),
+    )
+    expect(container.querySelector('h1')?.textContent).toBe(
+      'Sign in to Artifact Share Meetings',
+    )
+    expect(container.textContent).toContain(ACCOUNT.email)
+    expect(
+      [...container.querySelectorAll('li')].map((item) => item.textContent),
+    ).toEqual([
+      'Create files, and view, update, move, and delete the files it created',
+      'Add meeting records to those files',
+    ])
+    expect(container.textContent).not.toMatch(/MCP connection|files:app/)
+    const allow = [...container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Sign in',
+    )
+    await React.act(async () => allow!.click())
+    expect(chooseMcpAccessMock).not.toHaveBeenCalled()
+    expect(oauthConsentMock).toHaveBeenCalledWith(true)
     await React.act(async () => root.unmount())
   })
 
@@ -169,7 +208,9 @@ describe('/consent', () => {
   })
 
   test('renders the flow title as the page heading', () => {
-    const html = renderToStaticMarkup(<Consent />)
+    const html = renderToStaticMarkup(
+      <Consent loaderData={{ account: ACCOUNT }} />,
+    )
 
     expect(html).toContain('<h1')
     expect(html).toContain('Allow MCP connection</h1>')
@@ -185,7 +226,9 @@ describe('/consent', () => {
     const container = document.createElement('div')
     const root = createRoot(container)
 
-    await React.act(async () => root.render(<Consent />))
+    await React.act(async () =>
+      root.render(<Consent loaderData={{ account: ACCOUNT }} />),
+    )
     expect(container.querySelector('button')).toBeNull()
     expect(container.querySelector('[role="status"]')?.textContent).toBe(
       'Loading connection details…',
@@ -227,7 +270,9 @@ describe('/consent', () => {
       const container = document.createElement('div')
       const root = createRoot(container)
 
-      await React.act(async () => root.render(<Consent />))
+      await React.act(async () =>
+        root.render(<Consent loaderData={{ account: ACCOUNT }} />),
+      )
 
       expect(container.textContent).toContain(displayName)
       expect(container.textContent).not.toContain('spoofed.example')
@@ -243,7 +288,9 @@ describe('/consent', () => {
     })
     const container = document.createElement('div')
     const root = createRoot(container)
-    await React.act(async () => root.render(<Consent />))
+    await React.act(async () =>
+      root.render(<Consent loaderData={{ account: ACCOUNT }} />),
+    )
     expect(container.querySelector('button')?.textContent).toBe('Allow')
 
     oauthClientInfoMock.mockReturnValue(
@@ -253,7 +300,7 @@ describe('/consent', () => {
     )
     await React.act(async () => {
       consentParams = new URLSearchParams('client_id=other&scope=profile')
-      root.render(<Consent />)
+      root.render(<Consent loaderData={{ account: ACCOUNT }} />)
     })
     expect(container.querySelector('button')).toBeNull()
     resolveInfo({ data: { client_name: 'Other app' } })
@@ -266,7 +313,9 @@ describe('/consent', () => {
     oauthConsentMock.mockResolvedValue({ data: {} })
     const container = document.createElement('div')
     const root = createRoot(container)
-    await React.act(async () => root.render(<Consent />))
+    await React.act(async () =>
+      root.render(<Consent loaderData={{ account: ACCOUNT }} />),
+    )
     const close = [...container.querySelectorAll('button')].find(
       (button) => button.textContent === 'Close',
     )
@@ -286,7 +335,9 @@ describe('/consent', () => {
     const container = document.createElement('div')
     const root = createRoot(container)
 
-    await React.act(async () => root.render(<Consent />))
+    await React.act(async () =>
+      root.render(<Consent loaderData={{ account: ACCOUNT }} />),
+    )
 
     expect(container.querySelector('button')?.textContent).not.toBe('Allow')
     expect(container.textContent).toContain('Close')
@@ -306,13 +357,17 @@ describe('/consent', () => {
     const container = document.createElement('div')
     const root = createRoot(container)
 
-    await React.act(async () => root.render(<Consent />))
+    await React.act(async () =>
+      root.render(<Consent loaderData={{ account: ACCOUNT }} />),
+    )
     await React.act(async () => container.querySelector('button')!.click())
     consentParams = new URLSearchParams('client_id=other&scope=profile')
     oauthClientInfoMock.mockResolvedValue({
       data: { client_name: 'Other app' },
     })
-    await React.act(async () => root.render(<Consent />))
+    await React.act(async () =>
+      root.render(<Consent loaderData={{ account: ACCOUNT }} />),
+    )
     rejectConsent(new Error('old request failed'))
     await React.act(async () => {})
 
@@ -335,7 +390,9 @@ describe('/consent', () => {
     const container = document.createElement('div')
     const root = createRoot(container)
 
-    await React.act(async () => root.render(<Consent />))
+    await React.act(async () =>
+      root.render(<Consent loaderData={{ account: ACCOUNT }} />),
+    )
     const originalHref = window.location.href
     await React.act(async () => container.querySelector('button')!.click())
     consentParams = new URLSearchParams(
@@ -344,7 +401,9 @@ describe('/consent', () => {
     oauthClientInfoMock.mockResolvedValue({
       data: { client_name: 'Other app' },
     })
-    await React.act(async () => root.render(<Consent />))
+    await React.act(async () =>
+      root.render(<Consent loaderData={{ account: ACCOUNT }} />),
+    )
     resolveConsent({ data: { url: 'https://old.example/callback' } })
     await React.act(async () => {})
 
@@ -368,12 +427,16 @@ describe('/consent', () => {
     const container = document.createElement('div')
     const root = createRoot(container)
 
-    await React.act(async () => root.render(<Consent />))
+    await React.act(async () =>
+      root.render(<Consent loaderData={{ account: ACCOUNT }} />),
+    )
     await React.act(async () => container.querySelector('button')!.click())
     consentParams = new URLSearchParams(
       'scope=openid&state=new-state&client_id=client',
     )
-    await React.act(async () => root.render(<Consent />))
+    await React.act(async () =>
+      root.render(<Consent loaderData={{ account: ACCOUNT }} />),
+    )
     rejectConsent(new Error('old request failed'))
     await React.act(async () => {})
 
@@ -397,7 +460,9 @@ describe('/consent', () => {
     const container = document.createElement('div')
     const root = createRoot(container)
 
-    await React.act(async () => root.render(<Consent />))
+    await React.act(async () =>
+      root.render(<Consent loaderData={{ account: ACCOUNT }} />),
+    )
     const before = container.querySelectorAll('button').length
     await React.act(async () => container.querySelector('button')!.click())
 
@@ -432,7 +497,9 @@ describe('/consent', () => {
     const container = document.createElement('div')
     const root = createRoot(container)
 
-    await React.act(async () => root.render(<Consent />))
+    await React.act(async () =>
+      root.render(<Consent loaderData={{ account: ACCOUNT }} />),
+    )
     await React.act(async () => container.querySelector('button')!.click())
 
     expect(container.textContent).toContain(
