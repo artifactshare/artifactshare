@@ -44,8 +44,8 @@ type Work = 'share' | 'take-back'
 const isShared = ({ place }: Places) =>
   place !== null && place.visibility !== 'private'
 
-function usePlaces(id: number, series: number | null) {
-  const [places, setPlaces] = useState<Places & { series: number | null }>()
+function usePlaces(id: number, follows: number | null) {
+  const [places, setPlaces] = useState<Places & { follows: number | null }>()
   const [failed, setFailed] = useState(false)
   const [chosen, setChosen] = useState<string>()
   const [hasAdded, setHasAdded] = useState(false)
@@ -66,7 +66,7 @@ function usePlaces(id: number, series: number | null) {
         }
         if (added.length === 1) setChosen(added[0]?.project_id)
       }
-      setPlaces({ ...next, series })
+      setPlaces({ ...next, follows })
       setFailed(false)
       return next
     } catch (e) {
@@ -74,9 +74,9 @@ function usePlaces(id: number, series: number | null) {
       if (latest.current === mine) setFailed(true)
     }
   }
-  useOnReturn(`${id} ${series}`, load)
+  useOnReturn(`${id} ${follows}`, load)
 
-  const usual = places?.series === series ? places.usual : null
+  const usual = places?.follows === follows ? places.usual : null
   const wanted = chosen ?? usual
   return {
     places,
@@ -135,16 +135,16 @@ function useMove(
 
 export function ShareField({
   meeting,
-  series,
+  follows,
   hasMinutes,
   beforeShare,
 }: {
   meeting: Meeting
-  series: number | null
+  follows: number | null
   hasMinutes: boolean
   beforeShare: () => Promise<void>
 }) {
-  const known = usePlaces(meeting.id, series)
+  const known = usePlaces(meeting.id, follows)
   const { places, failed, hasAdded, load, target, choose, add } = known
   const move = useMove(meeting, known, beforeShare)
   const what = hasMinutes ? '議事録、文字起こし、メモ' : '文字起こしとメモ'

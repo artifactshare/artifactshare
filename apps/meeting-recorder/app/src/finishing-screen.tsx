@@ -23,11 +23,13 @@ import { MeetingBar } from './sidebar'
 
 export function FinishingScreen({
   meeting,
+  meetings,
   modelReady,
   access,
   onChanged,
 }: {
   meeting: Meeting
+  meetings: Meeting[]
   modelReady: boolean
   access: Access
   onChanged: () => Promise<void>
@@ -78,6 +80,7 @@ export function FinishingScreen({
           </Facts>
           <CompanyField
             meeting={meeting}
+            meetings={meetings}
             access={access}
             beforeChange={flush}
             onChanged={async () => {

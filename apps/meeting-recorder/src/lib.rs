@@ -6,13 +6,13 @@ pub mod check;
 pub mod document;
 mod echo;
 pub mod folder;
+mod follows;
 pub mod job;
 pub mod library;
 mod live;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod macos_speech;
 mod power;
-pub mod series;
 pub mod speakers;
 mod speech;
 pub mod todos;

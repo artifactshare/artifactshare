@@ -408,3 +408,6 @@ export function secondsAt(text: string): number | undefined {
     .split(':')
     .reduce((seconds, part) => seconds * 60 + Number(part), 0)
 }
+
+export const searchable = (text: string): string =>
+  text.normalize('NFKC').toLowerCase().trim()

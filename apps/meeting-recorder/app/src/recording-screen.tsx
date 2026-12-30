@@ -20,7 +20,7 @@ import {
   useNotes,
 } from './parts'
 import { LevelMeter, RecordingTime } from './recording-bar'
-import { SeriesField } from './series-field'
+import { PreviousField } from './previous-field'
 import { Bar, Brand } from './sidebar'
 
 type Recording = Extract<Status, { state: 'recording' }>
@@ -80,7 +80,7 @@ export function RecordingScreen({
             onChange={(title) => change({ title })}
           />
           <Facts className="mt-1">{startedAt(meeting.id)} から</Facts>
-          <SeriesField
+          <PreviousField
             meeting={meeting}
             meetings={meetings}
             access={access}
@@ -91,8 +91,8 @@ export function RecordingScreen({
           />
           <CompanyField
             meeting={meeting}
+            meetings={meetings}
             access={access}
-            onScreen="shared"
             beforeChange={flush}
             onChanged={onBelongs}
           />

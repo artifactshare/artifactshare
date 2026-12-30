@@ -62,25 +62,6 @@ impl Library {
         Ok(())
     }
 
-    /// The other meetings that go on from one to the next together with this one.
-    fn connected(&self, id: MeetingId) -> Result<Vec<MeetingId>> {
-        let meetings = self.meetings()?;
-        let mut earlier = HashMap::new();
-        for meeting in &meetings {
-            if let Some(follows) = self.notes(meeting.id)?.follows.filter(|follows| *follows < meeting.id) {
-                earlier.insert(meeting.id, follows);
-            }
-        }
-        let first = |mut id: MeetingId| {
-            while let Some(before) = earlier.get(&id) {
-                id = *before;
-            }
-            id
-        };
-        let own = first(id);
-        Ok(meetings.iter().map(|m| m.id).filter(|other| *other != id && first(*other) == own).collect())
-    }
-
     fn write_minutes(&self, id: MeetingId, minutes: &Minutes) -> Result<()> {
         write_whole(&self.minutes_path(id), &serde_json::to_vec_pretty(minutes)?)
     }

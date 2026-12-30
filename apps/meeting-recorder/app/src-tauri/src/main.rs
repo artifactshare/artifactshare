@@ -38,7 +38,6 @@ use crate::skill::Skill;
 use crate::tools::Speech;
 use crate::updates::Updates;
 use meeting_recorder::library::{Account, Library, Meeting, MeetingId, Minutes, Notes, SharedText, Todo};
-use meeting_recorder::series::{Series, SeriesId};
 
 struct App {
     library: Library,
@@ -89,11 +88,6 @@ impl App {
             Work::Writing { .. } => Err("an assistant is writing the minutes".into()),
             _ => Ok(()),
         }
-    }
-
-    fn series_of(&self, id: MeetingId) -> anyhow::Result<Option<Series>> {
-        let Some(own) = self.library.notes(id)?.series else { return Ok(None) };
-        Ok(self.library.series()?.into_iter().find(|series| series.id == own))
     }
 
     fn minutes_record(&self, id: MeetingId) -> PathBuf {
@@ -260,13 +254,6 @@ fn show_notice(tauri: &AppHandle) -> tauri::Result<()> {
         ))?;
     }
     window.show()
-}
-
-#[derive(Serialize)]
-struct SeriesView {
-    id: SeriesId,
-    name: String,
-    company: Option<Company>,
 }
 
 /// Where the page of a meeting on Artifact Share stands.
@@ -517,48 +504,19 @@ fn sign_out(app: State<Arc<App>>, company: String) -> Answer<()> {
 fn choose_company(app: State<Arc<App>>, id: MeetingId, company: String) -> Answer<()> {
     app.ensure_not_writing(id)?;
     let owner = |id| app.library.account(id).map(|account| account.map(|account| account.id)).map_err(text);
-    let belongs = app.series_of(id).map_err(text)?;
     if owner(id)?.as_ref() != Some(&company) {
         let records =
             [SharedText::Minutes, SharedText::Transcript].map(|kind| app.library.shared_path(id, kind));
         app.share.hand_over(&records, &company).map_err(text)?;
     }
-    let stays = belongs.and_then(|series| series.account).is_none_or(|account| account.id == company);
-    app.library.settle_company(id, stays).map_err(text)
+    app.library.settle_company(id).map_err(text)
 }
 
+/// Tells which meeting came before this one, whose company, name and open to-dos it takes over.
 #[tauri::command(async)]
-fn series(app: State<Arc<App>>) -> Answer<Vec<SeriesView>> {
-    let companies = app.companies();
-    let view = |Series { id, name, account, .. }| SeriesView {
-        id,
-        name,
-        company: account.map(|account| company_of(account, &companies)),
-    };
-    Ok(app.library.series().map_err(text)?.into_iter().map(view).collect())
-}
-
-/// Lets a meeting belong to a series and to its company, or to no series.
-#[tauri::command(async)]
-fn join_series(app: State<Arc<App>>, id: MeetingId, series: Option<SeriesId>) -> Answer<()> {
+fn follow(app: State<Arc<App>>, id: MeetingId, earlier: Option<MeetingId>) -> Answer<()> {
     app.ensure_not_writing(id)?;
-    app.library.join_series(id, series).map_err(text)
-}
-
-#[tauri::command(async)]
-fn create_series(
-    app: State<Arc<App>>,
-    id: MeetingId,
-    name: String,
-    earlier: Option<MeetingId>,
-) -> Answer<()> {
-    app.ensure_not_writing(id)?;
-    app.library.create_series(id, &name, earlier).map_err(text)
-}
-
-#[tauri::command(async)]
-fn rename_series(app: State<Arc<App>>, series: SeriesId, name: String) -> Answer<()> {
-    app.library.rename_series(series, &name).map_err(text)
+    app.library.follow(id, earlier).map_err(text)
 }
 
 /// Deletes the meetings of a company from this PC, as many as possible.
@@ -571,12 +529,8 @@ fn delete_meetings(app: State<Arc<App>>, company: String) -> Answer<()> {
         }
         anyhow::Ok(())
     };
-    let is_theirs = |series: &Series| series.account.as_ref().is_some_and(|account| account.id == company);
-    let series = app.library.series().map_err(text)?;
-    let series: Vec<_> = series.into_iter().filter(is_theirs).map(|series| series.id).collect();
     let meetings = app.library.meetings().map_err(text)?;
     let results: Vec<_> = meetings.into_iter().map(|Meeting { id, .. }| delete(id)).collect();
-    app.library.forget_series(&series).map_err(text)?;
     results.into_iter().collect::<anyhow::Result<()>>().map_err(text)
 }
 
@@ -630,14 +584,14 @@ fn look_for_page(app: State<Arc<App>>, id: MeetingId) -> Answer<()> {
 struct PlacesView {
     #[serde(flatten)]
     places: Places,
-    /// The project that the previous meeting of the series was shared with.
+    /// The project that the user last shared this meeting or the ones before it with.
     usual: Option<String>,
 }
 
 /// Where the minutes of a meeting can be shared, and where they are now.
 #[tauri::command(async)]
 fn places(app: State<Arc<App>>, id: MeetingId) -> Answer<PlacesView> {
-    let usual = app.series_of(id).map_err(text)?.and_then(|series| series.project);
+    let usual = app.library.usual_project(id).map_err(text)?;
     Ok(PlacesView { places: app.share.places(&app.minutes_record(id)).map_err(text)?, usual })
 }
 
@@ -647,16 +601,16 @@ fn choose_projects(app: State<Arc<App>>, id: MeetingId) -> Answer<()> {
     open(&app.share.choose_url(&app.minutes_record(id)).map_err(text)?)
 }
 
-/// Shares the minutes with a project, which the next meeting of the series then offers. Without a
+/// Shares the minutes with a project, which the next one then offers. Without a
 /// project, only the user can open them again.
 #[tauri::command(async)]
 fn share_with(app: State<Arc<App>>, id: MeetingId, project: Option<String>, notify: bool) -> Answer<Moved> {
     let moved = app.share.share_with(&app.minutes_record(id), project.as_deref(), notify).map_err(text)?;
     if moved == Moved::Done
-        && let (Some(project), Some(series)) = (project, app.series_of(id).map_err(text)?)
-        && let Err(error) = app.library.remember_project(series.id, &project)
+        && let Some(project) = project
+        && let Err(error) = app.library.remember_project(id, &project)
     {
-        eprintln!("cannot keep the project of the series: {error:#}");
+        eprintln!("cannot keep the project of the meeting: {error:#}");
     }
     Ok(moved)
 }
@@ -829,10 +783,7 @@ fn main() {
             cancel_sign_in,
             sign_out,
             choose_company,
-            series,
-            join_series,
-            create_series,
-            rename_series,
+            follow,
             delete_meetings,
             save_shared,
             minutes_there,
@@ -885,8 +836,8 @@ fn main() {
                 starting: Mutex::new(()),
             });
             app.library.prepare()?;
-            if let Err(error) = app.library.gather_series() {
-                eprintln!("cannot gather the series: {error:#}");
+            if let Err(error) = app.library.link_series() {
+                eprintln!("cannot link the meetings of a series: {error:#}");
             }
             if let Err(error) = skill::refresh() {
                 eprintln!("cannot bring the skill for agents up to date: {error:#}");

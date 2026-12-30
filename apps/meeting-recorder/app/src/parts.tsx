@@ -29,13 +29,22 @@ import { focusOnce, useLoad, useOnLeave } from './hooks'
 
 export function Page({
   className,
+  title,
+  hasArrived = false,
   children,
 }: {
   className?: string
+  title?: string
+  hasArrived?: boolean
   children: ReactNode
 }) {
   return (
-    <main className="relative min-h-0 flex-1 overflow-y-auto">
+    <main
+      ref={hasArrived ? focusOnce : undefined}
+      tabIndex={hasArrived ? -1 : undefined}
+      aria-label={title}
+      className="relative min-h-0 flex-1 overflow-y-auto outline-none"
+    >
       <div
         className={cn(
           'mx-auto w-full max-w-(--spacing-guide-prose-max) px-6 py-8',

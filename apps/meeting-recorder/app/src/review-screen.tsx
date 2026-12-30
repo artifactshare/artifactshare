@@ -73,7 +73,7 @@ import {
   useNotes,
 } from './parts'
 import { PlayerBar, usePlayer } from './player'
-import { SeriesField } from './series-field'
+import { PreviousField } from './previous-field'
 import { ShareField } from './share-field'
 import { SaveButton, SharingNotice } from './sharing'
 import { MeetingBar } from './sidebar'
@@ -260,6 +260,8 @@ export function ReviewScreen({
   meetings,
   access,
   pageFails,
+  hasArrived,
+  onOpen,
   onDeleted,
   onChanged,
 }: {
@@ -267,6 +269,8 @@ export function ReviewScreen({
   meetings: Meeting[]
   access: Access
   pageFails: boolean
+  hasArrived: boolean
+  onOpen: (id: number) => void
   onDeleted: () => void
   onChanged: () => Promise<void>
 }) {
@@ -358,7 +362,7 @@ export function ReviewScreen({
         upload={upload}
         written={written !== undefined}
       />
-      <Page className="@container">
+      <Page className="@container" title={title} hasArrived={hasArrived}>
         <TitleField
           notes={notes}
           meeting={meeting}
@@ -368,11 +372,12 @@ export function ReviewScreen({
           {startedAt(meeting.id)}
           {meeting.seconds !== null && `、${duration(meeting.seconds)}`}
         </Facts>
-        <SeriesField
+        <PreviousField
           meeting={meeting}
           meetings={meetings}
           access={access}
           notes={notes}
+          onOpen={onOpen}
           beforeChange={review.beforeBelongs}
           onChanged={async () => {
             await Promise.all([review.onBelongs(), onChanged()])
@@ -380,6 +385,7 @@ export function ReviewScreen({
         />
         <CompanyField
           meeting={meeting}
+          meetings={meetings}
           access={access}
           beforeChange={review.beforeBelongs}
           onChanged={async () => {
@@ -391,7 +397,7 @@ export function ReviewScreen({
           <ShareField
             key={access.own?.id}
             meeting={meeting}
-            series={notes?.series ?? null}
+            follows={notes?.follows ?? null}
             hasMinutes={written !== undefined}
             beforeShare={review.beforeBelongs}
           />
