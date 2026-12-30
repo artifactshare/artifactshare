@@ -33,7 +33,7 @@ const SAVED = '保存しました'
 const INTERRUPTED =
   '通信が途切れました。接続を確認して、もう一度お試しください。'
 const HELP =
-  'なしにすると、ワークスペースにも既定がないため、AI はスキルを使わずに作ります。'
+  'なしにすると、ワークスペースにも既定がないため、AI はスキルを使わずにファイルを作ります。'
 
 let root: Root | undefined
 afterEach(async () => {

@@ -52,8 +52,7 @@ function Page() {
   )
 }
 
-const REPLAYED =
-  '「Project p1」は最初の操作で作成済みだったので、それを開きました。'
+const REPLAYED = '最初の操作で作成済みだった「Project p1」を開きました。'
 let replayedFor: string | null = null
 let projectLoads = 0
 

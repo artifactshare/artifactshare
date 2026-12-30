@@ -96,11 +96,11 @@ try {
   })
 
   const post = dialog.getByRole('button', {
-    name: /^(投稿|新しい版として投稿|更新元を切り替える)$/u,
+    name: /^(投稿|新しいバージョンとして投稿|更新元を切り替える)$/u,
   })
   const posting = (await post.count()) > 0
   if (posting) {
-    await dialog.getByRole('radio', { name: /今の版に固定/u }).click()
+    await dialog.getByRole('radio', { name: /今のバージョンに固定/u }).click()
     await post.click()
   } else {
     await dialog.getByRole('link', { name: 'dads を開く', exact: true }).click()
@@ -114,7 +114,7 @@ try {
   await page.getByText('自分だけ').first().waitFor()
   let notice = null
   if (posting) {
-    await page.getByText('今の版に固定中').waitFor()
+    await page.getByText('今のバージョンに固定中').waitFor()
     notice = await page
       .getByRole('status')
       .filter({

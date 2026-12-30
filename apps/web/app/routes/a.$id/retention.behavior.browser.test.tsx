@@ -576,7 +576,10 @@ test.each([1, 2])(
     await mount(3)
     await page.getByRole('spinbutton', { name: '残すバージョン数' }).fill('1')
     await page
-      .getByRole('button', { name: 'バージョン数の設定を保存', exact: true })
+      .getByRole('button', {
+        name: '残すバージョン数の設定を保存',
+        exact: true,
+      })
       .click()
     await vi.waitFor(() =>
       expect(

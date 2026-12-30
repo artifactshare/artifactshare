@@ -16,7 +16,7 @@ describe('EmptyState', () => {
       expect(html).toContain(`href="${start}"`)
       expect(html).toContain(
         locale === 'ja'
-          ? 'Artifact Share でできることを知り、ブラウザ・CLI・MCP の 3 つから始め方を選べます。'
+          ? 'Artifact Share でできることを確認し、ブラウザ・CLI・MCP の 3 つから始め方を選べます。'
           : 'Learn what Artifact Share does and choose how to get started in your browser, with the CLI, or via MCP.',
       )
       expect(html).toContain('flex-wrap')

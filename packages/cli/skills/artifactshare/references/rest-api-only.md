@@ -38,11 +38,13 @@ Versions added with publisher credentials are scheduled updates: content and liv
 
 The device API accepts `preset: "publisher"` with a required `device_name`.
 Names are trimmed, NFC-normalized, case-sensitive, and limited to 1–100 Unicode
-letters, marks, numbers, ASCII spaces, or `._-()`. The browser approver explicitly
-creates a new client or continues one of their existing clients in that workspace.
-Names cannot be edited on the approval screen: if a name already exists, continue
-that client or request login again with a different name. Only explicit continuation
-restores access to earlier files; `device_id` never selects a client.
+letters, marks, numbers, ASCII spaces, or `._-()`. The approval screen
+follows the name: an exact match with one of the approver's existing clients in that
+workspace continues that client, and any other name creates a new client. Before
+approval, the screen says when the name matches, that a name is not proof of the
+app, and that approving restores access to earlier files. Names cannot be edited
+on the screen; to start apart from an existing client, request login again with a
+different name. `device_id` never selects a client.
 
 A publisher can create private HTML, Markdown, or static-site artifacts in the
 approver's home. Static sites use `POST /api/shareables/uploads?artifact_kind=static_site`.

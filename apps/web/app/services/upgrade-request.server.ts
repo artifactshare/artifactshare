@@ -98,7 +98,7 @@ function limitName(locale: UpgradeLocale, limitType: UpgradeLimitType): string {
 function remedy(locale: UpgradeLocale, limitType: UpgradeLimitType): string {
   if (locale === 'ja') {
     return limitType === 'storage'
-      ? '不要なファイルを削除するか、アップロードを小さくする'
+      ? '不要なファイルを削除するか、アップロードするファイルを小さくする'
       : '既存のプロジェクトをアーカイブする'
   }
   return limitType === 'storage'
@@ -122,7 +122,7 @@ function requestMessage(args: {
     const owner = args.owner.name
       ? `${args.owner.name} さん (${args.owner.email})`
       : args.owner.email
-    return `${owner}、${current} で ${limit} の制限に達しました。${recommended} への変更、または${freeRemedy}対応をお願いします: ${args.url}`
+    return `${owner}、${current} で ${limit} の制限に達しました。${recommended} への変更、または${freeRemedy}などの対応をお願いします: ${args.url}`
   }
   const owner = args.owner.name
     ? `${args.owner.name} (${args.owner.email})`
@@ -142,7 +142,7 @@ function actionMessage(args: {
   const limit = limitName(args.locale, args.limitType)
   const freeRemedy = remedy(args.locale, args.limitType)
   if (args.locale === 'ja') {
-    return `${current} で ${limit} の制限に達しました。${recommended} へ変更するか、${freeRemedy}対応をしてください: ${args.url}`
+    return `${current} で ${limit} の制限に達しました。${recommended} へ変更するか、${freeRemedy}などの対応をしてください: ${args.url}`
   }
   return `You reached the ${limit} limit on ${current}. Move the workspace to ${recommended}, or ${freeRemedy}. Open: ${args.url}`
 }

@@ -3,6 +3,11 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.39.1 - 2026-12-30
+
+- The bundled skill's REST notes describe the simpler approval of an app: the approval screen continues the app with exactly the same name, and any other name starts a new one. The bundled skill is now version 87.
+- `preview` uses more natural Japanese in its notices and share dialog.
+
 ## 0.39.0 - 2026-12-28
 
 - `share`, `update`, and `append` accept `--skill <id>`, the skill the version was written with (`data.skill.id` from `skill get`). The version is tied to your latest read of that skill, however long ago it was. Without `--skill`, it is still tied to the skill read last in the 2 hours before. The bundled skill tells agents to pass it; it is now version 86.

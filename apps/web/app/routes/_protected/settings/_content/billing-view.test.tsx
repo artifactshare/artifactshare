@@ -585,7 +585,7 @@ test('a continuing subscription near its included storage shows the overage esti
     },
   )
   expect(html).toContain('id="billing-estimate-overage"')
-  expect(html.match(/>プラン込み容量</g)).toHaveLength(1)
+  expect(html.match(/>プランに含まれる容量</g)).toHaveLength(1)
   expect(html).toContain('95%')
   expect(html).not.toContain('role="alert"')
 })

@@ -191,7 +191,7 @@ const EN: ShareWithAiContent = {
 const JA: ShareWithAiContent = {
   title: 'Artifact Share の AI 連携',
   intro:
-    'Artifact Share は、AI が作った HTML をブラウザで開けるリンクにします。Markdown、PDF、MP4 動画、フォルダ、静的サイトにも対応。同じ URL のまま更新し、コメントやプロジェクト整理も使えます。',
+    'Artifact Share は、AI が作った HTML をブラウザで開けるリンクにします。Markdown、PDF、MP4 動画、フォルダ、静的サイトにも対応しています。同じ URL のまま更新でき、コメントやプロジェクトでの整理もできます。',
   connectLead: {
     before: '始め方は',
     link: '接続ガイド',
@@ -199,7 +199,7 @@ const JA: ShareWithAiContent = {
   },
   tasksHeading: 'できること',
   tasksIntro:
-    'やりたいことを AI に伝えるだけで使えます。共有や更新、共有リンクを開く・読む依頼では、「Artifact Share」の代わりに「as」と書いても通じます。',
+    'やりたいことを AI に伝えるだけで使えます。ファイルを共有・更新するときや、共有リンクを開くとき、「Artifact Share」の代わりに「as」と書いても通じます。',
   detailLabel: '解説',
   askLabel: 'プロンプト',
   outputLabel: '出力例',
@@ -301,7 +301,7 @@ const JA: ShareWithAiContent = {
     },
     {
       label: '複数の Google アカウント',
-      body: 'Google アカウントを切り替えることが多い場合は、チャット接続より CLI の方が扱いやすいことが多いです。',
+      body: 'Google アカウントを切り替えることが多い場合は、チャット接続より CLI の方が扱いやすいです。',
     },
     {
       label: 'チャット接続',

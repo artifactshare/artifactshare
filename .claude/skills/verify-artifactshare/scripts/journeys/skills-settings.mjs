@@ -97,7 +97,7 @@ async function after() {
   const member = await signIn(run, { persona: 'Team member' })
   const save = await contextFor(member.context, { ...ja, ...desktop })
   await save.goto(`${run.appOrigin}/settings/skills`)
-  await save.getByRole('heading', { name: '自分の既定スキル' }).first().waitFor()
+  await save.getByRole('heading', { name: '自分の既定のスキル' }).first().waitFor()
   await save.waitForLoadState('networkidle')
   await actUntil(
     save,
