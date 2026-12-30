@@ -20,6 +20,9 @@ export type Meeting = {
   failure: string | null
   has_previous: boolean
   follows: number | null
+  minutes_by: Assistant | null
+  has_minutes: boolean
+  work: MinutesView['work']
   upload: Upload | null
 }
 
@@ -57,6 +60,7 @@ export type Notes = {
   follows: number | null
   title_of_earlier: boolean
   company_of_earlier: boolean
+  minutes_by: Assistant | null
   uploads: boolean
 }
 

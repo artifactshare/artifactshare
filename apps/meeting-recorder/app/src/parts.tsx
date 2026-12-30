@@ -318,7 +318,7 @@ export function useNotes(id: number) {
     const next = { ...notes, ...part }
     setNotes(next)
     queue(next)
-    if ('uploads' in part) void flush()
+    if ('uploads' in part || 'minutes_by' in part) void flush()
   }
 
   return { notes, change, flush, reload, error: error ?? unread }

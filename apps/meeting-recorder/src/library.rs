@@ -30,6 +30,9 @@ pub struct Meeting {
     pub status: Status,
     /// The one before it, such as that of last week.
     pub follows: Option<MeetingId>,
+    /// The assistant that writes the minutes as soon as there is a transcript.
+    pub minutes_by: Option<String>,
+    pub has_minutes: bool,
 }
 
 /// An account of one company on Artifact Share. A person has one for each company they work with.
@@ -70,6 +73,9 @@ pub struct Notes {
     pub title_of_earlier: bool,
     #[serde(default, alias = "company_of_series")]
     pub company_of_earlier: bool,
+    /// The user asked this assistant for the minutes when the recording ended.
+    #[serde(default)]
+    pub minutes_by: Option<String>,
     /// The meeting goes to its page on Artifact Share. No meeting from before that existed does so by
     /// itself.
     #[serde(default)]
@@ -201,8 +207,9 @@ impl Library {
             let status = folder.status()?;
             let recording = folder.recording()?;
             let seconds = recording.map(|r| r.mic.track.seconds.max(r.system.track.seconds));
-            let Notes { title, follows, .. } = self.notes(id)?;
-            Ok(Meeting { id, title, seconds, status, follows })
+            let Notes { title, follows, minutes_by, .. } = self.notes(id)?;
+            let has_minutes = self.minutes_path(id).exists();
+            Ok(Meeting { id, title, seconds, status, follows, minutes_by, has_minutes })
         };
         read().with_context(|| format!("cannot read {}", self.path(id).display()))
     }

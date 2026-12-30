@@ -15,7 +15,6 @@ import {
   type MinutesView,
   type Todo,
   askAssistant,
-  loadAssistants,
   loadMinutes,
   loadMinutesThere,
   openShared,
@@ -46,19 +45,18 @@ import {
 } from './parts'
 import { type SharingWork, isBusy, sharingLabel } from './use-sharing'
 import { MeetingBar } from './sidebar'
+import { NAMES, rememberAssistant, useAssistants } from './use-assistants'
 
-const NAMES: Record<Assistant, string> = {
-  claude: 'Claude',
-  chatgpt: 'ChatGPT',
-}
 const POLL_MS = 1000
 const POLL_THERE_MS = 10_000
 const LATE_MS = 10 * 60_000
 
+const noop = () => {}
+
 export type Source = { transcript: string; carried: Todo[] }
 export type Request = { assistant: Assistant; prompt: string; opened: boolean }
 
-export function useMinutes(id: number) {
+export function useMinutes({ id, work, has_minutes }: Meeting) {
   const [view, setView] = useState<MinutesView>()
   const [failed, setFailed] = useState(false)
   const { queue, flush, error } = useAutosave((minutes: Minutes) =>
@@ -87,6 +85,8 @@ export function useMinutes(id: number) {
   usePolling(load, writing ? POLL_MS : undefined, () => {
     turn.current += 1
   })
+
+  useLoad(`${work.state} ${has_minutes}`, load, noop, noop)
 
   const act = async (action: () => Promise<void>) => {
     turn.current += 1
@@ -190,15 +190,10 @@ export function useMinutesThere({
   return { isUnreadable: unreadable !== undefined, fails }
 }
 
-function useAssistants(): Assistant[] | undefined {
-  const [assistants, setAssistants] = useState<Assistant[]>()
-  useLoad('assistants', loadAssistants, setAssistants, () => setAssistants([]))
-  return assistants
-}
-
 export function MinutesMaker({
   meeting,
   title,
+  hasFailed,
   minutes,
   sharing,
   source,
@@ -206,6 +201,7 @@ export function MinutesMaker({
 }: {
   meeting: Meeting
   title: string
+  hasFailed: boolean
   minutes: ReturnType<typeof useMinutes>
   sharing: SharingWork
   source: (() => Source) | undefined
@@ -238,10 +234,12 @@ export function MinutesMaker({
   }
   const inBrowser = wantsBrowser || assistants.length === 0
   const choices: Assistant[] = inBrowser ? ['claude', 'chatgpt'] : assistants
-  const ask = (assistant: Assistant) =>
-    inBrowser
-      ? askInBrowser(assistant)
-      : source && minutes.write(assistant, source())
+  const ask = (assistant: Assistant) => {
+    if (inBrowser) return askInBrowser(assistant)
+    if (!source) return
+    rememberAssistant(assistant)
+    return minutes.write(assistant, source())
+  }
   const { own, known, mustChoose } = sharing.access
   const there =
     own && known.length > 1
@@ -259,7 +257,15 @@ export function MinutesMaker({
           : '文字起こしとメモを、この PC でログイン済みの AI に送ります。'}
         音声は送りません。
       </Lead>
-      {work?.state === 'failed' && <WriteError assistant={work.assistant} />}
+      {work?.state === 'failed' ? (
+        <WriteError assistant={work.assistant} />
+      ) : (
+        hasFailed && (
+          <ErrorNote>
+            議事録を作り始められませんでした。もう一度お試しください
+          </ErrorNote>
+        )
+      )}
       <div className="flex flex-wrap gap-2">
         {choices.map((assistant, i) => (
           <Button
@@ -344,6 +350,35 @@ export function MinutesRedo({
         </div>
       </div>
     </footer>
+  )
+}
+
+export function MinutesComing({
+  assistant,
+  after,
+  onStop,
+}: {
+  assistant: Assistant
+  after: string | undefined
+  onStop: () => void
+}) {
+  if (after === undefined)
+    return <Writing assistant={assistant} onStop={onStop} />
+  return (
+    <Offer
+      label="議事録の作成"
+      title={`このあと ${NAMES[assistant]} で議事録を作ります`}
+      live
+      isWaiting={false}
+      action={
+        <Button variant="outline" onClick={onStop}>
+          中止する
+        </Button>
+      }
+    >
+      前回の「{after}
+      」の議事録ができたら始めます。ほかの画面に移ってもかまいません
+    </Offer>
   )
 }
 

@@ -45,6 +45,7 @@ import { useLoad } from './hooks'
 import {
   AskedNotice,
   AskedScreen,
+  MinutesComing,
   MinutesMaker,
   MinutesRedo,
   type Source,
@@ -73,6 +74,7 @@ import {
   useNotes,
 } from './parts'
 import { PlayerBar, usePlayer } from './player'
+import type { Phase } from './minutes-queue'
 import { PreviousField } from './previous-field'
 import { ShareField } from './share-field'
 import { SaveButton, SharingNotice } from './sharing'
@@ -88,7 +90,14 @@ function useReview(meeting: Meeting, access: Access) {
   const followed = useFollowed(meeting.id, notes)
   const [detail, setDetail] = useState<Detail>()
   const [failed, setFailed] = useState(false)
-  const minutes = useMinutes(meeting.id)
+  const { stop, ...work } = useMinutes(meeting)
+  const minutes = {
+    ...work,
+    stop: () => {
+      change({ minutes_by: null })
+      return stop()
+    },
+  }
 
   useLoad(
     meeting.id,
@@ -211,18 +220,30 @@ function useAsk(
 
 function MinutesToCome({
   meeting,
-  review: { title, minutes, source, written, segments },
+  earlier,
+  phase,
+  review: { title, minutes, source, written, segments, notes, change },
   sharing,
   asking,
   onAsked,
 }: {
   meeting: Meeting
+  earlier: Meeting | undefined
+  phase: Phase | undefined
   review: ReturnType<typeof useReview>
   sharing: ReturnType<typeof useSharing>
   asking: ReturnType<typeof useAsk>
   onAsked: ReturnType<typeof useAsk>['ask']
 }) {
   if (written || segments.length === 0) return null
+  if (notes?.minutes_by && (phase === 'waiting' || phase === 'starting'))
+    return (
+      <MinutesComing
+        assistant={notes.minutes_by}
+        after={phase === 'waiting' ? earlier && titleOf(earlier) : undefined}
+        onStop={() => change({ minutes_by: null })}
+      />
+    )
   if (asking.request)
     return (
       <AskedNotice
@@ -245,6 +266,7 @@ function MinutesToCome({
       {asking.isUnreadable && <UnreadableNotice id={meeting.id} />}
       <MinutesMaker
         meeting={meeting}
+        hasFailed={phase === 'failed'}
         title={title}
         minutes={minutes}
         sharing={sharing}
@@ -261,6 +283,7 @@ export function ReviewScreen({
   access,
   pageFails,
   hasArrived,
+  phase,
   onOpen,
   onDeleted,
   onChanged,
@@ -270,6 +293,7 @@ export function ReviewScreen({
   access: Access
   pageFails: boolean
   hasArrived: boolean
+  phase: Phase | undefined
   onOpen: (id: number) => void
   onDeleted: () => void
   onChanged: () => Promise<void>
@@ -428,6 +452,8 @@ export function ReviewScreen({
             )}
             <MinutesToCome
               meeting={meeting}
+              earlier={meetings.find(({ id }) => id === meeting.follows)}
+              phase={phase}
               review={review}
               sharing={sharing}
               asking={asking}

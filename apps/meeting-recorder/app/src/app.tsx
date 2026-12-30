@@ -17,11 +17,13 @@ import {
 } from './companies'
 import { FinishingScreen } from './finishing-screen'
 import { usePolling, useSubscription } from './hooks'
+import { useMinutesQueue } from './minutes-queue'
 import { NewMeetingScreen } from './new-meeting-screen'
 import { usePages } from './page-sync'
 import { RecordingScreen } from './recording-screen'
 import { ReviewScreen } from './review-screen'
 import { WithSidebar } from './sidebar'
+import { useAssistants } from './use-assistants'
 
 const RECORDING_POLL_MS = 200
 const POLL_MS = 1000
@@ -46,6 +48,7 @@ export function App() {
       const current = nextMeetings.find((m) => m.status.state === 'recording')
       if (current) {
         setOpenId(current.id)
+        setArrivedId(current.id)
         setCompany(ALL_COMPANIES)
       } else {
         const isOpen = ({ id }: Meeting) => id === openId
@@ -56,11 +59,14 @@ export function App() {
       setSetup(nextSetup)
       setError(false)
       updatePages(nextMeetings)
+      writeNext(nextMeetings)
     } catch (e) {
       console.error(e)
       setError(true)
     }
   }
+  const { phaseOf, writeNext } = useMinutesQueue(refresh)
+  useAssistants()
   usePolling(refresh, recording ? RECORDING_POLL_MS : POLL_MS)
 
   const signedInTo = setup?.companies ?? []
@@ -88,6 +94,7 @@ export function App() {
     <WithSidebar
       meetings={meetings ?? []}
       companies={companies}
+      phaseOf={phaseOf}
       openId={meeting?.id}
       onOpen={(id) => {
         setArrivedId(undefined)
@@ -118,6 +125,7 @@ export function App() {
             setArrivedId(id)
             setOpenId(id)
           }}
+          phase={phaseOf(meeting)}
           hasArrived={meeting.id === arrivedId}
           onDeleted={leave}
           onChanged={refresh}
@@ -127,6 +135,7 @@ export function App() {
           key={meeting.id}
           meeting={meeting}
           meetings={meetings ?? []}
+          hasArrived={meeting.id === arrivedId}
           modelReady={setup?.model.state === 'ready'}
           access={access}
           onChanged={refresh}

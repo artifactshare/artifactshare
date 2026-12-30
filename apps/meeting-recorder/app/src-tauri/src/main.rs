@@ -293,6 +293,8 @@ struct MeetingView {
     failure: Option<String>,
     /// The transcript is being made anew, and the previous one can be taken back.
     has_previous: bool,
+    /// What becomes of the minutes.
+    work: Work,
     /// Not there when the files could not be read.
     upload: Option<Upload>,
 }
@@ -341,6 +343,7 @@ fn meetings(app: State<Arc<App>>) -> Answer<Vec<MeetingView>> {
             _ => None,
         },
         failure: app.finisher.failure(meeting.id),
+        work: app.desk.work(meeting.id),
         has_previous: app.library.recording(meeting.id).has_previous_transcript(),
         upload: app.upload(meeting.id, &companies).inspect_err(|error| eprintln!("{error:#}")).ok(),
         meeting,
