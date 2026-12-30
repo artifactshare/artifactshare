@@ -208,6 +208,37 @@ describe('OAuth scope configuration and compatibility', () => {
     ])
   })
 
+  test.each([
+    ['a refresh', (token: string) => refreshTokenRequest(token)],
+    ['a revocation', (token: string) => revokeTokenRequest(token)],
+  ])(
+    'replaying a used token in %s ends only the sign-in it came from',
+    async (_, replay) => {
+      insertRefreshToken('laptop', 'laptop-refresh', LEGACY_SCOPES)
+      sqlite.exec(`
+        UPDATE oauthRefreshToken SET authorizationCodeId = 'laptop-code',
+          revoked = '2026-09-19T00:00:00.000Z',
+          rotatedAt = '2026-09-19T00:00:00.000Z';
+        INSERT INTO oauthRefreshToken (id, token, clientId, userId, expiresAt,
+          createdAt, scopes, resources, authorizationCodeId)
+        SELECT 'laptop-next', 'laptop-next', clientId, userId, expiresAt,
+          createdAt, scopes, resources, 'laptop-code' FROM oauthRefreshToken;
+        INSERT INTO oauthRefreshToken (id, token, clientId, userId, expiresAt,
+          createdAt, scopes, resources, authorizationCodeId)
+        SELECT 'desktop', '${createHash('sha256').update('desktop-refresh').digest('base64url')}',
+          clientId, userId, expiresAt, createdAt, scopes, resources, 'desktop-code'
+        FROM oauthRefreshToken WHERE id = 'laptop';
+      `)
+
+      expect((await replay('laptop-refresh')).status).toBe(400)
+
+      expect(sqlite.prepare('SELECT id FROM oauthRefreshToken').all()).toEqual([
+        { id: 'desktop' },
+      ])
+      expect((await refreshTokenRequest('desktop-refresh')).status).toBe(200)
+    },
+  )
+
   test('refresh rejects a scope that was not saved on the existing token', async () => {
     insertRefreshToken(
       'refresh-invalid-scope',
@@ -498,6 +529,20 @@ describe('OAuth scope configuration and compatibility', () => {
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
         body,
+      }),
+    )
+  }
+
+  function revokeTokenRequest(refreshToken: string) {
+    return createAuth().handler(
+      new Request('https://example.com/api/auth/oauth2/revoke', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          client_id: 'client-1',
+          token: refreshToken,
+          token_type_hint: 'refresh_token',
+        }),
       }),
     )
   }

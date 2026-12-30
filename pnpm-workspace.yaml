@@ -38,3 +38,8 @@ allowBuilds:
 # Keep exceptions exact and remove versions no longer resolved in the lockfile.
 minimumReleaseAgeExclude:
   - 'yaml@2.9.1'
+
+# A replayed refresh token ends only the sign-in it came from. Better Auth 1.8 does this by itself
+# (better-auth pull request 12754), so drop the patch with the upgrade.
+patchedDependencies:
+  '@better-auth/oauth-provider@1.7.32': patches/better-auth-oauth-provider.patch

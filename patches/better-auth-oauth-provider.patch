@@ -1,0 +1,73 @@
+diff --git a/dist/authorize-CLD6hoUb.mjs b/dist/authorize-CLD6hoUb.mjs
+index 45bb9e138fb346bcff37ed47eb09393ec4227421..bd234b432f7a8bcbe49376fa0b821fe0234c4ae2 100644
+--- a/dist/authorize-CLD6hoUb.mjs
++++ b/dist/authorize-CLD6hoUb.mjs
+@@ -1776,7 +1776,8 @@ function grantRevokedDuringIssuance() {
+ 	});
+ }
+ /**
+-* Tear down the entire refresh-token family for a (client, user) pair, plus
++* Tear down the refresh-token family of one authorization grant (of the whole
++* (client, user) pair when the token names no authorization code), plus
+ * any access tokens that reference those refresh rows, per RFC 9700 §4.14.
+ * Access tokens are deleted first so the parent rows' foreign-key children
+ * do not block the refresh-row delete.
+@@ -1792,7 +1793,11 @@ function grantRevokedDuringIssuance() {
+ *
+ * @internal
+ */
+-async function invalidateRefreshFamily(ctx, clientId, userId) {
++async function invalidateRefreshFamily(ctx, clientId, { userId, authorizationCodeId }) {
++	const grantWhere = authorizationCodeId ? [{
++		field: "authorizationCodeId",
++		value: authorizationCodeId
++	}] : [];
+ 	const deleteLinkedAccessTokens = () => ctx.context.adapter.deleteMany({
+ 		model: "oauthAccessToken",
+ 		where: [
+@@ -1808,7 +1813,8 @@ async function invalidateRefreshFamily(ctx, clientId, userId) {
+ 				field: "refreshId",
+ 				operator: "ne",
+ 				value: null
+-			}
++			},
++			...grantWhere
+ 		]
+ 	});
+ 	await deleteLinkedAccessTokens();
+@@ -1820,7 +1826,7 @@ async function invalidateRefreshFamily(ctx, clientId, userId) {
+ 		}, {
+ 			field: "userId",
+ 			value: userId
+-		}]
++		}, ...grantWhere]
+ 	});
+ 	await deleteLinkedAccessTokens();
+ }
+@@ -2540,7 +2546,7 @@ async function handleRefreshTokenGrant(ctx, opts) {
+ 			grantIssuance: { dpopBoundAccessTokensRequired: false },
+ 			refreshToken
+ 		});
+-		await invalidateRefreshFamily(ctx, client_id, refreshToken.userId);
++		await invalidateRefreshFamily(ctx, client_id, refreshToken);
+ 		throw new APIError("BAD_REQUEST", {
+ 			error_description: "invalid refresh token",
+ 			error: "invalid_grant"
+@@ -7204,7 +7210,7 @@ async function revokeRefreshToken(ctx, opts, token, clientId) {
+ 		error: "invalid_request"
+ 	});
+ 	if (refreshToken.revoked) {
+-		if (refreshToken.clientId === clientId) await invalidateRefreshFamily(ctx, clientId, refreshToken.userId);
++		if (refreshToken.clientId === clientId) await invalidateRefreshFamily(ctx, clientId, refreshToken);
+ 		throw new APIError$1("BAD_REQUEST", {
+ 			error_description: "refresh token revoked",
+ 			error: "invalid_request"
+@@ -7225,7 +7231,7 @@ async function revokeRefreshToken(ctx, opts, token, clientId) {
+ 		increment: {},
+ 		set: { revoked: /* @__PURE__ */ new Date(iat * 1e3) }
+ 	})) {
+-		await invalidateRefreshFamily(ctx, clientId, refreshToken.userId);
++		await invalidateRefreshFamily(ctx, clientId, refreshToken);
+ 		throw new APIError$1("BAD_REQUEST", {
+ 			error_description: "refresh token revoked",
+ 			error: "invalid_request"
