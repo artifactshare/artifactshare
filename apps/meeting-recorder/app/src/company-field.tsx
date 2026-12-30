@@ -15,14 +15,14 @@ import { ErrorNote, Facts } from './parts'
 
 export function CompanyField({
   meeting,
+  meetings,
   access: { own, known, choices, mustChoose },
-  onScreen,
   beforeChange,
   onChanged,
 }: {
   meeting: Meeting
+  meetings: Meeting[]
   access: Access
-  onScreen?: 'shared'
   beforeChange: () => Promise<void>
   onChanged: () => Promise<void>
 }) {
@@ -34,7 +34,9 @@ export function CompanyField({
   if (known.length < 2 && !mustChoose) return null
 
   const hasFiles = meeting.upload?.has_files === true
-  const inSeries = meeting.series !== null
+  const isLinked = meetings.some(
+    ({ id, follows }) => id === meeting.follows || follows === meeting.id,
+  )
   const selectable = new Set(choices.map(({ id }) => id))
   const move = async (company: Company) => {
     await beforeChange()
@@ -45,7 +47,7 @@ export function CompanyField({
     const company = choices.find((choice) => choice.id === id)
     if (!company || choosing || id === own?.id) return
     setFailed(false)
-    if (own && (hasFiles || inSeries)) {
+    if (own && (hasFiles || isLinked)) {
       toAsk.current = company
       return
     }
@@ -102,10 +104,7 @@ export function CompanyField({
       </Field>
       {mustChoose && (
         <Facts id="company-hint">
-          会社が決まるまで、この PC の中だけに保存します。
-          {onScreen === 'shared'
-            ? '定例は、そのあとに選べます'
-            : '新しい定例は、会社を選ぶと作成できます'}
+          会社が決まるまで、この PC の中だけに保存します
         </Facts>
       )}
       {failed && (
@@ -124,9 +123,9 @@ export function CompanyField({
                   は変わり、付いていたコメントは消えます。
                 </p>
               )}
-              {inSeries && (
+              {isLinked && (
                 <p>
-                  定例と、前回から引き継いだ「やること」を、この会議から外します。
+                  前回・次回の会議とのつながりがなくなり、前回から引き継いだ「やること」も、この会議から消えます。
                 </p>
               )}
             </>

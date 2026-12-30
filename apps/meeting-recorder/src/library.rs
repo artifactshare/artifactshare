@@ -6,7 +6,6 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::folder::{RecordingFolder, Status, write_whole};
-use crate::series::SeriesId;
 use crate::todos;
 use crate::transcript::Segment;
 use anyhow::{Context, Result, ensure};
@@ -29,7 +28,8 @@ pub struct Meeting {
     /// Known once the recording is complete.
     pub seconds: Option<f64>,
     pub status: Status,
-    pub series: Option<SeriesId>,
+    /// The one before it, such as that of last week.
+    pub follows: Option<MeetingId>,
 }
 
 /// An account of one company on Artifact Share. A person has one for each company they work with.
@@ -62,15 +62,14 @@ pub struct Notes {
     /// The names of the voices in the system audio, by their number. Empty where there is none.
     #[serde(default)]
     pub speakers: Vec<String>,
-    /// The meeting that this one continues.
+    /// The one before this one, such as that of last week.
     #[serde(default)]
     pub follows: Option<MeetingId>,
-    /// The meetings that this one belongs to, such as those of every week.
+    /// The name and the company came with that one, so they go with it when the user chose it by mistake.
     #[serde(default)]
-    pub series: Option<SeriesId>,
-    /// The company came with the series, so it goes when the user takes the series back.
-    #[serde(default)]
-    pub company_of_series: bool,
+    pub title_of_earlier: bool,
+    #[serde(default, alias = "company_of_series")]
+    pub company_of_earlier: bool,
     /// The meeting goes to its page on Artifact Share. No meeting from before that existed does so by
     /// itself.
     #[serde(default)]
@@ -202,8 +201,8 @@ impl Library {
             let status = folder.status()?;
             let recording = folder.recording()?;
             let seconds = recording.map(|r| r.mic.track.seconds.max(r.system.track.seconds));
-            let Notes { title, series, .. } = self.notes(id)?;
-            Ok(Meeting { id, title, seconds, status, series })
+            let Notes { title, follows, .. } = self.notes(id)?;
+            Ok(Meeting { id, title, seconds, status, follows })
         };
         read().with_context(|| format!("cannot read {}", self.path(id).display()))
     }
@@ -234,13 +233,15 @@ impl Library {
         Ok(transcript.context("the meeting has no transcript yet")?.segments)
     }
 
-    /// Deletes the audio, the text and the notes for good.
+    /// Deletes the audio, the text and the notes for good. What followed the meeting then follows the one
+    /// before it.
     pub fn delete(&self, id: MeetingId) -> Result<()> {
         let status = self.recording(id).status()?;
         ensure!(
             !matches!(status, Status::Recording { .. } | Status::Transcribing { .. }),
             "the meeting is still being worked on"
         );
+        self.close_gap(id)?;
         Ok(std::fs::remove_dir_all(self.path(id))?)
     }
 

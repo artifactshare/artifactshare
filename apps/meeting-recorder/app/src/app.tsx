@@ -32,6 +32,7 @@ export function App() {
   const [error, setError] = useState(false)
   const [company, setCompany] = useState(ALL_COMPANIES)
   const [openId, setOpenId] = useState<number>()
+  const [arrivedId, setArrivedId] = useState<number>()
   const recording = meetings?.find((m) => m.status.state === 'recording')
 
   const { failingPages, updatePages } = usePages()
@@ -88,7 +89,10 @@ export function App() {
       meetings={meetings ?? []}
       companies={companies}
       openId={meeting?.id}
-      onOpen={setOpenId}
+      onOpen={(id) => {
+        setArrivedId(undefined)
+        setOpenId(id)
+      }}
       filter={filter}
       onFilter={setCompany}
     >
@@ -108,6 +112,13 @@ export function App() {
           meetings={meetings ?? []}
           access={access}
           pageFails={failingPages.has(meeting.id)}
+          onOpen={(id) => {
+            const next = meetings?.find((m) => m.id === id)
+            if (next && !isListed(next, filter)) setCompany(ALL_COMPANIES)
+            setArrivedId(id)
+            setOpenId(id)
+          }}
+          hasArrived={meeting.id === arrivedId}
           onDeleted={leave}
           onChanged={refresh}
         />
@@ -115,6 +126,7 @@ export function App() {
         <FinishingScreen
           key={meeting.id}
           meeting={meeting}
+          meetings={meetings ?? []}
           modelReady={setup?.model.state === 'ready'}
           access={access}
           onChanged={refresh}
