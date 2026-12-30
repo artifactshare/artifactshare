@@ -17,7 +17,9 @@ const todo = (what, more) => ({
   who: '佐藤',
   due: '未定',
   at: null,
+  key: '',
   done: false,
+  done_in: null,
   since: null,
   ...more,
 })
