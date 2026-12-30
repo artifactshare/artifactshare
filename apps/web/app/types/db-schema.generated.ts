@@ -68,6 +68,13 @@ export interface SchemaColumns {
     unused_notice_at: 'nullable'
     user_id: 'notnull'
   }
+  app_installations: {
+    client_id: 'notnull'
+    created_at: 'notnull'
+    id: 'notnull'
+    name: 'notnull'
+    user_id: 'notnull'
+  }
   artifact_containers: {
     archived_at: 'nullable'
     base_visibility: 'notnull'

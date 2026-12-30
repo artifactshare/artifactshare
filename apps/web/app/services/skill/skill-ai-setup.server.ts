@@ -1,4 +1,5 @@
 import type { Kysely } from 'kysely'
+import { INSTALLED_APP_IDS } from '~/lib/installed-apps'
 import type { SkillAiSetup } from '~/lib/skill-ai-setup'
 import type { DB } from '~/types/db'
 
@@ -24,7 +25,8 @@ export async function skillAiSetup(
             eb
               .selectFrom('oauthConsent')
               .select('oauthConsent.id')
-              .where('oauthConsent.userId', '=', userId),
+              .where('oauthConsent.userId', '=', userId)
+              .where('oauthConsent.clientId', 'not in', INSTALLED_APP_IDS),
           ),
           eb.exists(
             eb

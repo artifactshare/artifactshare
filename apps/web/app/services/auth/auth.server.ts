@@ -6,6 +6,7 @@ import {
 } from './auth-workspace-provisioning.server'
 
 import { getMicrosoftUserInfo } from './oauth-identity.server'
+import { createDb } from '../db.server'
 import { createSessionDb } from './auth-session-db.server'
 import {
   assertBotSignInAllowedForEmail,
@@ -63,6 +64,11 @@ import {
   type SignupMethod,
 } from '../signup-analytics.server'
 import { warnWorkerLog } from '~/lib/worker-log-contract'
+import { SCOPES as API_SCOPES } from '@artifactshare/contract/v1'
+import {
+  prepareAppSignIn,
+  recordAppInstallation,
+} from './installed-apps.server'
 
 const GOOGLE_SIGNIN_SCOPES = ['openid', 'email', 'profile']
 const BEARER_SCHEME = 'bearer '
@@ -71,6 +77,10 @@ const CLI_DEVICE_CLIENT_ID = 'artifactshare-cli'
 // Auth runs it again when a request first needs the resource.
 const STARTUP_SEED_FAILURE = 'oauth-provider: could not seed `resources`'
 const BETTER_AUTH_COOKIE_CACHE_SECONDS = 5 * 60
+const DAY_SECONDS = 24 * 60 * 60
+const APP_REFRESH_SECONDS = 180 * DAY_SECONDS
+const MCP_REFRESH_SECONDS = 30 * DAY_SECONDS
+const REFRESH_RETRY_SECONDS = 2 * 60
 const pendingSignupState = new WeakMap<
   object,
   {
@@ -149,14 +159,25 @@ function buildAuth() {
         },
         loginPage: '/sign-in',
         consentPage: '/consent',
-        scopes: [...MCP_OAUTH_SCOPES],
+        scopes: [...MCP_OAUTH_SCOPES, ...Object.keys(API_SCOPES)],
+        clientRegistrationDefaultScopes: [...MCP_OAUTH_SCOPES],
+        clientRegistrationAllowedScopes: [...MCP_OAUTH_SCOPES],
+        advertisedMetadata: { scopes_supported: [...MCP_OAUTH_SCOPES] },
+        refreshTokenExpiresIn: APP_REFRESH_SECONDS,
+        refreshTokenReuseInterval: REFRESH_RETRY_SECONDS,
+        rateLimit: { token: { window: 60, max: 100 } },
         allowDynamicClientRegistration: true,
         allowUnauthenticatedClientRegistration: true,
         clientRegistrationDefaultApplicationType: 'infer',
         // Restrict token audiences to the MCP endpoint URL: clients send it as
         // the RFC 8707 `resource`, and the JWT `aud` is verified against it at
-        // /mcp. Only this protected resource is registered.
-        resources: [mcpResourceUrl(env.BETTER_AUTH_URL)],
+        // /mcp. Apps can register themselves only for this resource.
+        resources: [
+          {
+            identifier: mcpResourceUrl(env.BETTER_AUTH_URL),
+            refreshTokenTtl: MCP_REFRESH_SECONDS,
+          },
+        ],
         enforcePerClientResources: true,
         clientRegistrationDefaultResources: [
           mcpResourceUrl(env.BETTER_AUTH_URL),
@@ -229,6 +250,7 @@ function buildAuth() {
     },
 
     advanced: {
+      ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },
       database: {
         generateId: () => nanoid(),
         validateSchema: false,
@@ -334,6 +356,7 @@ function buildAuth() {
     hooks: {
       after: createAuthMiddleware(async (ctx) => {
         await recordSignInAttempt(db, ctx)
+        await recordAppInstallation(db, ctx)
       }),
     },
 
@@ -640,9 +663,14 @@ function withDefaultMcpResource(request: Request): Request {
 }
 
 export async function handleAuthRequest(request: Request): Promise<Response> {
+  const prepared = await prepareAppSignIn(
+    createDb(),
+    request,
+    env.BETTER_AUTH_URL,
+  )
   const response = await awaitAuthCall(
     'auth.handler',
-    sharedAuth.handler(withDefaultMcpResource(request)),
+    sharedAuth.handler(withDefaultMcpResource(prepared)),
   )
   return response === UNANSWERED ? authUnavailableResponse() : response
 }

@@ -61,11 +61,20 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-test('configures the OAuth provider with the MCP scope set', async () => {
+test('gives a self-registered app only the MCP scopes, for 30 days', async () => {
   await loadAuth(() => Promise.resolve(null))
 
   expect(mocks.oauthProvider).toHaveBeenCalledWith(
-    expect.objectContaining({ scopes: [...MCP_OAUTH_SCOPES] }),
+    expect.objectContaining({
+      clientRegistrationAllowedScopes: [...MCP_OAUTH_SCOPES],
+      resources: [
+        {
+          identifier: expect.stringMatching(/\/mcp$/),
+          refreshTokenTtl: 30 * 86_400,
+        },
+      ],
+      advertisedMetadata: { scopes_supported: [...MCP_OAUTH_SCOPES] },
+    }),
   )
 })
 

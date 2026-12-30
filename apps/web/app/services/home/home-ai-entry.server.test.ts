@@ -69,11 +69,16 @@ const cliLogin = (approvedAt: string, status = 'active') =>
     approvedAt,
     approvedAt,
   )
-const mcpConsent = (createdAt: string, updatedAt: string | null = null) =>
+const mcpConsent = (
+  createdAt: string,
+  updatedAt: string | null = null,
+  clientId = 'mcp-client',
+) =>
   sqlRow(
     `INSERT INTO oauthConsent (id, clientId, userId, scopes, createdAt, updatedAt)
-     VALUES (?, 'mcp-client', ?, 'openid', ?, ?)`,
+     VALUES (?, ?, ?, 'openid', ?, ?)`,
     `consent-${createdAt}`,
+    clientId,
     USER,
     createdAt,
     updatedAt,
@@ -308,6 +313,17 @@ describe('homeAiEntry', () => {
       'an MCP consent renewed this week',
       [mcpConsent(HOURS_AGO(24 * 40), HOURS_AGO(24))],
       { kind: 'waiting' },
+    ],
+    [
+      'a sign-in to an installed app, which is not an AI',
+      [
+        sqlRow(
+          `INSERT INTO oauthClient (id, clientId, redirectUris)
+           VALUES ('m', 'artifactshare-meetings', '[]')`,
+        ),
+        mcpConsent(HOURS_AGO(5), null, 'artifactshare-meetings'),
+      ],
+      { kind: 'connect' },
     ],
     [
       'an API token this week, which may be for CI rather than an AI',
