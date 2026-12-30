@@ -1,6 +1,6 @@
 # プライバシーポリシー
 
-**最終更新:** 2026-12-25
+**最終更新:** 2026-12-30
 
 Artifact Share は TechTalk, Inc. が提供するサービスです。ログインした利用者が HTML や Markdown のファイルをアップロードして Artifact Share の保管領域に保存し、サービス内で設定した共有範囲に従って共有できます。
 
@@ -29,6 +29,16 @@ Artifact Share は TechTalk, Inc. が提供するサービスです。ログイ�
 ## Google データ
 
 Artifact Share は、Google のサービスをログインとアクセス解析（下記「アクセス解析」を参照）に利用します。ログインで使う OIDC スコープは `openid`、`email`、`profile` のみで、利用者のファイルを読む権限や書く権限は要求しません。
+
+会議アプリ Artifact Share Meetings で Google カレンダーにつなぐと、アプリは `calendar.events.owned.readonly` の権限で、利用者のメインのカレンダーから今日の予定を読みます。読むのは、予定の識別子、名前、状態、種類、開始と終了の時刻、利用者が辞退したかどうかと、カレンダーの名前（通常はメールアドレス）です。予定の変更や削除はしません。
+
+予定は、今日の会議の一覧、録音の名前、くり返しの会議どうしのつながりのためだけに使います。予定は Google から利用者の PC に直接届き、Artifact Share のサーバーは通りません。録音した会議の名前と予定の識別子は、録音と一緒に PC に保存します。Google に接続するための認証情報も PC だけに保存します。
+
+会議の名前が PC の外に送られるのは、利用者が AI に議事録の作成や修正を頼んだとき（利用者が選んだ Claude または ChatGPT に送ります）と、会議を Artifact Share に保存したとき（自動で保存する設定を含みます）です。
+
+接続はアプリの「接続を解除」でいつでもやめられ、PC の認証情報は消えます。Google アカウントの設定からも取り消せます。録音した会議の名前は、会議を削除するまで PC に残ります。
+
+Artifact Share Meetings による、Google API から受け取った情報の利用は、Limited Use の要件を含む [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy) に従います。広告には使わず、販売もしません。
 
 ## アクセス解析
 
