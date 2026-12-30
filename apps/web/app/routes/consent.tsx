@@ -133,7 +133,7 @@ function useConsentRequest(params: URLSearchParams) {
       const res = await oauthConsent(accept)
       const url = redirectUrlOf(res)
       if (url && activeRequestKey.current === decisionRequestKey) {
-        window.location.href = url
+        if (!isRedirecting(res)) window.location.href = url
         return
       }
     } catch {
@@ -565,6 +565,12 @@ function hostOf(uri: string | null): string | null {
   } catch {
     return null
   }
+}
+
+// agent-allow(comment): the Better Auth client goes there by itself then, and a second visit finds the one-time address of a desktop app closed
+function isRedirecting(res: unknown): boolean {
+  const data = (res as { data?: { redirect?: unknown } | null } | null)?.data
+  return data?.redirect === true
 }
 
 function redirectUrlOf(res: unknown): string | null {

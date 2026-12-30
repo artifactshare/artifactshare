@@ -414,6 +414,34 @@ describe('/consent', () => {
     await React.act(async () => root.unmount())
   })
 
+  test.each([
+    { answer: { url: '#came-back', redirect: true }, visits: '' },
+    { answer: { url: '#came-back' }, visits: '#came-back' },
+  ])(
+    'goes to the address of the app only when the auth client does not: $answer',
+    async ({ answer, visits }) => {
+      window.location.hash = ''
+      oauthClientInfoMock.mockResolvedValue({
+        data: { client_name: 'Example app' },
+      })
+      oauthConsentMock.mockResolvedValue({ data: answer })
+      const container = document.createElement('div')
+      const root = createRoot(container)
+
+      await React.act(async () =>
+        root.render(<Consent loaderData={{ account: ACCOUNT }} />),
+      )
+      await React.act(async () => container.querySelector('button')!.click())
+
+      expect(window.location.hash).toBe(visits)
+      expect(container.textContent).not.toContain(
+        'Could not complete the request. Please try again.',
+      )
+      window.location.hash = ''
+      await React.act(async () => root.unmount())
+    },
+  )
+
   test('ignores an old decision failure when only consent query identity changes', async () => {
     oauthClientInfoMock.mockResolvedValue({
       data: { client_name: 'Example app' },
