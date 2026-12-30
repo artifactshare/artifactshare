@@ -670,7 +670,7 @@ export async function sendOwnerNotice(
             : null,
           notice.includeReasonAndAppeal && reason ? '' : null,
           notice.includeReasonAndAppeal && notice.includeManageUrl
-            ? `停止中もあなたと個別共有の相手は開けます。異議はファイルのページから送れます: ${manageUrl}`
+            ? `停止中もあなたと個別共有の相手は開けます。異議申し立てはファイルのページから行えます: ${manageUrl}`
             : null,
           notice.includeReasonAndAppeal && notice.includeManageUrl
             ? `You and the people you shared it with can still open it. You can appeal from the file's page: ${manageUrl}`

@@ -414,7 +414,7 @@ for (const locale of ['en', 'ja'] as const)
           exact: true,
         })
         const busy = dialog.getByRole('button', {
-          name: locale === 'en' ? 'Revoking…' : '失効中…',
+          name: locale === 'en' ? 'Revoking…' : '失効させています…',
           exact: true,
         })
         await action.click()

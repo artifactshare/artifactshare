@@ -250,29 +250,29 @@ const jaRoleByPath: Record<string, string> = {
   skill:
     'ワークスペースのスキルを読み、公開し、既定を決めます。スキルは、AI が文書を作るときに従う指示です。',
   'skill default':
-    'プロジェクトの既定スキル（プロジェクトの管理者かワークスペース管理者が設定）か、自分の既定スキルを設定・解除します。',
+    'プロジェクトの既定のスキル（プロジェクトの管理者かワークスペース管理者が設定）か、自分の既定のスキルを設定・解除します。',
   'skill file':
     'SKILL.md が参照するファイルなど、スキルのファイルを 1 つ読みます。',
   'skill get':
-    '書く前に従うスキルを読みます。スキルを指定しないと、--project、なければ作業ディレクトリの既定プロジェクトの既定スキルを読み、それもなければ自分の既定スキルを読みます。従うスキルがないときは data.skill が null です。',
+    '書く前に従うスキルを読みます。スキルを指定しないと、--project、なければ作業ディレクトリの既定プロジェクトの既定のスキルを読み、それもなければ自分の既定のスキルを読みます。従うスキルがないときは data.skill が null です。',
   'skill init':
-    '書き込んで使うスキルのフォルダを作ります。名前と説明を持つ SKILL.md、手順と決まりごとの節、references/example.md を書きます。通信せず、中身のあるフォルダは上書きしません。できたフォルダは skill publish で公開します。',
+    '編集して使うスキルのフォルダを作ります。名前、説明、手順、決まりごとの節を含む SKILL.md と、references/example.md を作成します。通信せず、中身のあるフォルダは上書きしません。できたフォルダは skill publish で投稿します。',
   'skill list':
-    '開けるスキルを一覧表示します。使える人、既定になっている場所、そのスキルで作られたファイルの数を示し、投稿先のプロジェクトに既定がないときに AI が使うスキルで締めくくります。',
+    '開けるスキルを一覧表示します。使える人、既定になっている場所、そのスキルで作られたファイルの数を示し、最後に、投稿先のプロジェクトに既定がないときに AI が使うスキルを表示します。',
   'skill maintainers':
-    'スキルを変えられる人を表示し、管理する人を追加・削除します（持ち主かワークスペース管理者が操作）。',
+    'スキルを更新できる人を表示し、管理する人を追加・削除します（持ち主かワークスペース管理者が操作）。',
   'skill path':
-    'スキルの版をローカルのフォルダに取り出し、すべてのファイルをハッシュで確かめてから、そのフォルダを返します。スクリプトはこのフォルダから手元で実行します。中身が変わったフォルダは取り直します。',
+    'スキルのバージョンをローカルのフォルダに取り出し、すべてのファイルをハッシュで確かめてから、そのフォルダを返します。スクリプトはこのフォルダから手元で実行します。中身が変わったフォルダは取り直します。',
   'skill publish':
     'SKILL.md を含むフォルダをスキルとして公開します。同じ名前で再度公開すると、同じ URL に新しいバージョンを追加します。スキルを有効にしたワークスペースだけで使えます。',
   'skill show':
-    'スキルを 1 つ説明します。AI への指示の例、使える人、既定になっている場所、そのスキルで作られた開けるファイルの最新数件を示します。',
+    '指定したスキルの詳細を表示します。AI への指示の例、使える人、既定になっている場所、そのスキルで作られたファイルのうち開けるものの最新数件を示します。',
   'skill restore':
-    'スキルの前の版を、新しい版として戻します（持ち主、管理する人、ワークスペース管理者が操作）。ファイルは送り直さず、スキルを使うすべての AI が次に読むときからその中身を使います。GitHub から更新しているスキルは、戻した版に固定します。',
+    'スキルの前のバージョンを、新しいバージョンとして戻します（持ち主、管理する人、ワークスペース管理者が操作）。ファイルは送り直さず、スキルを使うすべての AI が次に読むときからその中身を使います。GitHub から更新しているスキルは、戻したバージョンに固定します。',
   'skill copy':
-    '開けるスキルを複製して、自分用のスキルにします。今の版のファイルから始まり、ファイルは送り直しません。開けるのは自分だけで（--project を付けるとそのプロジェクトのメンバーも）、元のスキルにあとから足された版は届きません。',
+    '開けるスキルを複製して、自分用のスキルにします。現在のバージョンのファイルから始まり、ファイルは送り直しません。開けるのは自分だけで（--project を付けるとそのプロジェクトのメンバーも）、元のスキルにあとから追加されたバージョンは反映されません。',
   'skill transfer':
-    'スキルの持ち主を、同じワークスペースのメンバーか bot に渡します（持ち主かワークスペース管理者が操作）。前の持ち主は --no-keep を付けない限り管理する人に残り、既定、版、GitHub からの更新はそのまま続きます。',
+    'スキルの持ち主を、同じワークスペースのメンバーか bot に渡します（持ち主かワークスペース管理者が操作）。前の持ち主は --no-keep を付けない限り管理する人に残り、既定の設定、バージョン、GitHub からの更新はそのまま引き継がれます。',
   'ai-tools':
     'Codex、Claude Code、Antigravity、Grok Build に Artifact Share のスキルを入れます。ワークスペースのスキルは skill で扱います。旧名の skills も使えます。',
   'ai-tools ensure':
@@ -407,7 +407,7 @@ const JA: CliReferenceContent = {
         `Node.js 22.19 以降が必要です。まず ${CLI_REFERENCE_EXAMPLES.init} を実行してブラウザでログインします。CI 環境では、代わりに profiles import-token でトークンを取り込んで使います。`,
         `Claude Code のユーザー向けスキルは、CLAUDE_CONFIG_DIR が設定されていればその配下の skills、未設定なら ~/.claude/skills に配置されます。相対パスは CLI の作業ディレクトリを基準に解決され、~ は展開しません。空文字や空白だけのときは自動書き込みを行わないため、空でないパスを設定するか環境変数を解除してください（利用できない理由は ai-tools list や doctor で確認できます）。スキルフォルダを共有するディレクトリリンクはリンク先ごとに一度だけ処理し、aliases と resolved_folder_path を表示します。同梱パス・所有権記録・更新途中の記録・CLI の予約パスに含まれないユーザー追加リンクはたどらずに無視し、user_links に表示します。所有権記録や管理対象の旧ルールがない未管理フォルダは、SKILL.md や references がリンクであっても update / remove の双方で skipped_unmanaged として残し、list / doctor でもリンク先を読まずに未管理と表示します。管理対象のフォルダや強制インストールでは、保護対象パスのリンクは --force を付けても拒否されるため、リンクを通常のファイルやディレクトリへ置き換えるか削除してください。手元で編集したファイルを上書きするには ai-tools update --force を使います。--dry-run 以外の更新では途中で止まった更新の一時ファイルを削除しますが、--dry-run では削除しません。新しい CLI が入れたバージョンには update_available: false と理由を hint に表示して更新を勧めず、ai-tools install / ai-tools update は --force を明示したときだけダウングレードします。`,
         `login --preset agent を使うと、AI エージェントの権限を、選んだ 1 つのプロジェクトだけに絞れます。新しいプロファイルの既定は unrestricted で、既存プロファイルは前回の preset を引き継ぎます。資格情報は --profile で分けられ、ブラウザでログインした CLI セッションは logout、API トークンは「設定」→「トークン」から失効できます。`,
-        `publisher は API 専用の資格情報です。バージョンの追加で返る shareUrl は HTML・Markdown・静的サイトのいずれも共有範囲によらず /a/:id 形式になり、開くときは通常のアクセス確認とホスト振り分けが動きます（人による更新の URL は従来どおりです）。publisher が追加したバージョンは定期更新として扱われ、一覧の並び順・フィード・未読表示は変わりません。履歴には定期更新の印が付き、API の updated_at には実際の更新時刻が入ります。認証時は device_name を指定し、ブラウザで新規クライアントを作るか既存クライアントを使い続けるかを選びます（同名での新規作成はできないため、別の名前でやり直してください）。この資格情報で扱えるのは、自分のファイル（home）に自分だけの共有範囲で作ったファイル・静的サイトと、作成または割り当て済みの対象に限られます。単一ファイルの更新には expected_version、静的サイトの差分更新には base_version と delete_path を使い、download は単一ファイルなら元データ、静的サイトならパスとハッシュのマニフェストを返します（個別アセットの取得はできません）。内容の取得時は共有範囲も返り、静的サイトではメタデータのみ返ります。また、削除と POST/PATCH による retain_versions（正の整数または null）の変更が可能で、上限を超えた古いバージョンの削除は取り消せません。publisher で作成・割り当てされたファイルでは、以前のクライアント分を含め publisher が追加したバージョンだけを数え、最新 N バージョンと現在のバージョン、さらに人が追加したすべてのバージョンを残します（下書きは数えません。所有者が unrestricted 資格情報で設定するときも同じ規則で、それ以外のファイルは従来どおり全公開版を数えます）。所有者は unrestricted 資格情報かブラウザセッションから POST /api/cli/artifacts/:id/adopt に whoami/doctor で確認した publisher_client_id を送り、既存ファイルを割り当てられます（以前のクライアントのアクセスは置き換わり、監査ログに記録されます）。なお、publisher の資格情報では一覧・解決・コメント・共有範囲変更・移動・プロジェクト操作・追記・上書き投稿は利用できず、CLI での publisher ログインや投稿・ダウンロードにも対応していません。クライアントの権限範囲は doctor で確認できます。`,
+        `publisher は API 専用の資格情報です。バージョンの追加で返る shareUrl は HTML・Markdown・静的サイトのいずれも共有範囲によらず /a/:id 形式になり、開くときは通常のアクセス確認とホスト振り分けが動きます（人による更新の URL は従来どおりです）。publisher が追加したバージョンは定期更新として扱われ、一覧の並び順・フィード・未読表示は変わりません。履歴には定期更新の印が付き、API の updated_at には実際の更新時刻が入ります。認証時は device_name を指定し、ブラウザで許可すると、同じ名前の既存クライアントがあればそれを引き継ぎ（引き継ぐ内容を許可の前に表示します）、なければ新規クライアントを作ります（分けたいときは別の名前でやり直してください）。この資格情報で扱えるのは、自分のファイル（home）に自分だけの共有範囲で作ったファイル・静的サイトと、作成または割り当て済みの対象に限られます。単一ファイルの更新には expected_version、静的サイトの差分更新には base_version と delete_path を使い、download は単一ファイルなら元データ、静的サイトならパスとハッシュのマニフェストを返します（個別アセットの取得はできません）。内容の取得時は共有範囲も返り、静的サイトではメタデータのみ返ります。また、削除と POST/PATCH による retain_versions（正の整数または null）の変更が可能で、上限を超えた古いバージョンの削除は取り消せません。publisher で作成・割り当てされたファイルでは、以前のクライアント分を含め publisher が追加したバージョンだけを数え、最新 N バージョンと現在のバージョン、さらに人が追加したすべてのバージョンを残します（下書きは数えません。所有者が unrestricted 資格情報で設定するときも同じ規則で、それ以外のファイルは従来どおり全公開版を数えます）。所有者は unrestricted 資格情報かブラウザセッションから POST /api/cli/artifacts/:id/adopt に whoami/doctor で確認した publisher_client_id を送り、既存ファイルを割り当てられます（以前のクライアントのアクセスは置き換わり、監査ログに記録されます）。なお、publisher の資格情報では一覧・解決・コメント・共有範囲変更・移動・プロジェクト操作・追記・上書き投稿は利用できず、CLI での publisher ログインや投稿・ダウンロードにも対応していません。クライアントの権限範囲は doctor で確認できます。`,
       ],
     },
     basics: {
@@ -424,13 +424,13 @@ const JA: CliReferenceContent = {
     },
     destinations: {
       title: 'project、home、共有範囲、設定',
-      body: '投稿先の一覧には、現在投稿できる有効なプロジェクトだけが表示されます。非公開プロジェクトへ投稿できるのは、作成者、Team プランの有効なオーナー・管理者、または確認済みメールアドレスで登録された contributor / manager です。Free / Plus の管理者権限、閲覧権限、ファイル単位の個別共有だけでは投稿できません。人間のエージェントは本人が承認した 1 つの投稿先に制限され、ワークスペースの bot は contributor 権限を持つプロジェクトすべてへ、資格情報の再取り込みなしで投稿できます。非公開プロジェクト向けのレポートでは --visibility project を明示してください（いずれも非公開プロジェクトでは contributor / manager の権限が必要です）。publisher はプロジェクトを選べません。edit では --visibility private|workspace|project|link を指定できますが、project を指定するには編集後の保存先がプロジェクトである必要があり、必要なら同じコマンドで --project-id <id> を指定します。home に対する明示的な --visibility project（--home との併用を含む）は変更せずに拒否されます。プロジェクトのファイルを home に移す場合、project を明示していなければ private になります。プロジェクトへ投稿したファイルはそのプロジェクトの共有範囲に届き、投稿先を省略した share は home へ投稿されます。home_audience は目的に応じて使い分けます。個人の安全な既定値には user、リポジトリの全員で合意した方針には repository、1 回だけの指定には明示の --visibility を使い、実効値は config get home_audience --scope effective --json で確認します。基準となる設定キーは home_audience（private は自分だけ、workspace は社内全員）で、repository 設定は .artifactshare/config.json、user 設定は user config ディレクトリに保存されます。home の解決順は repository の home_audience → repository の default_artifact_visibility → user の home_audience → user の default_artifact_visibility → アカウントに応じた製品既定値です。未設定時は、ワークスペース共有を使えるアカウントなら workspace、それ以外は private になります。明示指定や設定で workspace を選んだ場合は、利用できなければエラーになり、自動で link へは切り替わりません（リンク共有には --visibility link を明示してください）。config はオフラインで動くため、source が product_default の workspace は未確定の方針を表し、share とプレビュー時にアカウントを確認して確定します。whoami と doctor は workspace.visibility_available を返します（この項目を返さない旧サーバーでは workspace と従来のエラー動作を維持します）。private へ切り替わったときの共有結果には visibility_source: product_default_private と visibility_hint が含まれます。default_artifact_visibility は互換性のための別名、default_project_visibility は projects create 用の、ほかの設定とは別の既定値です。--grant-email はプロジェクトの個別共有先を足すだけで、プロジェクトの visibility 自体は変えません。',
+      body: '投稿先の一覧には、現在投稿できる有効なプロジェクトだけが表示されます。非公開プロジェクトへ投稿できるのは、作成者、Team プランの有効なオーナー・管理者、または確認済みメールアドレスで登録された contributor / manager です。Free / Plus の管理者権限、閲覧権限、ファイル単位の個別共有だけでは投稿できません。ユーザーのエージェントは本人が承認した 1 つの投稿先に制限され、ワークスペースの bot は contributor 権限を持つプロジェクトすべてへ、資格情報の再取り込みなしで投稿できます。非公開プロジェクト向けのレポートでは --visibility project を明示してください（いずれも非公開プロジェクトでは contributor / manager の権限が必要です）。publisher はプロジェクトを選べません。edit では --visibility private|workspace|project|link を指定できますが、project を指定するには編集後の保存先がプロジェクトである必要があり、必要なら同じコマンドで --project-id <id> を指定します。home に対する明示的な --visibility project（--home との併用を含む）は変更せずに拒否されます。プロジェクトのファイルを home に移す場合、project を明示していなければ private になります。プロジェクトへ投稿したファイルはそのプロジェクトの共有範囲に届き、投稿先を省略した share は home へ投稿されます。home_audience は目的に応じて使い分けます。個人の安全な既定値には user、リポジトリの全員で合意した方針には repository、1 回だけの指定には明示の --visibility を使い、実効値は config get home_audience --scope effective --json で確認します。基準となる設定キーは home_audience（private は自分だけ、workspace は社内全員）で、repository 設定は .artifactshare/config.json、user 設定は user config ディレクトリに保存されます。home の解決順は repository の home_audience → repository の default_artifact_visibility → user の home_audience → user の default_artifact_visibility → アカウントに応じた製品既定値です。未設定時は、ワークスペース共有を使えるアカウントなら workspace、それ以外は private になります。明示指定や設定で workspace を選んだ場合は、利用できなければエラーになり、自動で link へは切り替わりません（リンク共有には --visibility link を明示してください）。config はオフラインで動くため、source が product_default の workspace は未確定の方針を表し、share とプレビュー時にアカウントを確認して確定します。whoami と doctor は workspace.visibility_available を返します（この項目を返さない旧サーバーでは workspace と従来のエラー動作を維持します）。private へ切り替わったときの共有結果には visibility_source: product_default_private と visibility_hint が含まれます。default_artifact_visibility は互換性のための別名、default_project_visibility は projects create 用の、ほかの設定とは別の既定値です。--grant-email はプロジェクトの個別共有先を足すだけで、プロジェクトの visibility 自体は変えません。',
     },
     recovery: {
       title: '失敗と復旧',
       body: [
         'artifacts list --q は本文とタイトル、--query はタイトルだけを検索します。両方の同時指定や、--query と所有者・期間フィルターの併用は validation_failed になります。--owner-user-ids にはメールアドレスではなくユーザー ID を繰り返し指定でき（MCP では owner_user_ids 配列）、--project-id または --home で場所を絞れます。期間は --date-field updated|viewed と --days 7|30|90、または ISO 形式の --from/--to で指定します（日付だけの上限はその UTC 日を含みます）。API では空の q で一覧検索になりますが、CLI の --q は空文字を指定できません。',
-        '検索は抜粋を返し、正規化したタイトルが同じ文書を 1 つにまとめます。group_size は一致した閲覧可能な文書数、total はグループ総数（上限 1000、eq は正確な件数、gte は下限）です。--cursor で続きを取得するときは同じ条件を繰り返し、条件や資格情報を変えたら cursor なしでやり直してください。制限付きエージェントとボットは、発見可能かつ資格情報で読めるプロジェクト内だけを検索し、バージョンの集計は返しません。publisher・bootstrap は一覧取得・検索とも利用できません。',
+        '検索は抜粋を返し、正規化したタイトルが同じ文書を 1 つにまとめます。group_size は一致した閲覧可能な文書数、total はグループ総数（上限 1000、eq は正確な件数、gte は下限）です。--cursor で続きを取得するときは同じ条件を繰り返し、条件や資格情報を変えたら cursor なしでやり直してください。制限付きエージェントと bot は、発見可能かつ資格情報で読めるプロジェクト内だけを検索し、バージョンの集計は返しません。publisher・bootstrap は一覧取得・検索とも利用できません。',
         '0 件でも存在しないと決めつけず、言い換えて再検索してください。正常に完了して 0 件だった場合は成功扱いとなり、search_hint: "Rephrase the query and search again before concluding that nothing exists." が返ります。語を減らすか別の語に変えて再検索してください。正規化後の語が 2 つ以上あり、すべての語に一致する文書がなければ、いずれかの語に一致する検索へ自動で切り替わります（追加フラグや OR 構文は不要です）。このときの search_hint は "No documents matched all query terms. These results match any of the terms. Rephrase the query and search again." です。',
         'HTTP 429 の search_daily_limit_exceeded は 1 日の検索回数上限に達したエラーです。全文検索は全クライアント共通で利用者 1 人につき UTC の 1 日あたり 1,000 回までです。error.details.retry_at（UTC）まで待ってから再実行してください（retry_after_seconds は Retry-After と同じ待ち時間です）。タイトルだけの一覧取得は回数に含まれません。',
         'HTTP 429 の rate_limited は 1 分あたりの回数上限に達したエラーです。トークンを使うリクエストは、同じアカウントの CLI、トークン、エージェントを合わせて 1 分に 600 回までです。error.details.retry_at（UTC の ISO 形式）まで待ってから、同じコマンドを再実行してください。comments post は、投稿回数の上限でも rate_limited を返します。',
@@ -444,7 +444,7 @@ const JA: CliReferenceContent = {
     },
     related: {
       title: '関連ガイド',
-      body: '接続方法は接続ガイド、エージェントへの頼み方は「AI 連携」ガイド、変更履歴は更新情報、パッケージの詳細は npm ページをご覧ください。',
+      body: '接続方法は接続ガイド、エージェントへの指示方法は「AI 連携」ガイド、変更履歴は更新情報、パッケージの詳細は npm ページをご覧ください。',
     },
   },
   commandsHeading: '公開コマンド一覧',

@@ -72,7 +72,7 @@ test.each(['en', 'ja'] as const)(
             ? retainVersions === 1
               ? 'Keeping the latest scheduled version.'
               : 'Keeping the latest 2 scheduled versions.'
-            : `最新 ${retainVersions} 件の定期更新のバージョン`,
+            : `定期更新のバージョンは最新 ${retainVersions} 件`,
         )
     }
     const unmanaged = renderToStaticMarkup(
@@ -102,7 +102,7 @@ test.each(['en', 'ja'] as const)(
     expect(html).toContain(
       locale === 'en'
         ? 'The older current scheduled version is also kept.'
-        : '現在のバージョンに設定されている古い定期更新のバージョンも残しています。',
+        : '現在のバージョンに設定されている定期更新の古いバージョンも残しています。',
     )
     expect(html).toMatch(
       /role="radiogroup"[^>]*aria-describedby="[^"]+-protection"/,

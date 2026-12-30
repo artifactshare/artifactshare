@@ -1004,7 +1004,7 @@ async function sendOtpEmail(to: string, otp: string): Promise<void> {
   const subject = `ログインコード: ${otp} / Artifact Share sign-in code`
   const text = [
     `Artifact Share のログインコード: ${otp}`,
-    'サインイン画面にこのコードを入力してください。10 分で期限切れになります。',
+    'ログイン画面にこのコードを入力してください。10 分で期限切れになります。',
     '心当たりがない場合は、このメールを無視してください。',
     '',
     '---',

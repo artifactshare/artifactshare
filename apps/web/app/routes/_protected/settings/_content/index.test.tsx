@@ -440,7 +440,7 @@ describe('/settings rendered member management', () => {
 describe('ownership transfer confirmation', () => {
   test.each([
     ['en', 'You will become an admin after this transfer.'],
-    ['ja', '移譲すると、あなたはオーナーから管理者へ切り替わります。'],
+    ['ja', '移譲すると、あなたはオーナーから管理者になります。'],
   ] as const)('renders the %s ownership consequence', (locale, copy) => {
     const html = renderToStaticMarkup(
       <LocaleProvider locale={locale}>

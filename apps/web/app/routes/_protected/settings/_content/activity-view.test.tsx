@@ -234,7 +234,7 @@ test.each([
     locale: 'ja',
     lines: [
       'minutes · v3 · GitHub から',
-      'minutes · v4 · v1 に戻した',
+      'minutes · v4 · v1 に復元',
       'my-minutes · v1 · 「minutes」から複製',
       'minutes · 「Reports」の既定',
       'minutes · ワークスペースの既定',

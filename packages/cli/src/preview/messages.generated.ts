@@ -176,7 +176,7 @@ export const PREVIEW_MESSAGES = {
     'preview.savePending': '保存結果を確認中…',
     'preview.checkSave': '保存状況を確認',
     'preview.submitUnconfirmed':
-      'コメントは保存しましたが、エージェントへの引き渡しを確認できませんでした。エージェントに preview next を実行してコメントを取得するよう頼んでください。',
+      'コメントは保存しましたが、エージェントへの引き渡しを確認できませんでした。エージェントに preview next を実行してコメントを取得するよう依頼してください。',
     'preview.isolationNotice':
       'プレビューのスクリプトは隔離されたフレーム内で動きます。localStorage や IndexedDB など同一オリジンが必要な機能は使えません（この隔離は解除できません）。',
     'preview.localBadge': 'ローカルプレビュー',
@@ -185,7 +185,7 @@ export const PREVIEW_MESSAGES = {
     'preview.annotateMode': 'コメントモード',
     'preview.panelTitle': 'コメント',
     'preview.emptyHint':
-      '気になる要素をクリックしてコメントできます。ページ内のリンクを操作したいときは、右下のトグルでコメントモードをオフにしてください',
+      '気になる要素をクリックしてコメントできます。ページ内のリンクを操作したいときは、右下のトグルでコメントモードをオフにしてください。',
     'preview.requestFixesOne': '修正を依頼する（{n} 件）',
     'preview.requestFixesOther': '修正を依頼する（{n} 件）',
     'preview.discardDrafts': '下書きを破棄',
@@ -198,53 +198,53 @@ export const PREVIEW_MESSAGES = {
     'preview.delete': '削除',
     'preview.reopen': '下書きに戻す',
     'preview.reopenNote':
-      '下書きに戻したコメントは、もう一度依頼するまでエージェントには届きません',
+      '下書きに戻したコメントは、もう一度依頼するまでエージェントには届きません。',
     'preview.batchWorkingOne': 'エージェントが {n} 件を修正中',
     'preview.batchWorkingOther': 'エージェントが {n} 件を修正中',
     'preview.batchQueuedOne':
-      'エージェントへ通知しました。{n} 件を受け取るのを待っています。このまま進まないときは preview next の実行を依頼してください',
+      'エージェントへ通知しました。{n} 件の取り込みを待っています。このまま進まないときは preview next の実行を依頼してください。',
     'preview.batchQueuedOther':
-      'エージェントへ通知しました。{n} 件を受け取るのを待っています。このまま進まないときは preview next の実行を依頼してください',
+      'エージェントへ通知しました。{n} 件の取り込みを待っています。このまま進まないときは preview next の実行を依頼してください。',
     'preview.batchQueuedCodexOne':
-      'Codex へ通知しました。{n} 件を受け取るのを待っています。このまま進まないときは codex resume でセッションを再開してください',
+      'Codex へ通知しました。{n} 件の取り込みを待っています。このまま進まないときは codex resume でセッションを再開してください。',
     'preview.batchQueuedCodexOther':
-      'Codex へ通知しました。{n} 件を受け取るのを待っています。このまま進まないときは codex resume でセッションを再開してください',
+      'Codex へ通知しました。{n} 件の取り込みを待っています。このまま進まないときは codex resume でセッションを再開してください。',
     'preview.batchQueuedClaudeOne':
-      'Claude Code が依頼を受け付けました。{n} 件の取り込みを待っています',
+      'Claude Code が依頼を受け付けました。{n} 件の取り込みを待っています。',
     'preview.batchQueuedClaudeOther':
-      'Claude Code が依頼を受け付けました。{n} 件の取り込みを待っています',
+      'Claude Code が依頼を受け付けました。{n} 件の取り込みを待っています。',
     'preview.batchQueuedCursorOne':
-      '管理対象の Cursor セッションへ通知しました。{n} 件を受け取るのを待っています',
+      '管理対象の Cursor セッションへ通知しました。{n} 件の取り込みを待っています。',
     'preview.batchQueuedCursorOther':
-      '管理対象の Cursor セッションへ通知しました。{n} 件を受け取るのを待っています',
+      '管理対象の Cursor セッションへ通知しました。{n} 件の取り込みを待っています。',
     'preview.batchManualOne':
-      '{n} 件を保存しました。エージェントに preview next の実行を依頼してください',
+      '{n} 件を保存しました。エージェントに preview next の実行を依頼してください。',
     'preview.batchManualOther':
-      '{n} 件を保存しました。エージェントに preview next の実行を依頼してください',
+      '{n} 件を保存しました。エージェントに preview next の実行を依頼してください。',
     'preview.batchManualClaudeOne':
-      '{n} 件を保存しました。Claude Code を開き、preview next の実行を依頼してください',
+      '{n} 件を保存しました。Claude Code を開き、preview next の実行を依頼してください。',
     'preview.batchManualClaudeOther':
-      '{n} 件を保存しました。Claude Code を開き、preview next の実行を依頼してください',
+      '{n} 件を保存しました。Claude Code を開き、preview next の実行を依頼してください。',
     'preview.batchManualCursorOne':
-      '{n} 件を保存しました。Cursor を開き、preview next の実行を依頼してください',
+      '{n} 件を保存しました。Cursor を開き、preview next の実行を依頼してください。',
     'preview.batchManualCursorOther':
-      '{n} 件を保存しました。Cursor を開き、preview next の実行を依頼してください',
+      '{n} 件を保存しました。Cursor を開き、preview next の実行を依頼してください。',
     'preview.batchFailedOne':
-      'エージェントへ通知できませんでした。{n} 件は保存済みです。preview next の実行を依頼してください',
+      'エージェントへ通知できませんでした。{n} 件は保存済みです。preview next の実行を依頼してください。',
     'preview.batchFailedOther':
-      'エージェントへ通知できませんでした。{n} 件は保存済みです。preview next の実行を依頼してください',
+      'エージェントへ通知できませんでした。{n} 件は保存済みです。preview next の実行を依頼してください。',
     'preview.batchFailedCodexOne':
-      'Codex へ通知できませんでした。{n} 件は保存済みです。Codex のセッションを開き、preview next の実行を依頼してください',
+      'Codex へ通知できませんでした。{n} 件は保存済みです。Codex のセッションを開き、preview next の実行を依頼してください。',
     'preview.batchFailedCodexOther':
-      'Codex へ通知できませんでした。{n} 件は保存済みです。Codex のセッションを開き、preview next の実行を依頼してください',
+      'Codex へ通知できませんでした。{n} 件は保存済みです。Codex のセッションを開き、preview next の実行を依頼してください。',
     'preview.batchFailedClaudeOne':
-      'Claude Code が依頼を確認できませんでした。{n} 件は保存済みです。セッションを開き、preview next を実行してください',
+      'Claude Code からの応答を確認できませんでした。{n} 件は保存済みです。セッションを開き、preview next を実行してください。',
     'preview.batchFailedClaudeOther':
-      'Claude Code が依頼を確認できませんでした。{n} 件は保存済みです。セッションを開き、preview next を実行してください',
+      'Claude Code からの応答を確認できませんでした。{n} 件は保存済みです。セッションを開き、preview next を実行してください。',
     'preview.batchFailedCursorOne':
-      'Cursor セッションが依頼を受け付けませんでした。{n} 件は保存済みです。セッションを開き、preview next を実行してください',
+      'Cursor セッションが依頼を受け付けませんでした。{n} 件は保存済みです。セッションを開き、preview next を実行してください。',
     'preview.batchFailedCursorOther':
-      'Cursor セッションが依頼を受け付けませんでした。{n} 件は保存済みです。セッションを開き、preview next を実行してください',
+      'Cursor セッションが依頼を受け付けませんでした。{n} 件は保存済みです。セッションを開き、preview next を実行してください。',
     'preview.resolvedToastOne': '{n} 件を解決しました',
     'preview.resolvedToastOther': '{n} 件を解決しました',
     'preview.orphanNoticeOne':
@@ -272,33 +272,33 @@ export const PREVIEW_MESSAGES = {
     'preview.operationFailed':
       '操作が完了したか確認できませんでした。コメントの状態を確かめて、もう一度お試しください。',
     'preview.ended.unsaved':
-      'このコメントの保存を確認できていません。ページを閉じる前にコピーしてください。再開するには次を実行します。{command}',
+      'このコメントの保存を確認できていません。ページを閉じる前にコピーしてください。次のコマンドで再開できます。{command}',
     'preview.canvasLabel': 'ページの背景',
     'preview.canvasLight': '明るい',
     'preview.canvasDark': '暗い',
     'preview.canvasHelp':
-      '透明な部分のローカル背景だけを切り替えます。ファイルの配色やテーマ判定は変わりません。',
+      '透明な部分のプレビュー背景だけを切り替えます。ファイルの配色やテーマ判定は変わりません。',
     'preview.inputPlaceholder': 'どう直してほしいですか？',
     'preview.cancel': 'キャンセル',
     'preview.add': '追加',
     'preview.corruptNotice':
-      '保存済みコメントの一部を読み込めませんでした。壊れたファイルは退避しています',
+      '保存済みコメントの一部を読み込めませんでした。壊れたファイルは退避しています。',
     'preview.ended.title': 'プレビューを終了しました',
     'preview.ended.body':
       'コメントは保存済みです。次のコマンドで再開できます。{command}',
     'preview.shareDialog.title': '共有する',
-    'preview.shareDialog.destination': '宛先',
+    'preview.shareDialog.destination': '共有先',
     'preview.shareDialog.visibility': '共有範囲',
     'preview.shareDialog.notCarried':
-      'ローカルのコメントは共有先へ引き継がれません。共有後は共有ページで新しくコメントできます',
+      'ローカルのコメントは共有先へ引き継がれません。共有後は共有ページで新しくコメントできます。',
     'preview.shareDialog.privateDefault':
-      'このアカウントでは「社内全員」を選べないため、プロジェクトに入れないファイルの既定は「個別共有」です。リンクを知っている人全員に見せたいときだけ「リンクを知っている全員（社外を含む）」を選んでください',
+      'このアカウントでは「社内全員」を選べないため、プロジェクトに入れないファイルの既定は「個別共有」です。リンクを知っている人全員に見せたいときだけ「リンクを知っている全員（社外を含む）」を選んでください。',
     'preview.shareDialog.snapshotNote':
-      '{time} 時点の内容です。それ以降の変更は含まれません',
+      '{time} 時点の内容です。それ以降の変更は含まれません。',
     'preview.shareDialog.confirm': '共有する',
     'preview.shareDialog.cancel': 'キャンセル',
     'preview.shareDialog.authRequired':
-      '共有するにはログインが必要です。下のリンクを開いてこの端末を承認してください',
+      '共有するにはログインが必要です。下のリンクを開いてこの端末を承認してください。',
     'preview.shareDialog.authWaiting': '承認を待っています…',
     'preview.shareDialog.done': '共有しました',
     'preview.shareDialog.copy': 'コピー',
@@ -310,7 +310,7 @@ export const PREVIEW_MESSAGES = {
     'preview.shareDialog.visibilityAdjusted':
       '選んだ範囲ではなく {visibility} で共有されました。',
     'preview.shareDialog.confirmDestination':
-      'ログインしました。宛先と共有範囲を確認してから共有してください。',
+      'ログインしました。共有先と共有範囲を確認してから共有してください。',
     'preview.shareDialog.visibilityPrivate': '個別共有',
     'preview.shareDialog.visibilityWorkspace': '社内全員',
     'preview.shareDialog.visibilityLink':

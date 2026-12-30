@@ -429,7 +429,7 @@ const EN: ConnectContent = {
 const JA: ConnectContent = {
   title: 'AI に Artifact Share を接続する',
   intro:
-    'Artifact Share は、AI が作った HTML をブラウザで開けるリンクにするサービスです。Markdown、PDF、MP4 動画、フォルダ、静的サイトにも対応しており、同じ URL のまま更新したり、履歴やコメント、プロジェクトで整理したりできます。',
+    'Artifact Share は、AI が作った HTML をブラウザで開けるリンクにするサービスです。Markdown、PDF、MP4 動画、フォルダ、静的サイトにも対応しており、同じ URL のまま更新でき、履歴の確認やコメント、プロジェクトでの整理もできます。',
   capabilities:
     'Codex、Claude Code、Antigravity、Grok Build では CLI を使います。Claude、ChatGPT、Gemini for business、Antigravity、Grok Build のチャット、Claude Cowork ではリモート MCP で接続します。',
   guideFreshness: {
@@ -498,7 +498,7 @@ const JA: ConnectContent = {
       lead: 'プロジェクトを開いた Codex、Claude Code、Antigravity、Grok Build に、このプロンプトを貼り付けます。',
       steps: [
         'プロジェクトを開いた状態で、このプロンプトをエージェントの入力欄に貼り付けます。',
-        'ブラウザが開いたら、コードを確認して Google ログインし、CLI を承認します。',
+        'ブラウザが開いたら、コードを確認して Google でログインし、CLI を承認します。',
         {
           text: '完了です。次に「',
           link: {
@@ -538,9 +538,9 @@ const JA: ConnectContent = {
       steps: [
         'ChatGPT Web を開きます。',
         {
-          text: 'プランと権限に合う設定画面を開きます。',
+          text: 'プランと権限に応じた設定画面を開きます。',
           substeps: [
-            'Pro: 「設定」>「Plugins」を開きます。必要なら「設定」>「セキュリティとログイン」で「開発者モード」を有効にし、「Plugins」または「Apps」に戻って「Create」を探します。',
+            'Pro: 「設定」>「Plugins」を開きます。必要なら「設定」>「セキュリティとログイン」で「Developer mode」を有効にし、「Plugins」または「Apps」に戻って「Create」を探します。',
             'Business: 管理者またはオーナーは、「Workspace settings」>「Apps」>「Create」を開きます。',
             'Enterprise / Edu: 利用を許可されたユーザーは、「設定」>「Apps」>「Advanced settings」で「Developer mode」を有効にしてから、「Apps」>「Create」を開きます。',
           ],
@@ -583,7 +583,7 @@ const JA: ConnectContent = {
               label: 'Gemini for business',
             },
             after:
-              'を開いて Artifact Share を接続し、自分の Google アカウントでログインします。「Artifact Share のプロジェクトを一覧にして」と頼むと、つながったか確かめられます。',
+              'を開いて Artifact Share を接続し、自分の Google アカウントでログインします。「Artifact Share のプロジェクトを一覧にして」と指示すると、つながったか確かめられます。',
           },
         ],
       },

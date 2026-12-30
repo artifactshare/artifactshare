@@ -93,7 +93,7 @@ describe.each(['en', 'ja'] as const)('CSP groups in %s', (locale) => {
     const uri = '<code class="font-mono text-xs">&lt;img src=x&gt;</code>'
     expect(html).toContain(
       locale === 'ja'
-        ? `${directive} が ${uri} を止めました`
+        ? `${directive} が ${uri} の読み込みを止めました`
         : `${directive} blocked ${uri}`,
     )
     expect(html).not.toContain('<img')

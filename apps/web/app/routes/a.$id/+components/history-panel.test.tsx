@@ -571,7 +571,7 @@ test.each(['en', 'ja'] as const)(
           expect(html).toContain('v2')
           if (locale === 'ja' && editable && managed) {
             expect(html).toContain(
-              '現在のバージョンに設定されている古い定期更新のバージョンも残しています。',
+              '現在のバージョンに設定されている定期更新の古いバージョンも残しています。',
             )
             expect(html).not.toContain('現在表示している')
           }

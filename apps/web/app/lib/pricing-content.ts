@@ -172,7 +172,7 @@ const makeCopy = (locale: 'en' | 'ja'): PricingCopy => {
         recommended: '社内利用におすすめ',
         plans: {
           free: {
-            description: '小さな社内試用や単発の共有から始める',
+            description: '小規模な社内試用や単発の共有から始める',
             priceNote: 'クレジットカード不要',
             features: commonFeatures.ja.free,
             note: `保存容量が ${PLAN_DISPLAY.free.storage} に達すると、新しいアップロードは停止します。`,
