@@ -133,9 +133,12 @@ export type Minutes = {
 export type MinutesView = {
   work:
     | { state: 'idle' }
-    | { state: 'writing' | 'failed'; assistant: Assistant }
+    | { state: 'writing' | 'revising' | 'failed'; assistant: Assistant }
   minutes: Minutes | null
 }
+
+export const isBusy = ({ state }: MinutesView['work']) =>
+  state === 'writing' || state === 'revising'
 
 export type Notice =
   | { kind: 'started'; app: 'zoom' | 'teams' | 'browser' }
@@ -257,6 +260,11 @@ export const writeMinutes = (
   request: string,
   carried: Todo[],
 ) => invoke<void>('write_minutes', { id, assistant, request, carried })
+export const reviseMinutes = (
+  id: number,
+  assistant: Assistant,
+  request: string,
+) => invoke<string | null>('revise_minutes', { id, assistant, request })
 export const openTodos = async (earlier: number, id: number) => {
   await kept
   return invoke<Todo[]>('open_todos', { earlier, id })

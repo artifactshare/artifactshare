@@ -6,7 +6,7 @@ import { type ReactNode, useRef, useState } from 'react'
 
 import type { Minutes, MinutesView, Question, Segment } from './api'
 import { clock, secondsAt } from './format'
-import { keepFocus } from './keep-focus'
+import { bringIntoView, keepFocus } from './keep-focus'
 import { Facts } from './parts'
 import {
   type Answer,
@@ -16,6 +16,7 @@ import {
   takenBack,
 } from './questions'
 import { isComposing } from './typing'
+import { useAssistants } from './use-assistants'
 
 export function useQuestions({
   view,
@@ -75,6 +76,7 @@ export function QuestionBar(props: {
   segments: Segment[]
   nameOf: (segment: Segment) => string
   onPlay: ((seconds: number) => void) | undefined
+  onWords: () => void
 }) {
   const { open, current, takeBack, resume, close } = props.questions
   const count = `AI から確認したいことが ${open.length} 件あります`
@@ -136,19 +138,31 @@ function Asking({
   segments,
   nameOf,
   onPlay,
+  onWords,
 }: Parameters<typeof QuestionBar>[0] & { current: Question }) {
+  const canAsk = !!useAssistants()?.length
   return (
     <Bar>
       <div className="flex items-center justify-between gap-4">
         <Facts>AI からの確認、残り {open.length} 件</Facts>
-        <Button
-          variant="ghost"
-          size="xs"
-          className="text-muted-foreground -mr-2"
-          onClick={showPlace}
-        >
-          議事録の場所を見る
-        </Button>
+        <span className="text-muted-foreground -mr-2 flex">
+          <Button variant="ghost" size="xs" onClick={showPlace}>
+            場所を見る
+          </Button>
+          {canAsk && (
+            <Button
+              variant="ghost"
+              size="xs"
+              ref={keepFocus}
+              onClick={() => {
+                onWords()
+                putOff()
+              }}
+            >
+              ほかのことを頼む
+            </Button>
+          )}
+        </span>
       </div>
       <p
         ref={arriveAt}
@@ -174,18 +188,13 @@ function Asking({
   )
 }
 
-function showPlace() {
-  const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches
-  document
-    .querySelector('[data-asked]')
-    ?.scrollIntoView({ block: 'center', behavior: isCalm ? 'auto' : 'smooth' })
-}
+const showPlace = () => bringIntoView('[data-asked]')
 
 function Bar({ children }: { children: ReactNode }) {
   return (
     <section
       aria-label="AI からの確認"
-      data-ask
+      data-ask="tall"
       className="border-divider bg-surface-warm max-h-[45vh] shrink-0 overflow-y-auto border-t"
     >
       <div className="mx-auto flex w-full max-w-(--spacing-guide-prose-max) flex-col gap-2 px-6 py-3 transition duration-(--duration-base) ease-(--ease-out) starting:translate-y-1 starting:opacity-0">

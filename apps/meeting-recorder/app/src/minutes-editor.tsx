@@ -27,13 +27,11 @@ import { UNKNOWN, isComposing } from './typing'
 type Change = (change: (minutes: Minutes) => Minutes) => void
 type Topic = Minutes['topics'][number]
 
-const Asked = createContext<{
-  open: Question[]
-  current?: Question
-}>({ open: [] })
+type Marks = { open: Question[]; current?: Question; changed: string[] }
+const Marked = createContext<Marks>({ open: [], changed: [] })
 
 const doubtOf = (
-  { open, current }: { open: Question[]; current?: Question },
+  { open, current }: Marks,
   isHere: (question: Question) => boolean,
 ): Doubt | undefined => {
   if (current && isHere(current)) return 'asked'
@@ -69,14 +67,14 @@ type Section = {
 export function MinutesEditor({
   minutes,
   people,
-  asked,
+  marks,
   locked,
   onChange,
   onPlay,
 }: {
   minutes: Minutes
   people: string[]
-  asked: { open: Question[]; current?: Question }
+  marks: Marks
   locked: boolean
   onChange: Change
   onPlay: ((seconds: number) => void) | undefined
@@ -103,7 +101,7 @@ export function MinutesEditor({
   const section = { minutes, locked, onChange, onRemove, onGo, onPlay }
 
   return (
-    <Asked value={asked}>
+    <Marked value={marks}>
       <div className="flex flex-col gap-8" ref={root}>
         <div className="flex flex-col gap-4">
           <CheckBar minutes={minutes} root={root} />
@@ -127,7 +125,7 @@ export function MinutesEditor({
         <Todos {...section} people={people} />
         <Topics {...section} />
       </div>
-    </Asked>
+    </Marked>
   )
 }
 
@@ -246,7 +244,7 @@ function Todos({
     todos: without(m.todos, i),
   })
 
-  const doubts = use(Asked)
+  const doubts = use(Marked)
   const doubtIn = (key: string, part: 'who' | 'due') =>
     doubtOf(doubts, ({ todo }) => todo?.key === key && todo.part === part)
   const names = [
@@ -333,6 +331,7 @@ function Todos({
                       label="担当"
                       value={todo.who}
                       doubt={doubtIn(todo.key, 'who')}
+                      isNew={doubts.changed.includes(`${todo.key} who`)}
                       choices={who}
                       disabled={locked}
                       onChange={(v) => setTodo(i, { who: v })}
@@ -343,6 +342,7 @@ function Todos({
                       label="期限"
                       value={todo.due}
                       doubt={doubtIn(todo.key, 'due')}
+                      isNew={doubts.changed.includes(`${todo.key} due`)}
                       choices={due}
                       withDate
                       disabled={locked}
@@ -638,7 +638,9 @@ function Text({
   onEnter?: () => void
   onEmpty?: () => void
 }) {
-  const doubt = doubtOf(use(Asked), (question) => isAbout(question, value))
+  const marks = use(Marked)
+  const doubt = doubtOf(marks, (question) => isAbout(question, value))
+  const isNew = marks.changed.includes(value)
   return (
     <span
       className={cn(
@@ -651,10 +653,12 @@ function Text({
         className={cn(
           'placeholder:text-faint focus:ring-ring/50 col-start-1 row-start-1 m-0 min-w-0 resize-none overflow-hidden rounded-[var(--r-sm)] bg-transparent px-2 py-0.5 wrap-anywhere text-inherit transition-colors duration-(--duration-base) outline-none [font:inherit] focus:ring-3',
           !locked && 'hover:bg-accent focus:bg-transparent',
+          isNew && 'bg-link-soft',
           doubt === 'open' && 'bg-search-highlight/50',
           (doubt === 'asked' || needsCheck(value)) && 'bg-search-highlight',
         )}
         data-field={field}
+        data-new={isNew || undefined}
         data-asked={doubt === 'asked' || undefined}
         aria-label={label}
         rows={1}

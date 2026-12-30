@@ -20,6 +20,7 @@ export function Pick({
   choices,
   withDate,
   doubt,
+  isNew,
   disabled,
   onChange,
 }: {
@@ -28,6 +29,7 @@ export function Pick({
   choices: Choice[]
   withDate?: boolean
   doubt: Doubt | undefined
+  isNew: boolean
   disabled: boolean
   onChange: (value: string) => void
 }) {
@@ -61,10 +63,12 @@ export function Pick({
           size="sm"
           aria-label={`${label}、${value}`}
           disabled={disabled}
+          data-new={isNew || undefined}
           data-asked={doubt === 'asked' || undefined}
           className={cn(
             '-ml-2.5 h-auto min-h-7 justify-start py-0.5 text-left text-sm font-normal whitespace-normal',
             value === UNKNOWN && 'text-faint',
+            isNew && 'bg-link-soft',
             doubt === 'open' && 'bg-search-highlight/50',
             (doubt === 'asked' || needsCheck(value)) && 'bg-search-highlight',
           )}

@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use anyhow::Context;
 use meeting_recorder::audio_use;
 use meeting_recorder::folder::{Source, Status};
 use meeting_recorder::transcript::Segment;
@@ -31,7 +32,7 @@ use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_opener::open_url;
 
 use crate::artifact_share::{ArtifactShare, Company, Moved, PageContent, Places, Shared, SignIn, Written};
-use crate::assistant::{Assistant, Desk, Work};
+use crate::assistant::{Assistant, Desk, Revision, Work};
 use crate::calendar::{Calendar, Event, Google, Identity};
 use crate::calls::{Calls, Notice};
 use crate::finisher::Finisher;
@@ -106,10 +107,10 @@ impl App {
 
     /// The assistant was given what the minutes take over.
     fn ensure_not_writing(&self, id: MeetingId) -> Answer<()> {
-        match self.desk.work(id) {
-            Work::Writing { .. } => Err("an assistant is writing the minutes".into()),
-            _ => Ok(()),
+        if self.desk.work(id).is_busy() {
+            return Err("an assistant is writing the minutes".into());
         }
+        Ok(())
     }
 
     fn minutes_record(&self, id: MeetingId) -> PathBuf {
@@ -684,7 +685,7 @@ fn take_minutes(
     version: String,
     markdown: String,
 ) -> Answer<()> {
-    if matches!(app.desk.work(id), Work::Writing { .. }) || app.library.minutes(id).map_err(text)?.is_some() {
+    if app.desk.work(id).is_busy() || app.library.minutes(id).map_err(text)?.is_some() {
         return Err("the meeting has minutes".into());
     }
     app.library.save_minutes(id, &minutes).map_err(text)?;
@@ -738,6 +739,22 @@ fn write_minutes(
     Ok(())
 }
 
+/// Has the assistant change the minutes as the user told it to. Answers what it says about that, or
+/// nothing if it was stopped.
+#[tauri::command(async)]
+fn revise_minutes(
+    app: State<Arc<App>>,
+    id: MeetingId,
+    assistant: Assistant,
+    request: String,
+) -> Answer<Option<String>> {
+    let save = |revision: Revision| {
+        let minutes = app.library.minutes(id)?.context("the meeting has no minutes")?;
+        app.library.save_minutes(id, &revision.change(minutes))
+    };
+    app.desk.revise(id, assistant, &request, save).map_err(text)
+}
+
 #[tauri::command(async)]
 fn stop_minutes(app: State<Arc<App>>, id: MeetingId) {
     app.desk.stop(id);
@@ -759,7 +776,7 @@ fn open_todos(app: State<Arc<App>>, earlier: MeetingId, id: MeetingId) -> Answer
 /// Keeps what the user changed in the minutes.
 #[tauri::command(async)]
 fn save_minutes(app: State<Arc<App>>, id: MeetingId, minutes: Minutes) -> Answer<()> {
-    if matches!(app.desk.work(id), Work::Writing { .. }) {
+    if app.desk.work(id).is_busy() {
         return Err("an assistant is writing the minutes".into());
     }
     app.library.save_minutes(id, &minutes).map_err(text)
@@ -856,6 +873,7 @@ fn main() {
             assistants,
             minutes,
             write_minutes,
+            revise_minutes,
             save_minutes,
             open_todos,
             stop_minutes,

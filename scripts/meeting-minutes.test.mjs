@@ -5,6 +5,7 @@ import {
   minutesMarkdown,
   minutesRequest,
   pageOf,
+  revisionRequest,
 } from '../apps/meeting-recorder/app/src/format.ts'
 import {
   answered,
@@ -181,4 +182,16 @@ test('shared minutes tell what nobody has confirmed', () => {
   const page = minutesMarkdown(meeting, '定例', marked(asked()))
   assert.ok(page.includes('公開は 29 日（要確認）。'))
   assert.ok(page.includes('| 送る | 佐藤 | 金曜（要確認） |'))
+})
+
+test('a request in words carries the minutes with numbers and the talk before', () => {
+  const minutes = asked()
+  const request = revisionRequest('# 文字起こし', minutes, '短くして', {
+    words: '前の頼み',
+    say: '前の返事',
+  })
+  assert.ok(request.includes('## 本人の頼み\n\n短くして'))
+  assert.ok(request.includes('本人: 前の頼み\nあなた: 前の返事'))
+  assert.ok(request.includes('"number": 1'))
+  assert.ok(!request.includes('"questions"'))
 })
