@@ -22,6 +22,7 @@ describe('guides hub content', () => {
       '/guides/comments',
       '/guides/organize-files',
       '/guides/ai',
+      '/guides/meetings',
       '/guides/team',
       '/guides/security',
       '/start',
