@@ -174,6 +174,12 @@ impl Display for Minutes {
                 write!(out, "\n  - {point}")?;
             }
         }
+        if !self.questions.is_empty() {
+            write!(out, "\n\n### 本人に確認していないこと")?;
+        }
+        for question in &self.questions {
+            write!(out, "\n- {}{}（議事録では「{}」）", at(&question.at), question.ask, question.was)?;
+        }
         Ok(())
     }
 }
@@ -260,7 +266,7 @@ fn lines(segments: &[Segment], names: &[String]) -> Vec<Line> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::library::{Decision, Topic};
+    use crate::library::{Decision, Question, Topic};
 
     fn segment(source: Source, start: f64, speaker: Option<usize>) -> Segment {
         Segment { source, start, end: start + 1.0, speaker, text: "はい".into() }
@@ -341,12 +347,20 @@ mod tests {
                 since: None,
             }],
             topics: vec![Topic { title: "A 社".into(), points: vec!["年内".into()], at: None }],
+            questions: vec![Question {
+                ask: "いつ送りますか".into(),
+                at: Some("12:40".into()),
+                was: "未定".into(),
+                todo: None,
+                answers: vec!["金曜".into()],
+            }],
             edited: false,
         };
         assert_eq!(
             minutes.to_string(),
             "見積もりを送る。\n\n### 決まったこと\n- [12:31] 前回と同じ\n\n### やること\n\
-             - 送る（担当: 自分、期限: 未定）\n\n### 話したこと\n- A 社\n  - 年内"
+             - 送る（担当: 自分、期限: 未定）\n\n### 話したこと\n- A 社\n  - 年内\n\n\
+             ### 本人に確認していないこと\n- [12:40] いつ送りますか（議事録では「未定」）"
         );
     }
 

@@ -11,6 +11,7 @@ import { type KeyboardEvent, useRef, useState } from 'react'
 import { dayName, needsCheck } from './format'
 import { UNKNOWN, isComposing } from './typing'
 
+export type Doubt = 'asked' | 'open'
 export type Choice = { label: string; value: string }
 
 export function Pick({
@@ -18,6 +19,7 @@ export function Pick({
   value,
   choices,
   withDate,
+  doubt,
   disabled,
   onChange,
 }: {
@@ -25,6 +27,7 @@ export function Pick({
   value: string
   choices: Choice[]
   withDate?: boolean
+  doubt: Doubt | undefined
   disabled: boolean
   onChange: (value: string) => void
 }) {
@@ -58,10 +61,12 @@ export function Pick({
           size="sm"
           aria-label={`${label}、${value}`}
           disabled={disabled}
+          data-asked={doubt === 'asked' || undefined}
           className={cn(
             '-ml-2.5 h-auto min-h-7 justify-start py-0.5 text-left text-sm font-normal whitespace-normal',
             value === UNKNOWN && 'text-faint',
-            needsCheck(value) && 'bg-search-highlight',
+            doubt === 'open' && 'bg-search-highlight/50',
+            (doubt === 'asked' || needsCheck(value)) && 'bg-search-highlight',
           )}
         >
           {value}

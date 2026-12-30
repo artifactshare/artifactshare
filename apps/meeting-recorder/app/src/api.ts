@@ -114,11 +114,20 @@ export type Todo = {
   since: number | null
 }
 
+export type Question = {
+  ask: string
+  at: string | null
+  was: string
+  todo: { key: string; part: 'who' | 'due' } | null
+  answers: string[]
+}
+
 export type Minutes = {
   overview: string
   decisions: { text: string; at: string | null }[]
   todos: Todo[]
   topics: { title: string; points: string[]; at: string | null }[]
+  questions: Question[]
   edited: boolean
 }
 export type MinutesView = {

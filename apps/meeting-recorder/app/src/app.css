@@ -8,6 +8,13 @@
     @apply h-full overflow-hidden;
   }
 
+  :root {
+    --above-bars: 72px;
+  }
+  :root:has([data-ask]) {
+    --above-bars: 250px;
+  }
+
   input[type='range'] {
     height: 24px;
     margin: 0;

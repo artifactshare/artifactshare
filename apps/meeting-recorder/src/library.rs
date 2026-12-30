@@ -101,6 +101,9 @@ pub struct Minutes {
     pub decisions: Vec<Decision>,
     pub todos: Vec<Todo>,
     pub topics: Vec<Topic>,
+    /// What the assistant was not sure of. The text holds its best guess until the user answers.
+    #[serde(default)]
+    pub questions: Vec<Question>,
     /// The user changed what the assistant wrote.
     #[serde(default)]
     pub edited: bool,
@@ -138,6 +141,31 @@ pub struct Topic {
     pub title: String,
     pub points: Vec<String>,
     pub at: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Question {
+    pub ask: String,
+    pub at: Option<String>,
+    /// What the minutes say now. Once they no longer do, the question is settled.
+    pub was: String,
+    /// The to-do that says it. Without one, the words may be anywhere in the minutes.
+    pub todo: Option<AskedTodo>,
+    /// Each takes the place of `was`.
+    pub answers: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct AskedTodo {
+    pub key: String,
+    pub part: TodoPart,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum TodoPart {
+    Who,
+    Due,
 }
 
 /// What the app can put on Artifact Share.
