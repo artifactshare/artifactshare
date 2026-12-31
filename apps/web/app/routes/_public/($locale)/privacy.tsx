@@ -1,6 +1,8 @@
 import type { TrustedHtml } from '@artifactshare/viewer-kit/trusted-html'
 import { GuideStaticPage } from '~/components/app/guide-static-page'
+import type { GuideTocItem } from '~/components/app/guide-toc'
 import { type Locale } from '~/i18n/messages'
+import { guideToc } from '~/lib/guide-content.server'
 import { APEX_HOST } from '~/lib/hosts'
 import { resolvePublicRouteLocale } from '~/lib/public-route-locale'
 import { socialMeta } from '~/lib/social-meta'
@@ -13,12 +15,13 @@ const OG_IMAGE_URL = `https://${APEX_HOST}/og-image`
 const PRIVACY_META: Record<Locale, { title: string; description: string }> = {
   en: {
     title: 'Privacy Policy · Artifact Share',
-    description: 'How Artifact Share collects, uses, and protects your data.',
+    description:
+      'What information Artifact Share collects, how we use it, and how long we keep it.',
   },
   ja: {
     title: 'プライバシーポリシー · Artifact Share',
     description:
-      'Artifact Share が個人情報をどのように収集、利用、保護するか。',
+      'Artifact Share が集める情報、使う目的、保存する期間を説明します。',
   },
 }
 
@@ -58,7 +61,8 @@ export function privacyMeta(locale: Locale) {
 
 export function loader({ params }: Route.LoaderArgs) {
   const locale = resolvePublicRouteLocale(params.locale)
-  return { html: privacyHtml(locale), locale }
+  const html = privacyHtml(locale)
+  return { html, locale, toc: guideToc(html) }
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -68,13 +72,21 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export function PrivacyPage({
   html,
   locale,
+  toc,
 }: {
   html: TrustedHtml
   locale: Locale
+  toc: GuideTocItem[]
 }) {
-  return <GuideStaticPage html={html} locale={locale} />
+  return <GuideStaticPage html={html} locale={locale} toc={toc} />
 }
 
 export default function PrivacyRoute({ loaderData }: Route.ComponentProps) {
-  return <PrivacyPage html={loaderData.html} locale={loaderData.locale} />
+  return (
+    <PrivacyPage
+      html={loaderData.html}
+      locale={loaderData.locale}
+      toc={loaderData.toc}
+    />
+  )
 }

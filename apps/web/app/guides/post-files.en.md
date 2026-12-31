@@ -73,6 +73,8 @@ npx --yes @artifactshare/cli share ./report.html --visibility private
 
 With `--visibility private`, only you can see the file. Pass a folder path to post a static site.
 
+When you post a Markdown file, the CLI also posts the images in the same folder or below it. Write each image in the text as a relative path. You can use PNG, JPEG, GIF, and WebP, up to 10 MB each, 50 images, and 25 MB in total. This needs CLI 0.38 or later.
+
 ### Check a file before you post it
 
 The CLI `preview` command shows the file in your own browser as it will look after you share it. Previewing alone does not send the file anywhere.

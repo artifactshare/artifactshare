@@ -25,7 +25,9 @@ export interface CliReferenceContent {
   sections: {
     [Id in CliSectionId]: {
       title: string
-      body: Id extends 'introduction' | 'recovery' ? string[] : string
+      body: Id extends 'introduction' | 'basics' | 'destinations' | 'recovery'
+        ? string[]
+        : string
     }
   }
   commandsHeading: string
@@ -191,11 +193,11 @@ const jaRoleByPath: Record<string, string> = {
   artifacts: 'ファイルの一覧表示、読み取り、削除を行います。',
   'artifacts delete': 'delete の別名です。ファイルを完全に削除します。',
   'artifacts get':
-    '現在の表示タイトル（data.title）、共有範囲（data.visibility）、本文を読み取ります。過去のバージョンや続きを読み取るときも、タイトルと共有範囲には現在の情報が返ります。過去の公開済みのバージョンを読むには --version <version-id> を指定し、本文が途中で切れたときは同じ --version と --offset <next_offset> を渡して続きを取得します（version_id と format は返された本文のものです）。削除済みのバージョンを指定すると version_removed が返ります。静的サイトは本文を含まないメタデータだけを返し、--include・--version・--offset は使えません。現行の get はメタデータ応答を明示的に要求し、旧 CLI には従来どおり unsupported-kind を返すため、open では引き続きダウンロードを案内します。通常ユーザーまたは agent の資格情報では retain_versions・version_count・total_size_bytes も返ります。バージョン数と合計サイズの集計対象は呼び出し元が履歴で閲覧できるバージョンに限られ、静的サイトでは所有者を含め公開日時のある公開済みのバージョンだけを対象にします。publisher の資格情報には version_count と total_size_bytes を返しません。',
+    '現在の表示タイトル（data.title）、共有範囲（data.visibility）、本文を読み取ります。過去のバージョンや続きを読み取るときも、タイトルと共有範囲には現在の情報が返ります。過去の公開済みのバージョンを読むには --version <version-id> を指定し、本文が途中で切れたときは同じ --version と --offset <next_offset> を渡して続きを取得します（version_id と format は返された本文のものです）。削除済みのバージョンを指定すると version_removed が返ります。静的サイトは本文を含まないメタデータだけを返し、--include・--version・--offset は使えません。現行の get はメタデータを返すよう明示的に要求します。旧 CLI には従来どおり unsupported-kind が返るため、open では引き続きダウンロードを案内します。通常ユーザーまたは agent の資格情報では retain_versions・version_count・total_size_bytes も返ります。バージョン数と合計サイズの集計対象は呼び出し元が履歴で閲覧できるバージョンに限られ、静的サイトでは所有者であっても公開日時のある公開済みのバージョンだけを対象にします。publisher の資格情報には version_count と total_size_bytes を返しません。',
   'artifacts versions':
-    '単一ファイルと静的サイトの保存済みのバージョンを新しい順に 50 件ずつ表示します。各行には version_id・created_at・size_bytes・is_current が含まれ、has_more が true のときは next_cursor を --cursor に渡して続きを取得します。retain_versions が null のときは上限なしです。version_count と total_size_bytes は呼び出し元が履歴で閲覧できるバージョンを集計し、静的サイトでは所有者を含め公開日時のある公開済みのバージョンだけを対象にします。各バージョンのサイズには前のバージョンから引き継いだファイルも含まれますが、再利用ファイルをバージョンごとに数える論理バイト数のため、実際の保存容量や請求額とは異なります。publisher が作った静的サイトのバージョンでは creator が null になることがあります。管理対象のファイルでは人が作成したバージョンと現在のバージョンを保護するため、バージョン数が保持設定を超える場合があります。publisher の資格情報では履歴・version_count・total_size_bytes を取得できません。閲覧できない対象は target_not_found になり、不正なカーソルで失敗したときは --cursor を外して取り直します。',
+    '単一ファイルと静的サイトの保存済みのバージョンを新しい順に 50 件ずつ表示します。各行には version_id・created_at・size_bytes・is_current が含まれ、has_more が true のときは next_cursor を --cursor に渡して続きを取得します。retain_versions が null のときは上限なしです。version_count と total_size_bytes は呼び出し元が履歴で閲覧できるバージョンを集計し、静的サイトでは所有者であっても公開日時のある公開済みのバージョンだけを対象にします。各バージョンのサイズには前のバージョンから引き継いだファイルも含まれます。再利用ファイルをバージョンごとに数える論理バイト数のため、実際の保存容量や請求額とは異なります。publisher が作った静的サイトのバージョンでは creator が null になることがあります。管理対象のファイルでは人が作成したバージョンと現在のバージョンを保護するため、バージョン数が保持設定を超える場合があります。publisher の資格情報では履歴・version_count・total_size_bytes を取得できません。閲覧できない対象は target_not_found になり、不正なカーソルで失敗したときは --cursor を外して取り直します。',
   'artifacts list':
-    'プロジェクトや home を含め、アクセスできるファイルを一覧表示します。--q は本文とタイトル、--query はタイトルだけを対象に検索します（絞り込み・ページ送り・0 件時の対処は「失敗と復旧」を参照）。検索フィルターを使わない通常の一覧と、通常ユーザーの資格情報による検索では、各行の retain_versions・version_count・total_size_bytes で保持設定・バージョン数・論理バイト数を確認できます。制限付き agent や bot の検索結果にはこの 3 項目を含めません。バージョン数と合計サイズの集計対象は呼び出し元が履歴で閲覧できるバージョンに限られ、静的サイトでは所有者を含め公開日時のある公開済みのバージョンだけを対象にします。publisher の資格情報では一覧を取得できません。容量を比べたいときはページを取得して手元で total_size_bytes を比較します。',
+    'プロジェクトや home を含め、アクセスできるファイルを一覧表示します。--q は本文とタイトル、--query はタイトルだけを対象に検索します（絞り込み・ページ送り・0 件時の対処は「失敗と復旧」を参照）。検索フィルターを使わない通常の一覧と、通常ユーザーの資格情報による検索では、各行の retain_versions・version_count・total_size_bytes で保持設定・バージョン数・論理バイト数を確認できます。制限付き agent や bot の検索結果にはこの 3 項目を含めません。バージョン数と合計サイズの集計対象は呼び出し元が履歴で閲覧できるバージョンに限られ、静的サイトでは所有者であっても公開日時のある公開済みのバージョンだけを対象にします。publisher の資格情報では一覧を取得できません。容量を比べたいときはページを取得して手元で total_size_bytes を比較します。',
   changelog: 'CLI の変更履歴（リリースノート）を表示します。',
   comments: 'ファイルに付いたコメントを操作します。',
   'comments delete': 'コメントを削除します。',
@@ -230,7 +232,7 @@ const jaRoleByPath: Record<string, string> = {
   'preview reply':
     'スレッドへ返信を追記します（スレッドの状態は変わりません）。',
   'preview history':
-    '送信したバッチごとに、コメントとエージェントが報告する前後の文書をローカル履歴から読み取ります。',
+    '送信したバッチごとに、コメントとエージェントが報告した前後の文書をローカル履歴から読み取ります。',
   'preview stop':
     'プレビューを終了します。コメントはローカルに保存されたまま残ります。',
   open: 'Artifact Share の URL を読み取り、必要なら CLI スキルを準備します。',
@@ -244,17 +246,17 @@ const jaRoleByPath: Record<string, string> = {
   'projects create': '新しいプロジェクトを作成します。',
   'projects edit': 'プロジェクトの詳細、共有範囲、アーカイブ状態を変更します。',
   'projects list': '現在投稿できる有効なプロジェクトを一覧表示します。',
-  resolve: 'URL や ID などから対象の Artifact Share 情報を解決します。',
+  resolve: 'URL や ID などから対象の Artifact Share の情報を特定します。',
   share:
     'ローカルのファイル（HTML、Markdown、25 MiB までの PDF・MP4 動画。.pdf は先頭が %PDF-、.mp4 は ftyp box を持つ必要があります）、フォルダ、静的サイトを共有します。share --key は既存の共有範囲を変更せず、home の project 指定は private として比較します。正規化後の --visibility が現在の値と違う場合は新しいバージョンを作らず key_visibility_mismatch で失敗するため、変更には edit <id> --visibility <value> --json、HTML・Markdown の共有範囲確認には artifacts get <id> --json を使います。login --preset agent のプロファイルで --key を使って再公開するときは、--expected-version の指定も必要です（「失敗と復旧」を参照）。',
   skill:
-    'ワークスペースのスキルを読み、公開し、既定を決めます。スキルは、AI が文書を作るときに従う指示です。',
+    'ワークスペースのスキルを読み、公開し、既定を設定します。スキルは、AI が文書を作るときに従う指示です。',
   'skill default':
     'プロジェクトの既定のスキル（プロジェクトの管理者かワークスペース管理者が設定）か、自分の既定のスキルを設定・解除します。',
   'skill file':
     'SKILL.md が参照するファイルなど、スキルのファイルを 1 つ読みます。',
   'skill get':
-    '書く前に従うスキルを読みます。スキルを指定しないと、--project、なければ作業ディレクトリの既定プロジェクトの既定のスキルを読み、それもなければ自分の既定のスキルを読みます。従うスキルがないときは data.skill が null です。',
+    '書く前に従うスキルを読みます。スキルを指定しないと、--project のプロジェクト（省略時は作業ディレクトリの既定プロジェクト）の既定のスキルを読み、それもなければ自分の既定のスキルを読みます。従うスキルがないときは data.skill が null です。',
   'skill init':
     '編集して使うスキルのフォルダを作ります。名前、説明、手順、決まりごとの節を含む SKILL.md と、references/example.md を作成します。通信せず、中身のあるフォルダは上書きしません。できたフォルダは skill publish で投稿します。',
   'skill list':
@@ -272,7 +274,7 @@ const jaRoleByPath: Record<string, string> = {
   'skill copy':
     '開けるスキルを複製して、自分用のスキルにします。現在のバージョンのファイルから始まり、ファイルは送り直しません。開けるのは自分だけで（--project を付けるとそのプロジェクトのメンバーも）、元のスキルにあとから追加されたバージョンは反映されません。',
   'skill transfer':
-    'スキルの持ち主を、同じワークスペースのメンバーか bot に渡します（持ち主かワークスペース管理者が操作）。前の持ち主は --no-keep を付けない限り管理する人に残り、既定の設定、バージョン、GitHub からの更新はそのまま引き継がれます。',
+    'スキルの持ち主を、同じワークスペースのメンバーか bot に移します（持ち主かワークスペース管理者が操作）。前の持ち主は --no-keep を付けない限り管理する人に残り、既定の設定、バージョン、GitHub からの更新はそのまま引き継がれます。',
   'ai-tools':
     'Codex、Claude Code、Antigravity、Grok Build に Artifact Share のスキルを入れます。ワークスペースのスキルは skill で扱います。旧名の skills も使えます。',
   'ai-tools ensure':
@@ -282,7 +284,7 @@ const jaRoleByPath: Record<string, string> = {
   'ai-tools remove': '指定したツールからインストール済みのスキルを削除します。',
   'ai-tools update': 'インストール済みのスキルを更新します。',
   update:
-    '同じ共有リンクのまま新しいバージョンをアップロードします。login --preset agent でログインしたプロファイルでは --expected-version の指定が必要です（「失敗と復旧」を参照）。任意の --label で変更内容のメモを付けられます（NFC 正規化と前後の Unicode 空白除去のあと 1〜80 コードポイント。内部の空白と大文字小文字は保持し、文字・結合文字・数字・句読点・記号・空白・結合絵文字を許可）。省略するとラベルなしで作成され、あとから変更はできません。成功時の JSON では data.version.label に保存されたラベル（省略時は null）、data.version.number に共有ページのバージョン番号（v{number}）が返ります（古いサーバーでは省略される場合があります）。履歴は artifacts get --include versions で取得できます。--label が空・制御文字を含む・不正・不可視文字のみ・重複指定のいずれかだと、認証前にローカルで validation_failed になります。',
+    '同じ共有リンクのまま新しいバージョンをアップロードします。login --preset agent でログインしたプロファイルでは --expected-version の指定が必要です（「失敗と復旧」を参照）。任意の --label で変更内容のメモを付けられます（NFC 正規化と前後の Unicode 空白除去のあと 1〜80 コードポイント。内部の空白と大文字小文字は保持し、文字・結合文字・数字・句読点・記号・空白・結合絵文字を許可）。省略するとラベルなしで作成され、あとから変更はできません。成功時の JSON では data.version.label に保存されたラベル（省略時は null）、data.version.number に共有ページのバージョン番号（v{number}）が返ります（古いサーバーでは省略される場合があります）。履歴は artifacts get --include versions で取得できます。--label が空、不正な値、制御文字を含む値、不可視文字だけの値のとき、または 2 回以上指定したときは、認証前にローカルで validation_failed になります。',
   whoami: '現在使っているアカウントとワークスペースを表示します。',
 }
 
@@ -303,14 +305,28 @@ const EN: CliReferenceContent = {
       title: 'Introduction and authentication',
       body: [
         `Node.js 22.19 or newer is required. Start with ${CLI_REFERENCE_EXAMPLES.init}, complete browser sign-in, or import a token for CI with profiles import-token.`,
-        `Claude Code user skills go to CLAUDE_CONFIG_DIR/skills when set, otherwise ~/.claude/skills. Relative paths resolve against the CLI working directory without tilde expansion. Blank values skip automatic writes; set a non-empty path or unset CLAUDE_CONFIG_DIR. Run ai-tools list or doctor to see unavailable targets. Shared skill directory links are resolved and reported once with aliases and resolved_folder_path. User links outside bundled, owned, pending and reserved CLI paths are ignored and reported in user_links. Unmanaged folders without ownership records or a managed legacy rule remain skipped_unmanaged on update and remove, even when SKILL.md or references is a link; list/doctor report them as unmanaged without reading link referents. For managed folders and forced installs, protected-path links are refused even with --force; replace the named link with a regular file or directory or remove it. Updates preserve edits unless you use ai-tools update --force. Newer installed versions have update_available: false and a newer-CLI hint, with no update recommendation; ai-tools install and ai-tools update leave them untouched unless --force requests an explicit downgrade. Updates without --dry-run remove temporary files left by an interrupted CLI update; --dry-run leaves them untouched.`,
         `Use login --preset agent to restrict an agent to one selected project. A new profile defaults to unrestricted access; an existing profile keeps its previous preset. Use --profile to keep credentials separate, logout to revoke a browser-authenticated CLI session, and Settings → Tokens to revoke an API token.`,
-        `Publisher version appends return a stable app /a/:id shareUrl for HTML, Markdown and static sites, independent of current visibility. Opening it uses normal viewer authorization and host routing; human update URLs retain their existing visibility behavior. API-only publisher credentials require a normalized device_name. Browser approval continues the client with exactly that name, after stating what it restores, or creates a new one; use another device_name to start apart. Names cannot be edited during approval. Publisher versions refresh content and live viewers without changing human activity order, feeds or unread signals. Version history marks scheduled updates. API updated_at remains the actual mutation time. Publisher credentials create private HTML/Markdown files or static sites in home and manage artifacts created by or assigned to their client, even after sharing or moving within the workspace. With a publisher credential, single-file updates require expected_version; static-site deltas use base_version and delete_path. With a publisher credential, the exact download endpoint returns source bytes for single files and a manifest for static sites; individual asset downloads are denied. With a publisher credential, readback includes visibility and is metadata-only for static sites. Publisher credentials can delete these artifacts; with a publisher credential, POST/PATCH edit accepts only retain_versions (positive integer or null); pruning deletes eligible old versions permanently. On artifacts created by or assigned to a publisher client, retention counts only published versions added with publisher credentials, including earlier clients, and keeps every other version. This also applies to unrestricted owner edits. The newest N publisher versions and every current version are kept; drafts do not count. Unmanaged artifacts continue to count all published versions. Owner unrestricted credentials or a browser session can POST /api/cli/artifacts/:id/adopt with publisher_client_id from whoami/doctor. Audited assignment replaces the previous client's access. With a publisher credential, list, resolve, comments, audience edits, move, projects, append and upsert remain denied. CLI publisher login/resume and publishing/download workflows are unsupported; doctor reports the client scope.`,
+        `Claude Code user skills go to CLAUDE_CONFIG_DIR/skills when set, otherwise ~/.claude/skills. Relative paths resolve against the CLI working directory without tilde expansion. Blank values skip automatic writes; set a non-empty path or unset CLAUDE_CONFIG_DIR. Run ai-tools list or doctor to see unavailable targets.`,
+        `Shared skill directory links are resolved and reported once with aliases and resolved_folder_path. User links outside bundled, owned, pending and reserved CLI paths are ignored and reported in user_links.`,
+        `Unmanaged folders without ownership records or a managed legacy rule remain skipped_unmanaged on update and remove, even when SKILL.md or references is a link; list/doctor report them as unmanaged without reading link referents. For managed folders and forced installs, protected-path links are refused even with --force; replace the named link with a regular file or directory or remove it.`,
+        `Updates preserve edits unless you use ai-tools update --force. Newer installed versions have update_available: false and a newer-CLI hint, with no update recommendation; ai-tools install and ai-tools update leave them untouched unless --force requests an explicit downgrade. Updates without --dry-run remove temporary files left by an interrupted CLI update; --dry-run leaves them untouched.`,
+        `Publisher version appends return a stable app /a/:id shareUrl for HTML, Markdown and static sites, independent of current visibility. Opening it uses normal viewer authorization and host routing; human update URLs retain their existing visibility behavior.`,
+        `API-only publisher credentials require a normalized device_name. Browser approval continues the client with exactly that name, after stating what it restores, or creates a new one; use another device_name to start apart. Names cannot be edited during approval. Publisher versions refresh content and live viewers without changing human activity order, feeds or unread signals. Version history marks scheduled updates. API updated_at remains the actual mutation time.`,
+        `Publisher credentials create private HTML/Markdown files or static sites in home and manage artifacts created by or assigned to their client, even after sharing or moving within the workspace. With a publisher credential, single-file updates require expected_version; static-site deltas use base_version and delete_path. With a publisher credential, the exact download endpoint returns source bytes for single files and a manifest for static sites; individual asset downloads are denied. With a publisher credential, readback includes visibility and is metadata-only for static sites.`,
+        `Publisher credentials can delete these artifacts; with a publisher credential, POST/PATCH edit accepts only retain_versions (positive integer or null); pruning deletes eligible old versions permanently. On artifacts created by or assigned to a publisher client, retention counts only published versions added with publisher credentials, including earlier clients, and keeps every other version. This also applies to unrestricted owner edits. The newest N publisher versions and every current version are kept; drafts do not count. Unmanaged artifacts continue to count all published versions.`,
+        `Owner unrestricted credentials or a browser session can POST /api/cli/artifacts/:id/adopt with publisher_client_id from whoami/doctor. Audited assignment replaces the previous client's access.`,
+        `With a publisher credential, list, resolve, comments, audience edits, move, projects, append and upsert remain denied. CLI publisher login/resume and publishing/download workflows are unsupported; doctor reports the client scope.`,
       ],
     },
     basics: {
       title: 'Basic operations',
-      body: 'Targets accept artifact IDs, share URLs, and version-scoped execution URLs on artifactshareusercontent.com (a- for authenticated viewing, l- for link viewing). Legacy execution URLs resolve to IDs only. Use share for a file, folder, or static site; update to keep the same URL; open or artifacts get to read; download to save locally; comments for review; projects for organization; profiles and config for accounts and settings; and skills for agent setup. REST API only: POST /api/shareables/:id/versions?artifact_kind=static_site accepts base_version=v1 and repeated delete_path values, for example delete_path=data/old.parquet. Sent files replace matching paths; remaining files are inherited. The base must be current (409 version_conflict otherwise) and supplies the expected version, including for agents. An explicit expected_version must match it. Deletion requires a base; sending and deleting the same path is invalid. A delete-only update must retain index.html or index.md. Version bytes describe the complete file list; workspace quota counts unique stored objects. CLI update has no inheritance flags. Browser share pages pass their URL fragment (#) to HTML, Markdown, and static-site frames, follow changes inside them, and include it in Copy link for sharing filtered views or headings. Only a static site’s entrypoint updates the share fragment; subpages leave it unchanged. CLI local preview is unchanged.',
+      body: [
+        'Targets accept artifact IDs, share URLs, and version-scoped execution URLs on artifactshareusercontent.com (a- for authenticated viewing, l- for link viewing). Legacy execution URLs resolve to IDs only.',
+        'Use share for a file, folder, or static site; update to keep the same URL; open or artifacts get to read; download to save locally; comments for review; projects for organization; profiles and config for accounts and settings; and ai-tools for agent setup.',
+        'REST API only: POST /api/shareables/:id/versions?artifact_kind=static_site accepts base_version=v1 and repeated delete_path values, for example delete_path=data/old.parquet. Sent files replace matching paths; remaining files are inherited. The base must be current (409 version_conflict otherwise) and supplies the expected version, including for agents. An explicit expected_version must match it.',
+        'Deletion requires a base; sending and deleting the same path is invalid. A delete-only update must retain index.html or index.md. Version bytes describe the complete file list; workspace quota counts unique stored objects. CLI update has no inheritance flags.',
+        'Browser share pages pass their URL fragment (#) to HTML, Markdown, and static-site frames, follow changes inside them, and include it in Copy link for sharing filtered views or headings. Only a static site’s entrypoint updates the share fragment; subpages leave it unchanged. CLI local preview is unchanged.',
+      ],
     },
     commands: {
       title: 'Command reference',
@@ -322,7 +338,15 @@ const EN: CliReferenceContent = {
     },
     destinations: {
       title: 'Projects, home, audience, and settings',
-      body: 'Destination lists show only active projects you can post into. Private projects permit their creator, active team-plan workspace owners/admins, or verified contributors/managers. Free/plus admin status, viewer access and artifact-only grants do not grant placement rights. Human agents retain their fixed project. Workspace bots can post to every project where they hold the contributor role, without reimport; projects list shows those projects and doctor checks the set. Private-project reports must explicitly use project visibility. Both require a verified contributor/manager grant for private projects; publishers cannot select projects. edit accepts --visibility private|workspace|project|link. Project visibility requires the artifact to be in a project after the edit; use --project-id <id> in the same request if needed. An explicit --visibility project at home (including --home) is refused without changes. Moving a project-visible artifact home makes it private only when project visibility is not explicitly requested. A project destination uses the project audience. When share has no destination, it posts to home. Choose home_audience by purpose: use user scope for a personal safe default in this CLI environment, repository scope only for a policy agreed by all participants, and explicit --visibility for one post. Confirm the result with config get home_audience --scope effective --json. home_audience is the canonical setting: private means only you, and workspace means everyone in the workspace. Store repository settings in .artifactshare/config.json and user settings in the user config directory. Home resolution checks repository home_audience, repository default_artifact_visibility, user home_audience, user default_artifact_visibility, then the account-aware product default. Home without an explicit or configured audience defaults to workspace when the account supports it, otherwise private. Explicit or configured workspace still fails when unavailable; sharing never automatically switches to link. Choose --visibility link deliberately. Config inspection is offline: value workspace with source product_default is an unresolved policy placeholder. Share and preview resolve it against the account. Older servers without workspace.visibility_available retain workspace and its existing rejection. whoami and doctor report workspace.visibility_available. Private fallback share results include visibility_source: product_default_private and visibility_hint. default_artifact_visibility is only a compatibility alias. default_project_visibility is an independent default for projects create. --grant-email adds an individual project share recipient; it does not implicitly change project visibility.',
+      body: [
+        'Destination lists show only active projects you can post into. Private projects permit their creator, active team-plan workspace owners/admins, or verified contributors/managers. Free/plus admin status, viewer access and artifact-only grants do not grant placement rights.',
+        'Human agents retain their fixed project. Workspace bots can post to every project where they hold the contributor role, without reimport; projects list shows those projects and doctor checks the set. Private-project reports must explicitly use project visibility. Both require a verified contributor/manager grant for private projects; publishers cannot select projects.',
+        'edit accepts --visibility private|workspace|project|link. Project visibility requires the artifact to be in a project after the edit; use --project-id <id> in the same request if needed. An explicit --visibility project at home (including --home) is refused without changes. Moving a project-visible artifact home makes it private only when project visibility is not explicitly requested. A project destination uses the project audience. When share has no destination, it posts to home.',
+        'Choose home_audience by purpose: use user scope for a personal safe default in this CLI environment, repository scope only for a policy agreed by all participants, and explicit --visibility for one post. Confirm the result with config get home_audience --scope effective --json. home_audience is the canonical setting: private means only you, and workspace means everyone in the workspace. Store repository settings in .artifactshare/config.json and user settings in the user config directory.',
+        'Home resolution checks repository home_audience, repository default_artifact_visibility, user home_audience, user default_artifact_visibility, then the account-aware product default. Home without an explicit or configured audience defaults to workspace when the account supports it, otherwise private. Explicit or configured workspace still fails when unavailable; sharing never automatically switches to link. Choose --visibility link deliberately.',
+        'Config inspection is offline: value workspace with source product_default is an unresolved policy placeholder. Share and preview resolve it against the account. Older servers without workspace.visibility_available retain workspace and its existing rejection. whoami and doctor report workspace.visibility_available. Private fallback share results include visibility_source: product_default_private and visibility_hint.',
+        'default_artifact_visibility is only a compatibility alias. default_project_visibility is an independent default for projects create. --grant-email adds an individual project share recipient; it does not implicitly change project visibility.',
+      ],
     },
     recovery: {
       title: 'Failures and recovery',
@@ -380,7 +404,17 @@ const JA: CliReferenceContent = {
       '--version':
         '読み取る公開済みのバージョンの ID。省略すると現在の本文を返します。',
     },
+    'ai-tools install': {
+      '--force':
+        '同梱パスを引き継ぐか、意図して古いバージョンに戻します。ユーザーが追加したファイルは残します。',
+    },
+    'ai-tools update': {
+      '--force':
+        '管理対象のフォルダのファイルを書き直し、古いバージョンに戻すことも許可します。管理対象でない項目は引き継ぎません。',
+    },
     share: {
+      '--visibility':
+        'private、workspace、project、link のいずれか。省略すると、プロジェクトに投稿するときは project、それ以外は設定から決まります。--key で再送するとき、現在の共有範囲と違う値は新しいバージョンを作る前に拒否されます。',
       '--expected-version':
         '--key で更新するときの現在のバージョン ID。バージョン番号ではなく、前回の share / update で返った data.version.id を指定します（artifacts get では data.version_id）。',
     },
@@ -392,6 +426,8 @@ const JA: CliReferenceContent = {
       '--force': '既存の出力を置き換え、復旧用のバックアップを残します。',
     },
     edit: {
+      '--visibility':
+        'private、workspace、project、link のいずれか。project を指定できるのは、プロジェクトに入っているファイルだけです。',
       '--retain-versions':
         'N または all（所有者のみ）。最新の N バージョンを残します。publisher の資格情報で作成したファイルや publisher クライアントに割り当てたファイルでは、publisher が追加したバージョンだけを数え、人が追加したバージョンはすべて残します。削除された古いバージョンは元に戻せません。all で上限を解除します。',
     },
@@ -405,14 +441,28 @@ const JA: CliReferenceContent = {
       title: '導入と認証',
       body: [
         `Node.js 22.19 以降が必要です。まず ${CLI_REFERENCE_EXAMPLES.init} を実行してブラウザでログインします。CI 環境では、代わりに profiles import-token でトークンを取り込んで使います。`,
-        `Claude Code のユーザー向けスキルは、CLAUDE_CONFIG_DIR が設定されていればその配下の skills、未設定なら ~/.claude/skills に配置されます。相対パスは CLI の作業ディレクトリを基準に解決され、~ は展開しません。空文字や空白だけのときは自動書き込みを行わないため、空でないパスを設定するか環境変数を解除してください（利用できない理由は ai-tools list や doctor で確認できます）。スキルフォルダを共有するディレクトリリンクはリンク先ごとに一度だけ処理し、aliases と resolved_folder_path を表示します。同梱パス・所有権記録・更新途中の記録・CLI の予約パスに含まれないユーザー追加リンクはたどらずに無視し、user_links に表示します。所有権記録や管理対象の旧ルールがない未管理フォルダは、SKILL.md や references がリンクであっても update / remove の双方で skipped_unmanaged として残し、list / doctor でもリンク先を読まずに未管理と表示します。管理対象のフォルダや強制インストールでは、保護対象パスのリンクは --force を付けても拒否されるため、リンクを通常のファイルやディレクトリへ置き換えるか削除してください。手元で編集したファイルを上書きするには ai-tools update --force を使います。--dry-run 以外の更新では途中で止まった更新の一時ファイルを削除しますが、--dry-run では削除しません。新しい CLI が入れたバージョンには update_available: false と理由を hint に表示して更新を勧めず、ai-tools install / ai-tools update は --force を明示したときだけダウングレードします。`,
         `login --preset agent を使うと、AI エージェントの権限を、選んだ 1 つのプロジェクトだけに絞れます。新しいプロファイルの既定は unrestricted で、既存プロファイルは前回の preset を引き継ぎます。資格情報は --profile で分けられ、ブラウザでログインした CLI セッションは logout、API トークンは「設定」→「トークン」から失効できます。`,
-        `publisher は API 専用の資格情報です。バージョンの追加で返る shareUrl は HTML・Markdown・静的サイトのいずれも共有範囲によらず /a/:id 形式になり、開くときは通常のアクセス確認とホスト振り分けが動きます（人による更新の URL は従来どおりです）。publisher が追加したバージョンは定期更新として扱われ、一覧の並び順・フィード・未読表示は変わりません。履歴には定期更新の印が付き、API の updated_at には実際の更新時刻が入ります。認証時は device_name を指定し、ブラウザで許可すると、同じ名前の既存クライアントがあればそれを引き継ぎ（引き継ぐ内容を許可の前に表示します）、なければ新規クライアントを作ります（分けたいときは別の名前でやり直してください）。この資格情報で扱えるのは、自分のファイル（home）に自分だけの共有範囲で作ったファイル・静的サイトと、作成または割り当て済みの対象に限られます。単一ファイルの更新には expected_version、静的サイトの差分更新には base_version と delete_path を使い、download は単一ファイルなら元データ、静的サイトならパスとハッシュのマニフェストを返します（個別アセットの取得はできません）。内容の取得時は共有範囲も返り、静的サイトではメタデータのみ返ります。また、削除と POST/PATCH による retain_versions（正の整数または null）の変更が可能で、上限を超えた古いバージョンの削除は取り消せません。publisher で作成・割り当てされたファイルでは、以前のクライアント分を含め publisher が追加したバージョンだけを数え、最新 N バージョンと現在のバージョン、さらに人が追加したすべてのバージョンを残します（下書きは数えません。所有者が unrestricted 資格情報で設定するときも同じ規則で、それ以外のファイルは従来どおり全公開版を数えます）。所有者は unrestricted 資格情報かブラウザセッションから POST /api/cli/artifacts/:id/adopt に whoami/doctor で確認した publisher_client_id を送り、既存ファイルを割り当てられます（以前のクライアントのアクセスは置き換わり、監査ログに記録されます）。なお、publisher の資格情報では一覧・解決・コメント・共有範囲変更・移動・プロジェクト操作・追記・上書き投稿は利用できず、CLI での publisher ログインや投稿・ダウンロードにも対応していません。クライアントの権限範囲は doctor で確認できます。`,
+        `Claude Code のユーザー向けスキルは、CLAUDE_CONFIG_DIR が設定されていればその配下の skills、未設定なら ~/.claude/skills に配置されます。相対パスは CLI の作業ディレクトリを基準に解決され、~ は展開しません。空文字や空白だけのときは自動書き込みを行わないため、空でないパスを設定するか環境変数を解除してください（利用できない理由は ai-tools list や doctor で確認できます）。`,
+        `スキルフォルダを共有するディレクトリリンクはリンク先ごとに一度だけ処理し、aliases と resolved_folder_path を表示します。同梱パス・所有権記録・更新途中の記録・CLI の予約パスに含まれないユーザー追加リンクはたどらずに無視し、user_links に表示します。`,
+        `所有権記録や管理対象の旧ルールがない未管理フォルダは、SKILL.md や references がリンクであっても update / remove の双方で skipped_unmanaged として残し、list / doctor でもリンク先を読まずに未管理と表示します。管理対象のフォルダや強制インストールでは、保護対象パスのリンクは --force を付けても拒否されるため、リンクを通常のファイルやディレクトリへ置き換えるか削除してください。`,
+        `手元で編集したファイルを上書きするには ai-tools update --force を使います。--dry-run 以外の更新では途中で止まった更新の一時ファイルを削除しますが、--dry-run では削除しません。新しい CLI が入れたバージョンには update_available: false を返し、理由を hint に表示して更新を勧めません。ai-tools install / ai-tools update は --force を明示したときだけダウングレードします。`,
+        `publisher は API 専用の資格情報です。バージョンの追加で返る shareUrl は HTML・Markdown・静的サイトのいずれも共有範囲によらず /a/:id 形式になり、開くときは通常のアクセス確認とホスト振り分けが動きます（人による更新の URL は従来どおりです）。publisher が追加したバージョンは定期更新として扱われ、一覧の並び順・フィード・未読表示は変わりません。履歴には定期更新の印が付き、API の updated_at には実際の更新時刻が入ります。`,
+        `認証時は device_name を指定し、ブラウザで許可すると、同じ名前の既存クライアントがあればそれを引き継ぎ（引き継ぐ内容を許可の前に表示します）、なければ新規クライアントを作ります（分けたいときは別の名前でやり直してください）。`,
+        `この資格情報で扱えるのは、自分のファイル（home）に自分だけの共有範囲で作ったファイル・静的サイトと、作成または割り当て済みの対象に限られます。単一ファイルの更新には expected_version、静的サイトの差分更新には base_version と delete_path を使い、download は単一ファイルなら元データ、静的サイトならパスとハッシュのマニフェストを返します（個別アセットの取得はできません）。内容の取得時は共有範囲も返り、静的サイトではメタデータのみ返ります。`,
+        `削除と POST/PATCH による retain_versions（正の整数または null）の変更が可能で、上限を超えた古いバージョンの削除は取り消せません。publisher で作成・割り当てされたファイルでは、以前のクライアント分を含め publisher が追加したバージョンだけを数え、最新 N バージョンと現在のバージョン、さらに人が追加したすべてのバージョンを残します（下書きは数えません。所有者が unrestricted 資格情報で設定するときも同じ規則で、それ以外のファイルは従来どおり全公開版を数えます）。`,
+        `所有者は unrestricted 資格情報かブラウザセッションから POST /api/cli/artifacts/:id/adopt に whoami/doctor で確認した publisher_client_id を送り、既存ファイルを割り当てられます（以前のクライアントのアクセス権は置き換わり、監査ログに記録されます）。`,
+        `publisher の資格情報では一覧・解決・コメント・共有範囲変更・移動・プロジェクト操作・追記・上書き投稿は利用できず、CLI での publisher ログインや投稿・ダウンロードにも対応していません。クライアントの権限範囲は doctor で確認できます。`,
       ],
     },
     basics: {
       title: '基本操作',
-      body: '操作対象にはファイル ID、共有リンク、artifactshareusercontent.com のバージョン付き実行 URL（認証済みは a-、リンク閲覧は l-）を指定できます。旧配信 URL は ID の解決にのみ使えます。コマンドの役割は、新規共有が share、同じ URL のままの更新が update、読み取りが open または artifacts get、ローカル保存が download、レビューが comments、整理が projects、アカウントと設定が profiles と config、エージェントの準備が skills です。REST API の POST /api/shareables/:id/versions?artifact_kind=static_site では、base_version=v1 と繰り返しの delete_path（例: delete_path=data/old.parquet）を指定して、送信したファイルだけを更新し残りを現在のバージョンから引き継げます。基準にできるのは現在の公開版に限られ、古い場合は 409 version_conflict が返ります。base_version はエージェント更新時の expected_version の代わりにもなります（両方指定する場合は同じ値にしてください）。削除には基準の指定が必要で、同じパスの送信と削除は同時に行えません。削除だけの更新でも index.html または index.md は残してください。バージョンのサイズはファイル一覧の合計、保存容量は重複を除いた実体の合計です。CLI の update には継承用のオプションはありません。また、ブラウザの共有ページは URL のフラグメント（#）を HTML・Markdown・静的サイトへ渡し、フレーム内の変化を共有ページの URL へ反映します。「リンクをコピー」にも含まれるため、絞り込み状態や見出し位置をそのまま共有できます。静的サイトでは最初に開くページだけがフラグメントを更新し、サブページでは変わりません。CLI のローカルプレビューは対象外です。',
+      body: [
+        '操作対象にはファイル ID、共有リンク、artifactshareusercontent.com のバージョン付き実行 URL（認証済みは a-、リンク閲覧は l-）を指定できます。旧配信 URL は ID の解決にのみ使えます。',
+        'コマンドの役割は、新規共有が share、同じ URL のままの更新が update、読み取りが open または artifacts get、ローカル保存が download、レビューが comments、整理が projects、アカウントと設定が profiles と config、エージェントの準備が ai-tools です。',
+        'REST API の POST /api/shareables/:id/versions?artifact_kind=static_site では、base_version=v1 と delete_path（複数指定可。例: delete_path=data/old.parquet）を指定して、送信したファイルだけを更新し残りを現在のバージョンから引き継げます。基準にできるのは現在の公開版に限られ、古い場合は 409 version_conflict が返ります。base_version はエージェント更新時の expected_version の代わりにもなります（両方指定する場合は同じ値にしてください）。',
+        '削除には base_version の指定が必要で、同じパスの送信と削除は同時に行えません。削除だけの更新でも index.html または index.md は残してください。バージョンのサイズはファイル一覧の合計、保存容量は重複を除いた実体の合計です。CLI の update には継承用のオプションはありません。',
+        'ブラウザの共有ページは URL のフラグメント（#）を HTML・Markdown・静的サイトへ渡し、フレーム内の変化を共有ページの URL へ反映します。「リンクをコピー」にも含まれるため、絞り込み状態や見出し位置をそのまま共有できます。静的サイトでは最初に開くページだけがフラグメントを更新し、サブページでは変わりません。CLI のローカルプレビューは対象外です。',
+      ],
     },
     commands: {
       title: 'コマンドリファレンス',
@@ -424,12 +474,20 @@ const JA: CliReferenceContent = {
     },
     destinations: {
       title: 'project、home、共有範囲、設定',
-      body: '投稿先の一覧には、現在投稿できる有効なプロジェクトだけが表示されます。非公開プロジェクトへ投稿できるのは、作成者、Team プランの有効なオーナー・管理者、または確認済みメールアドレスで登録された contributor / manager です。Free / Plus の管理者権限、閲覧権限、ファイル単位の個別共有だけでは投稿できません。ユーザーのエージェントは本人が承認した 1 つの投稿先に制限され、ワークスペースの bot は contributor 権限を持つプロジェクトすべてへ、資格情報の再取り込みなしで投稿できます。非公開プロジェクト向けのレポートでは --visibility project を明示してください（いずれも非公開プロジェクトでは contributor / manager の権限が必要です）。publisher はプロジェクトを選べません。edit では --visibility private|workspace|project|link を指定できますが、project を指定するには編集後の保存先がプロジェクトである必要があり、必要なら同じコマンドで --project-id <id> を指定します。home に対する明示的な --visibility project（--home との併用を含む）は変更せずに拒否されます。プロジェクトのファイルを home に移す場合、project を明示していなければ private になります。プロジェクトへ投稿したファイルはそのプロジェクトの共有範囲に届き、投稿先を省略した share は home へ投稿されます。home_audience は目的に応じて使い分けます。個人の安全な既定値には user、リポジトリの全員で合意した方針には repository、1 回だけの指定には明示の --visibility を使い、実効値は config get home_audience --scope effective --json で確認します。基準となる設定キーは home_audience（private は自分だけ、workspace は社内全員）で、repository 設定は .artifactshare/config.json、user 設定は user config ディレクトリに保存されます。home の解決順は repository の home_audience → repository の default_artifact_visibility → user の home_audience → user の default_artifact_visibility → アカウントに応じた製品既定値です。未設定時は、ワークスペース共有を使えるアカウントなら workspace、それ以外は private になります。明示指定や設定で workspace を選んだ場合は、利用できなければエラーになり、自動で link へは切り替わりません（リンク共有には --visibility link を明示してください）。config はオフラインで動くため、source が product_default の workspace は未確定の方針を表し、share とプレビュー時にアカウントを確認して確定します。whoami と doctor は workspace.visibility_available を返します（この項目を返さない旧サーバーでは workspace と従来のエラー動作を維持します）。private へ切り替わったときの共有結果には visibility_source: product_default_private と visibility_hint が含まれます。default_artifact_visibility は互換性のための別名、default_project_visibility は projects create 用の、ほかの設定とは別の既定値です。--grant-email はプロジェクトの個別共有先を足すだけで、プロジェクトの visibility 自体は変えません。',
+      body: [
+        '投稿先の一覧には、現在投稿できる有効なプロジェクトだけが表示されます。非公開プロジェクトへ投稿できるのは、作成者、Team プランの有効なオーナー・管理者、または確認済みメールアドレスで登録された contributor / manager です。Free / Plus の管理者権限、閲覧権限、ファイル単位の個別共有だけでは投稿できません。',
+        'ユーザーのエージェントは本人が承認した 1 つの投稿先に制限され、ワークスペースの bot は contributor 権限を持つプロジェクトすべてへ、資格情報の再取り込みなしで投稿できます。非公開プロジェクト向けのレポートでは --visibility project を明示してください（いずれも非公開プロジェクトでは contributor / manager の権限が必要です）。publisher はプロジェクトを選べません。',
+        'edit では --visibility private|workspace|project|link を指定できますが、project を指定するには編集後の保存先がプロジェクトである必要があり、必要なら同じコマンドで --project-id <id> を指定します。home に対する明示的な --visibility project（--home との併用を含む）は、何も変更されずに拒否されます。プロジェクトのファイルを home に移す場合、project を明示していなければ private になります。プロジェクトへ投稿したファイルにはそのプロジェクトの共有範囲が適用され、投稿先を省略した share は home へ投稿されます。',
+        'home_audience は目的に応じて使い分けます。個人の安全な既定値には user、リポジトリの全員で合意した方針には repository、1 回だけの指定には明示の --visibility を使い、実効値は config get home_audience --scope effective --json で確認します。基準となる設定キーは home_audience（private は自分だけ、workspace は社内全員）で、repository 設定は .artifactshare/config.json、user 設定は user config ディレクトリに保存されます。',
+        'home の解決順は repository の home_audience → repository の default_artifact_visibility → user の home_audience → user の default_artifact_visibility → アカウントに応じた製品既定値です。未設定時は、ワークスペース共有を使えるアカウントなら workspace、それ以外は private になります。明示指定や設定で workspace を選んだ場合は、利用できなければエラーになり、自動で link へは切り替わりません（リンク共有には --visibility link を明示してください）。',
+        'config はオフラインで動くため、source が product_default の workspace は未確定の方針を表し、share とプレビュー時にアカウントを確認して確定します。whoami と doctor は workspace.visibility_available を返します（この項目を返さない旧サーバーでは workspace と従来のエラー動作を維持します）。private へ切り替わったときの共有結果には visibility_source: product_default_private と visibility_hint が含まれます。',
+        'default_artifact_visibility は互換性のための別名、default_project_visibility は projects create 専用の既定値です。--grant-email はプロジェクトの個別共有先を足すだけで、プロジェクトの visibility 自体は変えません。',
+      ],
     },
     recovery: {
       title: '失敗と復旧',
       body: [
-        'artifacts list --q は本文とタイトル、--query はタイトルだけを検索します。両方の同時指定や、--query と所有者・期間フィルターの併用は validation_failed になります。--owner-user-ids にはメールアドレスではなくユーザー ID を繰り返し指定でき（MCP では owner_user_ids 配列）、--project-id または --home で場所を絞れます。期間は --date-field updated|viewed と --days 7|30|90、または ISO 形式の --from/--to で指定します（日付だけの上限はその UTC 日を含みます）。API では空の q で一覧検索になりますが、CLI の --q は空文字を指定できません。',
+        'artifacts list --q は本文とタイトル、--query はタイトルだけを検索します。両方の同時指定や、--query と所有者・期間フィルターの併用は validation_failed になります。--owner-user-ids にはメールアドレスではなくユーザー ID を繰り返し指定でき（MCP では owner_user_ids 配列）、--project-id または --home で場所を絞れます。期間は --date-field updated|viewed と --days 7|30|90、または ISO 形式の --from/--to で指定します（日付だけの上限を指定すると、その UTC 日全体を含みます）。API では空の q で一覧検索になりますが、CLI の --q は空文字を指定できません。',
         '検索は抜粋を返し、正規化したタイトルが同じ文書を 1 つにまとめます。group_size は一致した閲覧可能な文書数、total はグループ総数（上限 1000、eq は正確な件数、gte は下限）です。--cursor で続きを取得するときは同じ条件を繰り返し、条件や資格情報を変えたら cursor なしでやり直してください。制限付きエージェントと bot は、発見可能かつ資格情報で読めるプロジェクト内だけを検索し、バージョンの集計は返しません。publisher・bootstrap は一覧取得・検索とも利用できません。',
         '0 件でも存在しないと決めつけず、言い換えて再検索してください。正常に完了して 0 件だった場合は成功扱いとなり、search_hint: "Rephrase the query and search again before concluding that nothing exists." が返ります。語を減らすか別の語に変えて再検索してください。正規化後の語が 2 つ以上あり、すべての語に一致する文書がなければ、いずれかの語に一致する検索へ自動で切り替わります（追加フラグや OR 構文は不要です）。このときの search_hint は "No documents matched all query terms. These results match any of the terms. Rephrase the query and search again." です。',
         'HTTP 429 の search_daily_limit_exceeded は 1 日の検索回数上限に達したエラーです。全文検索は全クライアント共通で利用者 1 人につき UTC の 1 日あたり 1,000 回までです。error.details.retry_at（UTC）まで待ってから再実行してください（retry_after_seconds は Retry-After と同じ待ち時間です）。タイトルだけの一覧取得は回数に含まれません。',
@@ -437,8 +495,8 @@ const JA: CliReferenceContent = {
         'HTTP 503 の search_capacity_exceeded は検索容量の上限を超えたエラーです。検索語や条件を絞って再検索してください（検索が成功して 0 件だったわけではありません）。CLI では service_error（details.api_code が search_capacity_exceeded）、MCP では search_capacity_exceeded のツールエラーとして返ります。',
 
         'download で扱う ID は ^[a-z0-9]{10}$ に限られ、一覧や index に不正な ID や重複があると書き込み前に拒否されます。出力先の親ディレクトリがリンクであっても使用でき、リンク先の同一性を再確認します。一方、出力ルート・index・一覧に含まれるファイルツリー内のリンクは --force を付けても拒否されます。事前検査では変更のない対象を含む全ファイルと index を確認し、無関係な内容は走査しません。通信エラーやマニフェストの不備（パス・内容・ID）はファイルごとの失敗として記録しますが、書き込み境界の違反を検出すると後続のファイルと最終 index の公開を中断します。置き換え前のデータと index は成功後も保持され、data.backup_paths と人向け出力に保存先が表示されます。復旧に失敗したときもエラーに保存先が出るため、内容を確認してから手動で削除してください。',
-        '設定保存時の init は、設定パスのリンクや途中の差し替えを拒否します（Node のパスベース操作では、検査と操作の間の同時変更まで原子的に防ぐ保証はありません）。init は未知の設定キーをそのまま残します。Git worktree や submodule でも設定は保存できますが、.git ファイル、リンク、.git 内の gitdir / commondir ファイル、安全に更新できない exclude は git_exclude_warning となり、手動で追加すべき行を案内します。',
-        'Windows の短い名前など別表記で指定したファイルも、保存されている本来の名前から種類と content type を判定します。列挙後に消えたファイルは changed、途中に通常ファイルを含む相対パス（例: file.txt/x）は not_found になります。share・append・update の相対パスは物理的なカレントディレクトリ内に限られ、途中のリンクも拒否されます。絶対パスは親ディレクトリを信頼しますが、選択対象とその配下のリンクは拒否されます。親ディレクトリ参照（..）を含むパスは使えないため、直接の絶対パスを指定するか、リンク先を対象範囲内へコピーしてください。ドット（.）で始まる名前と除外対象は検査前に省きます。ローカル読み取りは認証やプロジェクト検索の前に完了させ、認証の再試行時には検証済みの内容を再利用します。validation_failed が出たときは details.path と details.reason（parent_traversal、link、outside_cwd、not_found、changed、unsupported_guarantee、invalid_type）を確認し、パスの見直しや絶対パス指定、再試行、個別ヒントに従って対処してください。upload_read_failed は details.errno とファイルシステムの状態・権限を確認して再試行します。POSIX では利用可能な no-follow open を使い、Windows ではハンドルの同一性を確認して lstat がリンクと判定した対象を拒否します（ただし検査中の差し替え・復元や同サイズの書き換えは検出できない場合があります）。',
+        '設定保存時の init は、設定パスのリンクや途中の差し替えを拒否します（Node のパスベース操作では、検査と操作の間の同時変更まで完全に防ぐ保証はありません）。init は未知の設定キーをそのまま残します。Git worktree や submodule でも設定は保存できますが、.git ファイル、リンク、.git 内の gitdir / commondir ファイル、安全に更新できない exclude は git_exclude_warning となり、手動で追加すべき行を案内します。',
+        'Windows の短い名前など別表記で指定したファイルも、保存されている本来の名前から種類と content type を判定します。列挙後に消えたファイルは changed、途中に通常ファイルを含む相対パス（例: file.txt/x）は not_found になります。share・append・update の相対パスは物理的なカレントディレクトリ内に限られ、途中のリンクも拒否されます。絶対パスでは親ディレクトリのリンクを許容しますが、選択対象とその配下のリンクは拒否されます。親ディレクトリ参照（..）を含むパスは使えないため、直接の絶対パスを指定するか、リンク先を対象範囲内へコピーしてください。ドット（.）で始まる名前と除外対象は検査前に省きます。ローカル読み取りは認証やプロジェクト検索の前に完了させ、認証の再試行時には検証済みの内容を再利用します。validation_failed が出たときは details.path と details.reason（parent_traversal、link、outside_cwd、not_found、changed、unsupported_guarantee、invalid_type）を確認し、パスの見直しや絶対パス指定、再試行、個別ヒントに従って対処してください。upload_read_failed は details.errno とファイルシステムの状態・権限を確認して再試行します。POSIX では no-follow open が使えればそれを使い、Windows ではハンドルの同一性を確認して lstat がリンクと判定した対象を拒否します（ただし検査中の差し替え・復元や同サイズの書き換えは検出できない場合があります）。',
         'auth_required または token_invalid のときは、login をやり直すか有効なトークンをプロファイルに取り込んでから同じコマンドを再実行します。unknown_option は認証・通信・書き込みの前に返るため、details.option をヒントやヘルプに沿って修正してください。invalid_expected_version ではバージョン番号ではなく、share / update 出力の data.version.id か artifacts get <target> --json の data.version_id を渡します（いずれも recovery.kind: change_input）。unsupported_node_version は Node.js を 22.19.0 以上へ更新する必要があり、人や実行環境側での対応が求められます（recovery.kind: ask_human、agent_recoverable: false、requires_human: true）。details.reason のない validation_failed は構文とオプションを、target_not_found は URL や ID を確認し直します。self_upload_disabled は Google または Microsoft でログインして再実行し、network_failed は base URL を確認して投稿先を変えずに再試行します。login --preset agent で expected_version_required が返ったときは、前回成功した share / update 出力の data.version.id を --expected-version に渡して再実行してください。前回の出力がない場合は、単一 HTML / Markdown なら artifacts get <target> --json の data.version_id、静的サイトなら download <target> --json の data.version.id を取得し、現在の内容（data.content またはダウンロードしたファイル）が編集元と違っていれば変更を適用し直したうえで --expected-version に指定します。',
       ],
     },

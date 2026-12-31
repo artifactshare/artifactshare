@@ -183,7 +183,7 @@ describe.each(['en', 'ja'] as const)('CliReferencePage (%s)', (locale) => {
     expect(role!.replace(/<[^>]+>/g, '')).toContain(
       locale === 'en'
         ? 'Empty labels, control characters, and invalid, invisible-only, or repeated --label values fail locally with validation_failed before authentication.'
-        : '--label が空・制御文字を含む・不正・不可視文字のみ・重複指定のいずれかだと、認証前にローカルで validation_failed になります。',
+        : '--label が空、不正な値、制御文字を含む値、不可視文字だけの値のとき、または 2 回以上指定したときは、認証前にローカルで validation_failed になります。',
     )
     expect(role!.replace(/<[^>]+>/g, '')).toContain(
       locale === 'en'
@@ -234,8 +234,11 @@ test.each(['en', 'ja'] as const)(
   'renders edit project visibility and managed retention help in %s',
   (locale) => {
     const html = renderToStaticMarkup(<CliReferencePage locale={locale} />)
-    expect(html).toContain('private, workspace, project, or link')
-    expect(html).toContain('project requires placement in a project')
+    expect(html).toContain(
+      locale === 'en'
+        ? 'private, workspace, project, or link (project requires placement in a project)'
+        : 'project を指定できるのは、プロジェクトに入っているファイルだけです。',
+    )
     expect(html).toContain(
       locale === 'en'
         ? 'N or all (owner only). Keeps the latest N versions; publisher-managed artifacts count only publisher versions and keep all versions people added. Older eligible versions are permanently deleted; all clears the limit.'

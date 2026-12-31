@@ -442,9 +442,10 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
     expect(edit).toBeDefined()
     expect(edit!.paragraph.textContent).toBe(edit!.options!.join(' · '))
     const help = edit!.paragraph.nextElementSibling
-    expect(help?.textContent).toContain('private, workspace, project, or link')
     expect(help?.textContent).toContain(
-      'project requires placement in a project',
+      locale === 'en'
+        ? 'private, workspace, project, or link (project requires placement in a project)'
+        : 'project を指定できるのは、プロジェクトに入っているファイルだけです。',
     )
     expect(help?.hasAttribute('data-cli-option-list')).toBe(false)
   })

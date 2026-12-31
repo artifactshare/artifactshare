@@ -35,14 +35,14 @@ This table is for people who use Notion. It lists common tasks and the matching 
 
 ### Show and discuss
 
-| What you do in Notion             | Artifact Share feature                                                                                                        | What it cannot do, or does differently                                            |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Decide who can see a page         | [Choose](/guides/who-can-view) only you, specific people, project members, everyone in the workspace, or anyone with the link | You choose the audience for each file                                             |
-| Invite people outside the company | [Add](/guides/who-can-view) their email address, or add them to a project                                                     | Outside people in a project cannot post                                           |
-| Ask for access                    | [Send a request](/guides/who-can-view) from the page of a file you cannot open                                                | You cannot ask for permission to edit                                             |
-| See who read a page               | [See](/guides/who-can-view) the view count and who viewed                                                                     | People who opened it without signing in are not named                             |
-| Comment                           | [Comment](/guides/comments) on a selected sentence                                                                            | You cannot notify a chosen person                                                 |
-| Notice updates                    | Check recent activity on Home and [Slack notifications](/guides/team)                                                         | Slack gets new posts only. Updates and comments are not sent by email or to Slack |
+| What you do in Notion             | Artifact Share feature                                                                                                        | What it cannot do, or does differently                                                             |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Decide who can see a page         | [Choose](/guides/who-can-view) only you, specific people, project members, everyone in the workspace, or anyone with the link | You choose the audience for each file                                                              |
+| Invite people outside the company | [Add](/guides/who-can-view) their email address, or add them to a project                                                     | Outside people in a project cannot post                                                            |
+| Ask for access                    | [Send a request](/guides/who-can-view) from the page of a file you cannot open                                                | You cannot ask for permission to edit                                                              |
+| See who read a page               | [See](/guides/who-can-view) the view count and who viewed                                                                     | People who opened it without signing in are not named                                              |
+| Comment                           | [Comment](/guides/comments) on a selected sentence                                                                            | You cannot notify a chosen person                                                                  |
+| Notice updates                    | Check recent activity on Home and [Slack notifications](/guides/team)                                                         | Slack gets new posts and first shares only. Updates and comments are not sent by email or to Slack |
 
 ### Organize and find
 

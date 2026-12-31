@@ -6,15 +6,16 @@ A role decides what someone can do in a project. A bot is a member that posts an
 
 ## The three roles
 
-| Can do                              | View only | Can post | Can manage |
-| ----------------------------------- | :-------: | :------: | :--------: |
-| See the project and its files       |     ✓     |    ✓     |     ✓      |
-| Post files                          |           |    ✓     |     ✓      |
-| Update other people's files         |           |    ✓     |     ✓      |
-| Change project settings and members |           |          |     ✓      |
-| Delete other people's files         |           |          |     ✓      |
-| Approve access requests             |           |          |     ✓      |
-| Archive or delete the project       |           |          |     ✓      |
+| Can do                                                                            | View only | Can post | Can manage |
+| --------------------------------------------------------------------------------- | :-------: | :------: | :--------: |
+| See the project and its files                                                     |     ✓     |    ✓     |     ✓      |
+| Post files                                                                        |           |    ✓     |     ✓      |
+| Update other people's files                                                       |           |    ✓     |     ✓      |
+| Change project settings and members                                               |           |          |     ✓      |
+| Switch other people's files between project members and everyone in the workspace |           |          |     ✓      |
+| Delete other people's files                                                       |           |          |     ✓      |
+| Approve access requests                                                           |           |          |     ✓      |
+| Archive or delete the project                                                     |           |          |     ✓      |
 
 ## How a role is decided
 

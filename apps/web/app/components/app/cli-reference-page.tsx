@@ -232,7 +232,7 @@ export function CliReferencePage({ locale }: { locale: Locale }) {
                   <p
                     key={paragraph}
                     className={
-                      id === 'recovery'
+                      Array.isArray(section.body)
                         ? guideSubClassName.replace('[&+&]:mt-1', '[&+&]:mt-4')
                         : guideSubClassName
                     }
