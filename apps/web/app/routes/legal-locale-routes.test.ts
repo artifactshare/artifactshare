@@ -13,6 +13,7 @@ import {
   loader as tokushohoLoader,
   meta as tokushohoMeta,
 } from './_public/($locale)/tokushoho'
+import { BILLING_PRICES } from '~/lib/billing-prices'
 import {
   privacyHtml,
   termsHtml,
@@ -44,6 +45,26 @@ const canonical = (name: string, locale: 'en' | 'ja') =>
   `https://artifactshare.com${locale === 'ja' ? '/ja' : ''}/${name}`
 
 describe('locale-aware legal routes', () => {
+  test.each(['en', 'ja'] as const)(
+    'every in-page link of the %s privacy policy points to a section',
+    (locale) => {
+      const html = privacyHtml(locale)
+      const targets = [...html.matchAll(/href="#([^"]+)"/g)].map(
+        ([, id = '']) => decodeURIComponent(id),
+      )
+      expect(targets.length).toBeGreaterThan(0)
+      for (const id of targets) expect(html).toContain(`id="${id}"`)
+    },
+  )
+
+  test('shows yen prices with 10% consumption tax and before tax', () => {
+    const html = tokushohoHtml('ja')
+    for (const plan of [BILLING_PRICES.plus, BILLING_PRICES.team])
+      for (const amount of [plan.jpy.month, plan.jpy.year])
+        for (const yen of [amount, Math.round(amount * 1.1)])
+          expect(html).toContain(`>${yen.toLocaleString('ja-JP')}円<`)
+  })
+
   test.each(routes)('$name preserves locale-specific legal HTML', (route) => {
     const en = route.loader({ params: {} } as never)
     const ja = route.loader({ params: { locale: 'ja' } } as never)

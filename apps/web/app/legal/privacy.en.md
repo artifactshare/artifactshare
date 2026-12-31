@@ -4,6 +4,15 @@
 
 This page explains what information Artifact Share collects, how we use it, and how long we keep it. Artifact Share is a service for sharing files safely within your company. It is provided by TechTalk, Inc. ("we").
 
+## Key points
+
+- [How we use it](#how-we-use-it): To confirm who you are, store and display files, bill for paid plans, improve the service, and more.
+- [What other users can see](#what-other-users-can-see): When you open a file while signed in, other users may see your name and profile image. They do not see your email address.
+- [Services we use](#services-we-use): We use services such as Cloudflare to store and process information. It may be processed outside Japan.
+- [How long we keep it](#how-long-we-keep-it): We keep file contents until the file is deleted. Records are kept for different periods, and some have no time limit.
+- [Automated checks of shared links](#automated-checks-of-shared-links): To find misuse, AI may automatically check the contents of files shared by link.
+- [Analytics](#analytics): We use Google Analytics. You can turn off analytics in your browser at any time.
+
 ## Information we collect
 
 | Type                                | What it includes                                                                                                                                                                                                                                                                                                        |
@@ -76,14 +85,20 @@ Deleted information stays in backups for a while. It is normally gone within 90 
 
 ## Automated checks of shared links
 
-Anyone can open a file shared by link without signing in. To find misuse, an AI may automatically check the contents of the file when one of these happens:
+Anyone can open a file shared by link without signing in. For this reason, we may automatically check these files for misuse.
+
+### When we check
+
+An AI may automatically check the contents of the file when one of these happens:
 
 - Views without sign-in rise suddenly
 - A parameter shows that the file was opened from an advertisement
 - A new Free workspace publishes many files in a short time
 - The file owner, the workspace owner, or an admin asks for a check
 
-We then send the following to an AI provider:
+### What we send to the AI provider
+
+When we check a file, we send the following to an AI provider:
 
 - Text extracted from the file. If the file contains personal information, that is included
 - The hostnames of external links in the file
@@ -92,11 +107,19 @@ We then send the following to an AI provider:
 
 The provider is normally Workers AI on Cloudflare. We use another provider only if we configure one. We do not add account identifiers.
 
+### After the check
+
 We use the result only to notify our operators. The automated check never pauses a link or changes a file by itself. An operator looks at the result and may decide to pause or resume link sharing.
+
+### When link sharing is paused
 
 While link sharing is paused, people who only have the link cannot open the file. The owner and people given access by email address still can. We email the reason to the owner, who can ask us to check again from the sharing settings of the file. The notification to our operators includes about the first 300 characters of that request. We also email the owner when link sharing resumes.
 
-The assessment, its reason, and the external hostnames are kept with the file. The limit on how many files a Free workspace can publish applies regardless of the result. Reaching it does not affect links you already share.
+### Stored results and the publishing limit
+
+The assessment, its reason, and the external hostnames are kept with the file.
+
+The limit on how many files a Free workspace can publish applies regardless of the result. Reaching it does not affect links you already share.
 
 ## Information from Google
 
