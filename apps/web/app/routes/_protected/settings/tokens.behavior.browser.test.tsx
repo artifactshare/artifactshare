@@ -349,7 +349,7 @@ const rowRevoke = (name: string) =>
   page.getByRole('button', { name: `失効 ${name}`, exact: true })
 
 const RESTART = '「Deploy」を失効させました。新しく発行してください。'
-const SAVED = '保存しました。'
+const REVOKED = '「Deploy」を失効させました。'
 
 async function expectAnnounced(text: string) {
   const notice = page.getByText(text, { exact: true })
@@ -402,7 +402,9 @@ test('a create whose answer was lost says on the retry that the token exists, an
   await expect.element(nameInput()).toHaveFocus()
   await expect.element(nameInput()).toHaveValue('Deploy')
   await expectAnnounced(RESTART)
-  await expect.element(page.getByText(SAVED)).not.toBeInTheDocument()
+  await expect
+    .element(page.getByText(REVOKED, { exact: true }))
+    .not.toBeInTheDocument()
   await expect.element(rowRevoke('Deploy')).not.toBeInTheDocument()
 
   await createButton().click()
@@ -441,7 +443,7 @@ test('a retry under a new name keeps what was typed, names the token the first t
   await expectAnnounced(RESTART)
 })
 
-test('revoking a listed token still says only that it saved, and leaves the name field alone', async () => {
+test('revoking a listed token names it, and leaves the name field alone', async () => {
   const { posted } = mountLostFirstAnswer([
     {
       id: 'token-1',
@@ -458,7 +460,7 @@ test('revoking a listed token still says only that it saved, and leaves the name
   const confirm = page.getByRole('alertdialog')
   await confirm.getByRole('button', { name: '失効', exact: true }).click()
   await expect.element(confirm).not.toBeInTheDocument()
-  await expectAnnounced(SAVED)
+  await expectAnnounced(REVOKED)
   await expect.element(page.getByText(RESTART)).not.toBeInTheDocument()
   await expect.element(nameInput()).toHaveValue('Nightly')
   await expect.element(nameInput()).not.toHaveFocus()

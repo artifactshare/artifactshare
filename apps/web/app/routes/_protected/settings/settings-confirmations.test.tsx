@@ -248,16 +248,14 @@ function screenFor(type: keyof typeof pages, intent: string) {
             ],
             mcpConnections: [],
             appSignIns: [],
-            cliFamilies: [
-              {
-                familyId: 'target',
-                deviceName: 'Reports',
-                publisherClientName: null,
-                preset: 'unrestricted',
-                createdAt: '2026-01-01',
-                lastUsedAt: null,
-              },
-            ],
+            cliFamilies: ['target', 'other'].map((familyId) => ({
+              familyId,
+              deviceName: 'Reports',
+              publisherClientName: null,
+              preset: 'unrestricted' as const,
+              createdAt: '2026-01-01',
+              lastUsedAt: null,
+            })),
             createdToken: null,
           }}
         />

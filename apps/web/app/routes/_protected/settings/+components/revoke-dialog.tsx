@@ -40,11 +40,16 @@ const SIGN_OUT = {
   pending: 'settings.apps.signingOut',
   failed: 'settings.apps.signOut.failed',
 } as const
+const SIGN_OUT_CLI = {
+  ...SIGN_OUT,
+  title: 'settings.cli.signOut.title',
+  body: 'team.tokens.cli.revoke.body',
+} as const
 const COPY = {
   revoke: { ...REVOKE, body: 'team.tokens.revoke.body' },
-  'revoke-cli-family': { ...REVOKE, body: 'team.tokens.cli.revoke.body' },
+  'revoke-cli-family': SIGN_OUT_CLI,
   'revoke-all-cli-families': {
-    ...REVOKE,
+    ...SIGN_OUT_CLI,
     title: 'team.tokens.cli.revokeAllConfirm.title',
     body: 'team.tokens.cli.revokeAllConfirm.body',
     action: 'team.tokens.cli.revokeAllConfirm.action',

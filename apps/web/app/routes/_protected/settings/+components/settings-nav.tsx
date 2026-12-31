@@ -4,7 +4,7 @@ import {
   ChartBarIcon,
   CreditCardIcon,
   PlugIcon,
-  TerminalWindowIcon,
+  DevicesIcon,
   RobotIcon,
   ExportIcon,
   GearIcon,
@@ -52,7 +52,7 @@ const GROUPS: {
       {
         to: 'tokens',
         label: 'settings.connections',
-        icon: TerminalWindowIcon,
+        icon: DevicesIcon,
       },
       {
         to: 'skills',

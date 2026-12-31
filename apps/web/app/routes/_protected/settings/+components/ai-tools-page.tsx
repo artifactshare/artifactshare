@@ -14,7 +14,7 @@ import { TableCell, TableRow } from '@artifactshare/ui/table'
 import { useCreateRequestKey } from '~/hooks/use-create-request-key'
 import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useT } from '~/hooks/use-t'
-import type { Locale } from '~/i18n/messages'
+import type { Locale, TKey } from '~/i18n/messages'
 import { useRelativeTime } from '~/components/app/render-clock'
 import {
   API_TOKEN_NOTICE_PERIOD_DAYS,
@@ -30,7 +30,6 @@ import type { ApiTokenListItem } from '~/services/api-tokens.server'
 import type { CliRefreshCredentialFamily } from '~/services/cli/cli-refresh-credentials.server'
 import { CredentialTable } from './credential-table'
 import { NoticeBanner } from '@artifactshare/ui/notice-banner'
-import { StatusBanner } from './settings-banner'
 import { CreatedTokenPanel, ExistingTokenPanel } from './created-token-panel'
 import { RevokeDialog } from './revoke-dialog'
 import { AppSignInsSection } from './app-sign-ins-section'
@@ -53,33 +52,49 @@ export default function ApiTokensPage({
   loaderData: TokensLoaderData
 }) {
   const [target, setTarget] = useState<RevokeTokenTarget | null>(null)
-  const [success, setSuccess] = useState(NO_SUCCESS)
-  useSettingsEntryChangeIgnoringReplace(() => setSuccess(NO_SUCCESS))
-  const onRevoked = (message: string | null = null) =>
-    setSuccess(({ count }) => ({ count: count + 1, message }))
+  const [stopped, setStopped] = useState<Stopped | null>(null)
+  useSettingsEntryChangeIgnoringReplace(() => setStopped(null))
+  const sectionProps = (section: Section) => ({
+    notice:
+      stopped?.section === section ? (
+        <NoticeBanner
+          key={stopped.count}
+          kind="success"
+          data-settings-status="ok"
+        >
+          {stopped.message}
+        </NoticeBanner>
+      ) : null,
+    onStopped: (message: string) =>
+      setStopped((last) => ({
+        section,
+        message,
+        count: (last?.count ?? 0) + 1,
+      })),
+  })
+  const apps = sectionProps('apps')
+  const mcp = sectionProps('mcp')
+  const cli = sectionProps('cli')
+  const api = sectionProps('tokens')
   const { locale, t } = useT()
 
   return (
     <SettingsPage>
-      {success.count === 0 ? null : success.message === null ? (
-        <StatusBanner key={success.count} status="ok" />
-      ) : (
-        <NoticeBanner key={success.count} kind="success">
-          {success.message}
-        </NoticeBanner>
-      )}
       <SettingsSection description={t('settings.connections.body')} />
       <AppSignInsSection
         signIns={loaderData.appSignIns}
-        onSignedOut={onRevoked}
+        notice={apps.notice}
+        onSignedOut={apps.onStopped}
       />
       <McpConnectionsSection
         connections={loaderData.mcpConnections}
-        onDisconnected={() => onRevoked()}
+        notice={mcp.notice}
+        onDisconnected={mcp.onStopped}
       />
       <CliSessionsSection
         cliFamilies={loaderData.cliFamilies}
-        onRevoked={() => onRevoked()}
+        notice={cli.notice}
+        onRevoked={cli.onStopped}
       />
       <SettingsSection
         headingId="api-tokens-heading"
@@ -89,10 +104,11 @@ export default function ApiTokensPage({
           noticeDays: API_TOKEN_NOTICE_PERIOD_DAYS,
         })}
       >
+        {api.notice}
         <CreateTokenForm
           shownToken={loaderData.createdToken}
           tokens={loaderData.tokens}
-          onSubmit={() => setSuccess(NO_SUCCESS)}
+          onSubmit={() => setStopped(null)}
           onRevoke={setTarget}
         />
         <CredentialTable
@@ -114,10 +130,13 @@ export default function ApiTokensPage({
           <RevokeDialog
             onRevoked={() => {
               target.restart?.()
-              onRevoked(
-                target.restart
-                  ? t('team.tokens.revokedRestart', { name: target.name })
-                  : null,
+              api.onStopped(
+                t(
+                  target.restart
+                    ? 'team.tokens.revokedRestart'
+                    : 'team.tokens.revoked',
+                  { name: target.name },
+                ),
               )
             }}
             target={{ intent: 'revoke', tokenId: target.id, name: target.name }}
@@ -128,20 +147,29 @@ export default function ApiTokensPage({
             onClose={() => setTarget(null)}
           />
         )}
-        <p className="text-sm">
-          <Link
-            className="text-link underline"
-            to={withLang('/guides/cli', locale)}
-          >
-            {locale === 'ja' ? 'CLI の始め方を見る' : 'Read the CLI guide'}
-          </Link>
-        </p>
       </SettingsSection>
+      <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        {HELP_LINKS.map(({ to, label }) => (
+          <Link
+            key={to}
+            className="text-link underline max-sm:py-2"
+            to={withLang(to, locale)}
+          >
+            {t(label)}
+          </Link>
+        ))}
+      </div>
     </SettingsPage>
   )
 }
 
-const NO_SUCCESS = { count: 0, message: null as string | null }
+type Section = 'apps' | 'mcp' | 'cli' | 'tokens'
+type Stopped = { section: Section; message: string; count: number }
+const HELP_LINKS: { to: string; label: TKey }[] = [
+  { to: '/guides/meetings', label: 'settings.help.meetings' },
+  { to: '/connect', label: 'settings.help.connect' },
+  { to: '/guides/cli', label: 'settings.help.cli' },
+]
 const TOKEN_NAME_ID = 'token-name'
 
 type RevokeTokenTarget = Pick<ApiTokenListItem, 'id' | 'name'> & {
@@ -368,6 +396,7 @@ function TokenRow({
             size="sm"
             type="button"
             id={`revoke-${token.id}`}
+            className="max-sm:min-h-11"
             onClick={onRevoke}
             aria-label={`${t('team.tokens.revoke')} ${token.name}`}
           >

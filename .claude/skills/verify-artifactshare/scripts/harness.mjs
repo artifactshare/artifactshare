@@ -291,7 +291,7 @@ export async function chooseProjectCandidate(page, scope, name, fieldLabel) {
 }
 
 /**
- * Create an API token from Settings > MCP and CLI, the way a user does
+ * Create an API token from Settings > Apps and connections, the way a user does
  * for non-interactive CLI use. Returns the token value shown once on screen.
  */
 export async function createApiToken(page, run, name) {

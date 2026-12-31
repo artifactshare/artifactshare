@@ -101,9 +101,10 @@ test.each(['token', 'session', 'session-noop'] as const)(
     )
     const name =
       kind === 'token' ? 'Report automation' : 'CLI session · 12345678'
+    const verb = kind === 'token' ? 'Revoke' : 'Sign out'
     const button = () => {
       const element = container.querySelector<HTMLButtonElement>(
-        `button[aria-label="Revoke ${name}"]`,
+        `button[aria-label="${verb} ${name}"]`,
       )
       expect(element).not.toBeNull()
       return element!
@@ -134,7 +135,7 @@ test.each(['token', 'session', 'session-noop'] as const)(
         ...document.querySelectorAll<HTMLButtonElement>(
           '[role="alertdialog"] button',
         ),
-      ].find((b) => b.textContent === 'Revoke')!
+      ].find((b) => b.textContent === verb)!
       await act(async () => confirm.click())
       await vi.waitFor(() => expect(action).toHaveBeenCalledTimes(1))
       expect(Object.fromEntries(submissions[0]!)).toEqual(
@@ -156,12 +157,12 @@ test.each(['token', 'session', 'session-noop'] as const)(
       }
       await vi.waitFor(() =>
         expect(
-          container.querySelector(`button[aria-label="Revoke ${name}"]`),
+          container.querySelector(`button[aria-label="${verb} ${name}"]`),
         ).toBeNull(),
       )
       expect(
         container.querySelector(
-          `button[aria-label="Revoke ${kind === 'token' ? 'CLI session · 12345678' : 'Report automation'}"]`,
+          `button[aria-label="${kind === 'token' ? 'Sign out CLI session · 12345678' : 'Revoke Report automation'}"]`,
         ),
       ).not.toBeNull()
       await vi.waitFor(() =>
@@ -170,7 +171,9 @@ test.each(['token', 'session', 'session-noop'] as const)(
       if (kind === 'session-noop')
         expect(
           container.querySelector('[role="status"]')?.textContent,
-        ).toContain(bindI18n('en').t('team.tokens.cli.alreadyRevoked'))
+        ).toContain(
+          bindI18n('en').t('team.tokens.cli.alreadyRevoked', { name }),
+        )
     } finally {
       await act(async () => root.unmount())
       router.dispose()

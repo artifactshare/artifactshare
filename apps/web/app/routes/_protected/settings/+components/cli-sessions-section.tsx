@@ -1,6 +1,5 @@
-import { useSettingsEntryChangeIgnoringReplace } from '~/hooks/use-settings-entry-change-ignoring-replace'
 import { CredentialTable } from './credential-table'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { SettingsSection } from '~/components/form/settings-section'
 import { TeamMuted } from '~/components/form/team-muted'
@@ -9,24 +8,24 @@ import { TableCell, TableRow } from '@artifactshare/ui/table'
 import { useT } from '~/hooks/use-t'
 import type { Locale } from '~/i18n/messages'
 import { useRelativeTime } from '~/components/app/render-clock'
+import { appOfPublisherClient } from '~/lib/installed-apps'
 import type { CliRefreshCredentialFamily } from '~/services/cli/cli-refresh-credentials.server'
 import { RevokeDialog, type RevokeTarget } from './revoke-dialog'
 
 export function CliSessionsSection({
   cliFamilies,
+  notice,
   onRevoked,
 }: {
-  onRevoked: () => void
+  notice?: ReactNode
+  onRevoked: (message: string) => void
   cliFamilies: CliRefreshCredentialFamily[]
 }) {
   const [dialog, setDialog] = useState<{
     target: RevokeTarget
     triggerId: string
   } | null>(null)
-  const [noop, setNoop] = useState(false)
-  useSettingsEntryChangeIgnoringReplace(() => setNoop(false))
   function open(target: RevokeTarget, triggerId: string) {
-    setNoop(false)
     setDialog({ target, triggerId })
   }
   const { locale, t } = useT()
@@ -37,13 +36,14 @@ export function CliSessionsSection({
       title={t('settings.cli.title')}
       description={t('team.tokens.cli.body')}
       actions={
-        cliFamilies.length > 0 ? (
+        cliFamilies.length > 1 ? (
           <Button
             className="max-stack:hidden"
             variant="outline"
             size="sm"
             type="button"
             id="revoke-all-desktop"
+            aria-describedby="cli-sessions-heading"
             onClick={(event) =>
               open(
                 { intent: 'revoke-all-cli-families' },
@@ -56,14 +56,11 @@ export function CliSessionsSection({
         ) : undefined
       }
     >
-      {noop ? (
-        <p role="status" className="text-muted-foreground text-sm">
-          {t('team.tokens.cli.alreadyRevoked')}
-        </p>
-      ) : null}
+      {notice}
       <CredentialTable
         empty={cliFamilies.length === 0}
         emptyMessage={t('team.tokens.cli.empty')}
+        createdLabel="settings.apps.signedInAt"
       >
         {cliFamilies.map((family) => (
           <CliFamilyRow
@@ -74,13 +71,14 @@ export function CliSessionsSection({
           />
         ))}
       </CredentialTable>
-      {cliFamilies.length > 0 ? (
+      {cliFamilies.length > 1 ? (
         <Button
-          className="stack:hidden"
+          className="stack:hidden max-sm:min-h-11"
           variant="outline"
           size="sm"
           type="button"
           id="revoke-all-phone"
+          aria-describedby="cli-sessions-heading"
           onClick={(event) =>
             open({ intent: 'revoke-all-cli-families' }, event.currentTarget.id)
           }
@@ -90,12 +88,25 @@ export function CliSessionsSection({
       ) : null}
       {dialog && (
         <RevokeDialog
-          onRevoked={onRevoked}
+          onRevoked={() =>
+            onRevoked(
+              'name' in dialog.target
+                ? t('settings.cli.signedOut', { name: dialog.target.name })
+                : t('settings.cli.signedOutAll'),
+            )
+          }
           target={dialog.target}
           fallbackFocusId="cli-sessions-heading"
           returnFocusId={dialog.triggerId}
           onClose={() => setDialog(null)}
-          onAlreadyRevoked={() => setNoop(true)}
+          onAlreadyRevoked={() => {
+            if ('name' in dialog.target)
+              onRevoked(
+                t('team.tokens.cli.alreadyRevoked', {
+                  name: dialog.target.name,
+                }),
+              )
+          }}
         />
       )}
     </SettingsSection>
@@ -117,22 +128,33 @@ function CliFamilyRow({
     family.preset === 'publisher'
       ? (family.publisherClientName ?? t('team.tokens.cli.session'))
       : (family.deviceName ?? t('team.tokens.cli.session'))
-  const identity = `${name} · ${family.familyId.slice(-8)}`
+  const id = ` · ${family.familyId.slice(-8)}`
+  const identity = `${name}${id}`
+  const isOldMeetingApp =
+    appOfPublisherClient(family.publisherClientName ?? '') !== null
   return (
     <TableRow>
       <TableCell>
         <div className="flex min-w-0 flex-col gap-1 [overflow-wrap:anywhere]">
-          <span className="font-medium">{identity}</span>
+          <span className="font-medium">
+            {name}
+            <span className="text-muted-foreground font-normal">{id}</span>
+          </span>
           <TeamMuted className="nav:hidden">
             {t('team.tokens.table.lastUsed')}:{' '}
             {family.lastUsedAt
               ? formatRelative(family.lastUsedAt, locale)
-              : '—'}
+              : t('settings.mcp.noRecord')}
           </TeamMuted>
           <TeamMuted className="overflow-visible text-clip whitespace-normal">
             {t('team.tokens.cli.preset')}:{' '}
             {t(`team.tokens.cli.preset.${family.preset ?? 'unrestricted'}`)}
           </TeamMuted>
+          {isOldMeetingApp ? (
+            <TeamMuted className="overflow-visible text-clip whitespace-normal">
+              {t('settings.cli.oldMeetingApp')}
+            </TeamMuted>
+          ) : null}
           {family.publisherClientId ? (
             <Link
               to={`/destinations/${encodeURIComponent(family.publisherClientId)}`}
@@ -148,7 +170,9 @@ function CliFamilyRow({
       </TableCell>
       <TableCell className="max-nav:hidden">
         <TeamMuted>
-          {family.lastUsedAt ? formatRelative(family.lastUsedAt, locale) : '—'}
+          {family.lastUsedAt
+            ? formatRelative(family.lastUsedAt, locale)
+            : t('settings.mcp.noRecord')}
         </TeamMuted>
       </TableCell>
       <TableCell>
@@ -158,6 +182,7 @@ function CliFamilyRow({
             size="sm"
             type="button"
             id={`revoke-family-${family.familyId}`}
+            className="max-sm:min-h-11"
             onClick={(event) =>
               onRevoke(
                 {
@@ -168,9 +193,9 @@ function CliFamilyRow({
                 event.currentTarget.id,
               )
             }
-            aria-label={`${t('team.tokens.revoke')} ${identity}`}
+            aria-label={`${t('settings.apps.signOut')} ${identity}`}
           >
-            {t('team.tokens.revoke')}
+            {t('settings.apps.signOut')}
           </Button>
         </div>
       </TableCell>

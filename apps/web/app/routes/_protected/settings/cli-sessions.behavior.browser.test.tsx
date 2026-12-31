@@ -94,7 +94,7 @@ test.each(['light', 'dark'])(
         Number.parseFloat(getComputedStyle(access).lineHeight),
       )
       const revoke = page.getByRole('button', {
-        name: `Revoke ${identity}`,
+        name: `Sign out ${identity}`,
         exact: true,
       })
       await expect.element(revoke).toBeVisible()
@@ -106,7 +106,7 @@ test.each(['light', 'dark'])(
       const dialog = document.querySelector('[role="alertdialog"]')!
       await expect
         .element(page.getByRole('alertdialog'))
-        .toHaveAccessibleName(`Revoke “${name} · ublisher”?`)
+        .toHaveAccessibleName(`Sign out ${name} · ublisher?`)
       await waitForBrowserLayout()
       const panel = dialog.getBoundingClientRect()
       for (const element of dialog.querySelectorAll('h2, p, button')) {
@@ -358,7 +358,9 @@ for (const locale of ['en', 'ja'] as const)
           name:
             intent === 'revoke-all-cli-families'
               ? copy['team.tokens.cli.revokeAll']
-              : `${copy['team.tokens.revoke']} ${intent === 'revoke' ? tokenName : 'Reports · 12345678'}`,
+              : intent === 'revoke'
+                ? `${copy['team.tokens.revoke']} ${tokenName}`
+                : `${copy['settings.apps.signOut']} Reports · 12345678`,
           exact: true,
         })
         for (const row of targetedRows)
@@ -371,9 +373,12 @@ for (const locale of ['en', 'ja'] as const)
           await expect
             .element(dialog)
             .toHaveAccessibleName(
-              locale === 'en'
-                ? `Revoke “${targetName}”?`
-                : `「${targetName}」を失効させますか？`,
+              bindI18n(locale).t(
+                intent === 'revoke'
+                  ? 'team.tokens.revoke.title'
+                  : 'settings.cli.signOut.title',
+                { name: targetName },
+              ),
             )
         }
         const consequences =
@@ -381,16 +386,16 @@ for (const locale of ['en', 'ja'] as const)
             ? {
                 revoke: `Apps using “${tokenName}” will lose API access.`,
                 'revoke-cli-family':
-                  'Revoking this session requires signing in again on that device or publisher client.',
+                  'This sign-in will lose access to Artifact Share. To use it again, sign in from the same device or app. Files it created will stay.',
                 'revoke-all-cli-families':
-                  'Sign in again on every CLI device and publisher client to restore access.',
+                  'Every sign-in listed here will lose access to Artifact Share. To use one again, sign in from that device or app. Files they created will stay.',
               }
             : {
                 revoke: `「${tokenName}」を使った API リクエストは認証できなくなります。`,
                 'revoke-cli-family':
-                  'このセッションを失効させると、対象の端末や投稿用クライアントでログインし直す必要があります。',
+                  'このログインでは Artifact Share を使えなくなります。もう一度使うには、同じ端末かアプリからログインし直してください。作成済みのファイルは残ります。',
                 'revoke-all-cli-families':
-                  'もう一度使うには、すべての CLI 端末と投稿用クライアントでログインし直す必要があります。',
+                  'ここにあるどのログインでも Artifact Share を使えなくなります。もう一度使うには、それぞれの端末やアプリからログインし直してください。作成済みのファイルは残ります。',
               }
         const consequence = consequences[intent]
         if (intent === 'revoke-all-cli-families') {
@@ -413,11 +418,16 @@ for (const locale of ['en', 'ja'] as const)
           name:
             intent === 'revoke-all-cli-families'
               ? copy['team.tokens.cli.revokeAllConfirm.action']
-              : copy['team.tokens.revoke'],
+              : intent === 'revoke'
+                ? copy['team.tokens.revoke']
+                : copy['settings.apps.signOut'],
           exact: true,
         })
         const busy = dialog.getByRole('button', {
-          name: locale === 'en' ? 'Revoking…' : '失効させています…',
+          name:
+            intent === 'revoke'
+              ? copy['team.tokens.revoke.pending']
+              : copy['settings.apps.signingOut'],
           exact: true,
         })
         await action.click()
@@ -525,7 +535,9 @@ for (const locale of ['en', 'ja'] as const)
           .toHaveFocus()
         if (intent === 'revoke-cli-family') {
           const alreadyRevoked = page.getByText(
-            copy['team.tokens.cli.alreadyRevoked'],
+            bindI18n(locale).t('team.tokens.cli.alreadyRevoked', {
+              name: 'Laptop · 87654321',
+            }),
             { exact: true },
           )
           await expect.element(alreadyRevoked).not.toBeInTheDocument()
@@ -537,7 +549,7 @@ for (const locale of ['en', 'ja'] as const)
           })
           await page
             .getByRole('button', {
-              name: `${copy['team.tokens.revoke']} Laptop · 87654321`,
+              name: `${copy['settings.apps.signOut']} Laptop · 87654321`,
               exact: true,
             })
             .click()
