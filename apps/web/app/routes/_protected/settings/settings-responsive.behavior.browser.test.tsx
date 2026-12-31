@@ -1,3 +1,4 @@
+import { withReproHeldPortMessages } from '~/test/repro-hold'
 import { sessionUser } from '~/test/auth-fixtures'
 import { routeContext } from '~/test/route-args'
 import { LocaleProvider } from '~/hooks/use-t'
@@ -508,29 +509,40 @@ for (const width of [600, 979, 980])
               .getByRole('option', { name: t(option), exact: true })
               .click()
           }
-          const apply = page.getByRole('button', { name: 'Apply filters' })
-          expect(fits(apply.element())).toBe(true)
-          await apply.click()
-          await vi.waitFor(() =>
-            expect(router.state.location.search).toBe(
-              '?visibility=project&sort=size',
-            ),
-          )
         }
-        for (const label of ['Next', 'Previous']) {
-          const pager = page.getByRole('link', { name: label, exact: true })
-          await expect.element(pager).toBeVisible()
-          expect(fits(pager.element())).toBe(true)
-          await pager.click()
-          await vi.waitFor(() => {
-            const params = new URLSearchParams(router.state.location.search)
-            expect(params.get('page')).toBe(label === 'Next' ? '2' : null)
-            if (kind === 'artifacts') {
-              expect(params.get('visibility')).toBe('project')
-              expect(params.get('sort')).toBe('size')
-            }
-          })
-        }
+        await withReproHeldPortMessages('react-scheduler', async () => {
+          if (kind === 'artifacts') {
+            const apply = page.getByRole('button', { name: 'Apply filters' })
+            expect(fits(apply.element())).toBe(true)
+            await apply.click()
+            await vi.waitFor(() =>
+              expect(router.state.location.search).toBe(
+                '?visibility=project&sort=size',
+              ),
+            )
+          }
+          for (const label of ['Next', 'Previous']) {
+            const pager = page.getByRole('link', { name: label, exact: true })
+            await expect.element(pager).toBeVisible()
+            if (kind === 'artifacts')
+              await expect
+                .element(pager)
+                .toHaveAttribute(
+                  'href',
+                  expect.stringContaining('visibility=project&sort=size'),
+                )
+            expect(fits(pager.element())).toBe(true)
+            await pager.click()
+            await vi.waitFor(() => {
+              const params = new URLSearchParams(router.state.location.search)
+              expect(params.get('page')).toBe(label === 'Next' ? '2' : null)
+              if (kind === 'artifacts') {
+                expect(params.get('visibility')).toBe('project')
+                expect(params.get('sort')).toBe('size')
+              }
+            })
+          }
+        })
         if (kind === 'artifacts') {
           const removed = page.getByRole('link', {
             name: 'Removed members',
