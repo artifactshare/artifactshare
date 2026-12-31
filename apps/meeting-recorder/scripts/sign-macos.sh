@@ -91,12 +91,13 @@ sign "$dmg"
 if [[ -n ${APPLE_API_KEY:-} ]]; then
   (umask 077 && printf '%s\n' "$APPLE_API_KEY_P8" > "$work/key.p8")
   account=(--key "$work/key.p8" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER")
-  xcrun notarytool submit "$dmg" "${account[@]}" --output-format json > "$work/answer.json"
+  ask_apple() { xcrun notarytool "$@" "${account[@]}" --output-format json > "$work/answer.json"; }
+  keep_trying ask_apple submit "$dmg"
   submission=$(plutil -extract id raw "$work/answer.json")
   echo "Submitted to Apple as $submission."
   # One lost connection ends the wait, but Apple goes on.
   keep_trying xcrun notarytool wait "$submission" "${account[@]}" --timeout 15m || true
-  xcrun notarytool info "$submission" "${account[@]}" --output-format json > "$work/answer.json"
+  keep_trying ask_apple info "$submission"
   if [[ $(plutil -extract status raw "$work/answer.json") != Accepted ]]; then
     cat "$work/answer.json"
     xcrun notarytool log "$submission" "${account[@]}"
