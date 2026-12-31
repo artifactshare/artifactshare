@@ -35,8 +35,6 @@ import {
 } from '~/modules/organize'
 import { projectDefaultSkills } from '~/services/skill/skill-defaults.server'
 import { checkUploadAccess } from '~/services/upload/upload-access.server'
-import { buildUpgradeRequest } from '~/services/upgrade-request.server'
-import { isSupportedLocale, DEFAULT_LOCALE } from '~/i18n/messages'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 
 const PROJECT_CREATE_FIELDS = ProjectCreateResponseSchema.shape.project.shape
@@ -184,7 +182,7 @@ export function registerProjectTools(
         return projectNameConflictError()
       }
       if (created.kind === 'project-limit-reached') {
-        return projectLimitReachedError(ctx, user, created)
+        return projectLimitReachedError(created.limit)
       }
       return jsonResult({
         id: created.id,
@@ -266,7 +264,7 @@ export function registerProjectTools(
           archived: args.archived,
         },
       )
-      if (result.kind !== 'ok') return projectEditError(ctx, user, result)
+      if (result.kind !== 'ok') return projectEditError(result)
 
       const state = result.project
       return jsonResult({
@@ -296,30 +294,12 @@ function invalidProjectNameError(): ToolTextResult {
   })
 }
 
-async function projectLimitReachedError(
-  ctx: McpRequestContext,
-  user: McpUser,
-  result: {
-    limit: number
-    billingWorkspaceId: string
-    observedPlan: 'free' | 'plus'
-  },
-): Promise<ToolTextResult> {
-  const upgradeRequest = await buildUpgradeRequest({
-    db: ctx.db,
-    actor: user,
-    billingWorkspaceId: result.billingWorkspaceId,
-    limitType: 'projects',
-    observedPlan: result.observedPlan,
-    locale: isSupportedLocale(user.locale) ? user.locale : DEFAULT_LOCALE,
-    appBaseUrl: ctx.baseUrl,
-  })
+function projectLimitReachedError(limit: number): ToolTextResult {
   return toolError({
     code: 'project-limit-reached',
-    message: `You've reached your plan's project limit (${result.limit} projects). Upgrade your plan or archive existing projects. See /settings/billing for upgrade options.`,
+    message: `This workspace has reached its limit of ${limit} projects.`,
     recoverable_by: 'human',
-    hint: 'Archive an existing project or upgrade the workspace plan in billing settings.',
-    ...(upgradeRequest && { upgrade_request: upgradeRequest }),
+    hint: 'Ask the user which project to archive, then try again.',
   })
 }
 
@@ -376,11 +356,9 @@ function tooManyAudienceError(): ToolTextResult {
   })
 }
 
-async function projectEditError(
-  ctx: McpRequestContext,
-  user: McpUser,
+function projectEditError(
   result: Exclude<EditProjectContainerSettingsResult, { kind: 'ok' }>,
-): Promise<ToolTextResult> {
+): ToolTextResult {
   switch (result.kind) {
     case 'not-found':
       return projectNotFoundError()
@@ -391,7 +369,7 @@ async function projectEditError(
     case 'project-name-conflict':
       return projectNameConflictError()
     case 'project-limit-reached':
-      return await projectLimitReachedError(ctx, user, result)
+      return projectLimitReachedError(result.limit)
     case 'too-many-grants':
       return tooManyAudienceError()
     case 'validation-failed':

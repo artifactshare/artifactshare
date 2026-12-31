@@ -14,7 +14,7 @@ type UpgradeRequestBase = {
   recommended_plan: 'plus' | 'team'
 }
 
-export type UpgradeRequest = UpgradeRequestBase &
+type UpgradeRequest = UpgradeRequestBase &
   (
     | {
         kind: 'contact'

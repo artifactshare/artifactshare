@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import type { UpgradeRequest } from '~/services/upgrade-request.server'
 import type { McpRequestContext } from './identity.server'
 import { retryDetails, takeRateLimit } from '~/services/rate-limit.server'
 import type { UploadPermissionResult } from '~/services/upload/upload-access.server'
@@ -89,7 +88,6 @@ export function toolError(error: {
   message: string
   recoverable_by: 'agent' | 'human'
   hint?: string
-  upgrade_request?: UpgradeRequest
   retry_after_seconds?: number
   retry_at?: string
 }): ToolTextResult {
