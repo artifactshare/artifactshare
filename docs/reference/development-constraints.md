@@ -113,7 +113,7 @@
 ## 会議アプリ
 
 - **機械検査で強制済み**: `apps/meeting-recorder` の Rust、Windows、Mac の検査は `.github/workflows/meeting-recorder.yml` が、会議アプリか `packages/ui` を変える PR と main でだけ実行します。マージキューは待たないので、PR でこの検査が通ってからマージします。
-- **機械検査で強制済み（リリース）**: main でこの検査が通ると、`.github/workflows/release-meeting-recorder.yml` が Windows 版に署名して公開します。Mac 版は、実機で確かめた人が同じ workflow を手で動かして公開します。署名の鍵を使うのは、この workflow の `production` のジョブだけです。
+- **機械検査で強制済み（リリース）**: main でこの検査が通ると、`.github/workflows/release-meeting-recorder.yml` が Windows 版に署名して公開し、Mac 版には署名と Apple の公証までします。署名した Mac 版は、実機で確かめた人が同じ workflow を手で動かして公開します。署名の鍵を使うのは、この workflow の `production` のジョブだけです。
 - **人が判断する現行規則**: インストール済みのアプリは `apps/meeting-recorder/app/src-tauri/tauri.conf.json` の `updater` にある公開鍵と URL で更新を受け取ります。どちらかを変えると、変える前の版に更新が届かなくなるので、変えません。
 
 ## アプリ向けの API

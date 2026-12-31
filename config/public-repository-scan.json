@@ -165,7 +165,7 @@
       "category": "public-ci-reachability",
       "path": "^\\.github/workflows/release-meeting-recorder\\.yml$",
       "pattern": "^secrets\\.$",
-      "reason": "the key that signs updates of the meeting app is isolated to the protected workflow that releases them"
+      "reason": "the keys that sign the meeting app and its updates are isolated to the protected workflow that releases them"
     },
     {
       "category": "public-ci-reachability",

@@ -1,9 +1,10 @@
 name: Release meeting recorder
 
 # Offers what meeting-recorder.yml built on main to everyone who has the app.
-# Windows goes out by itself. The Mac app waits until someone has tried it with
-# scripts/try-app.sh and starts this workflow with the id of that run. The build
-# never sees the signing key: it is only here.
+# Windows goes out by itself. The Mac app is signed and notarized, and waits
+# until someone has tried it with scripts/try-app.sh and starts this workflow
+# again with the id of the run that signed it. The build never sees the signing
+# keys: they are only here.
 on:
   workflow_run:
     workflows: [Meeting recorder]
@@ -12,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       run:
-        description: Id of the Meeting recorder run on main whose Mac app was tried
+        description: Id of the run of this workflow that signed the Mac app you tried
         required: true
         type: string
 
@@ -32,6 +33,55 @@ env:
   DOWNLOADS: https://github.com/${{ github.repository }}/releases/download/meeting-recorder-preview
 
 jobs:
+  sign-mac:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event != 'pull_request'
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    environment: production
+    permissions:
+      actions: read
+      contents: read
+    env:
+      RUN: ${{ github.event.workflow_run.id }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Accept only a build of main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GH_REPO/actions/runs/$RUN" \
+            --jq '"\(.path) \(.head_repository.full_name) \(.head_branch) \(.event)"' | tee run.txt
+          grep -Eqx "\.github/workflows/meeting-recorder\.yml $GH_REPO main (push|workflow_dispatch)" run.txt
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer-macOS
+          run-id: ${{ env.RUN }}
+          github-token: ${{ github.token }}
+          path: release
+      - name: Sign and notarize
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          for secret in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_API_KEY APPLE_API_ISSUER APPLE_API_KEY_P8; do
+            if [ -z "${!secret}" ]; then echo "$secret is empty."; exit 1; fi
+          done
+          apps/meeting-recorder/scripts/sign-macos.sh release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-macOS
+          path: release/
+          if-no-files-found: error
+
   publish:
     if: >-
       github.ref == 'refs/heads/main' &&
@@ -57,13 +107,18 @@ jobs:
         run: |
           gh api "repos/$GH_REPO/actions/runs/$RUN" \
             --jq '"\(.path) \(.head_repository.full_name) \(.head_branch) \(.event)"' | tee run.txt
-          grep -Eqx "\.github/workflows/meeting-recorder\.yml $GH_REPO main (push|workflow_dispatch)" run.txt
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            accepted="release-meeting-recorder\.yml $GH_REPO main workflow_run"
+          else
+            accepted="meeting-recorder\.yml $GH_REPO main (push|workflow_dispatch)"
+          fi
+          grep -Eqx "\.github/workflows/$accepted" run.txt
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: installer-${{ github.event_name == 'workflow_dispatch' && 'macOS' || 'Windows' }}
+          name: ${{ github.event_name == 'workflow_dispatch' && 'signed-macOS' || 'installer-Windows' }}
           run-id: ${{ env.RUN }}
           github-token: ${{ github.token }}
           path: release

@@ -12,6 +12,11 @@ const secretOwners = new Map([
     ['deploy-production.yml', 'observability-token-probe.yml'],
   ],
   ['TAURI_SIGNING_PRIVATE_KEY', ['release-meeting-recorder.yml']],
+  ['APPLE_CERTIFICATE', ['release-meeting-recorder.yml']],
+  ['APPLE_CERTIFICATE_PASSWORD', ['release-meeting-recorder.yml']],
+  ['APPLE_API_KEY', ['release-meeting-recorder.yml']],
+  ['APPLE_API_ISSUER', ['release-meeting-recorder.yml']],
+  ['APPLE_API_KEY_P8', ['release-meeting-recorder.yml']],
 ])
 
 // These put files on a GitHub release, which takes `contents: write`. Only their

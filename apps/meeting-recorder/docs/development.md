@@ -76,15 +76,30 @@ cargo test --locked --workspace
 main にマージして `meeting-recorder.yml` が通ると、`release-meeting-recorder.yml` がそのインストーラーを [preview リリース](https://github.com/artifactshare/artifactshare/releases/tag/meeting-recorder-preview)に出します。版は `0.2.<meeting-recorder.yml の実行番号>` です。README、`PRODUCT.md`、`docs/` だけの変更では動きません。
 
 - **Windows:** 自動で公開します。1 つ前の版からの更新も、その場で試します。
-- **Mac:** 自動では公開しません。Apple シリコンの Mac で確かめてから、`meeting-recorder.yml` の実行の id を渡して公開します。
+- **Mac:** 自動では公開しません。`release-meeting-recorder.yml` が Developer ID で署名し、Apple の公証を通したものを `signed-macOS` に置きます。それを Apple シリコンの Mac で確かめてから、同じ実行の id を渡して公開します。
 
 ```bash
-gh run download <実行の id> --name installer-macOS --dir release
-git checkout <その実行のコミット>
+gh run list --workflow release-meeting-recorder.yml --event workflow_run   # 署名した実行の id を調べる
+gh run download <署名した実行の id> --name signed-macOS --dir release
+git checkout <インストーラーを作った meeting-recorder.yml の実行のコミット>
 scripts/try-app.sh release/ArtifactShareMeetings.dmg   # 最後に The app works. と出れば成功
-gh workflow run release-meeting-recorder.yml -f run=<実行の id>
+gh workflow run release-meeting-recorder.yml -f run=<署名した実行の id>
 ```
 
 `try-app.sh` のサンプルは 1 分ほどです。文字起こしか話者分離を変えたときは、10 分ほどの音声でも、抜けた文がないか確かめてください。0.1.12 の「発言が消える」不具合は、短いサンプルでは見つかりませんでした。
 
 入っているアプリは、起動したときと 1 時間ごとに新しい版を探し、`TAURI_SIGNING_PRIVATE_KEY` で署名した更新だけを受け取ります。この鍵は GitHub の `production` Environment にあります。なくすと更新を届けられなくなり、入れ直してもらうことになるので、控えを取っておきます。
+
+Mac の署名と公証は `scripts/sign-macos.sh` がします。使う秘密の値は、GitHub の `production` Environment にある次の 5 つです。どれかが空だと、Mac の署名は失敗します。Windows の公開は続きます。
+
+| 名前 | 中身 |
+| --- | --- |
+| `APPLE_CERTIFICATE` | Developer ID Application の証明書と秘密鍵をまとめた `.p12` を base64 にしたもの |
+| `APPLE_CERTIFICATE_PASSWORD` | `.p12` のパスワード |
+| `APPLE_API_KEY` | 公証に使う App Store Connect API キーの id |
+| `APPLE_API_ISSUER` | API キーの Issuer ID |
+| `APPLE_API_KEY_P8` | API キーの `.p8` ファイルの中身 |
+
+証明書の期限は 2028-01-30 です。それまでに作り直し、`APPLE_CERTIFICATE` と `APPLE_CERTIFICATE_PASSWORD` を入れ替えます。
+
+手元の Mac で署名だけを試すときは、`APPLE_CERTIFICATE` と `APPLE_CERTIFICATE_PASSWORD` だけを環境変数に入れ、`installer-macOS` をダウンロードしたフォルダを渡して `scripts/sign-macos.sh release` を実行します。公証していないので、公開には使いません。
