@@ -18,9 +18,8 @@ Before you record, ask the other people if they agree to it.
 1. Download the installer.
    - [Installer for Windows](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/ArtifactShareMeetings-Setup.exe)
    - [Installer for Mac](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/ArtifactShareMeetings.dmg)
-2. Install the app and open it. The preview is not signed, so your computer warns you the first time.
-   - On Windows, choose **More info**, then **Run anyway**.
-   - On a Mac, close the warning, then choose **Open Anyway** in System Settings > Privacy & Security.
+2. Install the app and open it.
+   - The Windows app is not signed yet, so Windows warns you the first time. Choose **More info**, then **Run anyway**.
 3. Start recording when the meeting begins, and stop when it ends.
 4. When the transcript is ready, choose to make the minutes. If Claude Code or Codex is installed and signed in, the app makes them. Otherwise, use Claude or ChatGPT in your browser with the Artifact Share connector added.
 
