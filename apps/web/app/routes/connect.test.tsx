@@ -3,6 +3,12 @@ import type { ReactNode } from 'react'
 import { describe, expect, test, vi } from 'vitest'
 import { expectLocalePair } from '~/test/locale-documents'
 
+const location = vi.hoisted(() => ({ hash: '' }))
+
+vi.mock('~/hooks/use-location-hash', () => ({
+  useLocationHash: () => location.hash,
+}))
+
 vi.mock('react-router', () => ({
   useLocation: () => ({ pathname: '/' }),
   useRouteLoaderData: () => undefined,
@@ -15,10 +21,6 @@ vi.mock('react-router', () => ({
 vi.mock('~/components/app/guide-shell', () => ({
   GuideMain: ({ children }: { children: ReactNode }) => <main>{children}</main>,
   GuideShell: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-}))
-vi.mock('~/components/app/guide-toc', () => ({
-  GuideRail: () => null,
-  GuideTocMobile: () => null,
 }))
 vi.mock('~/components/app/public-footer', () => ({
   PublicFooter: () => <footer />,
@@ -36,9 +38,6 @@ vi.mock('~/components/layout/inline', () => ({
 }))
 vi.mock('~/components/layout/stack', () => ({
   Stack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-}))
-vi.mock('@artifactshare/ui/badge', () => ({
-  Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }))
 
 import {
@@ -120,5 +119,21 @@ describe('/connect', () => {
       expect(html).toContain('<ul')
     }
     expectLocalePair(en, ja)
+  })
+
+  test.each(['', '#chatgpt'])('shows only the AI named by %j', (hash) => {
+    location.hash = hash
+    const html = renderToStaticMarkup(<ConnectPage locale="en" />)
+    location.hash = ''
+
+    const sections = [
+      ...html.matchAll(/<section id="([^"]+)" class="([^"]+)"/g),
+    ]
+    const shown = sections
+      .filter(([, , className]) => className?.split(' ').includes('block'))
+      .map(([, id]) => `#${id}`)
+    expect(shown).toEqual(hash ? [hash] : [])
+    const chosen = [...html.matchAll(/<a href="([^"]+)" aria-current="true"/g)]
+    expect(chosen.map(([, href]) => href)).toEqual(hash ? [hash] : [])
   })
 })

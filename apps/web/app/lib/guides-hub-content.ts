@@ -1,9 +1,10 @@
 import type { Locale } from '~/i18n/messages'
-import { GUIDES, guideCopy, type GuideGroup, type GuideSlug } from './guides'
+import { guideCopy, type GuideSlug } from './guides'
 
-export type GuidesHubEntry = { path: string; title: string; body: string }
+type GuidesHubEntry = { path: string; title: string; body: string }
+type GuidesHubGroupId = 'files' | 'sharing' | 'ai' | 'team'
 type GuidesHubGroup = {
-  id: string
+  id: GuidesHubGroupId
   title: string
   entries: GuidesHubEntry[]
 }
@@ -11,33 +12,33 @@ type GuidesHubContent = {
   title: string
   lead: string
   description: string
-  intro: GuidesHubEntry
+  start: { title: string; entries: GuidesHubEntry[] }
   groups: GuidesHubGroup[]
 }
 
 const COPY = {
   en: {
     title: 'Guides',
-    lead: 'See what Artifact Share can do, who can view your files, and how to start. You can read every guide without signing in.',
+    lead: 'New here? Start with these three. You can read every guide without signing in.',
     description:
       'Guides to Artifact Share: what the service does, how each feature works, how to get started, and the detailed reference.',
-    features: 'Guides by feature',
-    start: {
-      title: 'Get started',
-      entries: [
-        {
-          path: '/start',
-          title: 'Getting started',
-          body: 'Share from the Web, the CLI, or MCP. The Free plan needs no credit card.',
-        },
-        {
-          path: '/connect',
-          title: 'Connect AI tools',
-          body: 'Use the CLI from Claude Code, Codex, or Antigravity, or connect Claude, ChatGPT, and other AI chats with MCP.',
-        },
-      ],
+    start: 'Get started',
+    startPage: {
+      path: '/start',
+      title: 'Getting started',
+      body: 'Choose how to post your first file.',
     },
-    reference: 'Reference',
+    connectPage: {
+      path: '/connect',
+      title: 'Connect AI tools',
+      body: 'Choose the AI you use and follow its steps.',
+    },
+    groups: {
+      files: 'Post and organize',
+      sharing: 'Share and discuss',
+      ai: 'Work with AI',
+      team: 'Teams and admin',
+    },
     cli: {
       path: '/guides/cli',
       title: 'CLI reference',
@@ -46,26 +47,26 @@ const COPY = {
   },
   ja: {
     title: 'ガイド',
-    lead: 'Artifact Share でできること、誰がファイルを見られるか、始め方がわかります。どのガイドもログインせずに読めます。',
+    lead: '初めての方は、次の 3 つからどうぞ。どのガイドもログインせずに読めます。',
     description:
       'Artifact Share のガイドです。サービスの概要、機能ごとの使い方、始め方、詳しい仕様をまとめています。',
-    features: '機能ごとのガイド',
-    start: {
-      title: '始める',
-      entries: [
-        {
-          path: '/start',
-          title: '始め方',
-          body: 'Web、CLI、MCP のどれからでも投稿できます。Free プランはクレジットカード不要です。',
-        },
-        {
-          path: '/connect',
-          title: 'AI の接続手順',
-          body: 'Claude Code、Codex、Antigravity では CLI を、Claude や ChatGPT などのチャットでは MCP を使って接続します。',
-        },
-      ],
+    start: 'はじめる',
+    startPage: {
+      path: '/start',
+      title: '始め方',
+      body: '最初のファイルを投稿する方法を選びます。',
     },
-    reference: '詳しい仕様',
+    connectPage: {
+      path: '/connect',
+      title: 'AI の接続手順',
+      body: '使っている AI を選んで、手順どおりに接続します。',
+    },
+    groups: {
+      files: '投稿する・整理する',
+      sharing: '共有する・話し合う',
+      ai: 'AI で使う',
+      team: 'チームで使う・管理する',
+    },
     cli: {
       path: '/guides/cli',
       title: 'CLI リファレンス',
@@ -74,15 +75,28 @@ const COPY = {
   },
 } satisfies Record<Locale, unknown>
 
+const GROUPS: { id: GuidesHubGroupId; slugs: GuideSlug[] }[] = [
+  {
+    id: 'files',
+    slugs: [
+      'post-files',
+      'update-files',
+      'organize-files',
+      'search',
+      'meetings',
+    ],
+  },
+  { id: 'sharing', slugs: ['who-can-view', 'link-sharing', 'comments'] },
+  { id: 'ai', slugs: ['ai', 'bots'] },
+  {
+    id: 'team',
+    slugs: ['team', 'workspace-owner', 'workspace-admin', 'security', 'notion'],
+  },
+]
+
 function guideEntry(slug: GuideSlug, locale: Locale): GuidesHubEntry {
   const { title, card } = guideCopy(slug, locale)
   return { path: `/guides/${slug}`, title, body: card }
-}
-
-function guideEntries(group: GuideGroup, locale: Locale): GuidesHubEntry[] {
-  return GUIDES.filter((guide) => guide.group === group).map(({ slug }) =>
-    guideEntry(slug, locale),
-  )
 }
 
 export function guidesHubContent(locale: Locale): GuidesHubContent {
@@ -91,19 +105,21 @@ export function guidesHubContent(locale: Locale): GuidesHubContent {
     title: copy.title,
     lead: copy.lead,
     description: copy.description,
-    intro: guideEntry('what-is-artifact-share', locale),
-    groups: [
-      {
-        id: 'features',
-        title: copy.features,
-        entries: guideEntries('feature', locale),
-      },
-      { id: 'start', ...copy.start },
-      {
-        id: 'reference',
-        title: copy.reference,
-        entries: [copy.cli, ...guideEntries('reference', locale)],
-      },
-    ],
+    start: {
+      title: copy.start,
+      entries: [
+        guideEntry('what-is-artifact-share', locale),
+        copy.startPage,
+        copy.connectPage,
+      ],
+    },
+    groups: GROUPS.map(({ id, slugs }) => ({
+      id,
+      title: copy.groups[id],
+      entries: [
+        ...slugs.map((slug) => guideEntry(slug, locale)),
+        ...(id === 'ai' ? [copy.cli] : []),
+      ],
+    })),
   }
 }

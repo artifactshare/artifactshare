@@ -1,11 +1,32 @@
 {
-  "landing": { "en": "/", "ja": "/ja" },
-  "about": { "en": "/about", "ja": "/ja/about" },
-  "pricing": { "en": "/pricing", "ja": "/ja/pricing" },
-  "getting-started": { "en": "/start", "ja": "/ja/start" },
-  "connect": { "en": "/connect", "ja": "/ja/connect" },
-  "share-with-ai": { "en": "/share-with-ai", "ja": "/ja/share-with-ai" },
-  "guides": { "en": "/guides", "ja": "/ja/guides" },
+  "landing": {
+    "en": "/",
+    "ja": "/ja"
+  },
+  "about": {
+    "en": "/about",
+    "ja": "/ja/about"
+  },
+  "pricing": {
+    "en": "/pricing",
+    "ja": "/ja/pricing"
+  },
+  "getting-started": {
+    "en": "/start",
+    "ja": "/ja/start"
+  },
+  "connect": {
+    "en": "/connect",
+    "ja": "/ja/connect"
+  },
+  "share-with-ai": {
+    "en": "/share-with-ai",
+    "ja": "/ja/share-with-ai"
+  },
+  "guides": {
+    "en": "/guides",
+    "ja": "/ja/guides"
+  },
   "guides-what-is-artifact-share": {
     "en": "/guides/what-is-artifact-share",
     "ja": "/ja/guides/what-is-artifact-share"
@@ -46,7 +67,10 @@
     "en": "/guides/security",
     "ja": "/ja/guides/security"
   },
-  "guides-cli": { "en": "/guides/cli", "ja": "/ja/guides/cli" },
+  "guides-cli": {
+    "en": "/guides/cli",
+    "ja": "/ja/guides/cli"
+  },
   "guides-workspace-owner": {
     "en": "/guides/workspace-owner",
     "ja": "/ja/guides/workspace-owner"
@@ -55,16 +79,38 @@
     "en": "/guides/workspace-admin",
     "ja": "/ja/guides/workspace-admin"
   },
-  "guides-search": { "en": "/guides/search", "ja": "/ja/guides/search" },
+  "guides-search": {
+    "en": "/guides/search",
+    "ja": "/ja/guides/search"
+  },
+  "guides-notion": {
+    "en": "/guides/notion",
+    "ja": "/ja/guides/notion"
+  },
   "guides-link-sharing": {
     "en": "/guides/link-sharing",
     "ja": "/ja/guides/link-sharing"
   },
-  "guides-bots": { "en": "/guides/bots", "ja": "/ja/guides/bots" },
-  "terms": { "en": "/terms", "ja": "/ja/terms" },
-  "privacy": { "en": "/privacy", "ja": "/ja/privacy" },
-  "tokushoho": { "en": "/tokushoho", "ja": "/ja/tokushoho" },
-  "updates": { "en": "/updates", "ja": "/ja/updates" },
+  "guides-bots": {
+    "en": "/guides/bots",
+    "ja": "/ja/guides/bots"
+  },
+  "terms": {
+    "en": "/terms",
+    "ja": "/ja/terms"
+  },
+  "privacy": {
+    "en": "/privacy",
+    "ja": "/ja/privacy"
+  },
+  "tokushoho": {
+    "en": "/tokushoho",
+    "ja": "/ja/tokushoho"
+  },
+  "updates": {
+    "en": "/updates",
+    "ja": "/ja/updates"
+  },
   "skills-start": {
     "en": "/skills/start",
     "ja": "/ja/skills/start"

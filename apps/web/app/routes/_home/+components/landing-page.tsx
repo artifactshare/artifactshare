@@ -11,11 +11,6 @@ import {
 import { Link, useRouteLoaderData } from 'react-router'
 import { PublicFooter } from '~/components/app/public-footer'
 import { Button } from '@artifactshare/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from '@artifactshare/ui/dropdown-menu'
 import { useCopyState } from '~/hooks/use-copy-state'
 import { useT } from '~/hooks/use-t'
 import { withLang } from '~/lib/connect-link'
@@ -43,16 +38,11 @@ const SAMPLES = {
   },
 } as const
 
-const CLAUDE_CONNECTOR_DEEPLINK = `https://claude.ai/new?modal=add-custom-connector&connectorName=Artifact+Share&connectorUrl=${encodeURIComponent(MCP_CONNECTOR_URL)}#settings/customize-connectors`
-const CURSOR_INSTALL_DEEPLINK = `https://cursor.com/en/install-mcp?name=artifactshare&config=${btoa(JSON.stringify({ url: MCP_CONNECTOR_URL }))}`
-
 const CONTAINER = 'mx-auto max-w-guide-shell-max px-5 md:px-8'
 const H2 =
   'font-sans text-[length:var(--lp-text-h2)] leading-[var(--lh-landing-heading)] font-bold tracking-[var(--tracking-landing-heading)] text-foreground text-balance'
 const LEAD =
   'mt-3 max-w-[var(--max-width-landing-lead)] text-[length:var(--lp-text-body)] text-muted-foreground text-pretty'
-const BTN_BRAND =
-  'inline-flex h-8 max-sm:h-11 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-semibold whitespace-nowrap text-foreground transition-colors duration-150 hover:bg-muted active:scale-96'
 const CODEBOX =
   'flex items-center gap-3 rounded-md border border-border bg-muted py-2.5 pr-3 pl-4 font-mono text-[length:var(--lp-text-caption)] text-muted-foreground'
 
@@ -118,90 +108,6 @@ function Codebox({ value, mono = true }: { value: string; mono?: boolean }) {
   )
 }
 
-function ConnectorButtons() {
-  const { t, locale } = useT()
-  return (
-    <div className="mt-3 flex flex-wrap gap-2">
-      <a
-        className={BTN_BRAND}
-        href={CLAUDE_CONNECTOR_DEEPLINK}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <AiBrandMark
-          brand="claude"
-          className="fill-foreground size-3.5 flex-none"
-          aria-hidden="true"
-        />
-        {t('lp.works.addClaude')}
-      </a>
-      <DropdownMenu>
-        <DropdownMenuTrigger className={BTN_BRAND}>
-          <AiBrandMark
-            brand="chatgpt"
-            className="fill-foreground size-3.5 flex-none"
-            aria-hidden="true"
-          />
-          {t('lp.works.addChatgpt')}
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="start"
-          className="w-75 p-4 text-[length:var(--lp-text-caption)] leading-[var(--lh-prose)]"
-        >
-          <b>{t('lp.works.chatgpt.title')}</b>
-          <ol className="text-muted-foreground mt-1.5 ml-4 list-decimal">
-            <li>{t('lp.works.chatgpt.s1')}</li>
-            <li>{t('lp.works.chatgpt.s2')}</li>
-            <li>
-              {t('lp.works.chatgpt.s3pre')}
-              <span className="font-mono text-[length:var(--lp-text-meta)]">
-                artifactshare.com/mcp
-              </span>
-              {t('lp.works.chatgpt.s3post')}
-            </li>
-          </ol>
-          <Link
-            className="text-primary hover:text-primary-hover mt-2 inline-block text-xs font-semibold"
-            to={withLang('/connect', locale, 'chatgpt')}
-          >
-            {t('lp.works.chatgpt.more')}
-          </Link>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <a
-        className={BTN_BRAND}
-        href={CURSOR_INSTALL_DEEPLINK}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <AiBrandMark
-          brand="cursor"
-          className="fill-foreground size-3.5 flex-none"
-          aria-hidden="true"
-        />
-        {t('lp.works.addCursor')}
-      </a>
-      <Link className={BTN_BRAND} to={withLang('/connect', locale, 'gemini')}>
-        <AiBrandMark
-          brand="gemini"
-          className="fill-foreground size-3.5 flex-none"
-          aria-hidden="true"
-        />
-        {t('lp.works.addGemini')}
-      </Link>
-      <p className="text-muted-foreground m-0 w-full text-xs text-pretty">
-        {t('lp.works.geminiNote')}
-      </p>
-      <Link
-        className="text-primary hover:text-primary-hover mt-1 inline-flex w-full items-center text-xs font-semibold max-sm:min-h-11"
-        to={withLang('/connect', locale)}
-      >
-        {t('lp.works.allSetup')}
-      </Link>
-    </div>
-  )
-}
-
 function HeroStage() {
   const { t, locale } = useT()
   const [activeId, setActiveId] = useState<(typeof HERO_SOURCES)[number]['id']>(
@@ -252,7 +158,7 @@ function HeroStage() {
         </div>
 
         <div className="border-border bg-card flex items-center gap-2 rounded-md border px-3 py-1 font-mono text-xs">
-          <span className="bg-primary-soft text-primary rounded-sm px-1.5 py-0.5 text-[length:var(--text-size-2xs)] font-bold tabular-nums">
+          <span className="bg-primary-soft text-primary rounded-sm px-1.5 py-0.5 text-xs font-bold tabular-nums">
             {active.rev}
           </span>
           <span className="text-foreground">artifactshare.com/a/9x2k…</span>
@@ -309,41 +215,33 @@ function ChatAvatar({
 }
 
 function UseCaseCard({
-  tag,
   title,
   body,
   stat,
   href,
-  featured = false,
 }: {
-  tag: string
   title: string
   body: string
   stat: React.ReactNode
   href: string
-  featured?: boolean
 }) {
   const { t } = useT()
   return (
     <div
       className={cn(
         'border-border bg-card hover:border-border-strong group relative flex flex-col justify-between rounded-xl border p-6 transition-colors duration-150 md:p-7',
-        featured && 'bg-background',
       )}
     >
       <div>
-        <div className="mb-4 flex items-center justify-between gap-2">
-          <span className="border-border bg-muted text-muted-foreground rounded-sm border px-2 py-0.5 font-mono text-[length:var(--text-size-2xs)] font-semibold">
-            {tag}
-          </span>
+        <div className="mb-2 flex items-start justify-between gap-3">
+          <h3 className="text-foreground text-[length:var(--lp-text-card-title)] font-bold">
+            {title}
+          </h3>
           <ArrowUpRightIcon
             className="text-faint group-hover:text-primary size-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
             aria-hidden="true"
           />
         </div>
-        <h3 className="text-foreground mb-2 text-[length:var(--lp-text-card-title)] font-bold">
-          {title}
-        </h3>
         <p className="text-muted-foreground text-[length:var(--lp-text-caption)] leading-[var(--lh-landing-body)]">
           {body}
         </p>
@@ -610,8 +508,6 @@ function UseCasesSection() {
         <h2 className={H2}>{t('lp.uc.title')}</h2>
         <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-2">
           <UseCaseCard
-            featured
-            tag="UI MOCK"
             title={t('lp.uc.mock.title')}
             body={t('lp.uc.mock.body')}
             stat={
@@ -626,15 +522,12 @@ function UseCasesSection() {
             href={sample('mock')}
           />
           <UseCaseCard
-            featured
-            tag="PR GUIDE"
             title={t('lp.uc.minutes.title')}
             body={t('lp.uc.minutes.body')}
             stat={t('lp.uc.minutes.note')}
             href={sample('minutes')}
           />
           <UseCaseCard
-            tag="KPI / PLAN"
             title={t('lp.uc.kpi.title')}
             body={t('lp.uc.kpi.body')}
             stat={
@@ -649,7 +542,6 @@ function UseCasesSection() {
             href={sample('kpi')}
           />
           <UseCaseCard
-            tag="REPORT"
             title={t('lp.uc.research.title')}
             body={t('lp.uc.research.body')}
             stat={
@@ -669,28 +561,8 @@ function UseCasesSection() {
   )
 }
 
-function Facts({ facts }: { facts: [title: string, body: string][] }) {
-  return (
-    <dl className="divide-border divide-y">
-      {facts.map(([title, body]) => (
-        <div
-          key={title}
-          className="grid grid-cols-1 gap-2 py-5 first:pt-0 last:pb-0 sm:grid-cols-[200px_1fr] sm:gap-6"
-        >
-          <dt className="text-foreground text-[length:var(--lp-text-body)] font-bold">
-            {title}
-          </dt>
-          <dd className="text-muted-foreground m-0 text-[length:var(--lp-text-caption)] leading-[var(--lh-landing-body)] text-pretty">
-            {body}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
-function WorksAndTrustSection() {
-  const { t } = useT()
+function WorksSection() {
+  const { t, locale } = useT()
   return (
     <section className="py-18 md:py-22">
       <div className={CONTAINER}>
@@ -720,25 +592,42 @@ function WorksAndTrustSection() {
             <div className="mt-4">
               <Codebox value={MCP_CONNECTOR_URL} />
             </div>
-            <ConnectorButtons />
           </div>
         </div>
 
-        <div className="border-border mt-16 grid grid-cols-1 gap-10 border-t pt-14 lg:grid-cols-[340px_1fr] lg:gap-16">
-          <div>
-            <h2 className={H2}>
-              {t('lp.trust.title1')} <br className="hidden lg:inline" />
-              {t('lp.trust.title2')}
-            </h2>
-          </div>
-          <Facts
-            facts={[
-              [t('lp.trust.c1.title'), t('lp.trust.c1.body')],
-              [t('lp.trust.c2.title'), t('lp.trust.c2.body')],
-              [t('lp.trust.c3.title'), t('lp.trust.c3.body')],
-            ]}
-          />
-        </div>
+        <Link
+          className="text-primary hover:text-primary-hover mt-2 inline-flex min-h-11 items-center text-sm font-semibold"
+          to={withLang('/connect', locale)}
+        >
+          {t('lp.works.allSetup')}
+        </Link>
+      </div>
+    </section>
+  )
+}
+
+function TrustSection() {
+  const { t, locale } = useT()
+  return (
+    <section className="border-border border-t py-18 md:py-22">
+      <div className={CONTAINER}>
+        <h2 className={H2}>
+          {[t('lp.trust.title1'), t('lp.trust.title2')].join(
+            locale === 'ja' ? '' : ' ',
+          )}
+        </h2>
+        <dl className="mt-10 grid gap-8 md:grid-cols-3">
+          {(['c1', 'c2', 'c3'] as const).map((id) => (
+            <div key={id}>
+              <dt className="text-foreground text-[length:var(--lp-text-card-title)] font-bold">
+                {t(`lp.trust.${id}.title`)}
+              </dt>
+              <dd className="text-muted-foreground m-0 mt-2 text-[length:var(--lp-text-caption)] leading-[var(--lh-landing-body)] text-pretty">
+                {t(`lp.trust.${id}.body`)}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </section>
   )
@@ -747,30 +636,23 @@ function WorksAndTrustSection() {
 function MeetingsSection() {
   const { t, locale } = useT()
   return (
-    <section className="border-border bg-muted border-y py-18 md:py-22">
-      <div
-        className={`${CONTAINER} grid grid-cols-1 gap-10 lg:grid-cols-[400px_1fr] lg:gap-16`}
-      >
-        <div>
-          <h2 className={H2}>
-            {t('lp.meet.title1')} <br className="hidden lg:inline" />
-            {t('lp.meet.title2')}
-          </h2>
-          <p className={LEAD}>{t('lp.meet.body')}</p>
-          <Link
-            to={withLang('/guides/meetings', locale)}
-            className="text-primary hover:text-primary-hover mt-4 inline-flex min-h-11 items-center text-sm font-semibold"
-          >
-            {t('lp.meet.link')}
-          </Link>
-        </div>
-        <Facts
-          facts={[
-            [t('lp.meet.c1.title'), t('lp.meet.c1.body')],
-            [t('lp.meet.c2.title'), t('lp.meet.c2.body')],
-            [t('lp.meet.c3.title'), t('lp.meet.c3.body')],
-          ]}
-        />
+    <section className="border-border bg-muted border-y py-14 md:py-18">
+      <div className={CONTAINER}>
+        <h2 className={H2}>
+          {[t('lp.meet.title1'), t('lp.meet.title2')].join(
+            locale === 'ja' ? '' : ' ',
+          )}
+        </h2>
+        <p className={LEAD}>{t('lp.meet.body')}</p>
+        <p className="text-muted-foreground mt-2 text-[length:var(--lp-text-caption)]">
+          {t('lp.meet.note')}
+        </p>
+        <Link
+          to={withLang('/guides/meetings', locale)}
+          className="text-primary hover:text-primary-hover mt-3 inline-flex min-h-11 items-center text-sm font-semibold"
+        >
+          {t('lp.meet.link')}
+        </Link>
       </div>
     </section>
   )
@@ -847,7 +729,9 @@ export function LandingPage({
 
         <UseCasesSection />
 
-        <WorksAndTrustSection />
+        <WorksSection />
+
+        <TrustSection />
 
         <MeetingsSection />
 

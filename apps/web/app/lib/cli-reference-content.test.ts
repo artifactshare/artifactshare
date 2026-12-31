@@ -85,9 +85,7 @@ describe('CLI reference content', () => {
     expect(
       content.commands.find((command) => command.path === 'init')?.example,
     ).toBe(CLI_REFERENCE_EXAMPLES.init)
-    expect(content.sections.introduction.body.join(' ')).toContain(
-      CLI_REFERENCE_EXAMPLES.init,
-    )
+    expect(content.quickStart[0]?.code).toBe(CLI_REFERENCE_EXAMPLES.init)
   })
 
   test('both locales document the same structure', () => {
@@ -113,7 +111,6 @@ describe('CLI reference content', () => {
     }
     for (const label of [
       content.title,
-      content.commandsHeading,
       content.commandUsageLabel,
       content.commandOptionsLabel,
       content.commandExampleLabel,

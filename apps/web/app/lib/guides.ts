@@ -80,6 +80,12 @@ export const GUIDES = defineGuides([
     next: 'link-sharing',
   },
   {
+    slug: 'notion',
+    group: 'reference',
+    verifiedDate: '2026-12-31',
+    next: 'post-files',
+  },
+  {
     slug: 'link-sharing',
     group: 'reference',
     verifiedDate: '2026-12-24',
@@ -120,7 +126,7 @@ const COPY: Record<Locale, Record<GuideSlug, GuideCopy>> = {
       title: 'What is Artifact Share',
       description:
         'Artifact Share is a service for sharing HTML files safely within your company. This guide covers what it can do, what it cannot do, and how to start.',
-      card: 'See what the service can and cannot do, with a table for people who use Notion today.',
+      card: 'See what the service can and cannot do.',
     },
     'post-files': {
       title: 'Post files',
@@ -176,6 +182,12 @@ const COPY: Record<Locale, Record<GuideSlug, GuideCopy>> = {
         'How Artifact Share checks who can open a file, isolates the HTML people post, and stores and deletes data.',
       card: 'Check who can open your files and how your data is handled.',
     },
+    notion: {
+      title: 'Can it do what you do in Notion?',
+      description:
+        'Common tasks in Notion and the matching features in Artifact Share, with what it cannot do or does differently.',
+      card: 'Compare your Notion tasks with Artifact Share, one by one.',
+    },
     'link-sharing': {
       title: 'Link sharing details',
       description:
@@ -212,7 +224,7 @@ const COPY: Record<Locale, Record<GuideSlug, GuideCopy>> = {
       title: 'Artifact Share とは',
       description:
         'Artifact Share は、HTML ファイルを社内で安全に共有できるサービスです。できること、できないこと、使い始めるまでの流れをまとめています。',
-      card: 'できることとできないことがわかります。Notion でしている作業との対応表もあります。',
+      card: 'サービスの概要と、できること、できないことがわかります。',
     },
     'post-files': {
       title: 'ファイルを投稿する',
@@ -267,6 +279,12 @@ const COPY: Record<Locale, Record<GuideSlug, GuideCopy>> = {
       description:
         'ファイルを開ける人を確かめるしくみ、投稿された HTML を切り離して表示するしくみ、データの保存と削除について説明します。',
       card: '誰がファイルを開けるのか、データがどう扱われるのかを確かめられます。',
+    },
+    notion: {
+      title: 'Notion での作業は、どこまでできるか',
+      description:
+        'Notion でよくある作業と Artifact Share の機能を並べ、できないことと違いをまとめています。',
+      card: 'Notion での作業ごとに、できることと違いを確かめられます。',
     },
     'link-sharing': {
       title: 'リンク共有の詳しい仕様',

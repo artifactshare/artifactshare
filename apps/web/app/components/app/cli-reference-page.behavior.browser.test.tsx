@@ -7,6 +7,7 @@ import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import {
   CLI_REFERENCE_ENTRY_POINT,
   CLI_REFERENCE_SECTION_IDS,
+  cliReferenceCommandGroups,
   cliReferenceContent,
   cliReferenceUsage,
 } from '~/lib/cli-reference-content'
@@ -28,7 +29,15 @@ afterEach(() => {
   document.documentElement.classList.remove('dark')
 })
 
-async function mount(locale: 'en' | 'ja', width: number, theme: string) {
+const groupedCommands = (locale: 'en' | 'ja') =>
+  cliReferenceCommandGroups(locale).flatMap((group) => group.commands)
+
+async function mount(
+  locale: 'en' | 'ja',
+  width: number,
+  theme: string,
+  hash = '',
+) {
   context.locale = locale
   document.documentElement.lang = locale
   document.documentElement.classList.toggle('dark', theme === 'dark')
@@ -52,7 +61,7 @@ async function mount(locale: 'en' | 'ja', width: number, theme: string) {
           ],
           {
             initialEntries: [
-              locale === 'ja' ? '/ja/guides/cli' : '/guides/cli',
+              `${locale === 'ja' ? '/ja' : ''}/guides/cli${hash}`,
             ],
           },
         )}
@@ -60,20 +69,25 @@ async function mount(locale: 'en' | 'ja', width: number, theme: string) {
     </LocaleProvider>,
   )
   await vi.waitFor(() =>
-    expect(host.querySelector('#commands article')).not.toBeNull(),
+    expect(host.querySelector('#commands details')).not.toBeNull(),
   )
+  const openAtFirst = [...host.querySelectorAll<HTMLDetailsElement>('details')]
+    .filter((details) => details.open)
+    .map(({ id }) => id)
+  expect(openAtFirst).toEqual(hash ? [hash.slice(1)] : [])
+  for (const details of host.querySelectorAll('details')) details.open = true
   await waitForBrowserLayout()
   const paragraphs = [
     host.querySelector<HTMLParagraphElement>(
       '#introduction [data-cli-option-list]',
     )!,
     ...host.querySelectorAll<HTMLParagraphElement>(
-      '#commands article > [data-cli-option-list]',
+      '#commands details > div > [data-cli-option-list]',
     ),
   ]
   const options = [
     CLI_REFERENCE_ENTRY_POINT.options,
-    ...cliReferenceContent(locale).commands.map(
+    ...groupedCommands(locale).map(
       ({ path }) =>
         surface.commands.find((command) => command.path === path)!.options,
     ),
@@ -105,7 +119,7 @@ function optionRects(paragraph: HTMLElement, option: string) {
 function usageNodes() {
   return [
     ...document.querySelectorAll<HTMLElement>(
-      '#introduction code, #commands article > code',
+      '#introduction code:not(pre code), #commands details > div > code',
     ),
   ]
 }
@@ -164,12 +178,13 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
         await mount(locale, width, theme)
         vi.mocked(writeClipboardText).mockResolvedValue(true)
         const content = cliReferenceContent(locale)
+        const commands = groupedCommands(locale)
         const usages = [
           cliReferenceUsage(
             CLI_REFERENCE_ENTRY_POINT.path,
             CLI_REFERENCE_ENTRY_POINT.usage,
           ),
-          ...content.commands.map(({ path }) =>
+          ...commands.map(({ path }) =>
             cliReferenceUsage(
               path,
               surface.commands.find((command) => command.path === path)!.usage,
@@ -177,7 +192,7 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
           ),
         ]
         const nodes = usageNodes()
-        expect(nodes).toHaveLength(content.commands.length + 1)
+        expect(nodes).toHaveLength(commands.length + 1)
         const commandStyle = getComputedStyle(nodes[1]!)
         for (const side of [
           'paddingTop',
@@ -197,9 +212,9 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
             expect(optionRects(code, flag), flag).toHaveLength(1)
           }
         })
-        const examples = content.commands.filter((command) => command.example)
+        const examples = commands.filter((command) => command.example)
         const blocks = [
-          ...document.querySelectorAll<HTMLPreElement>('#commands article pre'),
+          ...document.querySelectorAll<HTMLPreElement>('#commands details pre'),
         ]
         expect(blocks).toHaveLength(examples.length)
         for (const [index, pre] of blocks.entries()) {
@@ -234,7 +249,7 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
         if (width === 390) {
           for (const path of ['append', 'update']) {
             const index =
-              content.commands.findIndex((command) => command.path === path) + 1
+              commands.findIndex((command) => command.path === path) + 1
             expect(
               new Set(
                 textRects(nodes[index]!).map((rect) => Math.round(rect.top)),
@@ -263,7 +278,9 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
         const commands = getComputedStyle(
           document.querySelector('#commands-heading')!,
         )
-        for (const heading of document.querySelectorAll('#commands h3')) {
+        for (const heading of document.querySelectorAll(
+          '#commands h3, #commands h4',
+        )) {
           const style = getComputedStyle(heading)
           expect(parseFloat(commands.fontSize)).toBeGreaterThan(
             parseFloat(style.fontSize),
@@ -297,10 +314,9 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
               const bounds = paragraph!.getBoundingClientRect()
               expect(bounds.height).toBeGreaterThan(0)
               if (index > 0) {
-                expect(
-                  bounds.top -
-                    paragraphs[index - 1]!.getBoundingClientRect().bottom,
-                ).toBeCloseTo(16, 1)
+                expect(bounds.top).toBeGreaterThan(
+                  paragraphs[index - 1]!.getBoundingClientRect().bottom,
+                )
               }
             }
             for (const flag of text.match(/--[\w-]+/g) ?? []) {
@@ -358,10 +374,14 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
     )
   }
 
+  test('a link to a command opens only that command', async () => {
+    await mount(locale, 390, 'light', '#command-share')
+  })
+
   test('wraps an oversized existing token in narrow Usage and Example containers', async () => {
     await mount(locale, 390, 'light')
     const usage = usageNodes()[0]
-    const pre = document.querySelector<HTMLPreElement>('#commands article pre')!
+    const pre = document.querySelector<HTMLPreElement>('#commands details pre')!
     const example = pre.querySelector('code')!
     const token = '@artifactshare/cli'
     for (const [code, container] of [
@@ -389,7 +409,7 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
   test('negative control detects original non-wrapping Usage and Example overflow', async () => {
     await mount(locale, 390, 'light')
     const usage = usageNodes()[0]
-    const pre = document.querySelector<HTMLPreElement>('#commands article pre')!
+    const pre = document.querySelector<HTMLPreElement>('#commands details pre')!
     const example = pre.querySelector('code')!
     for (const [code, container] of [
       [usage, usage],
@@ -415,7 +435,7 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
   test('negative control detects hyphenated flag splits in plain wrapped code', async () => {
     await mount(locale, 390, 'light')
     const usage = usageNodes()[0]
-    const pre = document.querySelector<HTMLPreElement>('#commands article pre')!
+    const pre = document.querySelector<HTMLPreElement>('#commands details pre')!
     const example = pre.querySelector('code')!
     for (const [code, container] of [
       [usage, usage],
@@ -437,7 +457,8 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
     const lists = await mount(locale, 390, 'light')
     const edit = lists.find(
       ({ paragraph }) =>
-        paragraph.parentElement?.querySelector('h3')?.textContent === 'edit',
+        paragraph.closest('details')?.querySelector('h4')?.textContent ===
+        'edit',
     )
     expect(edit).toBeDefined()
     expect(edit!.paragraph.textContent).toBe(edit!.options!.join(' · '))

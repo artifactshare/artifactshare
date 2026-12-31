@@ -1,39 +1,36 @@
 import { describe, expect, test } from 'vitest'
+import { GUIDES } from './guides'
 import { guidesHubContent } from './guides-hub-content'
 import { getPublicPagePairs } from './public-pages'
 
 const enPaths = new Set(getPublicPagePairs().map((pair) => pair.en))
 
 const listedPaths = (locale: 'en' | 'ja') => {
-  const { intro, groups } = guidesHubContent(locale)
+  const { start, groups } = guidesHubContent(locale)
   return [
-    intro.path,
+    ...start.entries.map((entry) => entry.path),
     ...groups.flatMap((group) => group.entries.map((entry) => entry.path)),
   ]
 }
 
 describe('guides hub content', () => {
-  test('leads with the intro guide, then features, getting started, and reference', () => {
-    expect(listedPaths('en')).toEqual([
+  test('starts with the three pages a newcomer needs', () => {
+    expect(listedPaths('en').slice(0, 3)).toEqual([
       '/guides/what-is-artifact-share',
-      '/guides/post-files',
-      '/guides/update-files',
-      '/guides/who-can-view',
-      '/guides/comments',
-      '/guides/organize-files',
-      '/guides/ai',
-      '/guides/meetings',
-      '/guides/team',
-      '/guides/security',
       '/start',
       '/connect',
-      '/guides/cli',
-      '/guides/link-sharing',
-      '/guides/search',
-      '/guides/bots',
-      '/guides/workspace-owner',
-      '/guides/workspace-admin',
     ])
+  })
+
+  test('lists every guide and the CLI reference exactly once', () => {
+    expect(listedPaths('en').toSorted()).toEqual(
+      [
+        ...GUIDES.map(({ slug }) => `/guides/${slug}`),
+        '/guides/cli',
+        '/start',
+        '/connect',
+      ].toSorted(),
+    )
   })
 
   test('lists the same pages in the same order in both languages', () => {
