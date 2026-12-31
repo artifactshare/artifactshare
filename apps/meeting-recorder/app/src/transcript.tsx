@@ -2,6 +2,7 @@ import { Input } from '@artifactshare/ui/input'
 import { cn } from '@artifactshare/ui/utils'
 
 import type { Segment } from './api'
+import { useFollow } from './hooks'
 import { PlayFrom } from './player'
 import { t } from './i18n/text.ts'
 
@@ -9,15 +10,18 @@ export function Transcript({
   segments,
   nameOf,
   playing,
+  jumps,
   onPlay,
 }: {
   segments: Segment[]
   nameOf: (segment: Segment) => string
   playing: Segment | undefined
+  jumps: number
   onPlay: ((seconds: number) => void) | undefined
 }) {
+  const list = useFollow(playing ? segments.indexOf(playing) : -1, jumps)
   return (
-    <ol className="-mx-3 flex flex-col">
+    <ol ref={list} className="-mx-3 flex flex-col">
       {segments.map((segment, i) => {
         const name = nameOf(segment)
         const before = segments[i - 1]

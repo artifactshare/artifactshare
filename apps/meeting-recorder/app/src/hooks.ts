@@ -1,4 +1,6 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+
+import { glideTo, isInSight } from './keep-focus'
 
 export function usePolling(
   load: () => unknown,
@@ -82,6 +84,36 @@ export function useSubscription(subscribe: () => () => void) {
   const start = useEffectEvent(subscribe)
   // agent-allow(effect): a subscription to events from outside React
   useEffect(() => start(), [])
+}
+
+export function useFollow(at: number, jumps: number) {
+  const list = useRef<HTMLOListElement>(null)
+  const last = useRef({ at: -1, jumps: -1 })
+  // agent-allow(effect): only the drawn page tells whether the line that plays is in sight
+  useEffect(() => {
+    const before = last.current
+    last.current = { at, jumps }
+    const lines = list.current?.children
+    const line = lines?.[at]
+    if (!line || isInSight(line)) return
+    const lineBefore = lines[before.at]
+    if (before.jumps !== jumps) line.scrollIntoView({ block: 'center' })
+    else if (lineBefore && isInSight(lineBefore)) glideTo(line)
+  }, [at, jumps])
+  return list
+}
+
+export function useKeys(onKey: (e: KeyboardEvent) => void) {
+  const press = useEffectEvent((e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+    onKey(e)
+  })
+  // agent-allow(effect): the keys work wherever the focus is, so the window hears them
+  useEffect(() => {
+    const listen = (e: KeyboardEvent) => press(e)
+    window.addEventListener('keydown', listen)
+    return () => window.removeEventListener('keydown', listen)
+  }, [])
 }
 
 export const focusOnce = (element: HTMLElement | null) => element?.focus()

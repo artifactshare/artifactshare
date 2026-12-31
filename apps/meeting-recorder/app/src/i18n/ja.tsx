@@ -385,10 +385,18 @@ export const ja = {
 
   player: {
     label: '音声',
-    failed: '音声を再生できませんでした',
+    failed:
+      '音声を再生できませんでした。文字起こしはこのまま読めます。続けて失敗するときは、アプリを開き直してください',
+    retry: 'もう一度再生する',
     pause: '一時停止',
     play: '音声を聞く',
     position: '再生する位置',
+    space: 'スペースキー',
+    back: (seconds: number) => `${seconds} 秒戻る`,
+    forward: (seconds: number) => `${seconds} 秒進む`,
+    speakers: '話した人',
+    speedIs: (speed: number) => `再生の速さ: ${speed} 倍`,
+    times: (speed: number) => `${speed} 倍`,
     onlyHere: '音声はこの PC だけ',
     playFrom: (time: string) => `${time} から聞く`,
   },

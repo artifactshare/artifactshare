@@ -75,6 +75,7 @@ import {
   useNotes,
 } from './parts'
 import { keepFocus } from './keep-focus'
+import { lineAt } from './lanes'
 import { PlayerBar, usePlayer } from './player'
 import { ConsentButton } from './new-meeting-screen'
 import { RecordingDock } from './recording-dock'
@@ -529,7 +530,7 @@ function Dock({
   meeting,
   recording,
   micIsSilent,
-  review: { isReady, beforeStop },
+  review: { isReady, beforeStop, segments, notes },
   player,
   isExplained,
   onOpen,
@@ -556,7 +557,14 @@ function Dock({
       />
     )
   if (isReady)
-    return <PlayerBar player={player} length={meeting.seconds ?? 0} />
+    return (
+      <PlayerBar
+        player={player}
+        length={meeting.seconds ?? 0}
+        segments={segments}
+        nameOf={namer(segments, notes?.speakers ?? [])}
+      />
+    )
   if (meeting.failure && isExplained) return null
   return <ProgressBar meeting={meeting} onChanged={onChanged} />
 }
@@ -980,7 +988,7 @@ function TranscriptTab({
   canPlay: boolean
   onChange: (part: Pick<Notes, 'speakers'>) => void
 }) {
-  const playing = segments.findLast((s) => s.start <= player.time)
+  const playing = lineAt(player.time, segments)
   return (
     <>
       {notes && (
@@ -997,6 +1005,7 @@ function TranscriptTab({
         segments={segments}
         nameOf={namer(segments, notes?.speakers ?? [])}
         playing={player.started ? playing : undefined}
+        jumps={player.jumps}
         onPlay={canPlay ? player.playFrom : undefined}
       />
     </>
