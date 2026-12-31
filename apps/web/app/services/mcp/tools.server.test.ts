@@ -4918,6 +4918,48 @@ describe('headless publish wiring', () => {
     expect(project.description).toBeNull()
   })
 
+  test('a full project limit is explained without an upgrade offer', async () => {
+    for (const name of ['One', 'Two', 'Three', 'Four', 'Five'])
+      expect(
+        (await callTool(db, 'create_project', { name })).result?.isError,
+      ).toBeFalsy()
+    const [first] = listProjects(await callTool(db, 'list_projects'))
+    await callTool(db, 'edit_project', { id: first?.id, archived: true })
+    await callTool(db, 'create_project', { name: 'Six' })
+
+    const refusal = {
+      code: 'project-limit-reached',
+      message: 'This workspace has reached its limit of 5 projects.',
+      recoverable_by: 'human',
+      hint: 'Ask the user which project to archive, then try again.',
+    }
+    expect(
+      errorPayload(await callTool(db, 'create_project', { name: 'Seven' })),
+    ).toEqual(refusal)
+    expect(
+      errorPayload(
+        await callTool(db, 'edit_project', { id: first?.id, archived: false }),
+      ),
+    ).toEqual(refusal)
+  })
+
+  test('full storage is explained without an upgrade offer', async () => {
+    await db
+      .updateTable('workspaces')
+      .set({ storage_used_bytes: 104857600 })
+      .where('id', '=', 'ws-a')
+      .execute()
+
+    const body = await callTool(db, 'share_artifact', { content: '# Report' })
+
+    expect(errorPayload(body)).toEqual({
+      code: 'quota-exceeded',
+      message: 'The workspace is out of storage.',
+      recoverable_by: 'human',
+      hint: 'Tell the user that storage is full. Deleting files that are no longer needed frees space.',
+    })
+  })
+
   test('create_project rejects users with self-upload disabled', async () => {
     await db
       .updateTable('workspaces')

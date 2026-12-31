@@ -101,7 +101,6 @@ import {
   listCliArtifacts,
 } from '~/services/cli/cli-artifacts.server'
 import { slackReauthorizationWarnings } from '~/services/slack/slack-notifications.server'
-import { buildUpgradeRequest } from '~/services/upgrade-request.server'
 import { assertNever } from '~/lib/assert-never'
 import {
   recordSkillCheck,
@@ -609,7 +608,7 @@ export function registerArtifactTools(
         return unresolvedUserError()
       }
       if (result.kind !== 'ok') {
-        return uploadError(ctx, user, result, containerId)
+        return uploadError(result)
       }
       await recordFirstArtifactPost(ctx.db, user, {
         channel: 'mcp',
@@ -1433,12 +1432,9 @@ function sourceUnavailableError(): ToolTextResult {
   })
 }
 
-async function uploadError(
-  ctx: McpRequestContext,
-  user: McpUser,
+function uploadError(
   result: Exclude<UploadShareableResult, { kind: 'ok' }>,
-  containerId: string | null,
-): Promise<ToolTextResult> {
+): ToolTextResult {
   switch (result.kind) {
     case 'unsupported-type':
       return toolError({
@@ -1523,42 +1519,11 @@ async function uploadError(
         hint: 'Contact the Artifact Share team for help.',
       })
     case 'quota-exceeded':
-      const destination = containerId
-        ? await ctx.db
-            .selectFrom('artifact_containers')
-            .innerJoin(
-              'workspaces',
-              'workspaces.id',
-              'artifact_containers.workspace_id',
-            )
-            .select([
-              'artifact_containers.workspace_id as workspace_id',
-              'workspaces.plan as plan',
-            ])
-            .where('artifact_containers.id', '=', containerId)
-            .executeTakeFirst()
-        : { workspace_id: user.workspaceId, plan: user.plan }
-      const billingWorkspaceId = destination?.workspace_id
-      const upgradeRequest =
-        billingWorkspaceId && destination?.plan === 'free'
-          ? await buildUpgradeRequest({
-              db: ctx.db,
-              actor: user,
-              billingWorkspaceId,
-              limitType: 'storage',
-              observedPlan: 'free',
-              locale: isSupportedLocale(user.locale)
-                ? user.locale
-                : DEFAULT_LOCALE,
-              appBaseUrl: ctx.baseUrl,
-            })
-          : null
       return toolError({
         code: 'quota-exceeded',
         message: 'The workspace is out of storage.',
         recoverable_by: 'human',
-        hint: 'Ask a workspace admin to free space or raise the plan.',
-        ...(upgradeRequest && { upgrade_request: upgradeRequest }),
+        hint: 'Tell the user that storage is full. Deleting files that are no longer needed frees space.',
       })
     case 'invalid-container':
       return invalidDestinationError()
