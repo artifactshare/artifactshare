@@ -9,29 +9,20 @@
   }
 
   :root {
-    --above-bars: 72px;
+    --above-bars: 104px;
+    --voice-1: light-dark(var(--avatar-6), #4ba3d6);
+    --voice-2: light-dark(var(--avatar-1), #e0806a);
+    --voice-3: light-dark(var(--avatar-2), #3fb58f);
+    --voice-4: light-dark(var(--avatar-3), #d29a3a);
+    --voice-5: light-dark(var(--avatar-5), #978ef0);
+    --voice-6: light-dark(var(--avatar-4), #ec6f8b);
+    --voice-more: var(--muted-foreground);
   }
   :root:has([data-ask]) {
-    --above-bars: 170px;
+    --above-bars: 202px;
   }
   :root:has([data-ask='tall']) {
-    --above-bars: 270px;
-  }
-
-  input[type='range'] {
-    height: 24px;
-    margin: 0;
-    appearance: none;
-    background: linear-gradient(
-        to right,
-        var(--color-primary) calc(var(--share) * 100%),
-        var(--color-border-strong) calc(var(--share) * 100%)
-      )
-      center / 100% 4px no-repeat;
-  }
-  input[type='range']::-webkit-slider-thumb {
-    @apply bg-primary size-3.5 rounded-full;
-    appearance: none;
+    --above-bars: 302px;
   }
 }
 

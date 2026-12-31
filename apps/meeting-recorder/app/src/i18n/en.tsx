@@ -389,10 +389,18 @@ export const en: Text = {
 
   player: {
     label: 'Audio',
-    failed: 'The audio could not be played',
+    failed:
+      'The audio could not be played. You can still read the transcript. If it keeps failing, close the app and open it again.',
+    retry: 'Try again',
     pause: 'Pause',
     play: 'Play audio',
     position: 'Playback position',
+    space: 'Space',
+    back: (seconds) => `Back ${seconds} seconds`,
+    forward: (seconds) => `Forward ${seconds} seconds`,
+    speakers: 'Speakers',
+    speedIs: (speed) => `Playback speed: ${speed}x`,
+    times: (speed) => `${speed}x`,
     onlyHere: 'Audio stays on this computer',
     playFrom: (time) => `Play from ${time}`,
   },
