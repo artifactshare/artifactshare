@@ -40,13 +40,8 @@ export const guideSubInlineLinksClassName = cn(
   guideLinkFocusRingRoundedClassName,
 )
 
-export const guideChoiceSectionClassName = 'my-[var(--spacing-10)]'
-
 export const guideChoiceHeadingClassName =
   'mb-[var(--spacing-4)] text-lg font-semibold tracking-normal'
-
-export const guideChoiceGridClassName =
-  'grid grid-cols-1 gap-[var(--spacing-3)] lg:grid-cols-2'
 
 export const guideChoiceItemSurfaceClassName = cn(
   'max-nav:p-[var(--spacing-4)] border-border bg-card min-w-0 rounded-[var(--r-lg)] border p-[var(--spacing-5)]',
@@ -81,9 +76,6 @@ export const guideOfficialInfoGridClassName =
   'max-phone:grid-cols-1 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-[var(--spacing-8)] gap-y-[var(--spacing-3)]'
 
 export const guideCalloutIconClassName = 'mt-0.5 text-muted-foreground'
-
-export const guideCalloutTitleClassName =
-  'mb-[var(--spacing-1)] text-sm font-semibold text-foreground'
 
 export const guideCalloutBodyClassName =
   'm-0 text-sm leading-[var(--lh-prose)] text-muted-foreground'

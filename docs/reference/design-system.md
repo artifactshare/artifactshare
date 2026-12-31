@@ -387,6 +387,7 @@ shareable の公開範囲 (`Visibility`) を表す pill 形バッジ。shadcn `B
 ガイド記事・手順ページ用の再利用レイヤー (`/connect`・`/share-with-ai`・`/privacy`・`/terms`・`/tokushoho`・`/updates`)。本文は記事用に `text-base` を使い、アプリ UI の `text-sm` とは分ける。実装は `components/app/guide-shell.tsx` (部品) と `guide-styles.ts` (共有クラス定数)、目次は `guide-toc.tsx`、適用例は `routes/connect.tsx`。
 
 - **レイアウト** (`GuideShell` + `GuideMain`): prose カラム ＋ 右 sticky の目次 (`GuideRail`) を 2 カラム。狭幅で rail を隠し、本文上部のチップ目次 (`GuideTocMobile`) に切り替える。
+- **読む量を絞る**: 読者が必要とする 1 つを先に選ばせ、それだけを見せる (`/connect` の AI 選択)。ときどきしか要らない仕様は `GuideDisclosure` で見出しだけを並べ、押すと開く (`/guides/cli`)。使い方のガイドは操作の手順から書き始める。
 - **prose バリアント** (`GuideProse`): 目次なしの単一カラム。markdown 由来の見出し・段落・リスト・コード・引用・水平線に記事タイポを当てる、文書ページ (`/privacy`・`/terms`・`/tokushoho`・`/updates`) 用。要素スタイルは `GuideProse` の子孫ユーティリティに限定する。
 - **目次のハイライト**: 表示中の節を `aria-current` で示す。JavaScript なしでも目次リンクと anchor 遷移は機能する補助機能とする。
 - **手順** (`guideStepsClassName`): 番号は warm soft の丸バッジ、連続する番号を縦線 (spine) でつなぐ。

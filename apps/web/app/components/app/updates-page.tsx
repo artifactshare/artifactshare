@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { GuideProse, GuideShell } from '~/components/app/guide-shell'
 import { PublicFooter } from '~/components/app/public-footer'
 import {
+  guideFocusRingRoundedClassName,
   guideHeroClassName,
   guideLeadClassName,
   guideSubInlineLinksClassName,
@@ -29,6 +30,20 @@ const UPDATE_DATE_EN = new Intl.DateTimeFormat('en', {
   year: 'numeric',
   timeZone: 'UTC',
 })
+
+const UPDATE_DAY_EN = new Intl.DateTimeFormat('en', {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+})
+
+const UPDATE_MONTH_EN = new Intl.DateTimeFormat('en', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+
+const RECENT_COUNT = 5
 
 const PRODUCT_FILTERS: ReadonlyArray<UpdateProduct | null> = [
   null,
@@ -71,6 +86,31 @@ function formatUpdateDate(date: string, locale: Locale): string {
     return `${parsed.getUTCFullYear()}年${parsed.getUTCMonth() + 1}月${parsed.getUTCDate()}日`
   }
   return UPDATE_DATE_EN.format(parsed)
+}
+
+function formatUpdateDay(date: string, locale: Locale): string {
+  const parsed = parseUpdateDate(date)
+  return locale === 'ja'
+    ? `${parsed.getUTCMonth() + 1}月${parsed.getUTCDate()}日`
+    : UPDATE_DAY_EN.format(parsed)
+}
+
+function formatUpdateMonth(month: string, locale: Locale): string {
+  const parsed = parseUpdateDate(`${month}-01`)
+  return locale === 'ja'
+    ? `${parsed.getUTCFullYear()}年${parsed.getUTCMonth() + 1}月`
+    : UPDATE_MONTH_EN.format(parsed)
+}
+
+function monthsOf(entries: UpdateListItem[]) {
+  const months: { month: string; items: UpdateListItem[] }[] = []
+  for (const entry of entries) {
+    const month = entry.date.slice(0, 7)
+    const last = months.at(-1)
+    if (last?.month === month) last.items.push(entry)
+    else months.push({ month, items: [entry] })
+  }
+  return months
 }
 
 function kindVariant(kind: UpdateKind): 'success' | 'muted' | 'warning' {
@@ -168,7 +208,7 @@ export function UpdatesListPage({
         </nav>
 
         <Stack gap="0">
-          {entries.map((entry) => (
+          {entries.slice(0, RECENT_COUNT).map((entry) => (
             <article key={entry.slug} className={entrySurfaceClassName}>
               <Stack gap="3">
                 <time className={entryMetaClassName} dateTime={entry.date}>
@@ -212,6 +252,34 @@ export function UpdatesListPage({
             </article>
           ))}
         </Stack>
+        {monthsOf(entries.slice(RECENT_COUNT)).map(({ month, items }) => (
+          <section key={month} aria-labelledby={`updates-${month}`}>
+            <h2
+              id={`updates-${month}`}
+              className="border-border mt-10 mb-1 border-t pt-8 text-lg font-semibold tracking-normal"
+            >
+              {formatUpdateMonth(month, locale)}
+            </h2>
+            <ul className="m-0 list-none p-0">
+              {items.map((entry) => (
+                <li key={entry.slug}>
+                  <Link
+                    to={entryHref(entry.slug, locale)}
+                    className={cn(
+                      guideFocusRingRoundedClassName,
+                      'text-foreground hover:text-link grid grid-cols-[4rem_minmax(0,1fr)] gap-3 py-2 no-underline',
+                    )}
+                  >
+                    <time className={entryMetaClassName} dateTime={entry.date}>
+                      {formatUpdateDay(entry.date, locale)}
+                    </time>
+                    <span className="text-base">{entry.title}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </GuideShell>
       <PublicFooter />
     </>

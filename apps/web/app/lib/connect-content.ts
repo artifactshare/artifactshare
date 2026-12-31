@@ -56,11 +56,11 @@ interface Note {
   codeName?: string
 }
 
-interface Choice {
-  label: string
-  badge: string
-  body: string
-  links: { href: string; label: string }[]
+interface HostChoices {
+  heading: string
+  agents: { label: string; name: string }
+  chat: { label: string }
+  change: string
 }
 
 interface CopyLabels {
@@ -138,17 +138,13 @@ interface OgContent {
 
 interface GuideFreshnessContent {
   verifiedDate: string
-  targetUi: string
-  note: string
 }
 
 export interface ConnectContent {
   title: string
   intro: string
-  capabilities: string
   guideFreshness: GuideFreshnessContent
-  choiceHeading: string
-  choices: Choice[]
+  hostChoices: HostChoices
   guideLead: string
   guideLinkLabel: string
   copyLabels: CopyLabels
@@ -164,38 +160,19 @@ const VERIFIED_DATE = '2026-07-18'
 
 const EN: ConnectContent = {
   title: 'Connect Artifact Share to your AI',
-  intro:
-    'Artifact Share turns HTML made by AI into browser links. It also supports Markdown, PDF, MP4 video, folders, and static sites, with content replacement without changing the URL, history, comments, and project organization.',
-  capabilities:
-    'Use the CLI with Codex, Claude Code, Antigravity, and Grok Build. Connect Claude, ChatGPT, Gemini for business, Antigravity, Grok Build chat, and Claude Cowork through remote MCP.',
+  intro: 'Choose the AI you use, then follow its steps.',
   guideFreshness: {
     verifiedDate: VERIFIED_DATE,
-    targetUi: 'ChatGPT Web',
-    note: 'ChatGPT MCP apps work only on ChatGPT Web and are not supported on mobile.',
   },
-  choiceHeading: 'Choose your entry point',
-  choices: [
-    {
-      label: 'AI agents',
-      badge: 'CLI',
-      body: 'Use the CLI with Codex, Claude Code, Antigravity, or Grok Build to share local files, folders, and multi-file sites.',
-      links: [
-        { href: `#${CONNECT_AI_AGENTS_ANCHOR}`, label: 'Start with the CLI' },
-      ],
+  hostChoices: {
+    heading: 'Which AI do you use?',
+    agents: {
+      label: 'To work with files on your computer (CLI)',
+      name: 'Codex, Claude Code, Antigravity, or Grok Build',
     },
-    {
-      label: 'AI chat',
-      badge: 'MCP',
-      body: 'Connect the Artifact Share MCP server in Claude, ChatGPT, Gemini for business, Antigravity, or Grok Build chat. Handy when you want to quickly share something you made in the conversation.',
-      links: [
-        { href: '#claude', label: 'Claude' },
-        { href: '#chatgpt', label: 'ChatGPT' },
-        { href: '#gemini', label: 'Gemini for business' },
-        { href: `#${CONNECT_ANTIGRAVITY_ANCHOR}`, label: 'Antigravity' },
-        { href: '#cursor', label: 'Grok Build' },
-      ],
-    },
-  ],
+    chat: { label: 'To share what you make in a chat (MCP)' },
+    change: 'Choose another AI',
+  },
   guideLead: 'Wondering what you can do once connected?',
   guideLinkLabel: 'See what you can do',
   copyLabels: {
@@ -229,8 +206,7 @@ const EN: ConnectContent = {
   hosts: [
     {
       id: CONNECT_AI_AGENTS_ANCHOR,
-      heading:
-        'Set up the CLI for Codex, Claude Code, Antigravity, or Grok Build',
+      heading: 'Set up the CLI for your AI agent',
       lead: 'Paste this prompt into Codex, Claude Code, Antigravity, or Grok Build from your project.',
       steps: [
         'Paste this prompt into your agent from the project.',
@@ -269,7 +245,7 @@ const EN: ConnectContent = {
     {
       id: 'chatgpt',
       heading: 'ChatGPT',
-      lead: 'Set up Artifact Share in ChatGPT Web. The entry point depends on your plan and permissions. Pro may show Plugins and Security and login, while Business, Enterprise, and Edu use Apps.',
+      lead: 'Set up Artifact Share in ChatGPT Web. The ChatGPT mobile app is not supported. The entry point depends on your plan and permissions. Pro may show Plugins and Security and login, while Business, Enterprise, and Edu use Apps.',
       note: 'ChatGPT features, UI labels, and permissions may change. If your UI looks different, look for Developer mode under Plugins or Apps in Settings, or check Settings > Security and login.',
       steps: [
         'Open ChatGPT on the web.',
@@ -373,7 +349,7 @@ const EN: ConnectContent = {
     {
       id: CONNECT_ANTIGRAVITY_ANCHOR,
       heading: 'Antigravity',
-      lead: 'For development, start with the Artifact Share CLI at the top of this page. Antigravity can then share local files, folders, and whole sites. To use Artifact Share without installing its CLI, add the MCP server.',
+      lead: 'For development, use the Artifact Share CLI instead, from the first choice above. Antigravity can then share local files, folders, and whole sites. To use Artifact Share without installing its CLI, add the MCP server.',
       note: 'If "MCP Servers" is missing, open "Settings" > "General" > "Interface Layout" and switch to "Software Engineering".',
       stepsHeading: 'Antigravity app',
       steps: [
@@ -428,38 +404,19 @@ const EN: ConnectContent = {
 
 const JA: ConnectContent = {
   title: 'AI に Artifact Share を接続する',
-  intro:
-    'Artifact Share は、AI が作った HTML をブラウザで開けるリンクにするサービスです。Markdown、PDF、MP4 動画、フォルダ、静的サイトにも対応しており、同じ URL のまま更新でき、履歴の確認やコメント、プロジェクトでの整理もできます。',
-  capabilities:
-    'Codex、Claude Code、Antigravity、Grok Build では CLI を使います。Claude、ChatGPT、Gemini for business、Antigravity、Grok Build のチャット、Claude Cowork ではリモート MCP で接続します。',
+  intro: '使っている AI を選び、表示された手順どおりに進めてください。',
   guideFreshness: {
     verifiedDate: VERIFIED_DATE,
-    targetUi: 'ChatGPT Web',
-    note: 'ChatGPT の MCP アプリは ChatGPT Web のみ対応しており、モバイル版では使えません。',
   },
-  choiceHeading: '接続方法を選ぶ',
-  choices: [
-    {
-      label: 'AI エージェント',
-      badge: 'CLI',
-      body: 'Codex、Claude Code、Antigravity、Grok Build では、CLI からローカルのファイル、フォルダ、複数ファイルのサイトを共有できます。',
-      links: [
-        { href: `#${CONNECT_AI_AGENTS_ANCHOR}`, label: 'CLI から始める' },
-      ],
+  hostChoices: {
+    heading: 'どの AI を使っていますか？',
+    agents: {
+      label: '手元のファイルやフォルダを扱うとき（CLI）',
+      name: 'Codex、Claude Code、Antigravity、Grok Build',
     },
-    {
-      label: 'チャット AI',
-      badge: 'MCP',
-      body: 'Claude、ChatGPT、Gemini for business、Antigravity、Grok Build のチャットに Artifact Share の MCP サーバーを接続します。会話の中で作ったものを手軽に共有したいときに便利です。',
-      links: [
-        { href: '#claude', label: 'Claude' },
-        { href: '#chatgpt', label: 'ChatGPT' },
-        { href: '#gemini', label: 'Gemini for business' },
-        { href: `#${CONNECT_ANTIGRAVITY_ANCHOR}`, label: 'Antigravity' },
-        { href: '#cursor', label: 'Grok Build' },
-      ],
-    },
-  ],
+    chat: { label: 'チャットの中で作ったものを共有するとき（MCP）' },
+    change: 'ほかの AI を選ぶ',
+  },
   guideLead: '接続したあとの使い方はこちらです。',
   guideLinkLabel: 'できることを見る',
   copyLabels: {
@@ -493,8 +450,7 @@ const JA: ConnectContent = {
   hosts: [
     {
       id: CONNECT_AI_AGENTS_ANCHOR,
-      heading:
-        'Codex、Claude Code、Antigravity、Grok Build に CLI をセットアップ',
+      heading: 'AI エージェントに CLI をセットアップ',
       lead: 'Codex、Claude Code、Antigravity、Grok Build でプロジェクトを開き、このプロンプトを貼り付けます。',
       steps: [
         'プロジェクトを開いた状態で、このプロンプトをエージェントの入力欄に貼り付けます。',
@@ -533,7 +489,7 @@ const JA: ConnectContent = {
     {
       id: 'chatgpt',
       heading: 'ChatGPT',
-      lead: 'ChatGPT Web で設定します。設定する画面はプランと権限によって異なります。Pro では「Plugins」と「セキュリティとログイン」が表示される場合があります。Business、Enterprise、Edu では「Apps」を使います。',
+      lead: 'Web 版の ChatGPT で設定します。モバイル版では使えません。設定する画面はプランと権限によって異なります。Pro では「Plugins」と「セキュリティとログイン」が表示される場合があります。Business、Enterprise、Edu では「Apps」を使います。',
       note: 'ChatGPT の機能、画面名、権限は変わることがあります。表示が異なる場合は、「設定」の「Plugins」または「Apps」から「Developer mode」を探すか、「設定」>「セキュリティとログイン」を確認してください。',
       steps: [
         'ChatGPT Web を開きます。',
@@ -642,7 +598,7 @@ const JA: ConnectContent = {
     {
       id: CONNECT_ANTIGRAVITY_ANCHOR,
       heading: 'Antigravity',
-      lead: '開発で使うなら、このページの最初にある Artifact Share の CLI から始めるのがおすすめです。ローカルのファイルやフォルダ、サイト全体を Antigravity から共有できます。Artifact Share の CLI を入れずに使いたいときは、MCP サーバーを追加します。',
+      lead: '開発で使うなら、上のいちばん最初の選択肢から、Artifact Share の CLI を設定するのがおすすめです。ローカルのファイルやフォルダ、サイト全体を Antigravity から共有できます。Artifact Share の CLI を入れずに使いたいときは、MCP サーバーを追加します。',
       note: '「MCP Servers」が見当たらないときは、「Settings」>「General」>「Interface Layout」を「Software Engineering」に切り替えてください。',
       stepsHeading: 'Antigravity アプリ',
       steps: [

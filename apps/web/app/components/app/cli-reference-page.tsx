@@ -1,9 +1,10 @@
 import { PublicHeader } from '~/components/app/public-header'
-import { Fragment } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { WrappableCodeText } from './wrappable-code-text'
 import { Link } from 'react-router'
 import { CopyableCodeBlock } from './copyable-code-block'
 import { GuideLanguageSwitcher } from './guide-language-switcher'
+import { GuideDisclosure } from './guide-disclosure'
 import { GuideFreshness } from './guide-freshness'
 import { GuideRail, GuideTocMobile } from './guide-toc'
 import { GuideMain, GuideProse, GuideShell } from './guide-shell'
@@ -12,10 +13,10 @@ import {
   guideLeadClassName,
   guideSectionClassName,
   guideSectionFollowClassName,
+  guideStepLinkClassName,
   guideSubClassName,
 } from './guide-styles'
 import { Stack } from '~/components/layout/stack'
-import { useT } from '~/hooks/use-t'
 import {
   API_TOKEN_NOTICE_PERIOD_DAYS,
   API_TOKEN_UNUSED_EXPIRY_DAYS,
@@ -24,6 +25,7 @@ import { withLang } from '~/lib/connect-link'
 import {
   CLI_REFERENCE_SECTION_IDS,
   CLI_REFERENCE_ENTRY_POINT,
+  cliReferenceCommandGroups,
   cliReferenceUsage,
   cliReferenceOptionHelp,
   cliReferenceContent,
@@ -32,7 +34,7 @@ import type { Locale } from '~/i18n/messages'
 import surface from '~/lib/cli-reference-surface.generated.json'
 
 const usageClassName =
-  'bg-muted block min-w-0 rounded-[var(--r-sm)] p-[var(--spacing-2)] text-xs [overflow-wrap:anywhere] whitespace-pre-wrap'
+  'bg-muted block min-w-0 rounded-[var(--r-sm)] p-[var(--spacing-2)] text-sm [overflow-wrap:anywhere] whitespace-pre-wrap'
 
 const surfaceByPath = new Map(
   surface.commands.map((command) => [command.path, command]),
@@ -62,9 +64,57 @@ function SectionBody({ text }: { text: string }) {
   )
 }
 
+function splitRole(role: string): [summary: string, detail: string] {
+  const end = /。|\. (?=[A-Z])/.exec(role)
+  if (!end) return [role, '']
+  const at = end.index + 1
+  return [role.slice(0, at), role.slice(at).trimStart()]
+}
+
+function CommandLabel({ children }: { children: ReactNode }) {
+  return (
+    <p className="text-foreground mt-[var(--spacing-3)] mb-1 text-sm font-semibold">
+      {children}
+    </p>
+  )
+}
+
+function SectionParagraphs({
+  body,
+  topics = [],
+}: {
+  body: string[]
+  topics?: string[]
+}) {
+  const openCount = body.length - topics.length
+  return (
+    <>
+      {body.slice(0, openCount).map((text) => (
+        <p key={text} className="text-muted-foreground mt-4 mb-0 text-base">
+          <SectionBody text={text} />
+        </p>
+      ))}
+      {topics.length > 0 ? (
+        <div className="border-border mt-6 border-t">
+          {topics.map((topic, index) => (
+            <GuideDisclosure
+              key={topic}
+              summary={<h3 className="m-0 text-base font-semibold">{topic}</h3>}
+            >
+              <p className={guideSubClassName}>
+                <SectionBody text={body[openCount + index] ?? ''} />
+              </p>
+            </GuideDisclosure>
+          ))}
+        </div>
+      ) : null}
+    </>
+  )
+}
+
 export function CliReferencePage({ locale }: { locale: Locale }) {
-  const { t } = useT()
   const content = cliReferenceContent(locale)
+  const commandGroups = cliReferenceCommandGroups(locale)
   const toc = CLI_REFERENCE_SECTION_IDS.map((id) => ({
     id,
     label: content.sections[id].title,
@@ -103,11 +153,19 @@ export function CliReferencePage({ locale }: { locale: Locale }) {
                 >
                   <GuideProse className="[&_h2]:mt-0">
                     <h2 id={`${id}-heading`}>{section.title}</h2>
-                    {content.sections.introduction.body.map((paragraph) => (
-                      <p key={paragraph}>
-                        <SectionBody text={paragraph} />
-                      </p>
-                    ))}
+                  </GuideProse>
+                  {content.quickStart.map(({ label, code }) => (
+                    <CopyableCodeBlock
+                      key={code}
+                      wrap
+                      code={code}
+                      name={label}
+                      labels={content.copyLabels}
+                      className="mt-4 min-w-0"
+                    />
+                  ))}
+                  <SectionParagraphs {...content.sections.introduction} />
+                  <GuideProse className="mt-8">
                     <p>
                       <strong>{content.commandUsageLabel}</strong>
                     </p>
@@ -145,29 +203,51 @@ export function CliReferencePage({ locale }: { locale: Locale }) {
                   <p className={guideSubClassName}>
                     <SectionBody text={content.sections.commands.body} />
                   </p>
-                  <h3 className="mt-[var(--spacing-6)] mb-0 text-base font-semibold">
-                    {content.commandsHeading}
-                  </h3>
-                  <div className="mt-[var(--spacing-4)]">
-                    <Stack gap="3">
-                      {content.commands.map((command) => {
+                  <nav
+                    aria-label={section.title}
+                    className="mt-4 flex flex-wrap gap-x-5 gap-y-2"
+                  >
+                    {commandGroups.map((group) => (
+                      <a
+                        key={group.id}
+                        href={`#commands-${group.id}`}
+                        className={guideStepLinkClassName}
+                      >
+                        {group.title}
+                      </a>
+                    ))}
+                  </nav>
+                  {commandGroups.map((group) => (
+                    <div
+                      key={group.id}
+                      id={`commands-${group.id}`}
+                      className="scroll-mt-scroll-anchor mt-8"
+                    >
+                      <h3 className="border-border m-0 border-b pb-2 text-base font-semibold">
+                        {group.title}
+                      </h3>
+                      {group.commands.map((command) => {
                         const surfaceCommand = surfaceByPath.get(command.path)
                         if (!surfaceCommand) return null
-                        const usage = cliReferenceUsage(
-                          command.path,
-                          surfaceCommand.usage,
-                        )
+                        const [summary, detail] = splitRole(command.role)
                         return (
-                          <article
+                          <GuideDisclosure
                             key={command.path}
-                            className="border-border bg-card min-w-0 rounded-[var(--r-lg)] border p-[var(--spacing-5)]"
+                            id={`command-${command.path.replaceAll(' ', '-')}`}
+                            summary={
+                              <>
+                                <h4 className="m-0 font-mono text-sm font-semibold break-all">
+                                  {command.path}
+                                </h4>
+                                <span
+                                  data-cli-role
+                                  className="text-muted-foreground mt-1 block text-sm"
+                                >
+                                  <SectionBody text={summary} />
+                                </span>
+                              </>
+                            }
                           >
-                            <h3 className="m-0 font-mono text-sm font-semibold break-all">
-                              {command.path}
-                            </h3>
-                            <p className="text-muted-foreground mt-[var(--spacing-2)] mb-0 text-sm">
-                              <SectionBody text={command.role} />
-                            </p>
                             {command.example && (
                               <CopyableCodeBlock
                                 wrap
@@ -177,18 +257,23 @@ export function CliReferencePage({ locale }: { locale: Locale }) {
                                 className="min-w-0"
                               />
                             )}
-                            <p className="text-foreground mt-[var(--spacing-3)] mb-1 text-xs font-semibold">
+                            <CommandLabel>
                               {content.commandUsageLabel}
-                            </p>
+                            </CommandLabel>
                             <code className={usageClassName}>
-                              <WrappableCodeText text={usage} />
+                              <WrappableCodeText
+                                text={cliReferenceUsage(
+                                  command.path,
+                                  surfaceCommand.usage,
+                                )}
+                              />
                             </code>
-                            <p className="text-foreground mt-[var(--spacing-3)] mb-1 text-xs font-semibold">
+                            <CommandLabel>
                               {content.commandOptionsLabel}
-                            </p>
+                            </CommandLabel>
                             <p
                               data-cli-option-list
-                              className="text-muted-foreground m-0 text-xs break-words"
+                              className="text-muted-foreground m-0 text-sm break-words"
                             >
                               <OptionList options={surfaceCommand.options} />
                             </p>
@@ -196,7 +281,7 @@ export function CliReferencePage({ locale }: { locale: Locale }) {
                               surfaceCommand.option_help?.map((help) => (
                                 <p
                                   key={help}
-                                  className="text-muted-foreground mt-[var(--spacing-2)] mb-0 text-xs break-words"
+                                  className="text-muted-foreground mt-[var(--spacing-2)] mb-0 text-sm break-words"
                                 >
                                   <SectionBody
                                     text={cliReferenceOptionHelp(
@@ -207,11 +292,19 @@ export function CliReferencePage({ locale }: { locale: Locale }) {
                                   />
                                 </p>
                               ))}
-                          </article>
+                            {detail ? (
+                              <p
+                                data-cli-role-detail
+                                className="text-muted-foreground mt-3 mb-0 text-sm"
+                              >
+                                <SectionBody text={detail} />
+                              </p>
+                            ) : null}
+                          </GuideDisclosure>
                         )
                       })}
-                    </Stack>
-                  </div>
+                    </div>
+                  ))}
                 </section>
               )
             return (
@@ -225,21 +318,12 @@ export function CliReferencePage({ locale }: { locale: Locale }) {
                 <GuideProse className="[&_h2]:mt-0">
                   <h2 id={`${id}-heading`}>{section.title}</h2>
                 </GuideProse>
-                {(Array.isArray(section.body)
-                  ? section.body
-                  : [section.body]
-                ).map((paragraph) => (
-                  <p
-                    key={paragraph}
-                    className={
-                      Array.isArray(section.body)
-                        ? guideSubClassName.replace('[&+&]:mt-1', '[&+&]:mt-4')
-                        : guideSubClassName
-                    }
-                  >
-                    <SectionBody text={paragraph} />
-                  </p>
-                ))}
+                <SectionParagraphs
+                  body={
+                    Array.isArray(section.body) ? section.body : [section.body]
+                  }
+                  topics={section.topics}
+                />
               </section>
             )
           })}

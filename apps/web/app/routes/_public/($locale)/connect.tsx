@@ -1,11 +1,6 @@
 import { PublicHeader } from '~/components/app/public-header'
 import type { ReactNode } from 'react'
-import {
-  ArrowDownIcon,
-  ArrowUpRightIcon,
-  InfoIcon,
-  LinkIcon,
-} from '@phosphor-icons/react'
+import { ArrowUpRightIcon, InfoIcon, LinkIcon } from '@phosphor-icons/react'
 import {
   CopyableCodeBlock,
   type CopyableCodeLabels,
@@ -19,37 +14,28 @@ import {
   guideCalloutBodyClassName,
   guideCalloutClassName,
   guideCalloutIconClassName,
-  guideCalloutTitleClassName,
-  guideChoiceBodyClassName,
-  guideChoiceGridClassName,
   guideChoiceHeadingClassName,
   guideChoiceItemSurfaceClassName,
-  guideChoiceSectionClassName,
-  guideChoiceTitleClassName,
   guideFocusRingClassName,
   guideFocusRingRoundedClassName,
   guideHeroClassName,
   guideLeadClassName,
   guideNotesSectionClassName,
   guideNotesTitleClassName,
-  guideSectionClassName,
-  guideSectionFollowClassName,
   guideStepExtraClassName,
   guideStepLinkClassName,
   guideStepsClassName,
   guideStepSubstepsClassName,
-  guideSubClassName,
   guideSubInlineLinksClassName,
 } from '~/components/app/guide-styles'
-import { GuideRail, GuideTocMobile } from '~/components/app/guide-toc'
+import { GuideDisclosure } from '~/components/app/guide-disclosure'
 import { GuideFreshness } from '~/components/app/guide-freshness'
 import { Inline } from '~/components/layout/inline'
 import { Stack } from '~/components/layout/stack'
-import { Badge } from '@artifactshare/ui/badge'
-import { useT } from '~/hooks/use-t'
 import { cn } from '@artifactshare/ui/utils'
+import { useLocationHash } from '~/hooks/use-location-hash'
 import { connectContent, type ConnectContent } from '~/lib/connect-content'
-import { withLang } from '~/lib/connect-link'
+import { CONNECT_AI_AGENTS_ANCHOR, withLang } from '~/lib/connect-link'
 import { socialMeta } from '~/lib/social-meta'
 import { getShareWithAiPath } from '~/lib/share-with-ai-link'
 import { APEX_HOST } from '~/lib/hosts'
@@ -112,12 +98,15 @@ const HOST_DOT: Record<string, string> = {
   cursor: '#2e2e2e',
 }
 
-const connectChoiceLinkClassName = cn(
-  'text-link inline-flex items-center gap-[var(--spacing-1)] text-sm font-semibold no-underline',
-  'hover:text-link-hover hover:underline hover:underline-offset-3',
-  guideFocusRingRoundedClassName,
-  '[&_svg]:shrink-0',
+const hostChoiceClassName = cn(
+  guideChoiceItemSurfaceClassName,
+  guideFocusRingClassName,
+  'text-foreground max-nav:p-3 flex min-h-14 items-center gap-3 px-4 py-3 text-base font-semibold no-underline',
+  'aria-[current=true]:border-link aria-[current=true]:bg-link-soft',
 )
+
+const hostChoiceLabelClassName =
+  'text-muted-foreground m-0 mb-2 text-sm font-semibold'
 
 const connectSectionAnchorClassName = cn(
   'text-faint inline-flex opacity-0 transition-opacity duration-[var(--duration-fast)] ease-[var(--ease-out)] motion-reduce:transition-none',
@@ -134,12 +123,6 @@ const connectOneClickCtaClassName = cn(
   'hover:bg-primary-hover hover:shadow-[var(--shadow-md)]',
   guideFocusRingClassName,
   '[&_svg]:shrink-0 [&_svg]:opacity-90',
-)
-
-const connectHostSectionFirstClassName = guideSectionClassName
-const connectHostSectionFollowClassName = cn(
-  guideSectionClassName,
-  guideSectionFollowClassName,
 )
 
 function highlightJson(code: string): ReactNode[] {
@@ -232,24 +215,22 @@ function StepText({ step }: { step: Step }) {
 
 function ConnectHostSection({
   host,
-  hostIndex,
+  selected,
   content,
   isJa,
 }: {
   host: ConnectContent['hosts'][number]
-  hostIndex: number
+  selected: boolean
   content: ConnectContent
   isJa: boolean
 }) {
   return (
     <section
       id={host.id}
-      className={
-        hostIndex > 0
-          ? connectHostSectionFollowClassName
-          : connectHostSectionFirstClassName
-      }
-      data-toc-section=""
+      className={cn(
+        'border-border scroll-mt-scroll-anchor mt-8 border-t pt-8',
+        selected ? 'block' : 'hidden target:block',
+      )}
     >
       <div className="group/sectionhead mb-[var(--spacing-2)]">
         <Inline gap="2" align="center">
@@ -269,6 +250,12 @@ function ConnectHostSection({
             aria-label={isJa ? 'この節へのリンク' : 'Link to this section'}
           >
             <LinkIcon aria-hidden="true" size={15} />
+          </a>
+          <a
+            className={cn(guideStepLinkClassName, 'ml-auto text-sm')}
+            href="#connect-choice-heading"
+          >
+            {content.hostChoices.change}
           </a>
         </Inline>
       </div>
@@ -414,137 +401,136 @@ function ConnectHostSection({
   )
 }
 
+function HostChoice({
+  id,
+  name,
+  selected,
+}: {
+  id: string
+  name: string
+  selected: boolean
+}) {
+  return (
+    <a
+      href={`#${id}`}
+      aria-current={selected ? 'true' : undefined}
+      className={hostChoiceClassName}
+    >
+      {name}
+    </a>
+  )
+}
+
 export function ConnectPage({ locale }: { locale: Locale }) {
-  const { t } = useT()
+  const hash = useLocationHash()
   const content = connectContent(locale)
   const isJa = locale === 'ja'
-  const onThisPage = isJa ? 'このページの内容' : 'On this page'
-
-  const toc = [
-    ...content.hosts.map((host) => ({ id: host.id, label: host.heading })),
-    { id: 'notes', label: content.notesHeading },
-  ]
+  const { hostChoices } = content
+  const chatHosts = content.hosts.filter(
+    ({ id }) => id !== CONNECT_AI_AGENTS_ANCHOR,
+  )
+  const isSelected = (id: string) => hash === `#${id}`
 
   return (
     <>
       <PublicHeader />
-      <GuideShell>
+      <GuideShell prose>
         <GuideMain>
-          <header className={guideHeroClassName}>
+          <header className={cn(guideHeroClassName, 'mb-8')}>
             <h1>{content.title}</h1>
-            <GuideFreshness
-              kind="verified"
-              locale={locale}
-              {...content.guideFreshness}
-            />
             <p className={guideLeadClassName}>{content.intro}</p>
-            <p className={guideSubClassName}>{content.capabilities}</p>
-            <p className={guideSubInlineLinksClassName}>
+          </header>
+
+          <nav aria-labelledby="connect-choice-heading">
+            <h2
+              id="connect-choice-heading"
+              className={cn(
+                guideChoiceHeadingClassName,
+                'scroll-mt-scroll-anchor',
+              )}
+            >
+              {hostChoices.heading}
+            </h2>
+            <Stack gap="4">
+              <div>
+                <p className={hostChoiceLabelClassName}>
+                  {hostChoices.agents.label}
+                </p>
+                <HostChoice
+                  id={CONNECT_AI_AGENTS_ANCHOR}
+                  name={hostChoices.agents.name}
+                  selected={isSelected(CONNECT_AI_AGENTS_ANCHOR)}
+                />
+              </div>
+              <div>
+                <p className={hostChoiceLabelClassName}>
+                  {hostChoices.chat.label}
+                </p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {chatHosts.map((host) => (
+                    <HostChoice
+                      key={host.id}
+                      id={host.id}
+                      name={host.heading}
+                      selected={isSelected(host.id)}
+                    />
+                  ))}
+                </div>
+              </div>
+            </Stack>
+          </nav>
+
+          {content.hosts.map((host) => (
+            <ConnectHostSection
+              key={host.id}
+              host={host}
+              selected={isSelected(host.id)}
+              content={content}
+              isJa={isJa}
+            />
+          ))}
+
+          <section className={guideNotesSectionClassName} id="notes">
+            <p className={cn(guideSubInlineLinksClassName, 'mb-8')}>
               {content.guideLead}{' '}
               <Link to={getShareWithAiPath(locale)}>
                 {content.guideLinkLabel}
               </Link>
             </p>
-          </header>
-
-          <section
-            className={guideChoiceSectionClassName}
-            aria-labelledby="connect-choice-heading"
-          >
-            <h2
-              id="connect-choice-heading"
-              className={guideChoiceHeadingClassName}
-            >
-              {content.choiceHeading}
-            </h2>
-            <div className={guideChoiceGridClassName}>
-              {content.choices.map((choice) => (
-                <Stack key={choice.badge} gap="3" align="start" asChild>
-                  <article className={guideChoiceItemSurfaceClassName}>
-                    <Inline
-                      gap="3"
-                      align="center"
-                      justify="between"
-                      className="w-full"
-                    >
-                      <h3 className={guideChoiceTitleClassName}>
-                        {choice.label}
-                      </h3>
-                      <Badge
-                        variant="info"
-                        className="min-h-6 px-2.25 py-0.5 font-bold tracking-wide"
-                      >
-                        {choice.badge}
-                      </Badge>
-                    </Inline>
-                    <p className={guideChoiceBodyClassName}>{choice.body}</p>
-                    <div className="mt-auto flex flex-wrap gap-x-[var(--spacing-4)] gap-y-[var(--spacing-2)]">
-                      {choice.links.map((link) => (
-                        <a
-                          key={link.href}
-                          className={connectChoiceLinkClassName}
-                          href={link.href}
-                        >
-                          {link.label}
-                          <ArrowDownIcon aria-hidden="true" size={15} />
-                        </a>
-                      ))}
+            <h2 className={guideNotesTitleClassName}>{content.notesHeading}</h2>
+            <div className="border-border border-t">
+              {content.notes.map((note) => (
+                <GuideDisclosure
+                  key={note.label}
+                  summary={
+                    <h3 className="m-0 text-base font-semibold">
+                      {note.label}
+                    </h3>
+                  }
+                >
+                  <p className="text-muted-foreground m-0">{note.body}</p>
+                  {note.code && (
+                    <div className={guideStepExtraClassName}>
+                      <ConnectCodeBlock
+                        code={note.code}
+                        filename={note.codeName ?? 'Terminal'}
+                        labels={content.commandCopyLabels}
+                        plain
+                      />
                     </div>
-                  </article>
-                </Stack>
+                  )}
+                </GuideDisclosure>
               ))}
             </div>
-          </section>
-
-          <GuideTocMobile items={toc} title={onThisPage} />
-
-          <div className="mt-[var(--spacing-12)]">
-            {content.hosts.map((host, hostIndex) => (
-              <ConnectHostSection
-                key={host.id}
-                host={host}
-                hostIndex={hostIndex}
-                content={content}
-                isJa={isJa}
+            <div className="mt-8">
+              <GuideFreshness
+                kind="verified"
+                locale={locale}
+                {...content.guideFreshness}
               />
-            ))}
-          </div>
-
-          <section
-            className={guideNotesSectionClassName}
-            id="notes"
-            data-toc-section=""
-          >
-            <h2 className={guideNotesTitleClassName}>{content.notesHeading}</h2>
-            <Stack gap="3">
-              {content.notes.map((note) => (
-                <div key={note.label} className={guideCalloutClassName}>
-                  <span
-                    className={guideCalloutIconClassName}
-                    aria-hidden="true"
-                  >
-                    <InfoIcon size={18} />
-                  </span>
-                  <div>
-                    <h3 className={guideCalloutTitleClassName}>{note.label}</h3>
-                    <p className={guideCalloutBodyClassName}>{note.body}</p>
-                    {note.code && (
-                      <div className={guideStepExtraClassName}>
-                        <ConnectCodeBlock
-                          code={note.code}
-                          filename={note.codeName ?? 'Terminal'}
-                          labels={content.commandCopyLabels}
-                          plain
-                        />
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </Stack>
+            </div>
           </section>
         </GuideMain>
-        <GuideRail items={toc} title={onThisPage} />
       </GuideShell>
       <PublicFooter />
     </>

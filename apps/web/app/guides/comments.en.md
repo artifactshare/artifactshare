@@ -4,6 +4,25 @@ In Artifact Share, you select a sentence in a file and comment on that spot. Peo
 
 ![A shared page with the comments panel open on the right. One sentence in the text is highlighted, and a question about it appears as a comment.](/guides/images/comments.en.webp)
 
+## Comment on a sentence
+
+1. Open the file and select a sentence.
+2. Select **Comment** next to it.
+3. Write the comment and post it.
+
+To comment on the whole file, open **Comments** at the top.
+
+## Have an AI make the fixes
+
+Once you [connect your AI](/connect), it can do everything from reading the comments to updating the file.
+
+```text
+Read the open comments on https://artifactshare.com/a/abc123 and fix the text.
+Reply to each one you fix, then resolve it.
+```
+
+The URL does not change, so the people who commented can check the result at the same link.
+
 ## What you can do
 
 | Type                             | Where you can comment                     |
@@ -19,33 +38,6 @@ In Artifact Share, you select a sentence in a file and comment on that spot. Peo
 - Copy a link to a comment
 
 Comments stay when the file is updated. If the same sentence is in the new version, the comment stays on it.
-
-## When to use it
-
-- Ask about an unclear sentence in a spec
-- Let readers point out an outdated step in a manual
-- Show a proposal to someone outside your company and have them mark what to change
-
-## How to do it
-
-### Comment on a sentence
-
-1. Open the file and select a sentence.
-2. Select **Comment** next to it.
-3. Write the comment and post it.
-
-To comment on the whole file, open **Comments** at the top.
-
-### Have an AI make the fixes
-
-Once you [connect your AI](/connect), it can do everything from reading the comments to updating the file.
-
-```text
-Read the open comments on https://artifactshare.com/a/abc123 and fix the text.
-Reply to each one you fix, then resolve it.
-```
-
-The URL does not change, so the people who commented can check the result at the same link.
 
 ## Who can comment
 

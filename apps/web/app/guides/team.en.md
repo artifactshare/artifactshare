@@ -2,6 +2,19 @@
 
 In Artifact Share, a company or team uses one "workspace". People who sign in with a Google or Microsoft account from the same company join the same workspace. There is no extra charge per person.
 
+## Get started
+
+1. Sign in with your company's Google or Microsoft account. The first person from the company to sign in becomes the owner.
+2. In **Settings**, open **Members** and make someone an admin for day-to-day work.
+3. Create a project for your team.
+4. Point your colleagues to the [getting started page](/start).
+
+## Announce new files in Slack
+
+1. An admin connects Slack in **Settings** under **Integrations**.
+2. Open the project's **…** menu and select **Slack notifications**.
+3. Choose a channel. Each project has one.
+
 ## What you can do
 
 ### Manage members
@@ -34,27 +47,6 @@ Each project also has three roles: **View only**, **Can post**, and **Can manage
 - **Inventory** (Team plan): list the owner, audience, and size of every project and file
 
 The inventory shows only this summary. Admins cannot see the content of files that are not shared with them.
-
-## When to use it
-
-- Let everyone view the company rules, and let only the people in charge post
-- Hand a leaver's files to the next person
-- Have an admin check each month for links that people outside can open
-
-## How to do it
-
-### Get started
-
-1. Sign in with your company's Google or Microsoft account. The first person from the company to sign in becomes the owner.
-2. In **Settings**, open **Members** and make someone an admin for day-to-day work.
-3. Create a project for your team.
-4. Point your colleagues to the [getting started page](/start).
-
-### Announce new files in Slack
-
-1. An admin connects Slack in **Settings** under **Integrations**.
-2. Open the project's **…** menu and select **Slack notifications**.
-3. Choose a channel. Each project has one.
 
 ## Choose a plan
 

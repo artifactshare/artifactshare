@@ -4,7 +4,6 @@ import { createElement, type ReactNode } from 'react'
 import { describe, expect, test, vi } from 'vitest'
 import { loader, shareWithAiMeta } from './_public/($locale)/share-with-ai'
 import { shareWithAiContent } from '~/lib/share-with-ai-content'
-import { withLang } from '~/lib/connect-link'
 import { expectLocalePair } from '~/test/locale-documents'
 
 vi.mock('react-router', async () => {
@@ -115,7 +114,8 @@ describe('share-with-ai content', () => {
 
     expect(html).toContain('<section')
     expect(html).toContain('aria-labelledby="share-with-ai-tasks-heading"')
-    expect(html).toContain('data-toc-section=""')
+    for (const { id } of shareWithAiContent('en').tasks)
+      expect(html).toContain(`id="${id}"`)
   })
 
   test('serves each locale its own task copy', () => {
@@ -126,21 +126,10 @@ describe('share-with-ai content', () => {
   })
 
   test('links to the CLI reference in each locale', () => {
-    const enLink = shareWithAiContent('en').nextConnectLinks.find(
-      (link) => link.path === '/guides/cli',
-    )
-    const jaLink = shareWithAiContent('ja').nextConnectLinks.find(
-      (link) => link.path === '/guides/cli',
-    )
-    expect(enLink).toEqual(expect.objectContaining({ path: '/guides/cli' }))
-    expect(jaLink).toEqual(expect.objectContaining({ path: '/guides/cli' }))
-    expect(withLang(enLink!.path!, 'en')).toBe('/guides/cli')
-    expect(withLang(jaLink!.path!, 'ja')).toBe('/ja/guides/cli')
-    expect(shareWithAiContent('en').nextConnectLinks).toContainEqual(
-      expect.objectContaining({ path: '/guides/link-sharing' }),
-    )
-    expect(shareWithAiContent('ja').nextConnectLinks).toContainEqual(
-      expect.objectContaining({ path: '/guides/link-sharing' }),
-    )
+    for (const locale of ['en', 'ja'] as const) {
+      const paths = shareWithAiContent(locale).nextLinks.map(({ path }) => path)
+      expect(paths).toContain('/guides/cli')
+      expect(paths).toContain('/connect')
+    }
   })
 })
