@@ -1,6 +1,8 @@
 import type { TrustedHtml } from '@artifactshare/viewer-kit/trusted-html'
 import { GuideStaticPage } from '~/components/app/guide-static-page'
+import type { GuideTocItem } from '~/components/app/guide-toc'
 import { type Locale } from '~/i18n/messages'
+import { guideToc } from '~/lib/guide-content.server'
 import { APEX_HOST } from '~/lib/hosts'
 import { resolvePublicRouteLocale } from '~/lib/public-route-locale'
 import { socialMeta } from '~/lib/social-meta'
@@ -59,7 +61,8 @@ export function termsMeta(locale: Locale) {
 
 export function loader({ params }: Route.LoaderArgs) {
   const locale = resolvePublicRouteLocale(params.locale)
-  return { html: termsHtml(locale), locale }
+  const html = termsHtml(locale)
+  return { html, locale, toc: guideToc(html) }
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -69,13 +72,21 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export function TermsPage({
   html,
   locale,
+  toc,
 }: {
   html: TrustedHtml
   locale: Locale
+  toc: GuideTocItem[]
 }) {
-  return <GuideStaticPage html={html} locale={locale} />
+  return <GuideStaticPage html={html} locale={locale} toc={toc} stackTables />
 }
 
 export default function TermsRoute({ loaderData }: Route.ComponentProps) {
-  return <TermsPage html={loaderData.html} locale={loaderData.locale} />
+  return (
+    <TermsPage
+      html={loaderData.html}
+      locale={loaderData.locale}
+      toc={loaderData.toc}
+    />
+  )
 }

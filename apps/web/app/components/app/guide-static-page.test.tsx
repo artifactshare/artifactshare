@@ -76,4 +76,14 @@ describe('GuideStaticPage', () => {
     // The page body links to the guides hub only from a guide.
     expect(page).not.toContain('class="m-0 mb-4 text-sm"')
   })
+
+  test('stacks table rows on phones only when asked', () => {
+    const render = (stackTables?: boolean) =>
+      renderLocaleMarkup(
+        <GuideStaticPage html={html} locale="ja" stackTables={stackTables} />,
+        { locale: 'ja' },
+      )
+    expect(render(true)).toContain('max-sm:[&amp;_table]:block')
+    expect(render()).not.toContain('max-sm:[&amp;_table]:block')
+  })
 })

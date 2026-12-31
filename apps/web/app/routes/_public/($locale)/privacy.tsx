@@ -78,7 +78,7 @@ export function PrivacyPage({
   locale: Locale
   toc: GuideTocItem[]
 }) {
-  return <GuideStaticPage html={html} locale={locale} toc={toc} />
+  return <GuideStaticPage html={html} locale={locale} toc={toc} stackTables />
 }
 
 export default function PrivacyRoute({ loaderData }: Route.ComponentProps) {
