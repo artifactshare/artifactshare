@@ -186,11 +186,20 @@ jobs:
           gh release view meeting-recorder-preview > /dev/null 2>&1 ||
             gh release create meeting-recorder-preview --prerelease --target "$GITHUB_SHA" \
               --title 'Artifact Share Meetings (preview)' --notes-file apps/meeting-recorder/docs/release-page.md
-          gh release upload meeting-recorder-preview release/* --clobber
+          # It deletes the old file first, so without another try there may be none to download.
+          upload() {
+            for try in 1 2 3; do
+              if gh release upload meeting-recorder-preview "$@" --clobber; then return; fi
+              echo "Upload failed, try $try of 3"
+              sleep 10
+            done
+            return 1
+          }
+          upload release/*
           gh release edit meeting-recorder-preview \
             --title 'Artifact Share Meetings (preview)' --notes-file apps/meeting-recorder/docs/release-page.md
           # Installed apps look at this one, so it comes last.
-          gh release upload meeting-recorder-preview "update-$SYSTEM.json" --clobber
+          upload "update-$SYSTEM.json"
 
   update:
     name: Update the last release to this one
