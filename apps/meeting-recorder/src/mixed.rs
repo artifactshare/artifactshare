@@ -1,7 +1,7 @@
 //! Both tracks of a recording as one WAV file, mixed while it is read.
 //!
-//! A web view cannot keep two players in step at higher speeds. Setting one back again and again
-//! leaves it silent.
+//! WKWebView cannot keep two players in step at higher speeds: one falls behind however often it is
+//! set back.
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
