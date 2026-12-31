@@ -1,29 +1,23 @@
 //! Reads the meetings of today from the user's Google calendar, to name a recording and to link it to the
 //! one before it. Reads only the calendars that the user owns, and never changes them.
-//!
-//! The user signs in to Google in the browser, which hands the answer to a port of this PC (RFC 8252).
 
-use std::io::{ErrorKind, Read, Write};
-use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result, bail, ensure};
-use base64::Engine;
-use base64::prelude::BASE64_URL_SAFE_NO_PAD;
+use anyhow::{Context, Result, ensure};
 use jiff::{Timestamp, ToSpan, ZonedDateTime};
 use meeting_recorder::library::PlannedMeeting;
+use reqwest::StatusCode;
 use reqwest::blocking::Client;
-use reqwest::{StatusCode, Url};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use crate::artifact_share::{read, remove, write_private};
+use crate::browser::Question;
+use crate::language::Language;
 
 const SCOPE: &str = "https://www.googleapis.com/auth/calendar.events.owned.readonly";
 const FRESH: Duration = Duration::from_secs(45);
-const PATIENCE: Duration = Duration::from_secs(300);
 /// People start a recording a little before the meeting.
 const EARLY_MS: i64 = 10 * 60 * 1000;
 /// Tells where the user works or what they do all day, so it is no meeting.
@@ -184,35 +178,40 @@ impl Calendar {
     }
 
     /// Lets the user sign in. `open` shows a page in the browser.
-    pub fn connect(&self, open: impl FnOnce(&str) -> Result<()>, cancelled: impl Fn() -> bool) -> Result<()> {
+    pub fn connect(
+        &self,
+        language: Language,
+        open: impl FnOnce(&str) -> Result<()>,
+        cancelled: impl Fn() -> bool,
+    ) -> Result<()> {
         let identity = self.identity.as_ref().context("this build cannot sign in to Google")?;
-        let door = TcpListener::bind("127.0.0.1:0")?;
-        let redirect = format!("http://127.0.0.1:{}", door.local_addr()?.port());
-        let (verifier, state) = (secret() + &secret(), secret());
-        let challenge = BASE64_URL_SAFE_NO_PAD.encode(Sha256::digest(&verifier));
-        let page = Url::parse_with_params(
-            &self.google.sign_in,
-            [
+        let question = Question {
+            page: &self.google.sign_in,
+            params: &[
                 ("client_id", identity.id.as_str()),
-                ("redirect_uri", &redirect),
-                ("response_type", "code"),
                 ("scope", SCOPE),
-                ("code_challenge", &challenge),
-                ("code_challenge_method", "S256"),
-                ("state", &state),
                 ("access_type", "offline"),
                 // Without it, Google gives no lasting token to who signed in before.
                 ("prompt", "consent"),
             ],
-        )?;
-        open(page.as_str())?;
-        let code = wait_for_code(&door, &state, cancelled)?;
+            path: "",
+            agreed: language.pick(
+                "カレンダーを読めるようになりました。このページを閉じて、アプリに戻ってください。",
+                "Your calendar is connected. Close this page and go back to the app.",
+            ),
+            refused: language.pick(
+                "カレンダーにはつないでいません。このページを閉じて、アプリに戻ってください。",
+                "Your calendar is not connected. Close this page and go back to the app.",
+            ),
+            language,
+        };
+        let grant = question.ask(open, cancelled)?.context("the user did not agree")?;
         let tokens = self
             .tokens(&[
                 ("grant_type", "authorization_code"),
-                ("code", &code),
-                ("code_verifier", &verifier),
-                ("redirect_uri", &redirect),
+                ("code", &grant.code),
+                ("code_verifier", &grant.verifier),
+                ("redirect_uri", &grant.redirect),
             ])?
             .context("Google did not accept the sign-in")?;
         ensure!(tokens.scope.split(' ').any(|scope| scope == SCOPE), "the user did not allow the calendar");
@@ -293,11 +292,7 @@ impl Calendar {
     }
 }
 
-fn secret() -> String {
-    uuid::Uuid::new_v4().simple().to_string()
-}
-
-fn lasting(access: String, seconds: u64) -> (String, Instant) {
+pub fn lasting(access: String, seconds: u64) -> (String, Instant) {
     (access, Instant::now() + Duration::from_secs(seconds.saturating_sub(60)))
 }
 
@@ -378,73 +373,13 @@ impl Item {
     }
 }
 
-fn wait_for_code(door: &TcpListener, state: &str, cancelled: impl Fn() -> bool) -> Result<String> {
-    door.set_nonblocking(true)?;
-    let until = Instant::now() + PATIENCE;
-    while Instant::now() < until {
-        ensure!(!cancelled(), "the user stopped the sign-in");
-        match door.accept() {
-            // Other pages and programs may knock too.
-            Ok((stream, _)) => match answer(stream, state) {
-                Ok(Some(code)) => return code.context("the user did not allow the calendar"),
-                Ok(None) => {}
-                Err(error) => eprintln!("cannot answer the browser: {error:#}"),
-            },
-            Err(error) if error.kind() == ErrorKind::WouldBlock => {
-                std::thread::sleep(Duration::from_millis(100));
-            }
-            Err(error) => return Err(error.into()),
-        }
-    }
-    bail!("the sign-in took too long")
-}
-
-/// Answers none when it was not Google that sent the browser, and no code when the user refused.
-fn answer(mut stream: TcpStream, state: &str) -> Result<Option<Option<String>>> {
-    stream.set_nonblocking(false)?;
-    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
-    let mut request = Vec::new();
-    let mut part = [0; 2048];
-    while !request.windows(4).any(|end| end == b"\r\n\r\n") && request.len() < 16_384 {
-        match stream.read(&mut part)? {
-            0 => break,
-            read => request.extend_from_slice(&part[..read]),
-        }
-    }
-    let request = String::from_utf8_lossy(&request);
-    let target = request.split(' ').nth(1).unwrap_or("/");
-    let url = Url::parse("http://127.0.0.1")?.join(target)?;
-    let value =
-        |name: &str| url.query_pairs().find(|(key, _)| key == name).map(|(_, value)| value.into_owned());
-    let is_ours = value("state").as_deref() == Some(state);
-    let code = value("code");
-    let (status, text) = match (is_ours, &code) {
-        (true, Some(_)) => {
-            ("200 OK", "カレンダーを読めるようになりました。このページを閉じて、アプリに戻ってください。")
-        }
-        (true, None) => {
-            ("200 OK", "カレンダーにはつないでいません。このページを閉じて、アプリに戻ってください。")
-        }
-        _ => ("404 Not Found", ""),
-    };
-    let page = format!(
-        "<!doctype html><html lang=ja><meta charset=utf-8><meta name=viewport content='width=device-width'>\
-         <title>Artifact Share</title><body style='font:16px/1.8 system-ui;max-width:32em;margin:20vh auto;padding:0 24px'>\
-         <p>{text}</p>"
-    );
-    write!(
-        stream,
-        "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\n\
-         Referrer-Policy: no-referrer\r\nConnection: close\r\n\r\n{page}",
-        page.len()
-    )?;
-    Ok(is_ours.then_some(code))
-}
-
 #[cfg(test)]
 mod tests {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
     use std::sync::{Arc, mpsc};
 
+    use reqwest::Url;
     use serde_json::{Value, json};
 
     use super::*;
@@ -577,7 +512,7 @@ mod tests {
             });
             Ok(())
         };
-        calendar.connect(open, || false).unwrap();
+        calendar.connect(Language::Ja, open, || false).unwrap();
         let asked = told.recv().unwrap();
         assert!(asked.contains("code=c&") && asked.contains("code_verifier="), "{asked}");
         let View::On { account, events, failed } = calendar.view().unwrap() else { panic!("not connected") };
@@ -603,8 +538,8 @@ mod tests {
             std::thread::spawn(move || visit(&url));
             Ok(())
         };
-        assert!(calendar.connect(refuse, || false).is_err());
-        assert!(calendar.connect(|_| Ok(()), || true).is_err());
+        assert!(calendar.connect(Language::Ja, refuse, || false).is_err());
+        assert!(calendar.connect(Language::Ja, |_| Ok(()), || true).is_err());
         assert_eq!(calendar.view().unwrap(), View::Off { expired: false });
         write_private(&calendar.credential, &Credential { refresh_token: Some("old".into()) }).unwrap();
         assert_eq!(calendar.view().unwrap(), View::Off { expired: true });

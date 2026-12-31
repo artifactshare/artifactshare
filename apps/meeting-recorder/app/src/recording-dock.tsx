@@ -8,6 +8,7 @@ import { MicError } from './mic-error'
 import { ErrorNote, Facts } from './parts'
 import { LevelMeter, RecordingTime } from './recording-bar'
 import { NAMES, useAssistants } from './use-assistants'
+import { t } from './i18n/text.ts'
 
 export function RecordingDock({
   recording: { id, status },
@@ -38,33 +39,25 @@ export function RecordingDock({
   return (
     <footer
       ref={keepFocus}
-      aria-label="録音"
+      aria-label={t().record.label}
       className="border-divider bg-surface-warm shrink-0 border-t"
     >
       {(micIsSilent || stopFailed) && (
         <div className="flex flex-col gap-2 px-4 pt-3">
-          {micIsSilent && (
-            <MicError>
-              自分の声が入っていません。録音は続いています。マイクがミュートになっていないか、このアプリにマイクが許可されているかを確認してください
-            </MicError>
-          )}
-          {stopFailed && (
-            <ErrorNote>
-              録音を終えられませんでした。もう一度押してください
-            </ErrorNote>
-          )}
+          {micIsSilent && <MicError>{t().record.micSilent}</MicError>}
+          {stopFailed && <ErrorNote>{t().record.stopFailed}</ErrorNote>}
         </div>
       )}
       <div className="flex min-h-16 flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
         <RecordingTime seconds={status.seconds} />
         <div className="max-nav:order-1 max-nav:w-full flex gap-6">
-          <LevelMeter name="自分" level={status.mic_level} />
-          <LevelMeter name="相手" level={status.system_level} />
+          <LevelMeter of="me" level={status.mic_level} />
+          <LevelMeter of="others" level={status.system_level} />
         </div>
         {onBack ? (
           <>
             <Facts className="max-tablet:order-2 min-w-0 flex-1 basis-40">
-              録音中は音声を再生できません
+              {t().record.noPlayback}
             </Facts>
             <Button
               size="lg"
@@ -72,7 +65,7 @@ export function RecordingDock({
               variant="outline"
               onClick={onBack}
             >
-              録音中の会議に戻る
+              {t().record.back}
             </Button>
           </>
         ) : (
@@ -103,17 +96,17 @@ function StopButtons({
     return (
       <>
         <Facts className="max-tablet:hidden min-w-0 flex-1 basis-40">
-          文字起こしは、録音を終えたあとに始めます
+          {t().record.transcribesLater}
         </Facts>
         <Button
           size="lg"
           className="ml-auto px-4"
           pending={stopping !== undefined}
-          pendingLabel="録音を終了中"
+          pendingLabel={t().record.stopping}
           onClick={() => onStop(null)}
         >
           <StopIcon weight="fill" aria-hidden="true" />
-          録音を終える
+          {t().record.stop}{' '}
         </Button>
       </>
     )
@@ -123,31 +116,30 @@ function StopButtons({
         id="stop-hint"
         className="max-tablet:order-2 max-tablet:basis-full min-w-0 flex-1 basis-40"
       >
-        議事録を作るとき、{NAMES[assistant]}{' '}
-        に文字起こしとメモを送ります。音声は送りません
+        {t().record.stopHint(NAMES[assistant])}
       </Facts>
-      <div className="max-tablet:order-3 ml-auto flex flex-wrap items-center gap-2">
+      <div className="max-tablet:order-3 ml-auto flex flex-wrap-reverse items-center justify-end gap-2">
         <Button
           size="lg"
           variant="ghost"
           pending={stopping === 'only'}
-          pendingLabel="録音を終了中"
+          pendingLabel={t().record.stopping}
           disabled={stopping === 'minutes'}
           onClick={() => onStop(null)}
         >
-          議事録なしで終える
+          {t().record.stopOnly}
         </Button>
         <Button
           size="lg"
           className="px-4"
           pending={stopping === 'minutes'}
-          pendingLabel="録音を終了中"
+          pendingLabel={t().record.stopping}
           disabled={stopping === 'only' || !isReady}
           aria-describedby="stop-hint"
           onClick={() => onStop(assistant)}
         >
           <StopIcon weight="fill" aria-hidden="true" />
-          終えて議事録を作る
+          {t().record.stopAndWrite}
         </Button>
       </div>
     </>

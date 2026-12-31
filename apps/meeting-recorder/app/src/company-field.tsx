@@ -12,6 +12,7 @@ import { type Company, type Meeting, chooseCompany } from './api'
 import { type Access, companyLabel } from './companies'
 import { Confirm } from './confirm'
 import { ErrorNote, Facts } from './parts'
+import { t } from './i18n/text.ts'
 
 export function CompanyField({
   meeting,
@@ -33,6 +34,7 @@ export function CompanyField({
   const toAsk = useRef<Company>(undefined)
   if (known.length < 2 && !mustChoose) return null
 
+  const text = t().company
   const hasFiles = meeting.upload?.has_files === true
   const isLinked = meetings.some(
     ({ id, follows }) => id === meeting.follows || follows === meeting.id,
@@ -67,7 +69,7 @@ export function CompanyField({
           htmlFor="company"
           className="text-muted-foreground flex-none! shrink-0 whitespace-nowrap"
         >
-          会社
+          {text.label}{' '}
         </FieldLabel>
         <Select value={choosing ?? own?.id ?? ''} onValueChange={choose}>
           <SelectTrigger
@@ -76,7 +78,7 @@ export function CompanyField({
             className="max-w-full min-w-0"
             aria-describedby={mustChoose ? 'company-hint' : undefined}
           >
-            <SelectValue placeholder="選んでください" />
+            <SelectValue placeholder={t().common.choose} />
           </SelectTrigger>
           <SelectContent
             position="popper"
@@ -94,47 +96,33 @@ export function CompanyField({
                   value={company.id}
                   disabled={isOut}
                 >
-                  {companyLabel(company, known)}
-                  {isOut && '（ログアウト中）'}
+                  {isOut
+                    ? t().common.withNote(
+                        companyLabel(company, known),
+                        text.signedOut,
+                      )
+                    : companyLabel(company, known)}
                 </SelectItem>
               )
             })}
           </SelectContent>
         </Select>
       </Field>
-      {mustChoose && (
-        <Facts id="company-hint">
-          会社が決まるまで、この PC の中だけに保存します
-        </Facts>
-      )}
-      {failed && (
-        <ErrorNote>
-          会社を設定できませんでした。もう一度お試しください
-        </ErrorNote>
-      )}
+      {mustChoose && <Facts id="company-hint">{text.undecided}</Facts>}
+      {failed && <ErrorNote>{text.failed}</ErrorNote>}
       {asked && own && (
         <Confirm
           key={asked.id}
-          title={`この会議を ${asked.name} に移しますか？`}
+          title={text.moveTitle(asked.name)}
           details={
             <>
-              {hasFiles && (
-                <p>
-                  {own.name} に保存したページは削除し、{asked.name}{' '}
-                  に保存し直します。ページの URL
-                  は変わり、付いていたコメントは消えます。
-                </p>
-              )}
-              {isLinked && (
-                <p>
-                  前回・次回の会議とのつながりがなくなり、前回から引き継いだ「やること」も、この会議から消えます。
-                </p>
-              )}
+              {hasFiles && <p>{text.moveFiles(own.name, asked.name)}</p>}
+              {isLinked && <p>{text.moveLinks}</p>}
             </>
           }
-          action="移す"
+          action={text.moveAction}
           isDestructive={hasFiles}
-          failure={`移せませんでした。会議は ${own.name} のままです。${own.name} にログインしているか、ネットワークにつながっているかを確認して、もう一度お試しください`}
+          failure={text.moveFailed(own.name)}
           run={() => move(asked)}
           onClose={() => setAsked(undefined)}
           focusAfter={() => trigger.current?.focus()}

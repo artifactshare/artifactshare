@@ -6,6 +6,7 @@ import type { Calendar, Company } from './api'
 import { CalendarLink } from './calendar-link'
 import { focusPage } from './keep-focus'
 import { Facts } from './parts'
+import { t } from './i18n/text.ts'
 
 type Offered = 'calendar' | 'account'
 const DECLINED = 'declined-offers'
@@ -49,9 +50,9 @@ export function NextOffer({
           focusPage()
         }}
       >
-        今はしない
+        {t().offer.later}
       </Button>
-      <Facts className="self-center">あとで「設定」からもできます</Facts>
+      <Facts className="self-center">{t().offer.laterHint}</Facts>
     </>
   )
   return offered === 'calendar' ? (

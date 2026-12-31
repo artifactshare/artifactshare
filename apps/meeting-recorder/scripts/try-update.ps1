@@ -8,11 +8,12 @@ $new = "$env:LOCALAPPDATA/Artifact Share Meetings/ArtifactShareMeetings.exe"
 $old = "$env:LOCALAPPDATA/Meeting Recorder"
 $app = if (Test-Path $old) { "$old/meeting-recorder-app.exe" } else { $new }
 "Before: $((Get-Item $app).VersionInfo.ProductVersion)"
+# The app was only in Japanese at first, and now follows the language of the PC, which is English in CI.
 # For some minutes after a release, GitHub can still answer with the previous one, and the app asks
 # only when it starts and once an hour.
 foreach ($try in 1..5) {
     $running = Start-Process -PassThru $app -RedirectStandardError "errors-$try.txt"
-    try { & "$PSScriptRoot/press.ps1" 更新する -Press; break } catch {
+    try { & "$PSScriptRoot/press.ps1" 更新する, Update -Press; break } catch {
         "Try ${try}: $_"
         Get-Content "errors-$try.txt"
         if ($try -eq 5) { throw }

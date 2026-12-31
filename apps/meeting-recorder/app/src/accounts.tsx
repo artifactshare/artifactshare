@@ -7,6 +7,7 @@ import { Confirm } from './confirm'
 import { Done, Heading } from './parts'
 import { SharingNotice } from './sharing'
 import { isBusy, useSignIn } from './use-sharing'
+import { t } from './i18n/text.ts'
 
 export function Accounts({
   companies,
@@ -28,18 +29,16 @@ export function Accounts({
     setTarget(company)
     setDone(undefined)
     const added = await work.signIn(company)
-    if (added) setDone(`${added.email} でログインしました`)
+    if (added) setDone(t().accounts.signedIn(added.email))
     await onChanged()
     result.current?.focus()
   }
   return (
     <section className="flex flex-col gap-3">
       <div>
-        <Heading>Artifact Share のアカウント</Heading>
+        <Heading>{t().accounts.title}</Heading>
         <p className="text-muted-foreground mt-3 text-sm text-pretty">
-          {companies.length === 0
-            ? 'ログインすると、文字起こしと議事録を、自分だけが見られるページに保存できます。会社ごとに別のアカウントを使えます。'
-            : '会社ごとに別のアカウントを使えます。2 つ以上あるときは、会議ごとに、どの会社のものかを選びます。'}
+          {companies.length === 0 ? t().accounts.none : t().accounts.some}
         </p>
       </div>
       {companies.length > 0 && (
@@ -67,17 +66,19 @@ export function Accounts({
         tabIndex={-1}
         className="flex flex-col gap-2 outline-none empty:-mt-3"
       >
-        <SharingNotice sharing={{ ...work, own: target }} />
+        {(!done || isBusy(work)) && (
+          <SharingNotice sharing={{ ...work, own: target }} />
+        )}
         {done && <Done role="status">{done}</Done>}
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="outline"
-          onClick={() => signIn(null)}
-          disabled={isBusy(work)}
-        >
-          {companies.length === 0 ? 'ログイン' : '別の会社でログイン'}
-        </Button>
+      <div className="flex flex-wrap gap-2 empty:-mt-3">
+        {!isBusy(work) && (
+          <Button variant="outline" onClick={() => signIn(null)}>
+            {companies.length === 0
+              ? t().accounts.signIn
+              : t().accounts.signInOther}
+          </Button>
+        )}
         {!isBusy(work) && later}
       </div>
     </section>
@@ -99,7 +100,8 @@ function Account({
   onDone: (text?: string) => Promise<void>
   focusAfter: () => void
 }) {
-  const { id, name, email, signed_in } = company
+  const text = t().accounts
+  const { id, name, email, signed_in, outdated } = company
   const unsaved = meetings.filter(
     ({ upload }) => upload?.page !== 'current' && upload?.page !== 'edited',
   ).length
@@ -107,30 +109,28 @@ function Account({
     <li className="border-divider flex flex-wrap items-center gap-x-4 gap-y-2 border-b py-3 text-sm">
       <div className="min-w-0 flex-1 basis-56">
         <h3 className="truncate font-semibold">{name}</h3>
-        <p className="text-muted-foreground text-xs text-pretty">
-          {[
-            name !== email && email,
-            !signed_in && 'ログアウトしています。新しい変更は保存しません',
-          ]
-            .filter(Boolean)
-            .join('、')}
-        </p>
+        {name !== email && (
+          <p className="text-muted-foreground truncate text-xs">{email}</p>
+        )}
+        {!signed_in && (
+          <p className="text-muted-foreground mt-0.5 text-xs text-pretty">
+            {t().common.sentences([
+              outdated ? text.outdated : text.signedOut,
+              text.signedOutHint,
+            ])}
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap gap-1">
         {signed_in ? (
           <Confirm
-            title={`${name} からログアウトしますか？`}
-            details={
-              <p>
-                会議は、この PC にも Artifact Share にも残ります。{email}{' '}
-                でログインし直すまで、新しい変更は保存しません。
-              </p>
-            }
-            action="ログアウトする"
-            failure="ログアウトできませんでした。ネットワークを確認して、もう一度お試しください"
+            title={text.signOutTitle(name)}
+            details={<p>{text.signOutBody(email)}</p>}
+            action={text.signOutAction}
+            failure={text.signOutFailed}
             run={async () => {
               await signOut(id)
-              await onDone(`${name} からログアウトしました`)
+              await onDone(text.signOutDone(name))
             }}
             focusAfter={focusAfter}
           >
@@ -138,9 +138,10 @@ function Account({
               variant="ghost"
               size="sm"
               className="text-muted-foreground"
-              aria-label={`${name} からログアウト`}
+              aria-label={text.signOutNamed(name)}
             >
-              ログアウト
+              {' '}
+              {text.signOut}
             </Button>
           </Confirm>
         ) : (
@@ -149,34 +150,29 @@ function Account({
             size="sm"
             onClick={onSignIn}
             disabled={isWaiting}
-            aria-label={`${name} にログインし直す`}
+            aria-label={text.signInAgainNamed(name)}
           >
-            ログインし直す
+            {' '}
+            {text.signInAgain}
           </Button>
         )}
         {meetings.length > 0 && (
           <Confirm
-            title={`${name} の会議を、この PC から削除しますか？`}
+            title={text.removeTitle(name)}
             details={
               <>
-                <p>
-                  会議 {meetings.length}{' '}
-                  件の音声、文字起こし、メモ、議事録を削除します。元に戻せません。
-                </p>
+                <p>{text.removeBody(meetings.length)}</p>
                 {unsaved > 0 && (
                   <p className="text-foreground font-semibold">
-                    うち {unsaved} 件は、最新の内容を Artifact Share
-                    に保存していません。
+                    {text.removeUnsaved(unsaved)}
                   </p>
                 )}
-                <p>
-                  Artifact Share のページは残ります。ログインもそのままです。
-                </p>
+                <p>{text.removeKeeps}</p>
               </>
             }
-            action="この PC から削除する"
+            action={text.removeAction}
             isDestructive
-            failure="一部の会議を削除できませんでした。文字起こしが終わってから、もう一度お試しください"
+            failure={text.removeFailed}
             run={async () => {
               try {
                 await deleteMeetings(id)
@@ -184,7 +180,7 @@ function Account({
                 await onDone()
                 throw e
               }
-              await onDone(`${name} の会議を、この PC から削除しました`)
+              await onDone(text.removeDone(name))
             }}
             focusAfter={focusAfter}
           >
@@ -192,9 +188,10 @@ function Account({
               variant="ghost"
               size="sm"
               className="text-muted-foreground"
-              aria-label={`${name} の、この PC の会議を削除`}
+              aria-label={text.removeNamed(name)}
             >
-              この PC の会議を削除
+              {' '}
+              {text.remove}
             </Button>
           </Confirm>
         )}

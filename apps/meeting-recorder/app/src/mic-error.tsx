@@ -3,6 +3,7 @@ import { NoticeBanner } from '@artifactshare/ui/notice-banner'
 import { type ReactNode, useState } from 'react'
 
 import { openMicSettings } from './api'
+import { t } from './i18n/text.ts'
 
 export function MicError({
   className,
@@ -21,13 +22,10 @@ export function MicError({
     <NoticeBanner kind="error" className={className}>
       <p>{children}</p>
       {failed ? (
-        <p>
-          設定を開けませんでした。PC
-          の設定で「マイク」を検索すると、許可を確認できます
-        </p>
+        <p>{t().setup.settingsFailed}</p>
       ) : (
         <Button variant="outline" size="sm" onClick={open}>
-          マイクの設定を開く
+          {t().setup.openMicSettings}
         </Button>
       )}
     </NoticeBanner>
@@ -35,9 +33,5 @@ export function MicError({
 }
 
 export function StartError({ className }: { className?: string }) {
-  return (
-    <MicError className={className}>
-      録音は始まっていません。マイクがつながっているか、このアプリにマイクが許可されているかを確認して、もう一度お試しください
-    </MicError>
-  )
+  return <MicError className={className}>{t().setup.startFailed}</MicError>
 }

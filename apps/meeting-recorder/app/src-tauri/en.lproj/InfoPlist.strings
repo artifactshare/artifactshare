@@ -1,0 +1,3 @@
+NSMicrophoneUsageDescription = "Records your voice in meetings. Audio never leaves this Mac.";
+NSAudioCaptureUsageDescription = "Records the voices of the others in meetings. Audio never leaves this Mac.";
+NSSpeechRecognitionUsageDescription = "Transcribes the audio of meetings. Audio never leaves this Mac.";

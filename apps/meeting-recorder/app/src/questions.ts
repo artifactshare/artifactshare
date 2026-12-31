@@ -1,4 +1,5 @@
 import type { Minutes, Question } from './api'
+import { records } from './i18n/records.ts'
 
 const replaceIn = (minutes: Minutes, change: (text: string) => string) => ({
   ...minutes,
@@ -19,12 +20,18 @@ export const textsOf = (minutes: Minutes) => [
   ...minutes.topics.flatMap((t) => [t.title, ...t.points]),
 ]
 
-// agent-allow(comment): "2 案" is not in "12 案", nor "1月4" in "1月42"
-const wordsOf = (words: string) =>
-  new RegExp(
-    `${/^\d/.test(words) ? '(?<!\\d)' : ''}${words.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&')}${/\d$/.test(words) ? '(?!\\d)' : ''}`,
+// agent-allow(comment): "2 案" is not in "12 案", nor "May" in "Maybe"
+const wordsOf = (words: string) => {
+  const same = (end: string | undefined) =>
+    [/\d/, /[A-Za-z]/].find((kind) => kind.test(end ?? ''))?.source
+  const before = same(words.at(0))
+  const after = same(words.at(-1))
+  const literal = words.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&')
+  return new RegExp(
+    `${before ? `(?<!${before})` : ''}${literal}${after ? `(?!${after})` : ''}`,
     'g',
   )
+}
 
 export const isAbout = ({ todo, was }: Question, text: string) =>
   todo === null && text.search(wordsOf(was)) >= 0
@@ -107,6 +114,6 @@ export function preview(
 // agent-allow(comment): readers of the shared minutes do not see the questions, so a guess has to be told from a fact
 export const marked = (minutes: Minutes): Minutes =>
   openQuestions(minutes).reduce(
-    (all, question) => put(all, question, `${question.was}（要確認）`),
+    (all, question) => put(all, question, records().unsure(question.was)),
     minutes,
   )

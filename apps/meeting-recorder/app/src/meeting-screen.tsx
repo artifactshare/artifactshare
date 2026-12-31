@@ -89,9 +89,11 @@ import { SaveButton, SharingNotice } from './sharing'
 import { MeetingBar } from './sidebar'
 import { Transcript, VoiceNames } from './transcript'
 import { useSharing } from './use-sharing'
+import { records } from './i18n/records.ts'
+import { t } from './i18n/text.ts'
 
-const TABS = { minutes: '議事録', transcript: '文字起こし', memo: 'メモ' }
-type Tab = keyof typeof TABS
+const TABS = ['minutes', 'transcript', 'memo'] as const
+type Tab = (typeof TABS)[number]
 
 function useReview(meeting: Meeting, access: Access) {
   const { notes, change, flush, reload, error } = useNotes(meeting.id)
@@ -157,7 +159,7 @@ function useReview(meeting: Meeting, access: Access) {
     onBelongs,
     error,
     people: [
-      '自分',
+      records().me,
       ...voices.map((voice, i) => notes?.speakers[i]?.trim() || voice),
       ...(followed?.speakers ?? []),
     ],
@@ -268,10 +270,10 @@ function MinutesToCome({
         action={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => asking.setIsShown(true)}>
-              指示を見る
+              {t().meeting.showRequest}
             </Button>
             <Button variant="ghost" onClick={asking.giveUp}>
-              待つのをやめる
+              {t().meeting.stopWaiting}
             </Button>
           </div>
         }
@@ -294,8 +296,8 @@ function MinutesToCome({
 }
 
 const waitsFor = (recording: Recording | undefined, modelReady: boolean) => {
-  if (recording) return '今の録音'
-  return modelReady ? '前の会議' : '文字起こしの準備'
+  if (recording) return 'recording'
+  return modelReady ? 'meeting' : 'setup'
 }
 
 export function MeetingScreen({
@@ -453,7 +455,7 @@ export function MeetingScreen({
           <TabsContent
             value="memo"
             {...(isOnAir && {
-              'aria-label': 'メモ',
+              'aria-label': t().meeting.tabs.memo,
               'aria-labelledby': undefined,
               tabIndex: -1,
             })}
@@ -482,15 +484,15 @@ function NobodySpoke({
   review: ReturnType<typeof useReview>
 }) {
   if (written || !detail || segments.length > 0) return null
-  return <Lead>話し声は見つかりませんでした。録音は残っています。</Lead>
+  return <Lead>{t().meeting.noSpeech}</Lead>
 }
 
 function TabNames() {
   return (
     <TabsList>
-      {(Object.keys(TABS) as Tab[]).map((name) => (
+      {TABS.map((name) => (
         <TabsTrigger key={name} value={name} className="px-3">
-          {TABS[name]}
+          {t().meeting.tabs[name]}
         </TabsTrigger>
       ))}
     </TabsList>
@@ -509,7 +511,9 @@ function Memo({
       {isOnAir && (
         <>
           <OpenTodos todos={openTodos} />
-          <h2 className="mt-3 text-sm font-semibold first:mt-0">メモ</h2>
+          <h2 className="mt-3 text-sm font-semibold first:mt-0">
+            {t().meeting.tabs.memo}
+          </h2>
         </>
       )}
       <MemoField
@@ -582,12 +586,15 @@ function About({
       <TitleField
         notes={notes}
         meeting={meeting}
-        onChange={(t) => change({ title: t })}
+        onChange={(name) => change({ title: name })}
       />
       <Facts className="mt-1">
-        {startedAt(meeting.id)}
-        {isRecording(meeting) && ' から。ウィンドウを閉じても録音は続きます'}
-        {meeting.seconds !== null && `、${duration(meeting.seconds)}`}
+        {isRecording(meeting)
+          ? t().meeting.recordingSince(startedAt(meeting.id))
+          : t().common.list([
+              startedAt(meeting.id),
+              ...(meeting.seconds === null ? [] : [duration(meeting.seconds)]),
+            ])}
       </Facts>
       <PreviousField
         meeting={meeting}
@@ -737,22 +744,20 @@ function Whereabouts({
         <LockSimpleIcon size={14} className="shrink-0" aria-hidden="true" />
       )}
       <span className="truncate">
-        {(detail || !isReady) &&
-          shared.length === 0 &&
-          'この PC だけにあります'}
-        {shared.map((text, i) => (
-          <span key={text}>
-            {i > 0 && 'と'}
-            <button
-              type="button"
-              className="text-link hover:text-link-hover cursor-pointer underline underline-offset-3"
-              onClick={() => openShared(id, text).catch(console.error)}
-            >
-              {TABS[text]}
-            </button>
-          </span>
-        ))}
-        {shared.length > 0 && 'は Artifact Share にもあります'}
+        {shared.length > 0
+          ? t().meeting.alsoThere(
+              shared.map((text) => (
+                <button
+                  key={text}
+                  type="button"
+                  className="text-link hover:text-link-hover cursor-pointer underline underline-offset-3"
+                  onClick={() => openShared(id, text).catch(console.error)}
+                >
+                  {t().meeting.tabs[text]}
+                </button>
+              )),
+            )
+          : (detail || !isReady) && t().meeting.onlyHere}
       </span>
     </p>
   )
@@ -767,19 +772,15 @@ function RedoButton({
 }) {
   return (
     <Confirm
-      title="録音から文字起こしをやり直しますか？"
+      title={t().meeting.redoTitle}
       details={
         <>
-          <p>
-            今のバージョンで、文字起こしを最初からやり直します。前のバージョンで録音した会議は、より正確になることがあります。
-          </p>
-          <p>
-            終わると、新しい文字起こしに置き換わります。途中でも、「前の文字起こしに戻す」で元に戻せます。相手の名前、メモ、議事録は残ります。
-          </p>
+          <p>{t().meeting.redoBody}</p>
+          <p>{t().meeting.redoKeeps}</p>
         </>
       }
-      action="文字起こしをやり直す"
-      failure="文字起こしを始められませんでした。もう一度お試しください"
+      action={t().meeting.redoAction}
+      failure={t().transcribing.startFailed}
       run={async () => {
         await redoTranscript(id)
         await onRedone()
@@ -792,7 +793,7 @@ function RedoButton({
         className="text-muted-foreground"
       >
         <ArrowClockwiseIcon aria-hidden="true" />
-        <span className="max-tablet:sr-only">やり直す</span>
+        <span className="max-tablet:sr-only">{t().meeting.redo}</span>
       </Button>
     </Confirm>
   )
@@ -811,31 +812,26 @@ function DeleteButton({
 }) {
   return (
     <Confirm
-      hint="削除"
-      title={`「${title}」を削除しますか？`}
+      hint={t().meeting.remove}
+      title={t().meeting.removeTitle(title)}
       details={
         <>
-          <p>
-            音声、文字起こし、メモ、議事録をこの PC
-            から削除します。元に戻せません。
-          </p>
+          <p>{t().meeting.removeBody}</p>
           {detail &&
             (detail.transcript_shared ||
               detail.minutes_shared ||
-              hasPage(meeting.upload)) && (
-              <p>Artifact Share に保存したものは残ります。</p>
-            )}
+              hasPage(meeting.upload)) && <p>{t().meeting.removeKeeps}</p>}
         </>
       }
-      action="削除する"
+      action={t().meeting.removeAction}
       isDestructive
-      failure="削除できませんでした。もう一度お試しください"
+      failure={t().meeting.removeFailed}
       run={async () => {
         await deleteMeeting(meeting.id)
         onDeleted()
       }}
     >
-      <IconButton icon={TrashIcon} size="md" aria-label="削除" />
+      <IconButton icon={TrashIcon} size="md" aria-label={t().meeting.remove} />
     </Confirm>
   )
 }
@@ -852,11 +848,7 @@ function WrittenMinutes({
   if (!written) return null
   return (
     <>
-      {minutes.unsaved && (
-        <ErrorNote>
-          直した内容を保存できませんでした。PC の空き容量を確認してください
-        </ErrorNote>
-      )}
+      {minutes.unsaved && <ErrorNote>{t().meeting.saveFailed}</ErrorNote>}
       <MinutesEditor
         minutes={written}
         people={people}
@@ -907,16 +899,8 @@ function LoadErrors({
 }) {
   return (
     <>
-      {transcript && (
-        <ErrorNote>
-          文字起こしを読み込めませんでした。アプリを開き直してください
-        </ErrorNote>
-      )}
-      {minutes && (
-        <ErrorNote>
-          議事録を読み込めませんでした。アプリを開き直してください
-        </ErrorNote>
-      )}
+      {transcript && <ErrorNote>{t().meeting.transcriptUnreadable}</ErrorNote>}
+      {minutes && <ErrorNote>{t().meeting.minutesUnreadable}</ErrorNote>}
     </>
   )
 }
@@ -970,7 +954,7 @@ function SaveMinutesButton({
     <SaveButton
       id={id}
       sharing={sharing}
-      label={isShared ? 'Artifact Share で開く' : 'Artifact Share に保存'}
+      label={isShared ? t().save.open : t().save.toArtifactShare}
       save={() => saveShared(id, 'minutes', document())}
       onSaved={({ edited }) => {
         onSaved()
@@ -1072,14 +1056,14 @@ function TabActions({
   onRedone: () => Promise<void>
 }) {
   if (tab === 'minutes' && document)
-    return <CopyButton icon label="議事録をコピー" text={document} />
+    return <CopyButton icon label={t().meeting.copyMinutes} text={document} />
   if (tab !== 'transcript' || !isReady) return null
   return (
     <>
       <RedoButton id={id} onRedone={onRedone} />
       <CopyButton
         icon
-        label="文字起こしをコピー"
+        label={t().meeting.copyTranscript}
         text={() => plainText(title, segments, notes)}
         disabled={segments.length === 0}
       />

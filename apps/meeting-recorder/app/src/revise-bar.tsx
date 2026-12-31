@@ -19,6 +19,7 @@ import {
 } from './revisions'
 import { isComposing } from './typing'
 import { NAMES, rememberAssistant, useAssistants } from './use-assistants'
+import { t } from './i18n/text.ts'
 
 const LATE_MS = 60_000
 
@@ -153,15 +154,11 @@ function Working({
           aria-hidden="true"
         />
         <div role="status" className="min-w-0 flex-1 text-sm">
-          {NAMES[assistant]} が返事を書いています
-          <Facts>
-            {isLate
-              ? 'まだ続いています。ほかの会議を開いて待てます'
-              : '1、2 分かかることがあります。ほかの会議を開いても続きます'}
-          </Facts>
+          {t().revise.writing(NAMES[assistant])}
+          <Facts>{isLate ? t().revise.late : t().revise.hint}</Facts>
         </div>
         <Button variant="ghost" ref={keepFocus} onClick={onStop}>
-          中止する
+          {t().common.stop}
         </Button>
       </div>
     </>
@@ -169,7 +166,7 @@ function Working({
 }
 
 const Asked = ({ words }: { words: string | undefined }) =>
-  words && <Facts className="truncate">頼んだこと: {words}</Facts>
+  words && <Facts className="truncate">{t().revise.asked(words)}</Facts>
 
 function Failure({
   revision: { seen, ask, isReady },
@@ -183,10 +180,7 @@ function Failure({
   const name = NAMES[assistant]
   return (
     <div ref={seen} className="flex flex-col items-start gap-2">
-      <ErrorNote>
-        返事を受け取れませんでした。議事録は変わっていません。もう一度送ってください。続くときは、
-        {name} にログインしているか、利用上限に達していないかを確認してください
-      </ErrorNote>
+      <ErrorNote>{t().revise.failed(name)}</ErrorNote>
       {other && (
         <Button
           variant="outline"
@@ -194,7 +188,7 @@ function Failure({
           disabled={!isReady}
           onClick={() => ask(other)}
         >
-          {NAMES[other]} に送る
+          {t().revise.sendTo(NAMES[other])}
         </Button>
       )}
     </div>
@@ -222,7 +216,7 @@ function Reply({ revision }: { revision: Revision }) {
         <IconButton
           icon={XIcon}
           size="md"
-          aria-label="返事を閉じる"
+          aria-label={t().revise.closeReply}
           ref={keepFocus}
           onClick={close}
         />
@@ -232,23 +226,18 @@ function Reply({ revision }: { revision: Revision }) {
         className="max-h-[25vh] overflow-y-auto text-sm leading-(--lh-prose) wrap-anywhere whitespace-pre-wrap"
       >
         {say}
-        {!isOwnChange && <Facts>議事録は変えていません</Facts>}
-        {removed.length > 0 && (
-          <Facts>
-            議事録から消えたもの:{' '}
-            {removed.map((text) => `「${text}」`).join('')}
-          </Facts>
-        )}
+        {!isOwnChange && <Facts>{t().revise.unchanged}</Facts>}
+        {removed.length > 0 && <Facts>{t().revise.removed(removed)}</Facts>}
       </div>
       <div className="-ml-2.5 flex flex-wrap gap-2 empty:hidden">
         {undo && (
           <Button variant="ghost" ref={keepFocus} onClick={undo}>
-            {isOwnChange ? '元に戻す' : '1 つ前の変更を元に戻す'}
+            {isOwnChange ? t().common.undo : t().revise.undoLast}
           </Button>
         )}
         {isOwnChange && marks.length > 1 && (
           <Button variant="ghost" onClick={showNext}>
-            直したところを順に見る
+            {t().revise.showChanges}
           </Button>
         )}
       </div>
@@ -277,9 +266,9 @@ function Words({
         <textarea
           ref={field}
           rows={1}
-          aria-label="直したいこと、聞きたいこと"
+          aria-label={t().revise.field}
           aria-describedby="words-hint"
-          placeholder="直したいこと、聞きたいことを書く"
+          placeholder={t().revise.placeholder}
           value={draft}
           disabled={!isReady}
           onChange={(e) => write(e.target.value)}
@@ -294,16 +283,14 @@ function Words({
           type="submit"
           icon={ArrowUpIcon}
           size="md"
-          aria-label="送る"
+          aria-label={t().revise.send}
           active={!isEmpty}
           disabled={!isReady || isEmpty}
         />
       </div>
       <Facts id="words-hint">
-        {name} に文字起こし、メモ、議事録も送ります。音声は送りません
-        <span className="max-tablet:hidden">
-          。例: 「最初のまとめを短く」「公開日はいつに決まった？」
-        </span>
+        {t().revise.sends(name)}
+        <span className="max-tablet:hidden">{t().revise.examples}</span>
       </Facts>
     </form>
   )
@@ -318,7 +305,7 @@ function Bar({
 }) {
   return (
     <section
-      aria-label="AI に頼む"
+      aria-label={t().revise.label}
       data-ask={isTall ? 'tall' : 'low'}
       className="border-divider bg-surface-warm max-h-[50vh] shrink-0 overflow-y-auto border-t"
     >

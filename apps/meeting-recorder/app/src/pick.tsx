@@ -8,8 +8,10 @@ import {
 import { cn } from '@artifactshare/ui/utils'
 import { type KeyboardEvent, useRef, useState } from 'react'
 
-import { dayName, needsCheck } from './format'
-import { UNKNOWN, isComposing } from './typing'
+import { dayName, isUnknown, needsCheck } from './format'
+import { isComposing } from './typing'
+import { records } from './i18n/records.ts'
+import { t } from './i18n/text.ts'
 
 export type Doubt = 'asked' | 'open'
 export type Choice = { label: string; value: string }
@@ -33,12 +35,13 @@ export function Pick({
   disabled: boolean
   onChange: (value: string) => void
 }) {
+  const { unknown } = records()
   const [draft, setDraft] = useState<string>()
   const panel = useRef<HTMLDivElement>(null)
   const finish = (next?: string) => {
     setDraft(undefined)
     if (next !== undefined && next.trim() !== value)
-      onChange(next.trim() || UNKNOWN)
+      onChange(next.trim() || unknown)
   }
   const move = (e: KeyboardEvent) => {
     if (isComposing(e) || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return
@@ -54,20 +57,20 @@ export function Pick({
     <Popover
       open={draft !== undefined}
       onOpenChange={(open) =>
-        open ? setDraft(value === UNKNOWN ? '' : value) : finish(draft)
+        open ? setDraft(isUnknown(value) ? '' : value) : finish(draft)
       }
     >
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
           size="sm"
-          aria-label={`${label}、${value}`}
+          aria-label={t().common.list([label, value])}
           disabled={disabled}
           data-new={isNew || undefined}
           data-asked={doubt === 'asked' || undefined}
           className={cn(
             '-ml-2.5 h-auto min-h-7 justify-start py-0.5 text-left text-sm font-normal whitespace-normal',
-            value === UNKNOWN && 'text-faint',
+            isUnknown(value) && 'text-faint',
             isNew && 'bg-link-soft',
             doubt === 'open' && 'bg-search-highlight/50',
             (doubt === 'asked' || needsCheck(value)) && 'bg-search-highlight',
@@ -92,7 +95,7 @@ export function Pick({
           data-stop
           aria-label={label}
           value={draft ?? ''}
-          placeholder={`${label}を入力`}
+          placeholder={t().minutes.enter(label)}
           onFocus={(e) => e.target.select()}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -102,7 +105,7 @@ export function Pick({
           }}
         />
         <div className="mt-1 flex flex-col">
-          {[...choices, { label: UNKNOWN, value: UNKNOWN }]
+          {[...choices, { label: unknown, value: unknown }]
             .filter((choice) => choice.value !== value)
             .map((choice) => (
               <Button
@@ -120,7 +123,7 @@ export function Pick({
             ))}
           {withDate && (
             <label className="flex h-8 items-center justify-between gap-2 px-2.5 text-sm">
-              日付を選ぶ
+              {t().minutes.pickDate}
               <input
                 type="date"
                 className="border-input focus-visible:border-ring focus-visible:ring-ring/50 h-7 min-w-0 rounded-[var(--r-sm)] border px-1.5 text-xs outline-none focus-visible:ring-3"

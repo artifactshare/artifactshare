@@ -9,6 +9,7 @@ import {
 } from './api'
 import { useLoad } from './hooks'
 import { Done, ErrorNote, Offer } from './parts'
+import { t } from './i18n/text.ts'
 
 export function AgentSkillSection() {
   const [skill, setSkill] = useState<AgentSkill>()
@@ -35,11 +36,12 @@ export function AgentSkillSection() {
       setBusy(false)
     }
   }
-  const agents = skill.agents.join('、')
+  const text = t().skill
+  const agents = t().common.all(skill.agents)
   return (
     <div className="flex flex-col gap-2">
       <Offer
-        title="AI エージェントで会議の内容を使う"
+        title={text.title}
         action={
           <Button
             variant="outline"
@@ -48,24 +50,17 @@ export function AgentSkillSection() {
             }
             disabled={busy}
           >
-            {skill.installed ? '使えないようにする' : '使えるようにする'}
+            {skill.installed ? text.remove : text.install}
           </Button>
         }
       >
         {skill.installed ? (
-          <Done role="status">
-            {agents} で「今日の会議で決まったことは？」のように聞けます
-          </Done>
+          <Done role="status">{text.installed(agents)}</Done>
         ) : (
-          `${agents} に、会議を探して読むためのファイルを追加します。読み取った文字起こしと議事録は、その AI のサービスに送られます。音声は送りません`
+          text.body(agents)
         )}
       </Offer>
-      {failed && (
-        <ErrorNote>
-          設定を変更できませんでした。Mac
-          では、アプリを「アプリケーション」フォルダに入れてから、もう一度お試しください
-        </ErrorNote>
-      )}
+      {failed && <ErrorNote>{text.failed}</ErrorNote>}
     </div>
   )
 }

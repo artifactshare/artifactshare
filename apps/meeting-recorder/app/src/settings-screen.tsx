@@ -2,9 +2,11 @@ import { Accounts } from './accounts'
 import { AgentSkillSection } from './agent-skill'
 import type { Calendar, Company, Meeting } from './api'
 import { CalendarLink } from './calendar-link'
+import { LanguageField } from './language-field'
 import { Heading, Page } from './parts'
 import { MicCheck } from './setup-steps'
 import { MeetingBar } from './sidebar'
+import { t } from './i18n/text.ts'
 
 export function SettingsScreen({
   meetings,
@@ -23,7 +25,10 @@ export function SettingsScreen({
     <>
       <MeetingBar />
       <Page className="flex flex-col gap-10">
-        <h1 className="text-2xl leading-(--lh-snug) font-semibold">設定</h1>
+        <h1 className="text-2xl leading-(--lh-snug) font-semibold">
+          {t().settings.title}
+        </h1>
+        <LanguageField />
         <CalendarLink calendar={calendar} onChanged={onCalendar} />
         <Accounts
           companies={companies}
@@ -31,7 +36,7 @@ export function SettingsScreen({
           onChanged={onChanged}
         />
         <section className="text-sm">
-          <Heading className="mb-3">マイクの確認</Heading>
+          <Heading className="mb-3">{t().setup.mic}</Heading>
           <MicCheck onTried={onChanged} />
         </section>
         <AgentSkillSection />

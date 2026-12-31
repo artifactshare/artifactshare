@@ -6,7 +6,9 @@ import {
   minutesRequest,
   pageOf,
   revisionRequest,
+  writingRequest,
 } from '../apps/meeting-recorder/app/src/format.ts'
+import { setLanguage } from '../apps/meeting-recorder/app/src/i18n/language.ts'
 import {
   answered,
   marked,
@@ -194,4 +196,58 @@ test('a request in words carries the minutes with numbers and the talk before', 
   assert.ok(request.includes('本人: 前の頼み\nあなた: 前の返事'))
   assert.ok(request.includes('"number": 1'))
   assert.ok(!request.includes('"questions"'))
+})
+
+const inEnglish = (run) => {
+  setLanguage('en')
+  try {
+    run()
+  } finally {
+    setLanguage('ja')
+  }
+}
+
+test('the shape in the English request is one that the app reads', () =>
+  inEnglish(() => {
+    const request = minutesRequest(meeting, 'Weekly', urls, carried)
+    const shape = request.slice(
+      request.indexOf('# Weekly'),
+      request.indexOf('\n\nHow to write:'),
+    )
+    const minutes = minutesFrom(shape, meeting, [])
+    assert.deepEqual(minutes.decisions, [{ text: 'Decision', at: '00:00' }])
+    assert.deepEqual(minutes.topics, [
+      { title: 'Topic', points: ['Point'], at: '00:00' },
+    ])
+    assert.equal(minutes.todos[0].what, 'To-do')
+    assert.doesNotMatch(
+      minutesRequest(meeting, 'Weekly', urls, []) +
+        writingRequest('', [todo('x', { who: 'A', due: 'B' })]) +
+        revisionRequest(
+          '',
+          { ...asked(), decisions: [], todos: [], overview: '', topics: [] },
+          '',
+          undefined,
+        ),
+      /[ぁ-んァ-ヶ一-龠]/,
+    )
+  }))
+
+test('minutes written in one language are read after a change to the other', () => {
+  const minutes = {
+    overview: '雑談だった。',
+    decisions: [],
+    todos: [todo('送る')],
+    topics: [{ title: '車', points: ['視点の高さ'], at: null }],
+    questions: [],
+    edited: false,
+  }
+  const page = minutesMarkdown(meeting, '定例', minutes)
+  inEnglish(() => assert.deepEqual(minutesFrom(page, meeting, []), minutes))
+})
+
+test('a word is not found inside a longer one', () => {
+  const minutes = { ...asked(), overview: 'Maybe on May 3.' }
+  const question = { ...minutes.questions[0], was: 'May' }
+  assert.equal(answered(minutes, question, 'June').overview, 'Maybe on June 3.')
 })

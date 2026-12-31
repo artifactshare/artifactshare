@@ -12,6 +12,7 @@ import {
 import { type ReactNode, useRef, useState } from 'react'
 
 import { ErrorNote, Hint } from './parts'
+import { t } from './i18n/text.ts'
 
 export function Confirm({
   children,
@@ -77,7 +78,7 @@ export function Confirm({
         </AlertDialogHeader>
         {state === 'failed' && failure && <ErrorNote>{failure}</ErrorNote>}
         <AlertDialogFooter>
-          <AlertDialogCancel>キャンセル</AlertDialogCancel>
+          <AlertDialogCancel>{t().common.cancel}</AlertDialogCancel>
           <AlertDialogAction
             variant={isDestructive ? 'destructive' : 'default'}
             pending={state === 'busy'}

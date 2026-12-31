@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 
 import {
   type Meeting,
@@ -13,6 +13,7 @@ import type { Access } from './companies'
 import { minutesMarkdown, namer, pageOf, titleOf } from './format'
 import { useOnReturn } from './hooks'
 import { marked } from './questions'
+import { t } from './i18n/text.ts'
 
 const QUIET_MS = 10_000
 const RETRY_MS = 30_000
@@ -132,57 +133,46 @@ export function pageState(
   { signedIn, mustChoose }: Access,
   transcript: Progress,
 ): string {
-  if (!on && (page === 'none' || page === 'gone')) return '自動では保存しません'
-  if (!on)
-    return page === 'unsure'
-      ? 'Artifact Share に保存できたか確認できていません'
-      : '今後の変更は Artifact Share に保存しません'
-  if (page === 'current') return '保存済み'
-  if (page === 'edited') return 'Artifact Share で直した議事録を残しています'
-  if (page === 'gone') return 'ページが見つかりません。自動では保存しません'
+  const text = t().pages.state
+  if (!on && (page === 'none' || page === 'gone')) return text.off
+  if (!on) return page === 'unsure' ? text.offUnsure : text.offLater
+  if (page === 'current') return text.saved
+  if (page === 'edited') return text.edited
+  if (page === 'gone') return text.gone
   if (page === 'none' || page === 'unsure') {
-    if (mustChoose) return '会社を選ぶと保存します'
+    if (mustChoose) return text.chooseCompany
     if (!signedIn)
-      return company
-        ? `ログインが必要です（${company.name}、未保存）`
-        : 'ログインすると、自動で保存します'
+      return company ? text.signInUnsaved(company.name) : text.signIn
     if (transcript === 'coming')
-      return `${company?.name ?? 'Artifact Share'} に自動で保存します`
-    if (transcript === 'failed') return 'まだ保存していません'
-    return fails
-      ? 'まだ保存できていません。自動でやり直します'
-      : page === 'none'
-        ? 'まもなく保存します'
-        : '保存しています'
+      return text.willSave(company?.name ?? 'Artifact Share')
+    if (transcript === 'failed') return text.notYet
+    return fails ? text.retrying : page === 'none' ? text.soon : text.saving
   }
   if (!signedIn)
-    return company
-      ? `ログインが必要です（${company.name}、未保存の変更あり）`
-      : '未保存の変更があります。ログインが必要です'
-  if (transcript === 'coming') return '変更は文字起こしのあとに保存します'
-  if (transcript === 'failed') return '保存していない変更があります'
-  return fails
-    ? '最新の変更をまだ保存できていません。自動でやり直します'
-    : '変更を保存しています'
+    return company ? text.changesSignInTo(company.name) : text.changesSignIn
+  if (transcript === 'coming') return text.changesAfterTranscript
+  if (transcript === 'failed') return text.changesUnsaved
+  return fails ? text.changesRetrying : text.changesSaving
 }
 
 export function accountNote(upload: Upload): string | null {
   if (!upload.company || upload.company.signed_in) return null
   const account = upload.company.email
   return hasPage(upload) && !(upload.on && upload.page === 'old')
-    ? `${account} のページです。開けないときは、ブラウザのアカウントを切り替えてください`
-    : `この会議は ${account} のものです。このアカウントでログインするまで、保存しません`
+    ? t().pages.ofAccount(account)
+    : t().pages.belongsTo(account)
 }
 
 export function pageLabel(
   upload: Upload,
   { signedIn, mustChoose }: Access,
-): string {
-  if (hasPage(upload)) return 'Artifact Share で開く'
-  if (mustChoose) return 'Artifact Share に保存'
-  if (!signedIn) return 'ログインして保存'
-  if (upload.page === 'gone') return 'もう一度保存'
-  return upload.on ? '今すぐ保存' : 'Artifact Share に保存'
+): ReactNode {
+  const text = t().save
+  if (hasPage(upload)) return text.open
+  if (mustChoose) return text.toArtifactShare
+  if (!signedIn) return text.afterSignIn
+  if (upload.page === 'gone') return text.again
+  return upload.on ? text.now : text.toArtifactShare
 }
 
 export function pageUpload(

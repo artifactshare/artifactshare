@@ -26,19 +26,17 @@ import {
 import { focusOnce, useOnReturn } from './hooks'
 import { updatePage } from './page-sync'
 import { ErrorNote } from './parts'
+import { t } from './i18n/text.ts'
 
 const MORE = 'more'
 
-const PROBLEMS = {
-  'not-allowed':
-    'このプロジェクトには、今は共有できません。ほかの共有先を選ぶか、「共有先を追加」からもう一度追加してください',
-  gone: 'ページが見つかりません。もう一度保存すると、共有できます',
-  share: '共有できませんでした。ネットワークを確認して、もう一度お試しください',
-  'take-back':
-    '共有を取り消せませんでした。ネットワークを確認して、もう一度お試しください',
-  browser: 'ブラウザを開けませんでした。もう一度お試しください',
-}
-type Problem = keyof typeof PROBLEMS | 'elsewhere'
+type Problem =
+  | 'not-allowed'
+  | 'gone'
+  | 'share'
+  | 'take-back'
+  | 'browser'
+  | 'elsewhere'
 type Work = 'share' | 'take-back'
 
 const isShared = ({ place }: Places) =>
@@ -147,7 +145,7 @@ export function ShareField({
   const known = usePlaces(meeting.id, follows)
   const { places, failed, hasAdded, load, target, choose, add } = known
   const move = useMove(meeting, known, beforeShare)
-  const what = hasMinutes ? '議事録、文字起こし、メモ' : '文字起こしとメモ'
+  const what = hasMinutes ? t().share.withMinutes : t().share.withoutMinutes
   const isSynced = meeting.upload?.on === true
   const addProject = () =>
     add().catch((e: unknown) => {
@@ -155,7 +153,10 @@ export function ShareField({
       move.setProblem('browser')
     })
   return (
-    <section aria-label="共有" className="mt-3 flex flex-col gap-1.5">
+    <section
+      aria-label={t().share.label}
+      className="mt-3 flex flex-col gap-1.5"
+    >
       {!places ? (
         <Loading failed={failed} onRetry={load} />
       ) : isShared(places) ? (
@@ -169,9 +170,7 @@ export function ShareField({
           onTakeBack={move.takeBack}
         />
       ) : move.problem === 'elsewhere' ? (
-        <Elsewhere id={meeting.id}>
-          Artifact Share で共有先が変わったので、アプリからは変更できません
-        </Elsewhere>
+        <Elsewhere id={meeting.id}>{t().share.elsewhere}</Elsewhere>
       ) : places.destinations.length === 0 ? (
         <NoProjects onAdd={addProject} />
       ) : (
@@ -191,7 +190,7 @@ export function ShareField({
         />
       )}
       {move.problem && move.problem !== 'elsewhere' && (
-        <ErrorNote>{PROBLEMS[move.problem]}</ErrorNote>
+        <ErrorNote>{t().share.problems[move.problem]}</ErrorNote>
       )}
     </section>
   )
@@ -236,7 +235,7 @@ function Elsewhere({ id, children }: { id: number; children: ReactNode }) {
         size="sm"
         onClick={() => openShared(id, 'minutes').catch(console.error)}
       >
-        ページを開いて確認
+        {t().share.openPage}
       </Button>
     </Row>
   )
@@ -263,9 +262,7 @@ function Loading({
   return (
     <div className="flex min-h-9 flex-wrap items-center gap-2">
       <p role="status" className="text-muted-foreground text-sm">
-        {failed && !isBusy
-          ? '今の共有先を確認できませんでした'
-          : '共有先を確認しています'}
+        {failed && !isBusy ? t().share.unknown : t().share.checking}
       </p>
       {failed && (
         <Button
@@ -274,7 +271,7 @@ function Loading({
           pending={isBusy}
           onClick={() => void retry()}
         >
-          もう一度確認
+          {t().share.checkAgain}
         </Button>
       )}
     </div>
@@ -285,19 +282,16 @@ function NoProjects({ onAdd }: { onAdd: () => unknown }) {
   return (
     <>
       <Row>
-        <Label>共有先</Label>
+        <Label>{t().share.with}</Label>
         <Button
           variant="outline"
           aria-describedby="share-hint"
           onClick={() => void onAdd()}
         >
-          共有先を追加
+          {t().share.add}{' '}
         </Button>
       </Row>
-      <Effect>
-        見られるのは自分だけです。このアプリから共有できるプロジェクトを、ブラウザで追加します。プロジェクトごとに
-        1 回だけです
-      </Effect>
+      <Effect>{t().share.addHint}</Effect>
     </>
   )
 }
@@ -309,8 +303,7 @@ function Readers({
 }) {
   return (
     <span className="text-foreground font-medium">
-      {base_visibility === 'workspace' ? '社内全員' : 'プロジェクトのメンバー'}
-      {has_guests && 'と、招待された社外の人'}
+      {t().share.readers(base_visibility === 'workspace', has_guests)}
     </span>
   )
 }
@@ -345,7 +338,7 @@ function ShareForm({
             htmlFor="share-with"
             className="text-muted-foreground flex-none! shrink-0 whitespace-nowrap"
           >
-            共有先
+            {t().share.with}{' '}
           </FieldLabel>
           <Select
             value={target?.project_id ?? ''}
@@ -360,7 +353,7 @@ function ShareForm({
               className="max-w-full min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
               aria-describedby="share-hint"
             >
-              <SelectValue placeholder="選んでください" />
+              <SelectValue placeholder={t().common.choose} />
             </SelectTrigger>
             <SelectContent
               position="popper"
@@ -374,32 +367,24 @@ function ShareForm({
                     value={project_id}
                     disabled={!can_post}
                   >
-                    {name}
-                    {!can_post && '（投稿する権限がありません）'}
+                    {can_post
+                      ? name
+                      : t().common.withNote(name, t().share.cannotPost)}
                   </SelectItem>
                 ))}
               </SelectGroup>
               <SelectSeparator />
               <SelectGroup>
-                <SelectItem value={MORE}>
-                  共有先を追加（ブラウザで開く）
-                </SelectItem>
+                <SelectItem value={MORE}>{t().share.more}</SelectItem>
               </SelectGroup>
             </SelectContent>
           </Select>
         </Field>
       </Row>
-      <Effect busy={isBusy ? '共有しています' : undefined}>
-        {target ? (
-          <>
-            まだ共有していません。共有すると、
-            <Readers project={target} />
-            が、{what}を見られます
-            {isSynced && '。あとで直した内容も、自動で反映されます'}
-          </>
-        ) : (
-          '今見られるのは自分だけです'
-        )}
+      <Effect busy={isBusy ? t().share.sharing : undefined}>
+        {target
+          ? t().share.before(<Readers project={target} />, what, isSynced)
+          : t().share.onlyYou}
       </Effect>
       {target && (
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
@@ -414,7 +399,7 @@ function ShareForm({
                 }
               />
               <FieldLabel htmlFor="share-notify" className="min-h-6">
-                Slack の #{target.slack_channel} に知らせる
+                {t().share.notify(target.slack_channel)}
               </FieldLabel>
             </Field>
           )}
@@ -427,8 +412,7 @@ function ShareForm({
               void onShare(target.project_id, quiet !== target.project_id)
             }
           >
-            <span className="truncate">{target.name}</span>
-            <span className="-ml-1 shrink-0 whitespace-pre"> に共有</span>
+            {t().share.action(<span className="truncate">{target.name}</span>)}
           </Button>
         </div>
       )}
@@ -457,19 +441,17 @@ function SharedWith({
     place?.visibility === 'project'
       ? destinations.find((d) => d.project_id === place.project_id)
       : undefined
-  if (!project)
-    return <Elsewhere id={id}>Artifact Share で共有しています</Elsewhere>
+  if (!project) return <Elsewhere id={id}>{t().share.sharedThere}</Elsewhere>
   return (
     <>
       <Row>
-        <Label>共有先</Label>
+        <Label>{t().share.withNow}</Label>
         <p
           ref={takesFocus ? focusOnce : undefined}
           tabIndex={-1}
           className="min-w-0 text-sm break-words outline-none"
         >
-          {project.name}
-          <span className="text-muted-foreground"> に共有しています</span>
+          {t().share.sharedWith(project.name)}
         </p>
         <Button
           variant="outline"
@@ -478,15 +460,11 @@ function SharedWith({
           aria-describedby="share-hint"
           onClick={() => void onTakeBack()}
         >
-          共有を取り消す
+          {t().share.takeBack}
         </Button>
       </Row>
-      <Effect busy={isBusy ? '取り消しています' : undefined}>
-        <Readers project={project} />
-        が、{what}を見られます
-        {isSynced && '。直した内容も、自動で反映されます'}
-        。取り消すと、見られるのは自分だけに戻ります。すでに読まれた内容と、Slack
-        に知らせた投稿は残ります
+      <Effect busy={isBusy ? t().share.takingBack : undefined}>
+        {t().share.after(<Readers project={project} />, what, isSynced)}
       </Effect>
     </>
   )

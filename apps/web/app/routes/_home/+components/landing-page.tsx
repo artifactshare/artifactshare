@@ -669,6 +669,26 @@ function UseCasesSection() {
   )
 }
 
+function Facts({ facts }: { facts: [title: string, body: string][] }) {
+  return (
+    <dl className="divide-border divide-y">
+      {facts.map(([title, body]) => (
+        <div
+          key={title}
+          className="grid grid-cols-1 gap-2 py-5 first:pt-0 last:pb-0 sm:grid-cols-[200px_1fr] sm:gap-6"
+        >
+          <dt className="text-foreground text-[length:var(--lp-text-body)] font-bold">
+            {title}
+          </dt>
+          <dd className="text-muted-foreground m-0 text-[length:var(--lp-text-caption)] leading-[var(--lh-landing-body)] text-pretty">
+            {body}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 function WorksAndTrustSection() {
   const { t } = useT()
   return (
@@ -711,28 +731,46 @@ function WorksAndTrustSection() {
               {t('lp.trust.title2')}
             </h2>
           </div>
-          <dl className="divide-border divide-y">
-            {(
-              [
-                [t('lp.trust.c1.title'), t('lp.trust.c1.body')],
-                [t('lp.trust.c2.title'), t('lp.trust.c2.body')],
-                [t('lp.trust.c3.title'), t('lp.trust.c3.body')],
-              ] as const
-            ).map(([title, body]) => (
-              <div
-                key={title}
-                className="grid grid-cols-1 gap-2 py-5 first:pt-0 last:pb-0 sm:grid-cols-[200px_1fr] sm:gap-6"
-              >
-                <dt className="text-foreground text-[length:var(--lp-text-body)] font-bold">
-                  {title}
-                </dt>
-                <dd className="text-muted-foreground m-0 text-[length:var(--lp-text-caption)] leading-[var(--lh-landing-body)]">
-                  {body}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <Facts
+            facts={[
+              [t('lp.trust.c1.title'), t('lp.trust.c1.body')],
+              [t('lp.trust.c2.title'), t('lp.trust.c2.body')],
+              [t('lp.trust.c3.title'), t('lp.trust.c3.body')],
+            ]}
+          />
         </div>
+      </div>
+    </section>
+  )
+}
+
+function MeetingsSection() {
+  const { t, locale } = useT()
+  return (
+    <section className="border-border bg-muted border-y py-18 md:py-22">
+      <div
+        className={`${CONTAINER} grid grid-cols-1 gap-10 lg:grid-cols-[400px_1fr] lg:gap-16`}
+      >
+        <div>
+          <h2 className={H2}>
+            {t('lp.meet.title1')} <br className="hidden lg:inline" />
+            {t('lp.meet.title2')}
+          </h2>
+          <p className={LEAD}>{t('lp.meet.body')}</p>
+          <Link
+            to={withLang('/guides/meetings', locale)}
+            className="text-primary hover:text-primary-hover mt-4 inline-flex min-h-11 items-center text-sm font-semibold"
+          >
+            {t('lp.meet.link')}
+          </Link>
+        </div>
+        <Facts
+          facts={[
+            [t('lp.meet.c1.title'), t('lp.meet.c1.body')],
+            [t('lp.meet.c2.title'), t('lp.meet.c2.body')],
+            [t('lp.meet.c3.title'), t('lp.meet.c3.body')],
+          ]}
+        />
       </div>
     </section>
   )
@@ -810,6 +848,8 @@ export function LandingPage({
         <UseCasesSection />
 
         <WorksAndTrustSection />
+
+        <MeetingsSection />
 
         <ClosingCtaSection />
       </main>

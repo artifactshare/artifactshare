@@ -27,6 +27,7 @@ import {
 } from './companies'
 import { searchable, startedAt, titleOf } from './format'
 import { ErrorNote, Facts } from './parts'
+import { t } from './i18n/text.ts'
 
 const NONE = 'none'
 
@@ -68,6 +69,7 @@ export function PreviousField({
     setChoosing(undefined)
   }
 
+  const text = t().previous
   const title = notes.title.trim()
   const chosen = choosing ? choosing.earlier : notes.follows
   const previous = meetings.find(({ id }) => id === chosen)
@@ -82,7 +84,12 @@ export function PreviousField({
     <div className="mt-2 flex flex-col gap-1">
       <div className="flex min-h-8 min-w-0 items-center gap-x-1 text-sm">
         {previous && (
-          <Neighbour name="前回" of={previous} among={title} onOpen={onOpen} />
+          <Neighbour
+            name={text.earlier}
+            of={previous}
+            among={title}
+            onOpen={onOpen}
+          />
         )}
         {choices.length > 0 && (
           <PreviousPicker
@@ -96,17 +103,18 @@ export function PreviousField({
       </div>
       {next.map((later) => (
         <div key={later.id} className="flex min-w-0 text-sm">
-          <Neighbour name="次回" of={later} among={title} onOpen={onOpen} />
+          <Neighbour
+            name={text.later}
+            of={later}
+            among={title}
+            onOpen={onOpen}
+          />
         </div>
       ))}
       {previous && notes.company_of_earlier && access.own && (
-        <Facts>前回と同じ {access.own.name} の会議にしました</Facts>
+        <Facts>{text.sameCompany(access.own.name)}</Facts>
       )}
-      {failed && (
-        <ErrorNote>
-          前回の会議を変更できませんでした。もう一度お試しください
-        </ErrorNote>
-      )}
+      {failed && <ErrorNote>{text.failed}</ErrorNote>}
     </div>
   )
 }
@@ -133,20 +141,22 @@ function Neighbour({
     own && own !== among ? `${startedAt(of.id)} ${own}` : startedAt(of.id)
   return (
     <p className="text-muted-foreground flex min-w-0 whitespace-nowrap">
-      {name}は、
-      {onOpen ? (
-        <button
-          type="button"
-          title={text}
-          className="text-link focus-visible:ring-ring/50 min-w-0 truncate rounded-[var(--r-sm)] text-left underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-inset"
-          onClick={() => onOpen(of.id)}
-        >
-          {text}
-        </button>
-      ) : (
-        <span className="text-foreground min-w-0 truncate" title={text}>
-          {text}
-        </span>
+      {t().previous.is(
+        name,
+        onOpen ? (
+          <button
+            type="button"
+            title={text}
+            className="text-link focus-visible:ring-ring/50 min-w-0 truncate rounded-[var(--r-sm)] text-left underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-inset"
+            onClick={() => onOpen(of.id)}
+          >
+            {text}
+          </button>
+        ) : (
+          <span className="text-foreground min-w-0 truncate" title={text}>
+            {text}
+          </span>
+        ),
       )}
     </p>
   )
@@ -179,6 +189,7 @@ function PreviousPicker({
   isBusy: boolean
   onChoose: (earlier: number | null) => void
 }) {
+  const text = t().previous
   const [isOpen, setIsOpen] = useState(false)
   const [search, setSearch] = useState('')
   const followed = new Set(choices.map(({ follows }) => follows))
@@ -208,36 +219,36 @@ function PreviousPicker({
             'text-muted-foreground shrink-0 font-normal',
             chosen === undefined && '-ml-2.5',
           )}
-          aria-label={chosen === undefined ? undefined : '前回の会議を変更'}
+          aria-label={chosen === undefined ? undefined : text.changeLabel}
         >
           {chosen === undefined ? (
             <>
               <ClockCounterClockwiseIcon aria-hidden="true" />
-              前回の会議を選ぶ
+              {text.choose}{' '}
             </>
           ) : (
-            '変更'
+            text.change
           )}
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
         collisionPadding={8}
-        aria-label="前回の会議を選ぶ"
+        aria-label={text.choose}
         className="w-[min(26rem,calc(100vw-1rem))] p-0 transition duration-(--duration-base) ease-(--ease-out) starting:-translate-y-1 starting:opacity-0"
       >
         <Command filter={holdsEveryWord}>
           <CommandInput
-            aria-label="前回の会議を探す"
-            placeholder="名前か日付で探す"
+            aria-label={text.search}
+            placeholder={text.searchHint}
             value={search}
             onValueChange={setSearch}
           />
           <p className="text-muted-foreground border-divider border-b px-3 py-2 text-xs text-pretty">
-            終わっていない「やること」と、話した人の名前の候補を引き継ぎます
+            {text.body}
           </p>
-          <CommandList label="前回の会議">
-            <CommandEmpty>当てはまる会議はありません</CommandEmpty>
+          <CommandList label={text.list}>
+            <CommandEmpty>{text.noMatch}</CommandEmpty>
             <CommandGroup>
               {shown.map((choice) => {
                 const company = own ? null : ownerOf(choice)
@@ -254,7 +265,7 @@ function PreviousPicker({
                   >
                     <span className="min-w-0 flex-1">
                       <span className="line-clamp-2 break-words">
-                        {choice.title.trim() || '名前のない会議'}
+                        {choice.title.trim() || text.untitled}
                       </span>
                       {known.length > 1 && company && (
                         <span className="text-muted-foreground block truncate text-xs">
@@ -270,7 +281,7 @@ function PreviousPicker({
                       aria-hidden="true"
                     />
                     {choice.id === chosen && (
-                      <span className="sr-only">選択中</span>
+                      <span className="sr-only">{text.chosen}</span>
                     )}
                   </CommandItem>
                 )
@@ -281,7 +292,7 @@ function PreviousPicker({
                 <CommandSeparator />
                 <CommandGroup>
                   <CommandItem value={NONE} onSelect={() => pick(null)}>
-                    前回の会議を設定しない
+                    {text.none}
                   </CommandItem>
                 </CommandGroup>
               </>

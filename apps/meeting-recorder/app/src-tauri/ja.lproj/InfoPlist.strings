@@ -1,0 +1,3 @@
+NSMicrophoneUsageDescription = "会議での自分の声を録音します。音声はこの Mac の外に送られません。";
+NSAudioCaptureUsageDescription = "会議の相手の声を録音します。音声はこの Mac の外に送られません。";
+NSSpeechRecognitionUsageDescription = "会議の音声を文字起こしします。音声はこの Mac の外に送られません。";

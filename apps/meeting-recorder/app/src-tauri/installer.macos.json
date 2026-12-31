@@ -7,6 +7,8 @@
       "binaries/haas-gguf"
     ],
     "resources": {
+      "en.lproj/": "en.lproj/",
+      "ja.lproj/": "ja.lproj/",
       "binaries/speakers/": "speakers/",
       "binaries/notices/": "notices/"
     },

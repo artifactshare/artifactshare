@@ -82,22 +82,23 @@ runs:
         if ($LASTEXITCODE -ne 0) { exit 1 }
         if (-not (Select-String '"speaker": 0' 会議/transcript.json)) { throw 'the voices were not told apart' }
         New-Item -ItemType Directory -Force "$HOME/.claude" | Out-Null
+        # The app follows the language of this PC, which is English.
         $running = Start-Process -PassThru "$app/ArtifactShareMeetings.exe"
-        ./scripts/press.ps1 設定 -Press -Until 使えるようにする
-        ./scripts/press.ps1 使えるようにする -Press
+        ./scripts/press.ps1 Settings -Press -Until 'Turn on'
+        ./scripts/press.ps1 'Turn on' -Press
         # Takes its place once the skill is there.
-        ./scripts/press.ps1 使えないようにする
+        ./scripts/press.ps1 'Turn off'
         $skill = Get-Content -Raw -Encoding UTF8 "$HOME/.claude/skills/meeting-recorder/SKILL.md"
         $lines = Invoke-Expression ([regex]::Match($skill, 'PowerShell: `(.+?)`').Groups[1].Value + ' meetings --json')
         if ($LASTEXITCODE -ne 0) { throw 'the command in the skill for AI agents does not work' }
         $lines
         # A link on a web page shows the running app with the screen to record, and starts it when it is closed.
         Start-Process artifact-share://record
-        ./scripts/press.ps1 録音を始める
+        ./scripts/press.ps1 'Start recording'
         Start-Sleep 5
         $apps = @(Get-Process ArtifactShareMeetings)
         if ($apps.Count -ne 1 -or $apps[0].Id -ne $running.Id) { throw "the link left $($apps.Count) apps running" }
         ./scripts/close.ps1 $running
         Start-Process artifact-share://record
-        ./scripts/press.ps1 録音を始める
+        ./scripts/press.ps1 'Start recording'
         Stop-Process -Name ArtifactShareMeetings

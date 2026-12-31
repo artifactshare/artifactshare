@@ -3,6 +3,7 @@ import { cn } from '@artifactshare/ui/utils'
 
 import type { Segment } from './api'
 import { PlayFrom } from './player'
+import { t } from './i18n/text.ts'
 
 export function Transcript({
   segments,
@@ -69,7 +70,7 @@ export function VoiceNames({
       aria-labelledby="voice-names"
     >
       <span id="voice-names" className="text-muted-foreground text-sm">
-        相手の名前
+        {t().meeting.voices}
       </span>
       {voices.map(
         (voice, i) =>
@@ -77,7 +78,7 @@ export function VoiceNames({
             <Input
               key={voice}
               className="w-32"
-              aria-label={`${voice}の名前`}
+              aria-label={t().meeting.voiceName(voice)}
               value={names[i] ?? ''}
               placeholder={voice}
               onChange={(e) =>

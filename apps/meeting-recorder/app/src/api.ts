@@ -1,6 +1,8 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 
+import type { Language } from './i18n/language.ts'
+
 type Status =
   | { state: 'empty' | 'interrupted' | 'recorded' | 'transcribed' }
   | {
@@ -61,6 +63,7 @@ export type Company = {
   name: string
   email: string
   signed_in: boolean
+  outdated: boolean
   has_pages: boolean
 }
 
@@ -182,9 +185,7 @@ export const takeBackTranscript = (id: number) =>
   invoke<void>('go_back', { id })
 export const deleteMeeting = (id: number) => invoke<void>('delete', { id })
 
-export const startSignIn = (account?: string) =>
-  invoke<string>('start_sign_in', { account })
-export const finishSignIn = () => invoke<Company>('finish_sign_in')
+export const signIn = () => invoke<Company | null>('sign_in')
 export const cancelSignIn = () => invoke<void>('cancel_sign_in')
 export const signOut = (company: string) =>
   invoke<void>('sign_out', { company })
@@ -295,3 +296,7 @@ export async function loadDetail(id: number): Promise<Detail> {
     audio: [convertFileSrc(audio[0]), convertFileSrc(audio[1])],
   }
 }
+
+export const loadLanguage = () => invoke<Language>('language')
+export const chooseLanguage = (language: Language) =>
+  invoke<void>('choose_language', { language })

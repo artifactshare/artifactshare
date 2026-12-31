@@ -13,6 +13,7 @@ import type { Minutes, Question } from './api'
 import {
   confirmed,
   dueChoices,
+  isUnknown,
   needsCheck,
   secondsAt,
   sinceText,
@@ -22,7 +23,9 @@ import { Facts, Heading, Hint } from './parts'
 import { type Doubt, Pick } from './pick'
 import { PlayFrom } from './player'
 import { isAbout } from './questions'
-import { UNKNOWN, isComposing } from './typing'
+import { isComposing } from './typing'
+import { records } from './i18n/records.ts'
+import { t } from './i18n/text.ts'
 
 type Change = (change: (minutes: Minutes) => Minutes) => void
 type Topic = Minutes['topics'][number]
@@ -95,7 +98,7 @@ export function MinutesEditor({
     toast(text, {
       id: UNDO,
       duration: UNDO_MS,
-      action: { label: '元に戻す', onClick: () => onChange(back) },
+      action: { label: t().common.undo, onClick: () => onChange(back) },
     })
   }
   const section = { minutes, locked, onChange, onRemove, onGo, onPlay }
@@ -114,7 +117,7 @@ export function MinutesEditor({
           >
             <Text
               field="overview"
-              label="要点"
+              label={t().minutes.overview}
               value={minutes.overview}
               locked={locked}
               onChange={(overview) => onChange((m) => ({ ...m, overview }))}
@@ -164,20 +167,22 @@ function Decisions({
 
   return (
     <section>
-      <Heading className="mb-2">決まったこと</Heading>
-      {locked && minutes.decisions.length === 0 && <Facts>ありません</Facts>}
+      <Heading className="mb-2">{t().minutes.decisions}</Heading>
+      {locked && minutes.decisions.length === 0 && (
+        <Facts>{t().minutes.none}</Facts>
+      )}
       <ul className="border-divider border-t">
         {minutes.decisions.map((decision, i) => (
           <li key={i} className="border-divider border-b py-1.5">
             <Row
-              name={`決まったこと ${i + 1}`}
+              name={t().minutes.decision(i + 1)}
               time={<Time at={decision.at} onPlay={onPlay} />}
               flagged={needsCheck(decision.text)}
               locked={locked}
               onConfirm={() => setDecision(i, confirmed(decision.text))}
               onRemove={() =>
                 onRemove(
-                  '決まったことを削除しました',
+                  t().minutes.decisionRemoved,
                   `decision-${Math.max(0, i - 1)}`,
                   (m) => dropDecision(m, i),
                   (m) => ({
@@ -189,9 +194,9 @@ function Decisions({
             >
               <Text
                 field={`decision-${i}`}
-                label={`決まったこと ${i + 1}`}
+                label={t().minutes.decision(i + 1)}
                 value={decision.text}
-                placeholder="決まったことを入力"
+                placeholder={t().minutes.decisionPlaceholder}
                 locked={locked}
                 onChange={(text) => setDecision(i, text)}
                 onEnter={() => addDecision(i + 1)}
@@ -207,7 +212,7 @@ function Decisions({
       </ul>
       {!locked && (
         <AddButton onClick={() => addDecision(minutes.decisions.length)}>
-          決まったことを追加
+          {t().minutes.addDecision}
         </AddButton>
       )}
     </section>
@@ -230,8 +235,8 @@ function Todos({
       ...m,
       todos: inserted(m.todos, i, {
         what: '',
-        who: UNKNOWN,
-        due: UNKNOWN,
+        who: records().unknown,
+        due: records().unknown,
         at: null,
         key: crypto.randomUUID(),
         done: false,
@@ -251,33 +256,38 @@ function Todos({
     ...new Set([...people, ...minutes.todos.map((todo) => todo.who)]),
   ]
   const who = names
-    .filter((name) => name !== UNKNOWN && !needsCheck(name))
+    .filter((name) => !isUnknown(name) && !needsCheck(name))
     .map((name) => ({ label: name, value: name }))
-  const due = dueChoices()
+  const due = dueChoices().map(({ day, value }) => ({
+    label: t().minutes.dueDays[day],
+    value,
+  }))
   const hasDoubt = !locked && minutes.todos.some(isDoubtful)
 
   return (
     <section>
-      <Heading className="mb-2">やること</Heading>
-      {locked && minutes.todos.length === 0 && <Facts>ありません</Facts>}
+      <Heading className="mb-2">{t().minutes.todos}</Heading>
+      {locked && minutes.todos.length === 0 && (
+        <Facts>{t().minutes.none}</Facts>
+      )}
       {minutes.todos.length > 0 && (
         <table className="block w-full @[580px]:table @[580px]:table-fixed">
           <thead className="sr-only @[580px]:not-sr-only @[580px]:table-header-group">
             <tr className="text-faint text-left text-xs">
               <th scope="col" className="pb-1 pl-7 font-normal">
-                内容
+                {t().minutes.what}{' '}
               </th>
               <th scope="col" className="w-22 pb-1 font-normal">
-                担当
+                {t().minutes.who}{' '}
               </th>
               <th scope="col" className="w-37 pb-1 font-normal">
-                期限
+                {t().minutes.due}{' '}
               </th>
               <th
                 scope="col"
                 className={cn('pb-1', hasDoubt ? 'w-50' : 'w-26')}
               >
-                <span className="sr-only">時刻と操作</span>
+                <span className="sr-only">{t().minutes.tools}</span>
               </th>
             </tr>
           </thead>
@@ -294,8 +304,8 @@ function Todos({
                     <div className="flex items-start gap-3">
                       <Checkbox
                         className="mt-2"
-                        aria-label={`やること ${i + 1} を完了にする`}
-                        title="完了"
+                        aria-label={t().minutes.finish(i + 1)}
+                        title={t().minutes.finished}
                         checked={todo.done}
                         disabled={locked}
                         onCheckedChange={(done) =>
@@ -304,14 +314,14 @@ function Todos({
                       />
                       <Text
                         field={`todo-${i}`}
-                        label={`やること ${i + 1}`}
+                        label={t().minutes.todo(i + 1)}
                         value={todo.what}
                         className={
                           todo.done
                             ? 'text-muted-foreground line-through'
                             : undefined
                         }
-                        placeholder="やることを入力"
+                        placeholder={t().minutes.todoPlaceholder}
                         locked={locked}
                         onChange={(what) => setTodo(i, { what })}
                         onEnter={() => addTodo(i + 1)}
@@ -328,7 +338,7 @@ function Todos({
                   </td>
                   <td className="pl-7 @[580px]:py-2 @[580px]:pl-0">
                     <Pick
-                      label="担当"
+                      label={t().minutes.who}
                       value={todo.who}
                       doubt={doubtIn(todo.key, 'who')}
                       isNew={doubts.changed.includes(`${todo.key} who`)}
@@ -339,7 +349,7 @@ function Todos({
                   </td>
                   <td className="pl-3 @[580px]:py-2 @[580px]:pl-0">
                     <Pick
-                      label="期限"
+                      label={t().minutes.due}
                       value={todo.due}
                       doubt={doubtIn(todo.key, 'due')}
                       isNew={doubts.changed.includes(`${todo.key} due`)}
@@ -351,7 +361,7 @@ function Todos({
                   </td>
                   <td className="ml-auto @[580px]:py-1.5">
                     <Tools
-                      name={`やること ${i + 1}`}
+                      name={t().minutes.todo(i + 1)}
                       time={<Time at={todo.at} onPlay={onPlay} />}
                       flagged={flagged}
                       locked={locked}
@@ -364,7 +374,7 @@ function Todos({
                       }
                       onRemove={() =>
                         onRemove(
-                          'やることを削除しました',
+                          t().minutes.todoRemoved,
                           `todo-${Math.max(0, i - 1)}`,
                           (m) => dropTodo(m, i),
                           (m) => ({
@@ -383,7 +393,7 @@ function Todos({
       )}
       {!locked && (
         <AddButton onClick={() => addTodo(minutes.todos.length)}>
-          やることを追加
+          {t().minutes.addTodo}
         </AddButton>
       )}
     </section>
@@ -404,34 +414,37 @@ function Topics({
   })
   const setPoint = (i: number, j: number, text: string) =>
     onChange((m) =>
-      inTopic(m, i, (t) => ({ ...t, points: t.points.with(j, text) })),
+      inTopic(m, i, (one) => ({ ...one, points: one.points.with(j, text) })),
     )
   const addPoint = (i: number, j: number) =>
     onGo(`point-${i}-${j}`, (m) =>
-      inTopic(m, i, (t) => ({ ...t, points: inserted(t.points, j, '') })),
+      inTopic(m, i, (one) => ({ ...one, points: inserted(one.points, j, '') })),
     )
   const dropPoint = (m: Minutes, i: number, j: number) =>
-    inTopic(m, i, (t) => ({ ...t, points: without(t.points, j) }))
+    inTopic(m, i, (one) => ({ ...one, points: without(one.points, j) }))
 
   return (
     <section>
-      <Heading className="mb-2">話したこと</Heading>
+      <Heading className="mb-2">{t().minutes.topics}</Heading>
       <div className="flex flex-col gap-4">
         {minutes.topics.map((topic, i) => (
           <section key={i}>
             <Row
-              name={`話題 ${i + 1}`}
+              name={t().minutes.topic(i + 1)}
               time={<Time at={topic.at} onPlay={onPlay} />}
               flagged={needsCheck(topic.title)}
               locked={locked}
               onConfirm={() =>
                 onChange((m) =>
-                  inTopic(m, i, (t) => ({ ...t, title: confirmed(t.title) })),
+                  inTopic(m, i, (one) => ({
+                    ...one,
+                    title: confirmed(one.title),
+                  })),
                 )
               }
               onRemove={() =>
                 onRemove(
-                  '話題を削除しました',
+                  t().minutes.topicRemoved,
                   `topic-${Math.max(0, i - 1)}`,
                   (m) => ({ ...m, topics: without(m.topics, i) }),
                   (m) => ({ ...m, topics: inserted(m.topics, i, topic) }),
@@ -441,13 +454,13 @@ function Topics({
               <h3 className="flex min-w-0 flex-1">
                 <Text
                   field={`topic-${i}`}
-                  label={`話題 ${i + 1}`}
+                  label={t().minutes.topic(i + 1)}
                   value={topic.title}
                   className="font-semibold"
-                  placeholder="話題を入力"
+                  placeholder={t().minutes.topicPlaceholder}
                   locked={locked}
                   onChange={(title) =>
-                    onChange((m) => inTopic(m, i, (t) => ({ ...t, title })))
+                    onChange((m) => inTopic(m, i, (one) => ({ ...one, title })))
                   }
                   onEnter={() => addPoint(i, 0)}
                 />
@@ -457,28 +470,28 @@ function Topics({
               {topic.points.map((point, j) => (
                 <li key={j}>
                   <Row
-                    name={`話題 ${i + 1} の ${j + 1} 行目`}
+                    name={t().minutes.point(i + 1, j + 1)}
                     flagged={needsCheck(point)}
                     locked={locked}
                     onConfirm={() => setPoint(i, j, confirmed(point))}
                     onRemove={() =>
                       onRemove(
-                        '話したことを削除しました',
+                        t().minutes.pointRemoved,
                         j > 0 ? `point-${i}-${j - 1}` : `topic-${i}`,
                         (m) => dropPoint(m, i, j),
                         (m) =>
-                          inTopic(m, i, (t) => ({
-                            ...t,
-                            points: inserted(t.points, j, point),
+                          inTopic(m, i, (one) => ({
+                            ...one,
+                            points: inserted(one.points, j, point),
                           })),
                       )
                     }
                   >
                     <Text
                       field={`point-${i}-${j}`}
-                      label={`話題 ${i + 1} の ${j + 1} 行目`}
+                      label={t().minutes.point(i + 1, j + 1)}
                       value={point}
-                      placeholder="話したことを入力"
+                      placeholder={t().minutes.pointPlaceholder}
                       locked={locked}
                       onChange={(text) => setPoint(i, j, text)}
                       onEnter={() => addPoint(i, j + 1)}
@@ -496,7 +509,7 @@ function Topics({
             {!locked && (
               <div className="pl-7">
                 <AddButton onClick={() => addPoint(i, topic.points.length)}>
-                  話したことを追加
+                  {t().minutes.addPoint}
                 </AddButton>
               </div>
             )}
@@ -512,7 +525,7 @@ function Topics({
             }))
           }
         >
-          話題を追加
+          {t().minutes.addTopic}
         </AddButton>
       )}
     </section>
@@ -530,8 +543,10 @@ function CheckBar({
   const count = [
     minutes.overview,
     ...minutes.decisions.map((d) => d.text),
-    ...minutes.todos.map((t) => [t.what, t.who, t.due].find(needsCheck) ?? ''),
-    ...minutes.topics.flatMap((t) => [t.title, ...t.points]),
+    ...minutes.todos.map(
+      (one) => [one.what, one.who, one.due].find(needsCheck) ?? '',
+    ),
+    ...minutes.topics.flatMap((one) => [one.title, ...one.points]),
   ].filter(needsCheck).length
   if (count === 0) return null
   const goOn = () => {
@@ -547,11 +562,10 @@ function CheckBar({
     <NoticeBanner kind="warning">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <p aria-live="polite" className="min-w-0 flex-1 basis-56">
-          AI が書いた内容に、不確かなところが {count}{' '}
-          か所あります。時刻を押すと、音声で確認できます
+          {t().minutes.unsure(count)}
         </p>
         <Button variant="outline" size="sm" onClick={goOn}>
-          順に見る
+          {t().minutes.goThrough}
         </Button>
       </div>
     </NoticeBanner>
@@ -574,7 +588,7 @@ function Row({
 }
 
 function Tools({
-  name,
+  name = '',
   time,
   flagged,
   locked,
@@ -595,20 +609,20 @@ function Tools({
           variant="outline"
           size="xs"
           onClick={onConfirm}
-          title="「要確認」の印を外す"
+          title={t().minutes.confirmHint}
         >
           <CheckIcon aria-hidden="true" />
-          確認済みにする
+          {t().minutes.confirm}
         </Button>
       )}
       {time}
       {onRemove && !locked && (
-        <Hint label="削除">
+        <Hint label={t().minutes.remove}>
           <IconButton
             icon={XIcon}
             size="sm"
             className="text-faint pointer-fine:opacity-0 pointer-fine:group-focus-within/row:opacity-100 pointer-fine:group-hover/row:opacity-100"
-            aria-label={`${name}を削除`}
+            aria-label={t().minutes.removeNamed(name)}
             onClick={onRemove}
           />
         </Hint>

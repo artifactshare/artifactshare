@@ -1,4 +1,5 @@
 import type { Company, Meeting } from './api'
+import { t } from './i18n/text.ts'
 
 export type Access = {
   own: Company | null
@@ -91,5 +92,7 @@ export function companyLabel(company: Company, among: Company[]): string {
   const isAlone = among.every(
     ({ id, name }) => id === company.id || name !== company.name,
   )
-  return isAlone ? company.name : `${company.name}（${company.email}）`
+  return isAlone
+    ? company.name
+    : t().common.withNote(company.name, company.email)
 }
