@@ -43,7 +43,9 @@ describe('PublicFooter', () => {
       )
       expect(html).toContain(aboutLabel)
       expect(html).toContain(operatedBy)
-      expect(html).toContain('TechTalk, Inc.')
+      expect(html).toContain(
+        locale === 'ja' ? '株式会社TechTalk' : 'TechTalk, Inc.',
+      )
       expect(html).toContain('href="https://www.techtalk.jp"')
       expect(html).toContain(
         'href="https://github.com/artifactshare/artifactshare"',

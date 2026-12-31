@@ -22,25 +22,25 @@ export const GUIDES = defineGuides([
   {
     slug: 'what-is-artifact-share',
     group: 'intro',
-    verifiedDate: '2026-12-24',
+    verifiedDate: '2026-12-31',
     next: 'post-files',
   },
   {
     slug: 'post-files',
     group: 'feature',
-    verifiedDate: '2026-12-24',
+    verifiedDate: '2026-12-31',
     next: 'who-can-view',
   },
   {
     slug: 'update-files',
     group: 'feature',
-    verifiedDate: '2026-12-24',
+    verifiedDate: '2026-12-31',
     next: 'comments',
   },
   {
     slug: 'who-can-view',
     group: 'feature',
-    verifiedDate: '2026-12-24',
+    verifiedDate: '2026-12-31',
     next: 'update-files',
   },
   {
@@ -52,7 +52,7 @@ export const GUIDES = defineGuides([
   {
     slug: 'organize-files',
     group: 'feature',
-    verifiedDate: '2026-12-24',
+    verifiedDate: '2026-12-31',
     next: 'ai',
   },
   {
@@ -64,13 +64,13 @@ export const GUIDES = defineGuides([
   {
     slug: 'meetings',
     group: 'feature',
-    verifiedDate: '2026-12-30',
+    verifiedDate: '2026-12-31',
     next: 'team',
   },
   {
     slug: 'team',
     group: 'feature',
-    verifiedDate: '2026-12-24',
+    verifiedDate: '2026-12-31',
     next: 'security',
   },
   {
@@ -94,7 +94,7 @@ export const GUIDES = defineGuides([
   {
     slug: 'bots',
     group: 'reference',
-    verifiedDate: '2026-12-24',
+    verifiedDate: '2026-12-31',
     next: 'workspace-owner',
   },
   {
@@ -235,8 +235,8 @@ const COPY: Record<Locale, Record<GuideSlug, GuideCopy>> = {
     comments: {
       title: 'コメントでやりとりする',
       description:
-        'ファイルの気になる箇所にコメントを付け、返信し、対応が終わったら解決済みにするまでを説明します。',
-      card: '気になる箇所を指してコメントし、その場で返信できます。',
+        'ファイルの気になる箇所にコメントを付け、返信し、対応が終わったら解決済みにするまでの流れを説明します。',
+      card: '気になる箇所を選んでコメントし、その場で返信できます。',
     },
     'organize-files': {
       title: '整理して探す',
@@ -260,7 +260,7 @@ const COPY: Record<Locale, Record<GuideSlug, GuideCopy>> = {
       title: 'チームで使う',
       description:
         'オーナーと管理者、プロジェクトのメンバー、Slack 連携など、チームで使うときに決めておくことを説明します。',
-      card: '管理者、プロジェクトのメンバー、Slack 連携を決めて、チームで使えます。',
+      card: '管理者やプロジェクトのメンバー、Slack 連携を設定して、チームで使えます。',
     },
     security: {
       title: '安全性とデータの扱い',
@@ -284,12 +284,12 @@ const COPY: Record<Locale, Record<GuideSlug, GuideCopy>> = {
       title: 'bot とプロジェクトのロール',
       description:
         'プロジェクトのロールの決まり方と、bot をプロジェクトへ追加する方法、bot の作成・責任者・停止について説明します。',
-      card: 'ロールの決まり方と、bot の追加、責任者、停止がわかります。',
+      card: 'ロールの決まり方と、bot の追加や停止の方法がわかります。',
     },
     'workspace-owner': {
       title: 'オーナーの仕事',
       description:
-        'ワークスペースのオーナーが受け持つ責任と、請求や管理者の任免など、オーナーだけが行える手続きを説明します。',
+        'ワークスペースのオーナーが担う責任と、請求や管理者の任免など、オーナーだけが行える手続きを説明します。',
       card: '請求や管理者の任免など、オーナーだけが行える手続きがわかります。',
     },
     'workspace-admin': {

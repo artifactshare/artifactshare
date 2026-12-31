@@ -117,7 +117,7 @@ const EN: ShareWithAiContent = {
       ask: 'Limit this file to project members. https://artifactshare.com/a/abc123',
       output: '✓ Changed to project members only.',
       detail:
-        'Switches who can see the page — the whole workspace or project members only.',
+        'Switches who can see the page — such as the whole workspace, project members only, or only you.',
     },
     {
       id: 'publish-site',
@@ -194,7 +194,7 @@ const JA: ShareWithAiContent = {
     'Artifact Share は、AI が作った HTML をブラウザで開けるリンクにします。Markdown、PDF、MP4 動画、フォルダ、静的サイトにも対応しています。同じ URL のまま更新でき、コメントやプロジェクトでの整理もできます。',
   connectLead: {
     before: '始め方は',
-    link: '接続ガイド',
+    link: 'AI の接続手順',
     after: 'をご覧ください。',
   },
   tasksHeading: 'できること',
@@ -210,9 +210,9 @@ const JA: ShareWithAiContent = {
       routes: ['mcp', 'cli'],
       ask: 'このレポートを as で共有して。',
       output:
-        '✓ 共有しました — https://artifactshare.com/a/abc123（社内に共有）',
+        '✓ 共有しました: https://artifactshare.com/a/abc123（社内に共有）',
       detail:
-        'HTML や Markdown をブラウザで開けるリンクにします。MCP は単一の HTML / Markdown ファイルのみ。フォルダや画像を含むサイトは CLI で共有できます。',
+        'HTML や Markdown を、ブラウザで開けるリンクにします。MCP で共有できるのは、HTML か Markdown のファイル 1 つだけです。フォルダや、画像を含むサイトは CLI で共有してください。',
     },
     {
       id: 'update',
@@ -220,9 +220,9 @@ const JA: ShareWithAiContent = {
       routes: ['mcp', 'cli'],
       ask: 'as のリンクをこの新しいバージョンに更新して。',
       output:
-        '✓ v2 に更新しました。URL は同じ — https://artifactshare.com/a/abc123',
+        '✓ v2 に更新しました。URL は同じです: https://artifactshare.com/a/abc123',
       detail:
-        '同じ URL のまま更新します。リンクを受け取った人は常に最新版を見られます。',
+        'URL は変わりません。リンクを受け取った人には、いつも最新の内容が見えます。',
     },
     {
       id: 'comment',
@@ -241,7 +241,7 @@ const JA: ShareWithAiContent = {
       output:
         'Q3 レポートプロジェクトに移動し、プロジェクトのメンバーに共有しました。',
       detail:
-        '関連するファイルをプロジェクト単位でまとめると探しやすくなります。',
+        '関連するファイルをプロジェクトにまとめると、探しやすくなります。',
     },
     {
       id: 'visibility',
@@ -249,16 +249,17 @@ const JA: ShareWithAiContent = {
       routes: ['mcp', 'cli'],
       ask: 'このファイルをメンバーのみにして。 https://artifactshare.com/a/abc123',
       output: '✓ プロジェクトのメンバーのみに変更しました。',
-      detail: '社内全員かプロジェクトのメンバーのみかを切り替えられます。',
+      detail:
+        '社内全員、プロジェクトのメンバーのみ、自分だけなどに変えられます。',
     },
     {
       id: 'publish-site',
       title: 'フォルダ・静的サイトを共有する',
       routes: ['cli'],
       ask: 'このサイトフォルダを as で共有して。',
-      output: '✓ サイトを共有しました — https://artifactshare.com/a/def456',
+      output: '✓ サイトを共有しました: https://artifactshare.com/a/def456',
       detail:
-        '相対リンクでつながった複数の HTML や画像素材をフォルダごとまとめて共有します。ブラウザでそのまま閲覧できます。最大 25 MB。',
+        '相対リンクでつながった HTML や画像を、フォルダごと共有します。相手はブラウザでそのまま見られます。合計 25 MB までです。',
     },
     {
       id: 'download',
@@ -266,7 +267,7 @@ const JA: ShareWithAiContent = {
       routes: ['cli'],
       ask: 'このファイルをダウンロードして。 https://artifactshare.com/a/abc123',
       output: '✓ ./report.html にダウンロードしました',
-      detail: '共有ページのファイルをローカルに保存します。',
+      detail: '共有ページのファイルを、手元のパソコンに保存します。',
     },
   ],
   routeBadges: {
@@ -297,15 +298,15 @@ const JA: ShareWithAiContent = {
   noteItems: [
     {
       label: 'Codex、Claude Code、Antigravity、Grok Build の CLI',
-      body: 'CLI からローカルのファイル、フォルダ、複数ファイルのサイトを共有できます。',
+      body: '手元のファイル、フォルダ、サイト全体を共有できます。',
     },
     {
       label: '複数の Google アカウント',
-      body: 'Google アカウントを切り替えることが多い場合は、チャット接続より CLI の方が扱いやすいです。',
+      body: 'Google アカウントをよく切り替える場合は、チャットの接続より CLI のほうが簡単です。',
     },
     {
       label: 'チャット接続',
-      body: 'チャットの MCP は小さな 1 ファイル向きです。フォルダや大きなサイトは CLI を使ってください。',
+      body: 'チャットの MCP は、小さなファイルを 1 つずつ共有するのに向いています。フォルダや大きなサイトには CLI を使ってください。',
     },
   ],
   copyLabels: {
@@ -317,7 +318,7 @@ const JA: ShareWithAiContent = {
   og: {
     title: 'Artifact Share の AI 連携',
     description:
-      'AI が作った HTML をブラウザで開けるリンクに。Codex、Claude Code、Antigravity、Grok Build では CLI、Claude、ChatGPT、Grok Build のチャット、Claude Cowork ではリモート MCP を使えます。',
+      'AI が作った HTML をブラウザで開けるリンクに。Codex、Claude Code、Antigravity、Grok Build では CLI を使えます。Claude、ChatGPT、Grok Build のチャットや Claude Cowork では、リモート MCP を使えます。',
   },
 }
 

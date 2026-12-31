@@ -194,7 +194,7 @@ describe('CLI reference content', () => {
     expect(cliReferenceOptionHelp('edit', help!, 'ja')).not.toBe(help)
     expect(cliReferenceOptionHelp('share', help!, 'ja')).toBe(help)
 
-    const untranslated = '--visibility <visibility> private or link'
+    const untranslated = '--unlisted-flag <value> not translated'
     expect(cliReferenceOptionHelp('edit', untranslated, 'ja')).toBe(
       untranslated,
     )

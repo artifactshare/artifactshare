@@ -1,3 +1,5 @@
+# Commercial Disclosure
+
 **Last updated:** 2026-12-31
 
 This page is the legally required disclosure under the Japanese Specified
@@ -19,7 +21,7 @@ Koji Mizoguchi, CEO
 
 ## Contact
 
-support@artifactshare.com
+[support@artifactshare.com](mailto:support@artifactshare.com)
 
 The phone number is disclosed without delay upon request via the email
 address above.
@@ -28,7 +30,7 @@ address above.
 
 - Plus plan: JPY 800 per month or JPY 8,000 per year, excluding tax
 - Team plan: JPY 4,500 per month or JPY 45,000 per year, excluding tax
-- For Plus and Team plans, storage exceeding the amount included in the plan is charged at JPY 16 per GB per month, excluding tax
+- For Plus and Team plans, storage exceeding the amount included in the plan (10 GB for Plus, 100 GB for Team) is charged at JPY 16 per GB per month, excluding tax
 - Prices are also shown on the checkout screen
 
 ## Additional Fees
@@ -53,7 +55,7 @@ There is no minimum subscription period. Monthly subscriptions renew every month
 
 ## Cancellation and Withdrawal
 
-You may cancel at any time through the customer portal. After cancellation, you may continue using the service until the end of the period already paid for. We do not provide prorated refunds. Due to the nature of the service, cancellations and refunds are not available after service begins, except where required by law.
+You may cancel at any time. In Settings, open the billing page, select "Open customer portal", and cancel there. After cancellation, you may continue using the service until the end of the period already paid for. We do not provide prorated refunds. Due to the nature of the service, cancellations and refunds are not available after service begins, except where required by law.
 
 ## System Requirements
 

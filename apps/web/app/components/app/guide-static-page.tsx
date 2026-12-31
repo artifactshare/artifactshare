@@ -2,7 +2,10 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { PublicHeader } from '~/components/app/public-header'
 import { GuideMain, GuideProse, GuideShell } from '~/components/app/guide-shell'
-import type { TrustedHtml } from '@artifactshare/viewer-kit/trusted-html'
+import {
+  sliceTrustedHtml,
+  type TrustedHtml,
+} from '@artifactshare/viewer-kit/trusted-html'
 import type { Locale } from '~/i18n/messages'
 import { PublicFooter } from '~/components/app/public-footer'
 import { useT } from '~/hooks/use-t'
@@ -36,6 +39,10 @@ export function GuideStaticPage({
             <GuideTocMobile items={toc} title={t('guide.onThisPage')} />
           ) : null}
         </GuideHtmlWithFreshness>
+      ) : toc ? (
+        <HtmlWithTocBeforeFirstSection html={html}>
+          <GuideTocMobile items={toc} title={t('guide.onThisPage')} />
+        </HtmlWithTocBeforeFirstSection>
       ) : (
         <div dangerouslySetInnerHTML={{ __html: html }} />
       )}
@@ -47,14 +54,16 @@ export function GuideStaticPage({
       {toc ? (
         <GuideShell>
           <GuideMain>
-            <p className="m-0 mb-4 text-sm">
-              <Link
-                to={withLang('/guides', locale)}
-                className={guideStepLinkClassName}
-              >
-                {t('lp.nav.guides')}
-              </Link>
-            </p>
+            {verifiedDate ? (
+              <p className="m-0 mb-4 text-sm">
+                <Link
+                  to={withLang('/guides', locale)}
+                  className={guideStepLinkClassName}
+                >
+                  {t('lp.nav.guides')}
+                </Link>
+              </p>
+            ) : null}
             {prose}
             {children}
           </GuideMain>
@@ -67,6 +76,33 @@ export function GuideStaticPage({
         </GuideShell>
       )}
       <PublicFooter />
+    </>
+  )
+}
+
+function HtmlWithTocBeforeFirstSection({
+  html,
+  children,
+}: {
+  html: TrustedHtml
+  children: ReactNode
+}) {
+  const firstSection = html.indexOf('<h2')
+  return (
+    <>
+      <div
+        // react-doctor-disable-next-line react-doctor/dangerous-html-sink -- rendered from Markdown files in this repository
+        dangerouslySetInnerHTML={{
+          __html: sliceTrustedHtml(html, 0, firstSection),
+        }}
+      />
+      {children}
+      <div
+        // react-doctor-disable-next-line react-doctor/dangerous-html-sink -- rendered from Markdown files in this repository
+        dangerouslySetInnerHTML={{
+          __html: sliceTrustedHtml(html, firstSection),
+        }}
+      />
     </>
   )
 }

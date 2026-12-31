@@ -48,9 +48,10 @@ describe('locale-aware legal routes', () => {
     const en = route.loader({ params: {} } as never)
     const ja = route.loader({ params: { locale: 'ja' } } as never)
 
-    expect(en).toEqual({ locale: 'en', html: route.html('en') })
-    expect(ja).toEqual({ locale: 'ja', html: route.html('ja') })
+    expect(en).toMatchObject({ locale: 'en', html: route.html('en') })
+    expect(ja).toMatchObject({ locale: 'ja', html: route.html('ja') })
     expectLocalePair(en.html, ja.html)
+    for (const { html } of [en, ja]) expect(html.match(/<h1/g)).toHaveLength(1)
   })
 
   test.each(routes)(

@@ -1,192 +1,170 @@
 # Privacy Policy
 
-**Last updated:** 2026-12-30
+**Last updated:** 2026-12-31
 
-Artifact Share is provided by TechTalk, Inc. The service lets signed-in users
-upload HTML and Markdown files, store them in Artifact Share infrastructure, and
-share them through app-managed access controls.
+This page explains what information Artifact Share collects, how we use it, and how long we keep it. Artifact Share is a service for sharing files safely within your company. It is provided by TechTalk, Inc. ("we").
 
-## Information We Collect
+## Information we collect
 
-- Google sign-in profile data: email, verification status, display name,
-  profile image, account identifier, and Workspace domain when present.
-- Uploaded file content and metadata: file name, size, hash, versions,
-  visibility, and explicit email grants.
-- View records: file ID, viewer user ID when signed in, timestamp, and
-  privacy-preserving request metadata hashes. For anonymous views of files
-  shared by link, these records also contain the referring site's hostname and
-  the name — never the value — of an advertising click parameter.
-  Artifact Share uses these additional fields to detect abuse of link sharing
-  and deletes them after 30 days.
-- Search records: the query, search conditions, result count, and results you opened,
-  plus where the search came from (web, MCP or CLI), how long it took, how the
-  query was matched (for example, whether it was widened to any of the words), and
-  counts of the files and documents searched at the time.
-  Only you and the service operator can read these records. They become eligible
-  for periodic deletion after 90 days; processing failures or a backlog can delay deletion.
-- Appeal text submitted by a file owner after link sharing is paused. We store
-  the submitted text with the file's event history. This event text becomes
-  eligible for periodic deletion after 90 days; processing failures or a
-  backlog can delay deletion. Operators receive the first 300 Unicode code
-  points in an alert, or the full appeal when it is shorter.
-- Browser sign-in records: the time of each successful sign-in, failed sign-in,
-  and sign-out, the sign-in method, the reason for a failure, the IP address, and
-  the user ID when one applies. We do not store the email address typed in a
-  failed attempt. We use these records to investigate unauthorized sign-ins, and
-  only the service operator can read them. They become eligible for daily
-  deletion after 400 days. When an account is erased, the records that carry
-  its user ID are erased with it.
-- Security audit identifiers for successful MCP publishing and updating:
-  workspace, user, OAuth client, file, action, and time. These records contain
-  no file content, credentials, or email addresses.
+| Type                                | What it includes                                                                                                                                                                                                                                                                                                        |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account                             | Your email address, name, and the identifier used by your sign-in provider. If you sign in with Google, we also receive your profile image, whether your email address is verified, and your Google Workspace domain. If you sign in with Microsoft, we also receive your organization's identifier and verified domain |
+| Current sign-ins                    | IP address, browser type, and the name of the device you signed in from with the CLI or an app                                                                                                                                                                                                                          |
+| Sign-in history                     | When you signed in, failed to sign in, or signed out, the method, the reason for a failure, and the IP address. We do not record the email address typed in a failed attempt                                                                                                                                            |
+| Files                               | File contents, names, sizes, versions, access settings, the email addresses you share with, and comments. This includes the transcripts, notes, and minutes of meetings saved to Artifact Share                                                                                                                         |
+| Views                               | Which file was opened, when, and by whom if they were signed in. To avoid counting the same person twice, we briefly use values such as the IP address after turning them into a form that cannot be reversed                                                                                                           |
+| Views without sign-in               | For files shared by link, we also record the hostname of the referring site and the name of an advertising parameter. We never record the parameter's value                                                                                                                                                             |
+| Searches                            | The words and conditions you searched for, the number of results, the files you opened, where you searched (web, CLI, or an AI connection), how long it took, and figures such as how many files were searched                                                                                                          |
+| Actions                             | Changes to members and permissions, file deletions, and posts, updates, and reads by AI connections and bots. We record who did what and when. These records contain no file contents or credentials                                                                                                                    |
+| Reports and requests to check again | What a report about a shared link says, and the request to check again that a file owner sends after link sharing is paused                                                                                                                                                                                             |
+| Payment                             | The status of your paid plan and your customer identifier at Stripe, our payment provider. Stripe receives your card number and billing address. We do not store them in our database                                                                                                                                   |
+| Early access applications           | What you write in the application form                                                                                                                                                                                                                                                                                  |
 
-## How We Use Information
+## How we use it
 
-We use the data to authenticate users, enforce access controls, store and display
-files, show view counts and who viewed each file, operate the service, and respond to support or legal
-requests. Answers to an early access application for skills are used only to
-review the application and to choose the first skills to prepare; the free-text
-answer becomes eligible for scheduled deletion 180 days after the application is
-approved, declined, or withdrawn. Uploaded file bodies are stored in Cloudflare R2 and are deleted from
-that storage when the owning user removes the file. Security audit identifiers
-remain after file or account deletion and become eligible for daily deletion
-after 400 days. Processing failures can delay deletion, and backup copies can
-remain until removed under the backup policy.
+We use this information to:
 
-For files shared by link and publicly reachable without sign-in, anonymous
-view spikes, recognized advertising click parameters, a publish burst in a new
-Free workspace, or a manual check requested by the file owner, workspace owner,
-or workspace admin may trigger an automated abuse review. The review sends the
-text extracted from the shared file itself (which may contain whatever personal
-data the file's author put in it), its external link hostnames, the trigger kind,
-the trigger details, the sharer's account age in days, and the workspace plan
-tier to an AI provider. Trigger details are the advertising click parameter
-name; the view count and measurement window; a marker that an owner or admin
-requested the check; or the observed publication count, configured new-workspace
-age threshold, and configured publication limit. The provider is
-Workers AI on Cloudflare by default, or an alternative provider only when
-configured by the operator; Artifact Share adds no account identifiers of its
-own. The result is used only to notify the operator and does not change the file
-automatically. A human operator may then pause or resume link sharing. Pausing
-blocks anonymous URL-only access while the owner and explicitly granted viewers
-retain access. The owner receives the reason by email and can appeal from the
-file page; resuming sends another owner notice. The automated review never
-pauses, hides, or throttles a link by itself.
-Judgment records containing the risk, reason, and external hostnames are kept
-with the file. The Free publication cap is enforced independently of whether
-the automated review starts or succeeds, and the review result does not lift
-the cap. The cap does not change existing links.
+- Confirm who signed in and decide whether they can open a file
+- Store, display, and search files
+- Show view counts, who viewed a file, and records of actions
+- Send notifications and service messages
+- Bill for paid plans
+- Prevent and investigate misuse
+- Respond to questions and legal requests
+- Understand how the service is used and improve it
 
-## Who Viewed
+We use the answers in an early access application for skills only to review the application and to choose the first skills to prepare.
 
-When you open a file while signed in, your display name, profile image, latest
-view time, and an external marker are shown to eligible people in the same
-workspace and to eligible signed-in people explicitly granted the file or its
-project by email. External recipients of the same file can see one another's
-entries. Email addresses are not displayed. This display includes viewing
-records from before this feature became available.
+## What other users can see
 
-## Google Data
+When you open a file while signed in, "Who viewed" shows your name, profile image, the last time you opened it, and a mark if you are from outside the workspace. It does not show your email address.
 
-Artifact Share uses Google for sign-in and for analytics (see Analytics below).
-Sign-in uses the OIDC scopes `openid`, `email`, and `profile`. We do not request
-permission to read or write user files.
+The people who can see this are those who can open the file and are either in the same workspace or were given the file or its project by email address. People outside the workspace who share the same file can see each other's names. The list also includes views from before this feature was available.
 
-If you connect Google Calendar in the Artifact Share Meetings desktop app, the
-app uses the `calendar.events.owned.readonly` scope to read today's events from
-your primary calendar. It reads each event's ID, title, status, type, start and
-end times, and whether you declined it, and the calendar's name, which is
-usually your email address. It never changes or deletes events.
+Only you and our operators can see your search records. Only our operators can see sign-in history.
 
-The app uses events only to list today's meetings, to name recordings, and to
-link recurring meetings. Events go directly from Google to your computer and do
-not pass through our servers. The title and event ID of a meeting you record are
-stored with the recording on your computer. The credentials for connecting to
-Google are also stored only on your computer.
+## Services we use
 
-A meeting's title leaves your computer when you ask an AI assistant to write or
-revise the minutes, in which case it goes to the assistant you chose (Claude or
-ChatGPT), and when the meeting is saved to Artifact Share, including automatic
-saving.
+Artifact Share passes the information needed to the services below. It may be processed outside Japan.
 
-You can disconnect at any time in the app, which deletes the credentials from
-your computer, or revoke access in your Google Account. Titles of recorded
-meetings stay on your computer until you delete the meetings.
+| Service               | Used for                                                                 | Information passed                                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Cloudflare            | Storing files and data, delivery, sending email, and checking for misuse | The information the service handles in general                                                                                      |
+| Google                | Sign-in and analytics                                                    | What sign-in needs, and the information listed under "Analytics"                                                                    |
+| Microsoft             | Sign-in                                                                  | What sign-in needs                                                                                                                  |
+| Stripe                | Payment for paid plans                                                   | The workspace identifier and display language. The card number and billing address you enter on Stripe's page go directly to Stripe |
+| Slack (if connected)  | Notifications and link previews                                          | File names, excerpts, owners, and links, and the email addresses used to match Slack users                                          |
+| GitHub (if connected) | Importing skills                                                         | What the connection needs                                                                                                           |
 
-Artifact Share Meetings' use of information received from Google APIs adheres to
-the [Google API Services User Data
-Policy](https://developers.google.com/terms/api-services-user-data-policy),
-including the Limited Use requirements. We do not use it for advertising or sell
-it.
+We also use Slack to notify our own operators.
+
+## How long we keep it
+
+| Information                                                                         | Period                                                                                      |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| File contents, comments, and "Who viewed"                                           | Until the file is deleted. "Who viewed" entries are also removed when the account is erased |
+| Referring sites and advertising parameter names from views without sign-in          | 30 days                                                                                     |
+| Individual view records, search records, reports, and requests to check again       | 90 days                                                                                     |
+| Free-text answers in early access applications                                      | 180 days after the application is approved, declined, or withdrawn                          |
+| Sign-in history                                                                     | 400 days. It is erased together with the account if the account is erased                   |
+| Records of actions by AI connections and bots, and of suspected unauthorized access | 400 days. They remain after a file or account is deleted                                    |
+| History of actions such as member and permission changes and file deletions         | Kept with no time limit                                                                     |
+
+A scheduled process deletes information after its period ends. Failures or a backlog can delay deletion.
+
+Deleted information stays in backups for a while. It is normally gone within 90 days.
+
+## Automated checks of shared links
+
+Anyone can open a file shared by link without signing in. To find misuse, an AI may automatically check the contents of the file when one of these happens:
+
+- Views without sign-in rise suddenly
+- A parameter shows that the file was opened from an advertisement
+- A new Free workspace publishes many files in a short time
+- The file owner, the workspace owner, or an admin asks for a check
+
+We then send the following to an AI provider:
+
+- Text extracted from the file. If the file contains personal information, that is included
+- The hostnames of external links in the file
+- What triggered the check and its details: the name of the advertising parameter, the view count and the time measured, the number of files published and the limits applied, or the fact that a check was requested
+- How many days ago the sharer's account was created, and the workspace's plan
+
+The provider is normally Workers AI on Cloudflare. We use another provider only if we configure one. We do not add account identifiers.
+
+We use the result only to notify our operators. The automated check never pauses a link or changes a file by itself. An operator looks at the result and may decide to pause or resume link sharing.
+
+While link sharing is paused, people who only have the link cannot open the file. The owner and people given access by email address still can. We email the reason to the owner, who can ask us to check again from the sharing settings of the file. The notification to our operators includes about the first 300 characters of that request. We also email the owner when link sharing resumes.
+
+The assessment, its reason, and the external hostnames are kept with the file. The limit on how many files a Free workspace can publish applies regardless of the result. Reaching it does not affect links you already share.
+
+## Information from Google
+
+### Sign-in
+
+Sign-in with Google uses only the `openid`, `email`, and `profile` scopes. We do not ask for permission to read or write your files in Google Drive or elsewhere.
+
+### Google Calendar
+
+If you connect Google Calendar in the Artifact Share Meetings desktop app, the app uses the `calendar.events.owned.readonly` scope to read today's events from your primary calendar. It reads each event's ID, title, status, type, start and end times, and whether you declined it, and the calendar's name, which is usually your email address. It never changes or deletes events.
+
+The app uses events only to list today's meetings, to name recordings, and to link recurring meetings. Events go directly from Google to your computer and do not pass through our servers. The title and event ID of a meeting you record are stored with the recording on your computer. The credentials for connecting to Google are also stored only on your computer.
+
+A meeting's title leaves your computer in two cases:
+
+- When you ask an AI assistant to write or revise the minutes. It goes to the assistant you chose, Claude or ChatGPT
+- When the meeting is saved to Artifact Share, including automatic saving
+
+You can disconnect at any time in the app, which deletes the credentials from your computer, or revoke access in your Google Account. Titles of recorded meetings stay on your computer until you delete the meetings.
+
+Artifact Share Meetings' use of information received from Google APIs adheres to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements. We do not use it for advertising or sell it.
 
 ## Analytics
 
-Artifact Share uses Google Analytics 4, a web analytics service provided by
-Google, to understand how the service is used. For this purpose, we send the
-following information to Google:
+We use Google Analytics 4 to understand how the service is used. The recipient is Google LLC (United States).
 
-- The address of the page you viewed, and the page you came from
+### What your browser sends
+
+- The address of the page you opened, and the page you came from
 - The time of your visit
-- An approximate location inferred from the IP address of your visit
+- An approximate location inferred from your IP address
 - Your device and browser type, screen size, and language setting
-- An identifier generated through cookies to distinguish visitors
-- For signed-in users, an additional identifier derived by hashing an
-  internal account identifier, used to connect your activity before and
-  after signing in, and across sessions and devices
+- A cookie identifier that distinguishes visitors
+- If you are signed in, an identifier for your account
 
-This identifier is derived by hashing an internal account identifier used
-within Artifact Share. It is not your email address, name, or the internal
-account identifier itself, and it cannot be reversed to any of them without a
-secret that only Artifact Share holds. On its own, it does not directly
-identify you. However, because it lets the same user's activity be connected
-within Google Analytics, we do not treat the risk of re-identification as
-zero.
+The account identifier connects your activity before and after signing in and across devices. We create it by transforming an internal identifier with a key that only we hold. It contains no email address or name, and it cannot be reversed without the key. Because it links one person's activity together, we do not treat the risk of re-identification as zero.
 
-The recipient is Google LLC (United States). For details on how Google
-handles this data, see Google's [Privacy Policy](https://policies.google.com/privacy)
-and ["How Google Uses Information from Sites or Apps That Use Our Services"](https://policies.google.com/technologies/partner-sites).
+### How to turn it off
 
-Visitors from the EU, the EEA, and the UK are asked for consent before
-browser-based analytics starts, and browser-based analytics — including the
-identifier described above — does not run until consent is given. In other
-regions, analytics runs by default and can be turned off at any time. You can
-change this setting from "Analytics settings" in the page footer or the
-shared page, or by using Google's [Analytics Opt-out Browser Add-on](https://tools.google.com/dlpage/gaoptout).
-Withdrawing consent, or turning analytics off, stops future collection; it
-does not delete data already sent to Google.
+Visitors from the EU, the EEA, and the UK are asked for consent first. Browser analytics does not run until they agree. In other regions it runs by default.
 
-Artifact Share also measures the first time a signed-in user posts a file
-through the CLI or MCP. The CLI and MCP do not go through a browser, so the
-browser-based analytics described above cannot capture this. Instead, our
-server sends an event directly to Google using the GA4 Measurement Protocol, a
-mechanism for sending data to Google without a browser. This event includes
-only the event name, a value showing the channel used (web, CLI, or MCP), and
-an identifier created the same way as above. It does not include your email
-address, name, company name, file contents, or credentials.
+You can change this at any time in "Analytics settings", at the bottom of the page or on a shared page. You can also use Google's [Analytics Opt-out Browser Add-on](https://tools.google.com/dlpage/gaoptout). Turning analytics off stops new information from being sent. It does not delete what was already sent to Google.
 
-This send does not use cookies. It is a server-to-server call that does not
-use any browser storage either. We measure it as your own signed-in account's
-action, to understand where visitors drop off between viewing a shared file
-and posting their own. The consent described above governs browser-based
-analytics and the cookies it uses. It does not apply to this cookie-less,
-server-side measurement.
+### What our server sends
+
+We also measure the first time a signed-in user posts a file, to understand where people stop between viewing and posting. Our server sends this directly to Google.
+
+It sends only the event name, how the file was posted (web, CLI, AI connection, or app), and an account identifier created the same way as above. It does not include your email address, name, company name, file contents, or credentials.
+
+For posts from the web, we send this only when browser analytics is on. Posts from the CLI, an AI connection, or an app do not use a browser or cookies, so we send this regardless of the setting above.
+
+For how Google handles information, see its [Privacy Policy](https://policies.google.com/privacy) and ["How Google Uses Information from Sites or Apps That Use Our Services"](https://policies.google.com/technologies/partner-sites).
 
 ## Cookies
 
-Artifact Share uses cookies for the following purposes:
+| Purpose                                                    | Main cookies                               | Period          |
+| ---------------------------------------------------------- | ------------------------------------------ | --------------- |
+| Keep you signed in                                         | Names starting with `__Secure-better-auth` | While signed in |
+| Remember your language, theme, and time zone               | `__as_locale`, `__as_theme`, `__as_tz`     | 1 year          |
+| Remember that you saw an update notice                     | `__as_updates_notice`                      | 1 year          |
+| Avoid counting a view without sign-in twice                | `__as_viewer`                              | 30 days         |
+| Display static sites safely                                | `__Host-as_bnd`                            | 10 minutes      |
+| Remember your analytics choice                             | `__as_analytics_consent`                   | 1 year          |
+| Analytics (only when on)                                   | Names starting with `_ga`                  | Up to 2 years   |
+| Understand the path to sign-up (only when analytics is on) | `__as_first_touch`, `__as_auth_attempt`    | 30 minutes      |
 
-- Keeping you signed in (required to use the service)
-- Remembering your display language and theme (for example, `__as_locale`)
-- Recording your analytics choice (`__as_analytics_consent`, stored for one
-  year; this cookie may be set even before you consent to analytics, since it
-  exists to record your choice)
-- Analytics (only when you have consented, or have not opted out; uses
-  cookies set by Google, such as `_ga`)
-
-Cookies for sign-in, display preferences, and recording your choice are used
-to make the service work correctly. Analytics cookies can be turned off at any
-time using the setting described above.
+You can turn off analytics cookies at any time in "Analytics settings". The others are used to make the service work correctly. The cookie that remembers your analytics choice may be set before you consent.
 
 ## Contact
 
-Privacy questions can be sent to support@artifactshare.com.
+To ask us to disclose, correct, or delete your information, or to ask about this policy, contact [support@artifactshare.com](mailto:support@artifactshare.com).

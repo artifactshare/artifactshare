@@ -36,7 +36,7 @@ Results show only files you can view.
 
 ### Create a project
 
-1. Select **Projects** at the top and open the list.
+1. Select **Projects** in the menu to open the list.
 2. Select **Create**, then enter a name and choose who can view it.
 3. Open the project and select **Add a file** to post.
 

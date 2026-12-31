@@ -234,7 +234,7 @@ const EN: ConnectContent = {
       lead: 'Paste this prompt into Codex, Claude Code, Antigravity, or Grok Build from your project.',
       steps: [
         'Paste this prompt into your agent from the project.',
-        'When the browser opens, confirm the code, sign in with Google, and approve the CLI.',
+        'When the browser opens, confirm the code, sign in with Google or Microsoft, and approve the CLI.',
         {
           text: 'Done. Next, see ',
           link: {
@@ -261,7 +261,7 @@ const EN: ConnectContent = {
         'Open "Customize" in the Claude sidebar, then select "Connectors".',
         'Choose "+", then "Add custom connector".',
         'Use "Artifact Share" as the name, paste this MCP server URL, then select "Add".',
-        'Select "Connect" on the connector, then sign in with Google when prompted.',
+        'Select "Connect" on the connector, then sign in with Google or Microsoft when prompted.',
         'In a chat, open "+", then "Connectors", and turn Artifact Share on.',
       ],
       urlStep: 3,
@@ -285,7 +285,7 @@ const EN: ConnectContent = {
         'Set authentication to OAuth.',
         'Select Scan Tools and review the detected tools.',
         'Select Create.',
-        'Sign in with Google when prompted.',
+        'Sign in with Google or Microsoft when prompted.',
       ],
       urlStep: 3,
     },
@@ -380,7 +380,7 @@ const EN: ConnectContent = {
         'Open "Plugins", then "Installed". Next to "MCP Servers", select "Add MCP Server" (+), then "+\u00a0Custom".',
         'Paste this URL into "Server URL", then select "Continue".',
         'Enter "artifactshare" as the name, leave "OAuth client" on "Automatic", then select "Add".',
-        'Select "Authenticate" next to artifactshare. In the browser, sign in with Google and select "Allow".',
+        'Select "Authenticate" next to artifactshare. In the browser, sign in with Google or Microsoft and select "Allow".',
         'The browser shows an authorization code. Copy it, go back to Antigravity, paste it into "Enter authorization code", and select "Submit". A green dot next to artifactshare means you are connected.',
       ],
       urlStep: 2,
@@ -389,7 +389,7 @@ const EN: ConnectContent = {
         steps: [
           'Run this command in a terminal. Skip it if you already added the server in the Antigravity app or IDE, because they share one server list.',
           'Start "agy" and enter "/mcp".',
-          'Select artifactshare, press Enter, and choose "Authenticate". In the browser, sign in with Google and select "Allow".',
+          'Select artifactshare, press Enter, and choose "Authenticate". In the browser, sign in with Google or Microsoft and select "Allow".',
           'Copy the authorization code from the browser and paste it into the terminal. [Authed] next to artifactshare means you are connected.',
         ],
         command: { step: 1, code: antigravityMcpCommand, name: 'Terminal' },
@@ -403,13 +403,13 @@ const EN: ConnectContent = {
         label: 'Add Artifact Share to Grok Build',
         href: CURSOR_INSTALL_URL,
         dialog:
-          'Grok Build opens and asks whether to install the server, with the name and URL filled in. Approve the request. Sign in with Google if prompted.',
+          'Grok Build opens and asks whether to install the server, with the name and URL filled in. Approve the request. Sign in with Google or Microsoft if prompted.',
         fallbackLead: 'If the link doesn’t open Grok Build, add it by hand:',
       },
       steps: [
         'Open ~/.cursor/mcp.json, or create it if it isn’t there. The .cursor folder is a hidden folder in your home directory. Grok Build keeps its settings there, and the grok command reads the same file.',
         'If the file is empty, paste this. If it already lists other servers, add only the "Artifact Share" line inside "mcpServers".',
-        'Save the file and restart Grok Build. Open "Customize" in the sidebar, then "MCPs", and check that Artifact Share is listed. Sign in with Google if prompted.',
+        'Save the file and restart Grok Build. Open "Customize" in the sidebar, then "MCPs", and check that Artifact Share is listed. Sign in with Google or Microsoft if prompted.',
       ],
       codeBlock: cursorMcpJson,
       codeBlockName: 'mcp.json',
@@ -448,7 +448,7 @@ const JA: ConnectContent = {
       ],
     },
     {
-      label: 'チャットの AI',
+      label: 'チャット AI',
       badge: 'MCP',
       body: 'Claude、ChatGPT、Gemini for business、Antigravity、Grok Build のチャットに Artifact Share の MCP サーバーを接続します。会話の中で作ったものを手軽に共有したいときに便利です。',
       links: [
@@ -460,7 +460,7 @@ const JA: ConnectContent = {
       ],
     },
   ],
-  guideLead: '接続して何ができるか知りたいですか？',
+  guideLead: '接続したあとの使い方はこちらです。',
   guideLinkLabel: 'できることを見る',
   copyLabels: {
     copy: 'URL をコピー',
@@ -495,10 +495,10 @@ const JA: ConnectContent = {
       id: CONNECT_AI_AGENTS_ANCHOR,
       heading:
         'Codex、Claude Code、Antigravity、Grok Build に CLI をセットアップ',
-      lead: 'プロジェクトを開いた Codex、Claude Code、Antigravity、Grok Build に、このプロンプトを貼り付けます。',
+      lead: 'Codex、Claude Code、Antigravity、Grok Build でプロジェクトを開き、このプロンプトを貼り付けます。',
       steps: [
         'プロジェクトを開いた状態で、このプロンプトをエージェントの入力欄に貼り付けます。',
-        'ブラウザが開いたら、コードを確認して Google でログインし、CLI を承認します。',
+        'ブラウザが開いたら、コードを確認して Google か Microsoft でログインし、CLI を承認します。',
         {
           text: '完了です。次に「',
           link: {
@@ -514,7 +514,7 @@ const JA: ConnectContent = {
       id: 'claude',
       heading: 'Claude',
       oneClick: {
-        lead: 'いちばん簡単なのは、名前と URL が入った追加リンクです。',
+        lead: '名前と URL が入力済みの追加リンクを使うのが、いちばん簡単です。',
         label: 'Artifact Share を Claude に追加',
         href: CLAUDE_INSTALL_URL,
         dialog:
@@ -525,7 +525,7 @@ const JA: ConnectContent = {
         'Claude のサイドメニューから「カスタマイズ」を開き、「コネクタ」を選びます。',
         '「＋」から「カスタムコネクタを追加」を選びます。',
         '名前を「Artifact Share」にし、この MCP サーバー URL を貼り付けてから「追加」を選びます。',
-        'コネクタの「接続」を選び、求められたら Google でログインします。',
+        'コネクタの「接続」を選び、求められたら Google か Microsoft でログインします。',
         'チャットでは入力欄の「＋」から「コネクタ」を開き、Artifact Share を有効にします。',
       ],
       urlStep: 3,
@@ -549,7 +549,7 @@ const JA: ConnectContent = {
         '認証方式に OAuth を選びます。',
         '「Scan Tools」を選び、検出されたツールを確認します。',
         '「Create」を選びます。',
-        '求められたら Google でログインします。',
+        '求められたら Google か Microsoft でログインします。',
       ],
       urlStep: 3,
     },
@@ -593,7 +593,7 @@ const JA: ConnectContent = {
         issuing: '発行しています…',
         issued: '発行しました',
         issuedNote:
-          'シークレットが表示されるのは今だけです。このページを離れる前にフォームへコピーし、ほかの人には共有しないでください。なくしたときは、このページを再読み込みして発行し直します。',
+          'シークレットが表示されるのは一度だけです。このページを離れる前にフォームへコピーし、ほかの人には共有しないでください。なくしたときは、このページを再読み込みして発行し直します。',
         failed:
           'クライアント ID とシークレットを発行できませんでした。通信状況を確かめ、1 分ほど待ってからもう一度お試しください。',
         notIssued: '上のボタンで発行してください',
@@ -649,7 +649,7 @@ const JA: ConnectContent = {
         '「Plugins」>「Installed」を開き、「MCP Servers」の「Add MCP Server」（＋）から「+\u00a0Custom」を選びます。',
         '「Server URL」にこの URL を貼り付け、「Continue」を選びます。',
         '名前を「artifactshare」にし、「OAuth client」は「Automatic」のまま「Add」を選びます。',
-        'artifactshare の「Authenticate」を選びます。開いたブラウザで Google にログインし、「許可する」を選びます。',
+        'artifactshare の「Authenticate」を選びます。開いたブラウザで Google か Microsoft でログインし、「許可する」を選びます。',
         'ブラウザに表示された認証コードをコピーして Antigravity に戻り、「Enter authorization code」に貼り付けて「Submit」を選びます。artifactshare に緑の点が付けば接続完了です。',
       ],
       urlStep: 2,
@@ -658,8 +658,8 @@ const JA: ConnectContent = {
         steps: [
           'ターミナルで次のコマンドを実行します。Antigravity のアプリや IDE とサーバー一覧は共通なので、そちらで追加済みならこの手順は不要です。',
           '「agy」を起動し、「/mcp」と入力します。',
-          'artifactshare を選んで Enter を押し、「Authenticate」を選びます。開いたブラウザで Google にログインし、「許可する」を選びます。',
-          'ブラウザに表示された認証コードをコピーし、ターミナルに貼り付けます。artifactshare に[Authed] と付けば接続完了です。',
+          'artifactshare を選んで Enter を押し、「Authenticate」を選びます。開いたブラウザで Google か Microsoft でログインし、「許可する」を選びます。',
+          'ブラウザに表示された認証コードをコピーし、ターミナルに貼り付けます。artifactshare に [Authed] と表示されれば接続完了です。',
         ],
         command: { step: 1, code: antigravityMcpCommand, name: 'ターミナル' },
       },
@@ -668,18 +668,18 @@ const JA: ConnectContent = {
       id: 'cursor',
       heading: 'Grok Build',
       oneClick: {
-        lead: 'いちばん簡単なのはワンクリックの追加リンクです。',
+        lead: 'ワンクリックで追加できるリンクを使うのが、いちばん簡単です。',
         label: 'Artifact Share を Grok Build に追加',
         href: CURSOR_INSTALL_URL,
         dialog:
-          'Grok Build が開き、名前と URL が入った状態でサーバーを追加するか確認されるので、承認します。求められたら Google でログインします。',
+          'Grok Build が開き、名前と URL が入った状態でサーバーを追加するか確認されるので、承認します。求められたら Google か Microsoft でログインします。',
         fallbackLead:
           'リンクで Grok Build が開かない場合は、手動で追加します。',
       },
       steps: [
         '~/.cursor/mcp.json を開きます。なければ作ります。.cursor はホームフォルダにある隠しフォルダで、Grok Build の設定が入っています。grok コマンドも同じファイルを読みます。',
         'ファイルが空なら、次の設定を貼り付けます。ほかのサーバーがすでにある場合は、"mcpServers" の中に "Artifact Share" の行だけを追加します。',
-        'ファイルを保存して Grok Build を再起動します。サイドバーの「Customize」から「MCPs」を開き、Artifact Share が表示されることを確認します。求められたら Google でログインします。',
+        'ファイルを保存して Grok Build を再起動します。サイドバーの「Customize」から「MCPs」を開き、Artifact Share が表示されることを確認します。求められたら Google か Microsoft でログインします。',
       ],
       codeBlock: cursorMcpJson,
       codeBlockName: 'mcp.json',
@@ -689,10 +689,10 @@ const JA: ConnectContent = {
   og: {
     title: 'AI に Artifact Share を接続する',
     description:
-      'Claude・ChatGPT・Gemini for business・Antigravity・Grok Build に MCP で追加するか、AI エージェントから CLI で使えます。共有・更新・コメント・整理まで、チャットやシェルから離れずにできます。',
+      'Claude・ChatGPT・Gemini for business・Antigravity・Grok Build に MCP で追加するか、AI エージェントから CLI で使えます。共有・更新・コメント・整理まで、チャットやシェルを開いたまま行えます。',
     cardHeadline: 'AI に Artifact Share を接続する',
     cardSubhead:
-      'MCP は Claude・ChatGPT・Gemini for business・Antigravity・Grok Build — CLI は AI エージェントから。',
+      'MCP は Claude・ChatGPT・Gemini for business・Antigravity・Grok Build から、CLI は AI エージェントから使えます。',
   },
 }
 

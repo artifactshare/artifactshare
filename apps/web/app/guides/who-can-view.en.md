@@ -16,6 +16,8 @@ In Artifact Share, you choose who can view each file. The choice ranges from a d
 
 "Only me" is what you get when you choose specific people and add no one. You can add up to 50 people. You can also share with everyone in the workspace and add specific people from outside.
 
+**Do not use "Anyone with the link" for confidential files.** If someone forwards the link, the person who receives it can open the file too.
+
 ### Set a link to expire
 
 When you choose **Anyone with the link**, you can set an end date. After that date, the link alone no longer opens the file. The default is 30 days. On the Team plan, you can turn link sharing off for the whole workspace.
@@ -40,8 +42,6 @@ The view count and the number of people appear at the top of the file. Select th
 
 People outside your company can sign in with Google, Microsoft, or a code sent to their email address. Adding them does not change your price.
 
-**Do not use "Anyone with the link" for confidential files.** If someone forwards the link, the person who receives it can open the file too.
-
 ## How to do it
 
 ### Change the audience
@@ -50,7 +50,7 @@ People outside your company can sign in with Google, Microsoft, or a code sent t
 2. Choose who can view. For specific people, enter a name or email address to add someone.
 3. Select **Save**.
 
-Only the owner of a file can change its audience.
+The owner of a file can change its audience. People who can manage the project, the workspace owner, and admins can also switch someone else's file between **Project members** and **Everyone in this workspace**. Only the owner can make a file private, change the specific people, or start sharing by link.
 
 ### Request access
 

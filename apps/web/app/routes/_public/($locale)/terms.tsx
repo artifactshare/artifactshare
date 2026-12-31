@@ -14,12 +14,12 @@ const TERMS_META: Record<Locale, { title: string; description: string }> = {
   en: {
     title: 'Terms of Service · Artifact Share',
     description:
-      'Terms of Service for Artifact Share — acceptable use, your content, takedown procedures, and limitations of liability.',
+      'The terms for using Artifact Share: your files, what is not allowed, storage and deletion, and ending the service.',
   },
   ja: {
     title: '利用規約 · Artifact Share',
     description:
-      'Artifact Share の利用規約 — 許容される利用、コンテンツの扱い、削除手続き、責任の制限。',
+      'Artifact Share の利用規約です。ファイルの権利、禁止事項、保存と削除、サービスの終了について説明します。',
   },
 }
 

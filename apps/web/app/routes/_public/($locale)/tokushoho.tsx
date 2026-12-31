@@ -18,7 +18,8 @@ const TOKUSHOHO_META: Record<Locale, { title: string; description: string }> = {
   },
   ja: {
     title: '特定商取引法に基づく表記 · Artifact Share',
-    description: '特定商取引法に基づく販売事業者情報の開示。',
+    description:
+      '特定商取引法に基づく、有料プランの販売事業者、価格、支払い、解約の表示です。',
   },
 }
 

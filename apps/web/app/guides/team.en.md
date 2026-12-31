@@ -25,7 +25,7 @@ Each project also has three roles: **View only**, **Can post**, and **Can manage
 ### Connect Slack
 
 - A share link pasted in Slack shows the title and other details
-- A channel you choose hears about new files in a project
+- A channel you choose hears when a file is posted to a project or first shared with it
 - Access requests arrive in Slack
 
 ### Review how it is used

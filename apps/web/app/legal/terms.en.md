@@ -1,40 +1,49 @@
-**Last updated:** 2026-12-26 (effective the same day)
+# Terms of Service
 
-Artifact Share is provided by TechTalk, Inc. The service lets signed-in users
-upload HTML and Markdown files, store them in Artifact Share infrastructure, and
-share browser-viewable links with app-managed access controls.
+**Last updated:** 2026-12-31 (effective the same day)
 
-## Your Content
+Artifact Share is provided by TechTalk, Inc. ("we"). It is a service for sharing files safely within your company. Signed-in users upload HTML, Markdown, PDF, MP4, and static site files, choose who can see them, and share them by link.
 
-You retain all rights to files you upload. You grant us the limited license
-needed to store, process, transmit, and display those files to viewers permitted
-by your Artifact Share settings.
+## Your files
 
-## Acceptable Use
+You keep all rights to the files you upload.
 
-Do not upload unlawful content, embedded secrets, malware, tracking code, or
-content that infringes another party's rights. Do not attempt to bypass
-sandboxing, access controls, quotas, or service infrastructure protections.
+You grant us the limited license needed to store, process, transmit, and display your files to the people you allow to view them.
 
-## Storage and Removal
+## What is not allowed
 
-File bodies are stored in Cloudflare R2. When you delete a file,
-Artifact Share deletes the stored object and ordinary related database rows.
-Minimal security-audit identifiers for successful MCP publishing and updating
-remain for 400 days and may remain longer when deletion is delayed or while a
-backup copy is retained. They contain no file content or credentials.
+Do not upload:
+
+- Unlawful content
+- Passwords, API keys, or other credentials
+- Malware
+- Tracking code
+- Content that infringes another party's rights
+
+Do not try to get around the protections of the service, such as the isolation of displayed files, access settings, or storage limits.
+
+## Storing and deleting files
+
+We store file contents in Cloudflare R2. When you delete a file, we delete the stored contents and the related data, except the records described below.
+
+We keep minimal records for investigating misuse for 400 days, even after a file is deleted. An example is the record of who posted or updated which file through an AI connection, and when. These records contain no file contents or credentials. They may remain longer than 400 days if deletion is delayed or while they are in a backup.
+
+We keep the history of actions such as member and permission changes and file deletions with no time limit.
+
+See the [Privacy Policy](/privacy) for details.
 
 ## Availability
 
-The service is provided during early access without a service-level guarantee.
-We may change limits, suspend abusive use, or remove content when required for
-security, legal compliance, or service integrity.
+The service is in early access. We do not guarantee a service level, such as uptime.
 
-## Ending the Service
+We may change limits, stop misuse, or remove content when needed for security, legal compliance, or to keep the service running. To find misuse, we may automatically check the contents of files shared by link.
 
-If we decide to end the service, we will notify you at least 90 days before the
-end date.
+For the prices, payment, and cancellation of paid plans, see the [Commercial Disclosure](/tokushoho).
+
+## Ending the service
+
+If we decide to end the service, we will tell you at least 90 days before the end date.
 
 ## Contact
 
-Questions about these terms can be sent to support@artifactshare.com.
+Send questions about these terms to [support@artifactshare.com](mailto:support@artifactshare.com).

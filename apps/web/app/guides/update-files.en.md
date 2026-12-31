@@ -24,7 +24,7 @@ If a file has changed since you last opened it, the shared page tells you.
 ### Update from the browser
 
 1. Open the file and select the version number at the bottom right.
-2. Drop the fixed file into the **Add new version** box.
+2. Drop the fixed file into the **Add new version** box, or select **Choose file**.
 
 ![The version history. Versions v3, v2, and v1 are listed newest first, with a box for adding a new version below.](/guides/images/history.en.webp)
 
@@ -33,6 +33,8 @@ If a file has changed since you last opened it, the shared page tells you.
 1. Select the version number at the bottom right.
 2. Select the version you want from the history.
 3. When you finish, select **Back to current version**.
+
+The owner can open every version. Other people can open the version that was current when the file was shared with them, and anything newer. Older draft content does not become visible to people you share with later.
 
 To go back to earlier content, add that content again as a new version.
 
@@ -61,7 +63,10 @@ Once you set a number, older versions are deleted. **Deleted versions cannot be 
 ## Who can update a file
 
 - The owner of the file
-- People in the same workspace who can post. They can update a file they can open if it is shared with everyone in the workspace or with a project
+- For a file in a project, people with **Can post** or **Can manage** in that project
+- For a file outside a project, people in the same workspace, if the file is shared with everyone in the workspace
+
+The rules are the same from the browser, an AI, or the CLI.
 
 The owner and the share link stay the same when someone else updates the file.
 

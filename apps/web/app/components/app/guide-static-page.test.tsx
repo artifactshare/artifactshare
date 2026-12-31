@@ -56,4 +56,24 @@ describe('GuideStaticPage', () => {
     expect(page).toContain('href="/ja/guides"')
     expect(page.match(/href="#steps"/g)).toHaveLength(2)
   })
+
+  test('puts the sections list before the first section on a page that is not a guide', () => {
+    const page = renderLocaleMarkup(
+      <GuideStaticPage
+        html={trustedHtmlFixture(
+          '<h1>Policy</h1><p>Intro</p><h2 id="data">Data</h2>',
+        )}
+        locale="ja"
+        toc={[{ id: 'data', label: 'Data' }]}
+      />,
+      { locale: 'ja' },
+    )
+    expect(page).not.toContain('最終確認日')
+    expect(page.match(/href="#data"/g)).toHaveLength(2)
+    const list = page.indexOf('href="#data"')
+    expect(list).toBeGreaterThan(page.indexOf('<p>Intro'))
+    expect(list).toBeLessThan(page.indexOf('<h2 id="data"'))
+    // The page body links to the guides hub only from a guide.
+    expect(page).not.toContain('class="m-0 mb-4 text-sm"')
+  })
 })

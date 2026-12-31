@@ -46,7 +46,7 @@ const COPY = {
   },
   ja: {
     title: 'ガイド',
-    lead: 'Artifact Share でできること、ファイルを見られる人、始め方がわかります。どのガイドもログインせずに読めます。',
+    lead: 'Artifact Share でできること、誰がファイルを見られるか、始め方がわかります。どのガイドもログインせずに読めます。',
     description:
       'Artifact Share のガイドです。サービスの概要、機能ごとの使い方、始め方、詳しい仕様をまとめています。',
     features: '機能ごとのガイド',
@@ -56,7 +56,7 @@ const COPY = {
         {
           path: '/start',
           title: '始め方',
-          body: 'Web、CLI、MCP のどれからでも投稿できます。Free プランはカード不要です。',
+          body: 'Web、CLI、MCP のどれからでも投稿できます。Free プランはクレジットカード不要です。',
         },
         {
           path: '/connect',
