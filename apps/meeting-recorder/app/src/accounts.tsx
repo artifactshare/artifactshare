@@ -66,7 +66,9 @@ export function Accounts({
         tabIndex={-1}
         className="flex flex-col gap-2 outline-none empty:-mt-3"
       >
-        <SharingNotice sharing={{ ...work, own: target }} />
+        {(!done || isBusy(work)) && (
+          <SharingNotice sharing={{ ...work, own: target }} />
+        )}
         {done && <Done role="status">{done}</Done>}
       </div>
       <div className="flex flex-wrap gap-2 empty:-mt-3">
