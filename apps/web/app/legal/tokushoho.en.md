@@ -1,4 +1,4 @@
-**Last updated:** 2026-07-07
+**Last updated:** 2026-12-31
 
 This page is the legally required disclosure under the Japanese Specified
 Commercial Transactions Act (特定商取引法) for paid plans of Artifact Share.
@@ -14,7 +14,8 @@ Koji Mizoguchi, CEO
 
 ## Address
 
-2-1-2 Tsukuda, Chuo-ku, Tokyo 104-0051, Japan
+7F Nihombashi Mizuno Bldg., 1-11-12 Nihombashi Muromachi, Chuo-ku, Tokyo
+103-0022, Japan
 
 ## Contact
 
