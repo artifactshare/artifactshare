@@ -80,6 +80,43 @@ test.each([
   },
 )
 
+test('names a sign-in left by an older meeting app, and no other app', () => {
+  const html = (publisherClientName: string) => {
+    const router = createMemoryRouter([
+      {
+        path: '/',
+        element: (
+          <CliSessionsSection
+            onRevoked={vi.fn()}
+            cliFamilies={[
+              {
+                familyId: 'family-app',
+                preset: 'publisher',
+                deviceName: null,
+                publisherClientName,
+                createdAt: '2026-01-01T00:00:00.000Z',
+                lastUsedAt: null,
+              },
+            ]}
+          />
+        ),
+      },
+    ])
+    try {
+      return renderToStaticMarkup(
+        <LocaleProvider locale="en">
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      )
+    } finally {
+      router.dispose()
+    }
+  }
+  const label = 'An older version of the meeting app.'
+  expect(html('Artifact Share Meetings Office Mac')).toContain(label)
+  expect(html('Employee dashboard')).not.toContain(label)
+})
+
 function request(values: Record<string, string>) {
   const form = new FormData()
   for (const [key, value] of Object.entries(values)) form.set(key, value)

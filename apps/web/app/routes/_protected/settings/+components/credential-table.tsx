@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { TableEmptyRow } from '~/components/form/table-empty-row'
+import { TeamMutedParagraph } from '~/components/form/team-muted'
 import {
   Table,
   TableBody,
@@ -22,6 +22,10 @@ export function CredentialTable({
   createdLabel?: TKey
 }) {
   const { t } = useT()
+  if (empty)
+    return (
+      <TeamMutedParagraph className="m-0">{emptyMessage}</TeamMutedParagraph>
+    )
   return (
     <Table className="[&_td]:whitespace-normal">
       <TableHeader>
@@ -36,12 +40,7 @@ export function CredentialTable({
           </TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>
-        {children}
-        {empty ? (
-          <TableEmptyRow colSpan={4}>{emptyMessage}</TableEmptyRow>
-        ) : null}
-      </TableBody>
+      <TableBody>{children}</TableBody>
     </Table>
   )
 }

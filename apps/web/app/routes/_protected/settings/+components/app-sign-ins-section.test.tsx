@@ -103,15 +103,18 @@ test('signing out computers one by one says what happened each time', async () =
   expect(await confirm('#sign-out-app-mac', 'Sign out')).toContain(
     'To stop it right away, use “Sign out all”',
   )
-  expect(container.textContent).toContain('Signed out the app on Office Mac.')
+  expect(container.textContent).toContain(
+    'Signed out the app on Office Mac. It will lose access within 15 minutes.',
+  )
   expect(container.querySelector('#sign-out-app-mac')).toBeNull()
 
-  expect(await confirm('#sign-out-app-pc', 'Sign out')).not.toContain(
-    'Sign out all',
-  )
+  const lastComputer = await confirm('#sign-out-app-pc', 'Sign out')
+  expect(lastComputer).toContain('right away')
+  expect(lastComputer).not.toContain('Sign out all')
   expect(container.textContent).toContain(
     'Signed out the app on Unnamed computer.',
   )
+  expect(container.textContent).not.toContain('15 minutes')
   expect(container.textContent).toContain('No apps are signed in.')
 })
 

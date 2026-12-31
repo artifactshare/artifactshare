@@ -7,7 +7,7 @@ import { bindI18n } from '~/lib/i18n'
 import type { Locale } from '~/i18n/messages'
 const language = vi.hoisted(() => ({ locale: 'en' as Locale }))
 import { SettingsNav } from './+components/settings-nav'
-import { CardsIcon, PlugIcon, TerminalWindowIcon } from '@phosphor-icons/react'
+import { CardsIcon, PlugIcon, DevicesIcon } from '@phosphor-icons/react'
 import { iconGlyph } from '~/test/icon-glyph'
 
 /** The menu as the Settings shell route at `shell` renders it at `path`. */
@@ -41,7 +41,7 @@ test.each(['en', 'ja'] as const)(
       )
       const link = (href: string) =>
         html.match(new RegExp(`href="${href}"[^>]*>(<svg.*?)</a>`))?.[1]
-      expect(link('/settings/tokens')).toContain(iconGlyph(TerminalWindowIcon))
+      expect(link('/settings/tokens')).toContain(iconGlyph(DevicesIcon))
       expect(link('/settings/integrations')).toContain(iconGlyph(PlugIcon))
       if (admin && kind === 'team')
         expect(link('/settings/inventory')).toContain(

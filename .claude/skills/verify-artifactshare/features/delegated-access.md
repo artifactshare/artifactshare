@@ -11,10 +11,10 @@ A person can let a program act for them: a personal API token, a CLI sign-in, an
 
 ## How to get to it (user POV)
 
-- API token: Settings › MCP and CLI › Create token.
-- CLI sign-in, agent key, and publisher app: the program opens `/device?user_code=<code>`. The person answers `Did you start this sign-in?`, then reviews what the program can do and allows it. `Settings > MCP and CLI` lists all three under `Devices signed in with the CLI`, each with `Revoke`, and offers `Revoke all CLI sessions`.
-- MCP connection: the AI service opens the `Allow MCP connection` page, where the person picks `Read and write` or `Read only`. `Settings > MCP and CLI` switches or disconnects it later, and offers `Disconnect all` with two or more connections.
-- Installed app (Artifact Share Meetings): the app opens `/api/auth/oauth2/authorize` with `client_id=artifactshare-meetings`. The `Sign in to Artifact Share Meetings` page shows the account and what the app can do. `Settings > MCP and CLI` lists each computer under `Signed-in apps`, only while one is signed in, with `Sign out` per computer and `Sign out all` for two or more.
+- API token: Settings › Apps and connections › Create token.
+- CLI sign-in, agent key, and publisher app: the program opens `/device?user_code=<code>`. The person answers `Did you start this sign-in?`, then reviews what the program can do and allows it. `Settings > Apps and connections` lists all three under `Devices signed in with the CLI`, each with `Sign out`, and offers `Sign out all` with two or more.
+- MCP connection: the AI service opens the `Allow MCP connection` page, where the person picks `Read and write` or `Read only`. `Settings > Apps and connections` switches or disconnects it later, and offers `Disconnect all` with two or more connections.
+- Installed app (Artifact Share Meetings): the app opens `/api/auth/oauth2/authorize` with `client_id=artifactshare-meetings`. The `Sign in to Artifact Share Meetings` page shows the account and what the app can do. `Settings > Apps and connections` lists each computer under `Signed-in apps`, only while one is signed in, with `Sign out` per computer and `Sign out all` for two or more.
 - Bot: a workspace admin opens Settings › Bots › `Create a bot`.
 
 ## Driving it with Playwright and the CLI
@@ -22,9 +22,9 @@ A person can let a program act for them: a personal API token, a CLI sign-in, an
 - `scripts/journeys/delegated-access.mjs` approves every credential in the browser, then calls the REST API and the MCP endpoint with each one. The credential is the subject here, so direct calls are the proof, unlike in the other features.
 - Every difference from the table is one line, such as `publisher read own-private: the table says refused, the app answered 200`.
 - A program can add `&account=<user id>` to the `/device` address. The page then offers approval only to that account, and shows any other how to switch or copy the link.
-- A publisher app reads `GET /api/cli/destinations` and sends the person to its `choose_url`, `/destinations/<client id>`, to allow or remove a project. `Settings > MCP and CLI` links to the same page from the app's row.
+- A publisher app reads `GET /api/cli/destinations` and sends the person to its `choose_url`, `/destinations/<client id>`, to allow or remove a project. `Settings > Apps and connections` links to the same page from the app's row.
 - After a deliberate change to what a credential may do, change the table in the same commit.
-- **End everything at once.** No journey drives it. `Revoke all CLI sessions` › `Revoke all` makes the next call with a publisher's token answer 401. `Disconnect all` › `Disconnect all` empties the list of connections.
+- **End everything at once.** No journey drives it. `Sign out all` › `Sign out all` under `Devices signed in with the CLI` makes the next call with a publisher's token answer 401. `Disconnect all` › `Disconnect all` empties the list of connections.
 
 ## Gotchas
 

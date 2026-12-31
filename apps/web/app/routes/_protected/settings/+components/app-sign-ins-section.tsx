@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Button } from '@artifactshare/ui/button'
 import { TableCell, TableRow } from '@artifactshare/ui/table'
 import { useRelativeTime } from '~/components/app/render-clock'
@@ -15,9 +15,11 @@ type Open = (target: RevokeTarget, triggerId: string) => void
 
 export function AppSignInsSection({
   signIns,
+  notice,
   onSignedOut,
 }: {
   signIns: AppSignIn[]
+  notice: ReactNode
   onSignedOut: (message: string) => void
 }) {
   const { t } = useT()
@@ -43,6 +45,7 @@ export function AppSignInsSection({
         ) : undefined
       }
     >
+      {notice}
       <CredentialTable
         empty={signIns.length === 0}
         emptyMessage={t('settings.apps.empty')}
@@ -71,7 +74,12 @@ export function AppSignInsSection({
             setHasSignedOut(true)
             onSignedOut(
               'name' in dialog.target
-                ? t('settings.apps.signedOut', { name: dialog.target.name })
+                ? t(
+                    'hasOthers' in dialog.target && dialog.target.hasOthers
+                      ? 'settings.apps.signedOutWithOthers'
+                      : 'settings.apps.signedOut',
+                    { name: dialog.target.name },
+                  )
                 : t('settings.apps.signedOutAll'),
             )
           }}
@@ -100,6 +108,7 @@ function SignOutAll({
       size="sm"
       type="button"
       id={id}
+      aria-describedby={HEADING_ID}
       className={className}
       onClick={() => onSignOut({ intent: 'sign-out-all-apps' }, id)}
     >

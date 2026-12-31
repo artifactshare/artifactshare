@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useFetcher } from 'react-router'
 import { useRelativeTime } from '~/components/app/render-clock'
 import { SettingsSection } from '~/components/form/settings-section'
@@ -23,10 +23,12 @@ type Open = (target: RevokeTarget, triggerId: string) => void
 
 export function McpConnectionsSection({
   connections,
+  notice,
   onDisconnected,
 }: {
   connections: McpConnection[]
-  onDisconnected: () => void
+  notice: ReactNode
+  onDisconnected: (message: string) => void
 }) {
   const { t } = useT()
   const [dialog, setDialog] = useState<{
@@ -38,7 +40,15 @@ export function McpConnectionsSection({
     <SettingsSection
       headingId="mcp-connections-heading"
       title={t('settings.mcp.title')}
-      description={t('settings.mcp.body')}
+      description={
+        connections.length > 0 ? (
+          <>
+            {t('settings.mcp.body')} {t('settings.mcp.accessBody')}
+          </>
+        ) : (
+          t('settings.mcp.body')
+        )
+      }
       actions={
         connections.length > 1 ? (
           <DisconnectAll
@@ -49,6 +59,7 @@ export function McpConnectionsSection({
         ) : undefined
       }
     >
+      {notice}
       <CredentialTable
         empty={connections.length === 0}
         emptyMessage={t('settings.mcp.empty')}
@@ -72,7 +83,13 @@ export function McpConnectionsSection({
       {dialog ? (
         <RevokeDialog
           target={dialog.target}
-          onRevoked={onDisconnected}
+          onRevoked={() =>
+            onDisconnected(
+              'name' in dialog.target
+                ? t('settings.mcp.disconnected', { name: dialog.target.name })
+                : t('settings.mcp.disconnectedAll'),
+            )
+          }
           fallbackFocusId="mcp-connections-heading"
           returnFocusId={dialog.triggerId}
           onClose={() => setDialog(null)}

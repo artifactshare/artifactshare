@@ -11,4 +11,4 @@ When you connect Claude, ChatGPT, or another AI service over MCP, you can now ch
 
 “Read and write” is selected at first, as before. With “Read only”, the AI can read files and comments, but it cannot create, change, share, or delete anything.
 
-To change it later, open “MCP and CLI” in Settings. Changes and disconnections take effect right away. Services you already connected keep working.
+To change it later, open “Apps and connections” in Settings. Changes and disconnections take effect right away. Services you already connected keep working.
