@@ -37,7 +37,6 @@ import { ErrorNote, Facts } from './parts'
 import { Timeline, VoiceDot } from './timeline'
 import { t } from './i18n/text.ts'
 
-const INAUDIBLE_DRIFT_S = 0.1
 const SKIP_S = 10
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2]
 const SPEED = 'playback-speed'
@@ -48,13 +47,13 @@ const usualSpeed = () => {
   return SPEEDS.includes(speed) ? speed : 1
 }
 
-function setSpeedOf(track: HTMLAudioElement, speed: number) {
-  track.defaultPlaybackRate = speed
-  track.playbackRate = speed
+function setSpeedOf(audio: HTMLAudioElement, speed: number) {
+  audio.defaultPlaybackRate = speed
+  audio.playbackRate = speed
 }
 
-export function usePlayer(files: Detail['audio'] | undefined) {
-  const tracks = useRef<[HTMLAudioElement, HTMLAudioElement]>(undefined)
+export function usePlayer(file: Detail['audio'] | undefined) {
+  const audio = useRef<HTMLAudioElement>(undefined)
   const [playing, setPlaying] = useState(false)
   const [started, setStarted] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -63,7 +62,7 @@ export function usePlayer(files: Detail['audio'] | undefined) {
   const [speed, setSpeed] = useState(usualSpeed)
 
   const pause = () => {
-    for (const track of tracks.current ?? []) track.pause()
+    audio.current?.pause()
     setPlaying(false)
   }
   const fail = useEffectEvent(() => {
@@ -71,40 +70,30 @@ export function usePlayer(files: Detail['audio'] | undefined) {
     setFailed(true)
   })
 
-  // agent-allow(effect): owns two audio elements outside React and stops them when the screen closes
+  // agent-allow(effect): owns an audio element outside React and stops it when the screen closes
   useEffect(() => {
-    if (!files) return
-    const pair: [HTMLAudioElement, HTMLAudioElement] = [
-      new Audio(files[0]),
-      new Audio(files[1]),
-    ]
-    const [lead, other] = pair
-    tracks.current = pair
-    for (const track of pair) setSpeedOf(track, usualSpeed())
-    lead.ontimeupdate = () => {
-      setTime(lead.currentTime)
-      if (Math.abs(lead.currentTime - other.currentTime) > INAUDIBLE_DRIFT_S)
-        other.currentTime = lead.currentTime
-    }
-    lead.onended = () => setPlaying(false)
-    lead.onerror = other.onerror = () => fail()
+    if (!file) return
+    const player = new Audio(file)
+    audio.current = player
+    setSpeedOf(player, usualSpeed())
+    player.ontimeupdate = () => setTime(player.currentTime)
+    player.onended = () => setPlaying(false)
+    player.onerror = () => fail()
     return () => {
-      for (const track of pair) {
-        track.onerror = null
-        track.pause()
-        track.removeAttribute('src')
-        track.load()
-      }
-      tracks.current = undefined
+      player.onerror = null
+      player.pause()
+      player.removeAttribute('src')
+      player.load()
+      audio.current = undefined
       setPlaying(false)
       setStarted(false)
       setFailed(false)
       setTime(0)
     }
-  }, [files])
+  }, [file])
 
   const seek = (seconds: number) => {
-    for (const track of tracks.current ?? []) track.currentTime = seconds
+    if (audio.current) audio.current.currentTime = seconds
     setTime(seconds)
     setStarted(true)
     setJumps((count) => count + 1)
@@ -114,7 +103,7 @@ export function usePlayer(files: Detail['audio'] | undefined) {
     setPlaying(true)
     setJumps((count) => count + 1)
     try {
-      await Promise.all((tracks.current ?? []).map((track) => track.play()))
+      await audio.current?.play()
     } catch (e) {
       pause()
       if (!(e instanceof DOMException && e.name === 'AbortError'))
@@ -124,14 +113,14 @@ export function usePlayer(files: Detail['audio'] | undefined) {
   const playFrom = (seconds: number) => {
     if (failed) {
       setFailed(false)
-      for (const track of tracks.current ?? []) track.load()
+      audio.current?.load()
     }
     seek(seconds)
     void play()
   }
   const changeSpeed = (next: number) => {
     localStorage.setItem(SPEED, String(next))
-    for (const track of tracks.current ?? []) setSpeedOf(track, next)
+    if (audio.current) setSpeedOf(audio.current, next)
     setSpeed(next)
   }
   return {
@@ -146,7 +135,7 @@ export function usePlayer(files: Detail['audio'] | undefined) {
     pause,
     playFrom,
     changeSpeed,
-    ready: files !== undefined,
+    ready: file !== undefined,
   }
 }
 

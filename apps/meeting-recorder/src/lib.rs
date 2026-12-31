@@ -12,6 +12,7 @@ pub mod library;
 mod live;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod macos_speech;
+pub mod mixed;
 mod power;
 pub mod speakers;
 mod speech;

@@ -10,6 +10,7 @@ mod language;
 mod model;
 #[cfg(any(target_os = "macos", test))]
 mod old_name;
+mod player;
 mod skill;
 mod tools;
 mod updates;
@@ -21,7 +22,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use meeting_recorder::audio_use;
-use meeting_recorder::folder::{Source, Status};
+use meeting_recorder::folder::Status;
 use meeting_recorder::transcript::Segment;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
@@ -329,8 +330,6 @@ struct MeetingView {
 struct Detail {
     notes: Notes,
     segments: Vec<Segment>,
-    /// The files to play, in the order microphone, system audio.
-    audio: [PathBuf; 2],
     /// Whether the texts were saved to Artifact Share.
     transcript_shared: bool,
     minutes_shared: bool,
@@ -518,13 +517,11 @@ fn save_notes(app: State<Arc<App>>, id: MeetingId, notes: Notes) -> Answer<()> {
 
 #[tauri::command(async)]
 fn detail(app: State<Arc<App>>, id: MeetingId) -> Answer<Detail> {
-    let folder = app.library.recording(id);
     let is_shared =
         |text| artifact_share::shared(&app.library.shared_path(id, text)).map(|shared| shared.is_some());
     Ok(Detail {
         notes: app.library.notes(id).map_err(text)?,
         segments: app.library.segments(id).map_err(text)?,
-        audio: [Source::Mic, Source::System].map(|source| folder.audio(source)),
         transcript_shared: is_shared(SharedText::Transcript).map_err(text)?,
         minutes_shared: is_shared(SharedText::Minutes).map_err(text)?,
     })
@@ -844,6 +841,12 @@ fn main() {
         let _ = show_main(tauri);
     }));
     let app = builder
+        .register_asynchronous_uri_scheme_protocol(player::SCHEME, |context, request, responder| {
+            let app = context.app_handle().state::<Arc<App>>().inner().clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                responder.respond(player::answer(&app.library, &request));
+            });
+        })
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
