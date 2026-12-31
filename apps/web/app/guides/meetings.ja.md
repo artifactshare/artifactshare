@@ -18,9 +18,8 @@ Artifact Share Meetings は、会議を録音し、PC の中で文字起こし�
 1. インストーラーをダウンロードします。
    - [Windows 版のインストーラー](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/ArtifactShareMeetings-Setup.exe)
    - [Mac 版のインストーラー](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/ArtifactShareMeetings.dmg)
-2. インストールして、アプリを開きます。試験版は署名していないので、最初に警告が出ます。
-   - Windows では、「詳細情報」から「実行」を選びます。
-   - Mac では、警告を閉じてから、「システム設定」の「プライバシーとセキュリティ」で「このまま開く」を選びます。
+2. インストールして、アプリを開きます。
+   - Windows 版はまだ署名していないので、最初に警告が出ます。「詳細情報」から「実行」を選びます。
 3. 会議が始まったら「録音を始める」を、終わったら「録音を終える」を押します。
 4. 文字起こしが終わったら「議事録を作る」を押します。PC に Claude Code か Codex が入っていて、ログインしてあれば、アプリの中で作れます。なければ、Artifact Share をコネクタとして追加したブラウザの Claude か ChatGPT で作ります。
 

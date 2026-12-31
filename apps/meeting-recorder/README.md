@@ -22,12 +22,9 @@
 | Windows | Windows 11                    | [ArtifactShareMeetings-Setup.exe](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/ArtifactShareMeetings-Setup.exe) |
 | Mac     | Apple シリコン、macOS 26 以降 | [ArtifactShareMeetings.dmg](https://github.com/artifactshare/artifactshare/releases/download/meeting-recorder-preview/ArtifactShareMeetings.dmg)             |
 
-まだ署名していないので、最初に開くときに警告が出ます。
+Windows 版はまだ署名していないので、最初に開くときに「Windows によって PC が保護されました」と出ます。「詳細情報」から「実行」を選びます。
 
-- **Windows:** 「Windows によって PC が保護されました」と出たら、「詳細情報」から「実行」を選びます。
-- **Mac:** 一度開いて警告を閉じ、「システム設定」の「プライバシーとセキュリティ」で「このまま開く」を選びます。
-
-新しいバージョンが出ると、アプリが自動でダウンロードし、「新しい会議」の画面に「更新する」ボタンを出します。録音中や文字起こし中には出しません。Mac では、まだ Apple の署名がないので、更新のたびに録音の許可をもう一度聞かれることがあります。
+新しいバージョンが出ると、アプリが自動でダウンロードし、「新しい会議」の画面に「更新する」ボタンを出します。録音中や文字起こし中には出しません。Mac では、0.2.52 以前から更新したときに、録音の許可をもう一度聞かれることがあります。
 
 以前の名前「Meeting Recorder」で入れたアプリは、更新するとこの名前に置き換わります。会議と設定はそのまま残ります。Windows でタスクバーに留めていたときは、留め直してください。
 
