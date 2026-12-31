@@ -6,7 +6,7 @@ use std::path::Path;
 
 pub const SAMPLE_RATE: u32 = 16_000;
 
-const HEADER_BYTES: u64 = 44;
+pub(crate) const HEADER_BYTES: u64 = 44;
 
 /// Packets this close to the end of the track are treated as contiguous. Capture timestamps
 /// jitter, and padding every small difference would insert clicks.
@@ -119,7 +119,7 @@ impl Track {
     }
 }
 
-fn header(frames: u64) -> [u8; HEADER_BYTES as usize] {
+pub(crate) fn header(frames: u64) -> [u8; HEADER_BYTES as usize] {
     let data = (frames * 2).min(u32::MAX as u64 - 36) as u32;
     let mut h = [0; HEADER_BYTES as usize];
     h[0..4].copy_from_slice(b"RIFF");

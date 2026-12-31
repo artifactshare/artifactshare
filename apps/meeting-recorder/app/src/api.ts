@@ -101,7 +101,7 @@ export type Segment = {
 export type Detail = {
   notes: Notes
   segments: Segment[]
-  audio: [string, string]
+  audio: string
   transcript_shared: boolean
   minutes_shared: boolean
 }
@@ -290,11 +290,8 @@ export const askAssistant = (assistant: Assistant, prompt: string) =>
   invoke<void>('ask_assistant', { assistant, prompt })
 
 export async function loadDetail(id: number): Promise<Detail> {
-  const { audio, ...rest } = await invoke<Detail>('detail', { id })
-  return {
-    ...rest,
-    audio: [convertFileSrc(audio[0]), convertFileSrc(audio[1])],
-  }
+  const detail = await invoke<Omit<Detail, 'audio'>>('detail', { id })
+  return { ...detail, audio: convertFileSrc(String(id), 'meeting-audio') }
 }
 
 export const loadLanguage = () => invoke<Language>('language')
