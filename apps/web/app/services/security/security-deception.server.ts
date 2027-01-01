@@ -133,7 +133,7 @@ function displayed(value: string | null, limit = 128) {
 }
 export function deceptionDigest(rows: Signal[]) {
   const heading =
-    'Suspicious authenticated API exploration — investigation required; this is not proof of AI use, malice or compromise.\ncredential_inventory_v1 authenticated_decoy_probe\n'
+    '*API の不審な利用がありました*\nログイン済みの利用者が、おとりの API（credential_inventory_v1）を呼び出しました。悪用や乗っ取りと決まったわけではありません。\n*次にすること:* 下の actor と client に心当たりがあるかを確かめ、なければトークンを無効にしてください。\n'
   const budget = Math.floor((4000 - heading.length) / Math.max(rows.length, 1))
   return (
     heading +
