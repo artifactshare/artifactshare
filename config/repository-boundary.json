@@ -233,7 +233,8 @@
       ".github/workflows/release-npm-reserved.yml",
       ".github/workflows/flaky-detector.yml",
       ".github/workflows/nightly-journeys.yml",
-      ".github/workflows/macos-cli.yml"
+      ".github/workflows/macos-cli.yml",
+      ".github/workflows/prototype-try-mac.yml"
     ]
   }
 }
