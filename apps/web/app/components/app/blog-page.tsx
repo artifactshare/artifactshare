@@ -9,11 +9,7 @@ import {
   guideStepLinkClassName,
   stackedTablesClassName,
 } from '~/components/app/guide-styles'
-import {
-  GuideRail,
-  GuideTocMobile,
-  type GuideTocItem,
-} from '~/components/app/guide-toc'
+import { GuideRail, type GuideTocItem } from '~/components/app/guide-toc'
 import { PublicFooter } from '~/components/app/public-footer'
 import { PublicHeader } from '~/components/app/public-header'
 import {
@@ -92,7 +88,6 @@ export function BlogPostPage({
             </h1>
             <PublishedDate post={post} />
           </header>
-          <GuideTocMobile items={toc} title={t('guide.onThisPage')} />
           <GuideProse
             data-toc-headings
             className={stackedTablesClassName}

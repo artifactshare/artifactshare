@@ -709,13 +709,14 @@ async function blogShots(run, versions) {
       .click()
     await dialog.waitFor({ state: 'detached' })
     cli('update', url, resolve(versions[1]))
+    await page.setViewportSize({ width: 680, height: 560 })
     await openFile(page, url, '1Password')
-    const faq = page.frameLocator('iframe').first().locator('#faq')
-    await faq.locator('details').last().locator('summary').click()
-    await faq.evaluate((element) => element.scrollIntoView())
-    await save(page, image('update'), {
-      clip: { x: 0, y: 0, width: 1000, height: 560 },
-    })
+    const added = page.frameLocator('iframe').first().locator('details').last()
+    await added.locator('summary').click()
+    await added.evaluate((element) =>
+      element.closest('section').scrollIntoView(),
+    )
+    await save(page, image('update'))
   } catch (error) {
     const page = browser.contexts().at(-1).pages()[0]
     await page.screenshot({ path: join(run.evidenceDir, 'failed-blog.png') })

@@ -10,9 +10,9 @@ export const BLOG_PATH = '/ja/blog'
 export const BLOG_POSTS: readonly [BlogPost, ...BlogPost[]] = [
   {
     slug: 'readable-documents-with-ai',
-    title: '社員に配る案内を、AI に最初から読みやすく作らせる方法',
+    title: '社員に配る案内を、AI に図入りで読みやすく作らせる方法',
     description:
-      '社員に配る案内を AI に作らせるとき、最初の指示に何を書けば読みやすくなるのか、1Password の設定案内を 28 本作って比べました。そのまま使える指示文と、配ったあとに同じ URL で直す方法も紹介します。',
+      'AI に社員向けの案内を作らせると、文字ばかりになりがちです。図と絵を見ながら進められる案内に変える指示文を、1Password の設定案内を例に紹介します。社内への配り方と、配ったあとの直し方も説明します。',
     publishedDate: '2027-01-14',
   },
 ]
