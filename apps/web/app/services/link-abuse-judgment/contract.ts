@@ -78,14 +78,13 @@ export function parseLinkAbuseJudgment(
       : decoded
   const parsed = judgmentSchema.parse(normalized)
   const allowed = new Set(allowedExternalDomains)
-  if (parsed.externalTargets.some((hostname) => !allowed.has(hostname))) {
-    throw new Error('judgment returned an external target outside the input')
-  }
   return {
     ...parsed,
     reason: parsed.reason.replace(/\s+/gu, ' '),
     impersonatedBrand: parsed.impersonatedBrand?.replace(/\s+/gu, ' ') ?? null,
-    externalTargets: [...new Set(parsed.externalTargets)],
+    externalTargets: [...new Set(parsed.externalTargets)].filter((hostname) =>
+      allowed.has(hostname),
+    ),
   }
 }
 
