@@ -380,7 +380,6 @@ const BOT_OWNER = {
 }
 
 const TEAM_BOTS: BotsLoaderData = {
-  botCreationEnabled: true,
   currentUser: BOT_OWNER,
   bots: [
     {
@@ -747,7 +746,7 @@ export const SETTINGS_STATES = {
       members: members([AOI, MAYA, LUCAS], []),
       tokens: OWNER_TOKENS,
       analytics: {},
-      bots: { bots: [], botCreationEnabled: true, currentUser: BOT_OWNER },
+      bots: { bots: [], currentUser: BOT_OWNER },
       externalAccess: { policy: FREE_POLICY },
       integrations: { connections: [] },
       activity: FREE_ACTIVITY,

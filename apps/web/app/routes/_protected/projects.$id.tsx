@@ -31,10 +31,7 @@ import {
   ProjectForm,
   type ProjectFormActionResult,
 } from '~/components/app/project-form'
-import {
-  ProjectMembersDialog,
-  type ProjectBots,
-} from './+components/project-members-dialog'
+import { ProjectMembersDialog } from './+components/project-members-dialog'
 import {
   countProjectMembers,
   memberCountLabel,
@@ -46,6 +43,7 @@ import {
 } from './+components/project-replayed-notice'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { isHomeWorkspaceAdmin } from '~/modules/access'
+import type { WorkspaceBotRow } from '~/modules/membership'
 import { skillDefaultChain } from '~/services/skill/skill-default-chain.server'
 import { projectSkillChoices } from '~/services/skill/skill-defaults.server'
 import {
@@ -198,7 +196,7 @@ type MemberLoaderData = {
   slackChannel: Awaited<ReturnType<typeof getContainerSlackChannel>>
   canUpload: boolean
   canEditProject: boolean
-  projectBots: ProjectBots | null
+  projectBots: WorkspaceBotRow[] | null
   projectArtifactCount: number
   projectActivity: ProjectActivityData
   defaultSkill: ProjectDefaultSkill | null
@@ -344,11 +342,9 @@ async function loadProjectPage(
     canPlaceIntoProject(db, user, project.id),
   ])
   const workspaceHd = workspace?.hd ?? user.hd
-  const [shareDefaults, bots, botsEnabled, defaultSkill] = await Promise.all([
+  const [shareDefaults, bots, defaultSkill] = await Promise.all([
     listProjectShareDefaults(db, user.workspaceId, project.id, workspaceHd),
     canEditProject ? listProjectBots(db, user, project.id) : null,
-    canEditProject &&
-      isFlagOn('bot-members', { workspaceId: user.workspaceId }),
     loadProjectDefaultSkill(db, user, project.id, canEditProject),
   ])
 
@@ -378,10 +374,7 @@ async function loadProjectPage(
     shareDefaults,
     slackChannel,
     canEditProject,
-    projectBots:
-      bots && !project.archivedAt && (botsEnabled || bots.length > 0)
-        ? { list: bots, canCreate: botsEnabled }
-        : null,
+    projectBots: project.archivedAt ? null : bots,
     projectArtifactCount,
     projectActivity: await loadProjectActivity(db, user, access, timeZone),
     defaultSkill,

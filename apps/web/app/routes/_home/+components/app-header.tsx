@@ -16,7 +16,7 @@ import {
 } from '~/components/app/nav-menu'
 import { settingsNavItem } from '~/components/app/menu-items'
 
-export interface AppHeaderProps extends NavMenuData {
+interface AppHeaderProps extends NavMenuData {
   workspaceName: string
   user: UserInfo
   searchProject?: { id: string; name: string }
@@ -83,7 +83,7 @@ export function AppHeader({
       <div className={cn('max-nav:shrink-0 flex min-w-0', besideSearch)}>
         <MenuBrand workspaceName={workspaceName} title={t('tb.home')} />
       </div>
-      <SearchPalette inMenu project={searchProject} results={results} />
+      <SearchPalette project={searchProject} results={results} />
       <nav
         aria-label={t('lp.nav.menu')}
         className="max-tablet:hidden flex min-h-0 flex-1 flex-col"

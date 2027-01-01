@@ -28,7 +28,6 @@ const data = {
   },
   joinedProjects,
   skills: true,
-  leftNav: true,
 }
 
 function Page() {

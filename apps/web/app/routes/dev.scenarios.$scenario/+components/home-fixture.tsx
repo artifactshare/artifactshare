@@ -1,4 +1,3 @@
-import { Topbar } from '~/routes/_home/+components/topbar'
 import { AppShell } from '~/routes/_protected/+components/app-shell'
 import { RecentContent } from '~/routes/_home/+components/recent-content'
 import type { FileRowData } from '~/lib/file-row-data'
@@ -50,7 +49,7 @@ export function HomeFixture({ content }: { content: boolean }) {
           derivedTitle: null,
           projectId: 'fixture-project',
           projectName:
-            'A project name long enough to test the compact topbar and row boundaries',
+            'A project name long enough to test the compact row boundaries',
         }),
       ]
     : []
@@ -63,10 +62,13 @@ export function HomeFixture({ content }: { content: boolean }) {
     user: FIXTURE_USER,
   }
   return (
-    <>
-      <div data-regression-region="header">
-        <Topbar workspaceName={layoutData.workspaceName} user={FIXTURE_USER} />
-      </div>
+    <AppShell
+      data={{
+        workspaceName: layoutData.workspaceName,
+        user: FIXTURE_USER,
+        joinedProjects: [],
+      }}
+    >
       <main
         data-regression-region="main"
         className={listMainClassName}
@@ -74,7 +76,7 @@ export function HomeFixture({ content }: { content: boolean }) {
       >
         <RecentContent layoutData={layoutData} files={files} unreadEnabled />
       </main>
-    </>
+    </AppShell>
   )
 }
 
@@ -86,7 +88,6 @@ export function LeftNavFixture() {
         user: FIXTURE_USER,
         joinedProjects: LEFT_NAV_PROJECTS,
         skills: true,
-        leftNav: true,
       }}
     >
       <main

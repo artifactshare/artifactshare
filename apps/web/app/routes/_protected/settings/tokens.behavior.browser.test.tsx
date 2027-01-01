@@ -22,7 +22,7 @@ import {
   lostConnection,
   throughClientAction,
 } from '~/test/interrupted-submission'
-import { BottomTabBar } from '~/routes/_home/+components/bottom-tab-bar'
+import { MenuTabBar } from '~/routes/_home/+components/menu-tab-bar'
 import type { ApiTokenListItem } from '~/services/api-tokens.server'
 import ApiTokensPage from './+components/ai-tools-page'
 import { clientAction } from './_content/tokens'
@@ -67,7 +67,7 @@ function TokensPage({ tabBar }: { tabBar: boolean }) {
           createdToken: null,
         }}
       />
-      {tabBar ? <BottomTabBar /> : null}
+      {tabBar ? <MenuTabBar workspaceName="Workspace" /> : null}
     </TooltipProvider>
   )
 }

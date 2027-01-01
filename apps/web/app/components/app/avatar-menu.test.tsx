@@ -112,6 +112,7 @@ describe('AvatarMenu', () => {
           image: null,
           initial: 'U',
         }}
+        variant="shell"
       />,
     )
 
@@ -148,6 +149,7 @@ describe('AvatarMenu', () => {
           image: null,
           initial: 'U',
         }}
+        variant="shell"
       />,
     )
 

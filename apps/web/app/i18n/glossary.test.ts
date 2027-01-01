@@ -4,7 +4,6 @@ import ja from './ja.json'
 const HOME_AS_PAGE_NAME = new Set([
   'root.error.missing.description',
   'tb.home',
-  'tb.homeView',
   'vw.homeLink',
   'project.home',
   'lp.nav.home',

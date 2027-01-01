@@ -34,14 +34,8 @@ export async function loader({
 }: Route.LoaderArgs): Promise<BotsLoaderData> {
   requireSettingsAdminPage(context)
   const user = requireUser(context)
-  const db = createDb()
-  const [bots, botCreationEnabled] = await Promise.all([
-    listWorkspaceBots(db, user),
-    isFlagOn('bot-members', { workspaceId: user.workspaceId }),
-  ])
   return {
-    bots,
-    botCreationEnabled,
+    bots: await listWorkspaceBots(createDb(), user),
     currentUser: { id: user.id, name: user.name, email: user.email },
   }
 }
@@ -107,14 +101,12 @@ function createBot(context: Route.ActionArgs['context'], form: FormData) {
   const user = requireUser(context)
   const actor = { id: user.id, workspaceId: user.workspaceId }
   return submitBotCreate(form, botCreateFormSchema, async (bot) =>
-    (await isFlagOn('bot-members', { workspaceId: user.workspaceId }))
-      ? createWorkspaceBot(createDb(), actor, {
-          ...bot,
-          businessBotLimit: await isFlagOn('business-bot-limit', {
-            workspaceId: user.workspaceId,
-          }),
-        })
-      : { kind: 'feature-not-available' as const },
+    createWorkspaceBot(createDb(), actor, {
+      ...bot,
+      businessBotLimit: await isFlagOn('business-bot-limit', {
+        workspaceId: user.workspaceId,
+      }),
+    }),
   )
 }
 

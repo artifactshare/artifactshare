@@ -65,7 +65,7 @@ export function AvatarMenuTrigger({
   showDot,
 }: {
   user: UserInfo
-  variant: 'default' | 'shell' | 'viewer'
+  variant: 'shell' | 'viewer'
   className?: string
   accessRequestCount: number
   showDot: boolean

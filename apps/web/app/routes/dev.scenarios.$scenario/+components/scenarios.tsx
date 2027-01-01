@@ -266,7 +266,7 @@ export const scenarioRegistry: Record<ScenarioId, ScenarioDefinition> = {
   'app-home-empty': {
     title: 'App home empty',
     component: () => <HomeFixture content={false} />,
-    requiredRegions: ['header', 'main'],
+    requiredRegions: ['main'],
     requiresHeading: true,
     requiresPrimary: false,
     requiredMarkers: ['data-slot="empty"'],
@@ -281,7 +281,7 @@ export const scenarioRegistry: Record<ScenarioId, ScenarioDefinition> = {
   'app-home-content': {
     title: 'App home content',
     component: () => <HomeFixture content />,
-    requiredRegions: ['header', 'main'],
+    requiredRegions: ['main'],
     requiresHeading: true,
     requiresPrimary: false,
     requiredMarkers: [

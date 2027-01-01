@@ -5,10 +5,7 @@ import { AuthorAvatar } from '~/components/app/author-avatar'
 import { BrandMark } from '@artifactshare/ui/brand-mark'
 import { PublicFooter } from '~/components/app/public-footer'
 import { IconButton } from '@artifactshare/ui/icon-button'
-import {
-  NavigationLink,
-  NavigationLinkDisabled,
-} from '~/components/app/navigation-link'
+import { NavigationLinkDisabled } from '~/components/app/navigation-link'
 import { TabNav, TabNavLink } from '~/components/app/tab-nav'
 import { Inline } from '~/components/layout/inline'
 
@@ -84,12 +81,6 @@ export const appSections: GallerySection[] = [
     file: 'app/navigation-link',
     element: (
       <Inline gap="3" align="center" wrap>
-        <NavigationLink
-          variant="topbar"
-          to="/projects"
-          icon={StackIcon}
-          label="Projects"
-        />
         <TabNav aria-label="Settings navigation" orientation="responsive">
           <TabNavLink
             to="/settings"

@@ -17,7 +17,7 @@ Every bot has exactly one responsible person, its owner, and that person can be 
 
 ## Driving it with Playwright and the CLI
 
-Preconditions: as for `bot-project-roles` (`DEV_FLAGS=bot-members`). The journey signs in twice, as `Team owner` (a workspace admin) and `Team member` (an ordinary member of the same workspace), so it can tell admin authority from ownership.
+Preconditions: as for `bot-project-roles`. The journey signs in twice, as `Team owner` (a workspace admin) and `Team member` (an ordinary member of the same workspace), so it can tell admin authority from ownership.
 
 - **Whole journey.** Run `node .claude/skills/verify-artifactshare/scripts/journeys/bot-owner.mjs`. It prints one `ok` line per step and ends with `PASS bot-owner`. The evidence is in `evidence/bot-owner/`.
 - **Make the member a project manager.** The admin creates a project, opens the members dialog, fills the recipient `combobox` with the member's address, clicks the suggestion, and sets that row's `Role` to `Can manage`.

@@ -8,16 +8,13 @@ import type { createWorkspaceBot } from '~/modules/membership'
 
 type CreateWorkspaceBotResult = Awaited<ReturnType<typeof createWorkspaceBot>>
 
-type Refusal =
-  | Exclude<
-      CreateWorkspaceBotResult,
-      { kind: 'ok' | 'already-created' }
-    >['kind']
-  | 'feature-not-available'
+type Refusal = Exclude<
+  CreateWorkspaceBotResult,
+  { kind: 'ok' | 'already-created' }
+>['kind']
 
 const REFUSAL_STATUS: Record<Refusal, number> = {
   forbidden: 403,
-  'feature-not-available': 403,
   'bot-name-invalid': 400,
   'bot-name-taken': 409,
   'bot-role-invalid': 400,
@@ -43,9 +40,7 @@ function reply(body: BotCreateReply, status: number) {
 export async function submitBotCreate<Bot extends { name: string }>(
   form: FormData,
   schema: z.ZodType<Bot> & { shape: object },
-  create: (
-    bot: Bot,
-  ) => Promise<CreateWorkspaceBotResult | { kind: 'feature-not-available' }>,
+  create: (bot: Bot) => Promise<CreateWorkspaceBotResult>,
 ) {
   if (form.get('intent') !== 'create')
     return reply({ ok: false, code: 'invalid-body', intent: '' }, 400)

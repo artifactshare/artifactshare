@@ -101,12 +101,12 @@ describe('isFlagOn', () => {
     const getBooleanValue = vi.fn().mockResolvedValue(true)
     await expect(
       isFlagOn(
-        'bot-members',
+        'meetings',
         { workspaceId: 'ws1' },
         { APP_ENV: 'production', FLAGS: { getBooleanValue } },
       ),
     ).resolves.toBe(true)
-    expect(getBooleanValue).toHaveBeenCalledWith('bot-members', false, {
+    expect(getBooleanValue).toHaveBeenCalledWith('meetings', false, {
       targetingKey: 'ws1',
       workspaceId: 'ws1',
     })
@@ -159,7 +159,7 @@ describe('isFlagOn with workspace grants', () => {
       isFlagOn('skills', { workspaceId: 'ws2' }, source),
     ).resolves.toBe(false)
     await expect(
-      isFlagOn('bot-members', { workspaceId: 'ws1' }, source),
+      isFlagOn('meetings', { workspaceId: 'ws1' }, source),
     ).resolves.toBe(false)
   })
 

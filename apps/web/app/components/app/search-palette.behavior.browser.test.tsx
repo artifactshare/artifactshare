@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { SearchPalette } from './search-palette'
 import { TooltipProvider } from '@artifactshare/ui/tooltip'
-import { Topbar } from '~/routes/_home/+components/topbar'
+import { AppHeader } from '~/routes/_home/+components/app-header'
 import { AppTopbar } from './app-topbar'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import '~/app.css'
@@ -105,7 +105,7 @@ test('project scope is removable and composition confirmation does not navigate'
       path: '/',
       loader: () => ({ locale: 'ja' }),
       element: (
-        <Topbar
+        <AppHeader
           workspaceName="Workspace"
           user={{
             id: 'viewer',
@@ -746,7 +746,7 @@ test('unresolved inherited IDs keep neutral labels without borrowing another sel
         }),
         element: (
           <TooltipProvider>
-            <Topbar
+            <AppHeader
               workspaceName="Workspace"
               user={{
                 id: 'viewer',
@@ -790,16 +790,8 @@ test('unresolved inherited IDs keep neutral labels without borrowing another sel
     .toBeVisible()
 })
 
-test('phone header keeps search on the right and the empty palette says it is loading recent files', async () => {
+test('the empty palette says it is loading recent files', async () => {
   await page.viewport(390, 700)
-  // Report a wide screen so only the CSS breakpoints decide the phone layout.
-  const matchMedia = window.matchMedia.bind(window)
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    ...matchMedia(query),
-    matches: false,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }))
   // Suggestions never answer, so the palette stays in its loading state.
   vi.stubGlobal(
     'fetch',
@@ -815,7 +807,7 @@ test('phone header keeps search on the right and the empty palette says it is lo
       path: '/',
       loader: () => ({ locale: 'en' }),
       element: (
-        <Topbar
+        <AppHeader
           workspaceName="Workspace"
           user={{
             id: 'viewer',
@@ -838,13 +830,6 @@ test('phone header keeps search on the right and the empty palette says it is lo
   )
   const trigger = page.getByRole('button', { name: /^Search(?::|$)/ })
   await expect.element(trigger).toBeVisible()
-  await waitForBrowserLayout()
-  expect(trigger.element().getBoundingClientRect().left).toBeGreaterThan(
-    window.innerWidth / 2,
-  )
-  // CSS alone places it there, before the width check in JavaScript runs.
-  // An icon button, not the desktop field with its placeholder and ⌘K.
-  expect(trigger.element().getBoundingClientRect().width).toBeLessThan(60)
   await trigger.click()
   await expect
     .element(page.getByRole('status').filter({ hasText: 'Loading…' }))

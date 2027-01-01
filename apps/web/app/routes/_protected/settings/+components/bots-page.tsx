@@ -4,7 +4,6 @@ import { BotSection } from './bot-section'
 
 export interface BotsLoaderData {
   bots: WorkspaceBotRow[]
-  botCreationEnabled: boolean
   currentUser: { id: string; name: string | null; email: string }
 }
 
@@ -15,11 +14,7 @@ export default function BotsPage({
 }) {
   return (
     <SettingsPage>
-      <BotSection
-        bots={loaderData.bots}
-        canCreate={loaderData.botCreationEnabled}
-        currentUser={loaderData.currentUser}
-      />
+      <BotSection bots={loaderData.bots} currentUser={loaderData.currentUser} />
     </SettingsPage>
   )
 }

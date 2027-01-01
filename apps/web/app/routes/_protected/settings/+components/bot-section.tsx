@@ -99,7 +99,6 @@ const ERROR_KEYS: Record<string, TKey> = {
   'bot-conflict': 'team.bots.error.bot-conflict',
   'bot-stopped': 'team.bots.error.bot-stopped',
   'bot-used': 'team.bots.error.bot-used',
-  'feature-not-available': 'team.bots.error.feature-not-available',
   forbidden: 'team.bots.error.forbidden',
 }
 
@@ -119,11 +118,9 @@ export function botStatus(
 
 export function BotSection({
   bots,
-  canCreate,
   currentUser,
 }: {
   bots: WorkspaceBotRow[]
-  canCreate: boolean
   currentUser: { id: string; name: string | null; email: string }
 }) {
   const formatRelative = useRelativeTime()
@@ -158,18 +155,16 @@ export function BotSection({
           </NoticeBanner>
         ) : null}
       </div>
-      {canCreate ? (
-        <BotCreateEntry
-          onOpen={() => setNotice(null)}
-          onCreated={(name) =>
-            setNotice({
-              intent: 'create',
-              text: t('team.bots.add.success', { name }),
-            })
-          }
-          onReissue={setReissueTarget}
-        />
-      ) : null}
+      <BotCreateEntry
+        onOpen={() => setNotice(null)}
+        onCreated={(name) =>
+          setNotice({
+            intent: 'create',
+            text: t('team.bots.add.success', { name }),
+          })
+        }
+        onReissue={setReissueTarget}
+      />
       <Table>
         <TableHeader className="hidden md:table-header-group">
           <TableRow>

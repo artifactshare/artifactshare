@@ -44,10 +44,10 @@ through fontconfig.
 Options:
   --lang <ja|en>     Language of the images (default ja)
   --run <id>         Stack to use. Start a new one for each language, with
-                     stack.mjs up --run <id> --flags bot-members,left-nav
+                     stack.mjs up --run <id> --flags ''
   --shots <list>     project, file-menu, viewer, comments, history, upload, bots
                      (default: all). skills works alone, on a stack started
-                     with --flags left-nav,skills
+                     with --flags skills
   --samples <dir>    Take the skill cards (carbon, dads, fluent) from the samples
                      folder of a checkout of artifactshare/skills, with no stack
   -h, --help         Show this help`

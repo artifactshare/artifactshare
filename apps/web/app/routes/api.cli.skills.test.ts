@@ -284,7 +284,7 @@ test('rejects invalid frontmatter with the file and the problem and writes nothi
 })
 
 test('refuses to publish while the skills flag is off and writes nothing', async () => {
-  state.devFlags = 'bot-members'
+  state.devFlags = 'meetings'
 
   const response = await publish(FOLDER)
 
