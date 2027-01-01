@@ -2125,6 +2125,25 @@ describe('Mermaid document presentation', () => {
       'sequenceDiagram\nparticipant A as First participant\nparticipant B as Second participant\nparticipant C as Last participant\nA->>C: Readable message across the entire diagram\nC->>B: Reply',
     ],
   ] as const
+  test.each([390, 1000])(
+    'Gantt chart stays readable and fits the desktop column at %ipx',
+    async (width) => {
+      const html = renderMarkdownDocument(
+        '```mermaid\ngantt\ndateFormat YYYY-MM-DD\nsection Work\nDesign :a1, 2027-01-01, 7d\nBuild :after a1, 14d\n```',
+        { logTiming: false },
+      )
+      const doc = await fixture(html, false, false, { width, theme: 'light' })
+      await renderMermaidInDocument(doc, true)
+      const container = doc.querySelector<HTMLElement>('.mermaid-diagram')!
+      const svg = container.querySelector('svg')!
+      expect(svg.getBoundingClientRect().width).toBeGreaterThanOrEqual(680)
+      expect(container.scrollWidth > container.clientWidth).toBe(width === 390)
+      const bar = doc.defaultView!.getComputedStyle(svg.querySelector('.task')!)
+      expect(bar.fill).toBe('rgb(138, 144, 221)')
+    },
+    15000,
+  )
+
   for (const path of ['sandbox', 'client'] as const) {
     for (const theme of ['light', 'dark'] as const) {
       for (const width of [390, 1000]) {
@@ -2231,7 +2250,7 @@ describe('Mermaid document presentation', () => {
                     0.05),
               ).toBeGreaterThanOrEqual(4.5)
             }
-            const arrows = svg.querySelectorAll('marker path, .arrowheadPath')
+            const arrows = svg.querySelectorAll('.marker, .arrowhead')
             expect(arrows.length).toBeGreaterThan(0)
             for (const arrow of arrows) {
               const arrowStyle = doc.defaultView!.getComputedStyle(arrow)
