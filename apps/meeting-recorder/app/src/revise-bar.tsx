@@ -7,6 +7,7 @@ import type { Assistant } from './api'
 import { useStaysTrue } from './hooks'
 import { bringIntoView, keepFocus } from './keep-focus'
 import type { Source, useMinutes } from './minutes'
+import { OtherWays } from './other-ways'
 import { ErrorNote, Facts } from './parts'
 import {
   changedIn,
@@ -18,7 +19,7 @@ import {
   useTalks,
 } from './revisions'
 import { isComposing } from './typing'
-import { NAMES, rememberAssistant, useAssistants } from './use-assistants'
+import { NAMES, useAssistants } from './use-assistants'
 import { t } from './i18n/text.ts'
 
 const LATE_MS = 60_000
@@ -43,7 +44,6 @@ export function useRevision(
       const { draft, asked, say } = talkOf(id)
       const words = draft.trim()
       if (!source || !words) return
-      rememberAssistant(assistant)
       wantsField.current = true
       noteTalk(id, { asked: words, say: undefined, hasFailed: false })
       const { transcript } = source()
@@ -70,6 +70,7 @@ export function useRevision(
         isOwnChange: answer.change !== undefined,
       })
     },
+    turnTo: (assistant: Assistant) => noteTalk(id, { assistant }),
     undo: canUndo
       ? () => {
           minutes.change((m) => restored(m, change))
@@ -122,12 +123,14 @@ export function ReviseBar({
         />
       </Bar>
     )
-  const [assistant, other] = assistants ?? []
-  if (!assistant || minutes.isLocked) return null
+  const assistant =
+    assistants?.find((name) => name === revision.assistant) ?? assistants?.[0]
+  if (!assistants || !assistant || minutes.isLocked) return null
+  const others = assistants.filter((name) => name !== assistant)
   return (
     <Bar isTall={revision.hasFailed || revision.say !== undefined}>
       {revision.hasFailed && (
-        <Failure revision={revision} assistant={assistant} other={other} />
+        <Failure revision={revision} assistant={assistant} others={others} />
       )}
       {revision.say !== undefined && <Reply revision={revision} />}
       <Words revision={revision} assistant={assistant} />
@@ -169,28 +172,31 @@ const Asked = ({ words }: { words: string | undefined }) =>
   words && <Facts className="truncate">{t().revise.asked(words)}</Facts>
 
 function Failure({
-  revision: { seen, ask, isReady },
+  revision: { seen, ask, turnTo, isReady },
   assistant,
-  other,
+  others,
 }: {
   revision: Revision
   assistant: Assistant
-  other: Assistant | undefined
+  others: Assistant[]
 }) {
   const name = NAMES[assistant]
   return (
     <div ref={seen} className="flex flex-col items-start gap-2">
       <ErrorNote>{t().revise.failed(name)}</ErrorNote>
-      {other && (
-        <Button
-          variant="outline"
-          ref={keepFocus}
-          disabled={!isReady}
-          onClick={() => ask(other)}
-        >
-          {t().revise.sendTo(NAMES[other])}
-        </Button>
-      )}
+      <OtherWays
+        label={t().revise.sendElsewhere}
+        variant="outline"
+        ref={keepFocus}
+        disabled={!isReady}
+        ways={others.map((other) => ({
+          label: t().revise.sendTo(NAMES[other]),
+          run: () => {
+            turnTo(other)
+            void ask(other)
+          },
+        }))}
+      />
     </div>
   )
 }

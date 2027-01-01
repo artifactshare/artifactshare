@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-import type { Minutes } from './api'
+import type { Assistant, Minutes } from './api'
 import { textsOf } from './questions'
 
 const SECTIONS = ['overview', 'decisions', 'todos', 'topics'] as const
@@ -8,6 +8,7 @@ const SECTIONS = ['overview', 'decisions', 'todos', 'topics'] as const
 export type Change = { before: Minutes; after: Minutes }
 export type Talk = {
   draft: string
+  assistant?: Assistant
   asked?: string
   say?: string
   change?: Change

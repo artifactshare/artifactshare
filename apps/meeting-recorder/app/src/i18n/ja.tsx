@@ -128,9 +128,13 @@ export const ja = {
 
   ways: {
     title: '議事録を作る AI',
-    body: 'この PC の Claude Code か Codex で議事録を作ります。モデルと effort は指定せず、それぞれの標準設定を使います。',
+    choose:
+      '議事録の作成にふだん使う AI を選びます。会議ごとに、別の AI でも作れます。',
+    only: 'この AI で議事録を作ります。',
+    usual: 'ふだん使う AI',
     checking: 'この PC の AI を確認しています',
-    none: 'Claude Code も Codex も、この PC で使える状態になっていません。どちらかをインストールしてログインすると、アプリの中で議事録を作れます。今は、ブラウザの Claude か ChatGPT で作れます。',
+    none: 'この PC で使える AI が見つかりません。議事録は、ブラウザの Claude か ChatGPT で作れます。アプリの中で作るには、Claude Code か Codex にログインしてください。OpenCode は、設定ファイルでモデルを指定すると使えます。',
+    set: (model: string) => `設定中のモデル: ${model}`,
     unused: '次に使うと、モデルが表示されます',
     untold: 'モデル名を読み取れませんでした',
     last: (model: string) => `前回のモデル: ${model}`,
@@ -146,7 +150,7 @@ export const ja = {
       revising:
         '議事録の修正を指示したときや、質問したときに送るプロンプトです。点線の部分には、会議の内容や入力した指示が入ります。',
       commands:
-        'プロンプトは、標準入力で渡します。ファイル操作やコマンドの実行はできないようにしています。',
+        'プロンプトは、標準入力で渡します。ファイル操作やコマンドの実行はできないようにしています。Claude Code と Codex では標準のモデルと effort を、OpenCode では設定ファイルのモデルを使います。',
     },
     copyPrompt: 'プロンプトをコピー',
     copyCommand: 'コマンドをコピー',
@@ -536,6 +540,7 @@ export const ja = {
     },
     thenMinutes: (assistant: string) => `続けて ${assistant} で議事録を作る`,
     thenMinutesHint: '文字起こしとメモを送ります。音声は送りません',
+    change: '別の AI に変える',
     changeTo: (assistant: string) => `${assistant} に変える`,
     retry: 'もう一度文字起こしする',
     startFailed: '文字起こしを始められませんでした。もう一度お試しください',
@@ -646,17 +651,22 @@ export const ja = {
     lead: '決まったこと、やること、話したことにまとめます。',
     inBrowser: (place: string) =>
       `文字起こしとメモを、自分だけが見られるファイルとして ${place} に保存し、ブラウザの AI で議事録を作ります。できた議事録は、ここに表示されます。`,
-    inApp: '文字起こしとメモを、この PC でログイン済みの AI に送ります。',
+    inApp: (assistant: string) =>
+      `文字起こしとメモを ${assistant} に送ります。`,
     noAudio: '音声は送りません。',
     companyPlace: (company: string) => `${company} の Artifact Share`,
     with: (assistant: string) => `${assistant} で作る`,
+    withInBrowser: (assistant: string) => `ブラウザの ${assistant} で作る`,
     withBrowser: 'ブラウザの AI で作る',
+    withinApp: 'アプリの中で作る',
+    otherwise: '別の AI で作る',
     startFailed: '議事録を作り始められませんでした。もう一度お試しください',
     syncs: '直した内容は、Artifact Share のページにも自動で保存します',
     savesPrivately:
       'Artifact Share には、自分だけが見られるファイルとして保存します。共有する相手は、そこで選びます',
     redoLater: '文字起こしが終わると作り直せます',
     redo: (assistant: string) => `${assistant} で作り直す`,
+    redoOtherwise: '別の AI で作り直す',
     redoTitle: '議事録を作り直しますか？',
     redoBody: (assistant: string) =>
       `この議事録で直した内容は消えて、${assistant} が作る新しい議事録に置き換わります。元に戻せません。`,
@@ -670,7 +680,7 @@ export const ja = {
     writing: (assistant: string) => `${assistant} で議事録を作っています`,
     writingHint: '長い会議では数分かかります。ほかの画面に移っても続きます',
     failed: (assistant: string) =>
-      `${assistant} で議事録を作れませんでした。録音と文字起こしは残っています。${assistant} にログインしているか、利用上限に達していないかを確認してください`,
+      `${assistant} で議事録を作れませんでした。録音と文字起こしは残っています。${assistant} がふだんどおり使えるか（ログイン、利用上限など）を確認してください`,
     offline:
       'Artifact Share に接続できませんでした。ネットワークを確認してください。自動でやり直します',
     late: (assistant: string) =>
@@ -770,7 +780,8 @@ export const ja = {
     hint: '1、2 分かかることがあります。ほかの会議を開いても続きます',
     asked: (words: string) => `送った内容: ${words}`,
     failed: (assistant: string) =>
-      `返事を受け取れませんでした。議事録は変わっていません。もう一度送ってください。続くときは、${assistant} にログインしているか、利用上限に達していないかを確認してください`,
+      `返事を受け取れませんでした。議事録は変わっていません。もう一度送ってください。同じエラーが続くときは、${assistant} がふだんどおり使えるか（ログイン、利用上限など）を確認してください`,
+    sendElsewhere: '別の AI に送る',
     sendTo: (assistant: string) => `${assistant} に送る`,
     closeReply: '返事を閉じる',
     unchanged: '議事録は変えていません',

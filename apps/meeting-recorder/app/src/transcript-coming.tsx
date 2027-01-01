@@ -20,9 +20,10 @@ import {
 } from './api'
 import { progressOf } from './page-sync'
 import { StartError } from './mic-error'
+import { OtherWays } from './other-ways'
 import { ErrorNote, Facts, Lead } from './parts'
 import { keepFocus } from './keep-focus'
-import { NAMES, rememberAssistant, useAssistants } from './use-assistants'
+import { NAMES, useAssistants } from './use-assistants'
 import { t } from './i18n/text.ts'
 
 export function TranscriptComing({
@@ -122,7 +123,7 @@ function AfterTranscript({
 }) {
   const assistant = chosen ?? assistants[0]
   if (!assistant) return null
-  const other = assistants.find((name) => name !== assistant)
+  const others = assistants.filter((name) => name !== assistant)
   return (
     <Field orientation="horizontal">
       <Checkbox
@@ -135,18 +136,16 @@ function AfterTranscript({
           {t().transcribing.thenMinutes(NAMES[assistant])}
         </FieldLabel>
         <FieldDescription>{t().transcribing.thenMinutesHint}</FieldDescription>
-        {chosen && other && (
-          <Button
-            variant="ghost"
+        {chosen && (
+          <OtherWays
+            label={t().transcribing.change}
             size="sm"
             className="-ml-2.5 self-start"
-            onClick={() => {
-              rememberAssistant(other)
-              onChange(other)
-            }}
-          >
-            {t().transcribing.changeTo(NAMES[other])}
-          </Button>
+            ways={others.map((other) => ({
+              label: t().transcribing.changeTo(NAMES[other]),
+              run: () => onChange(other),
+            }))}
+          />
         )}
       </FieldContent>
     </Field>

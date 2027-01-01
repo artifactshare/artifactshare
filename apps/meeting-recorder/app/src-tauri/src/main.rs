@@ -12,6 +12,7 @@ mod menu;
 mod model;
 #[cfg(any(target_os = "macos", test))]
 mod old_name;
+mod opencode;
 mod player;
 mod skill;
 mod tools;
@@ -890,6 +891,7 @@ fn ask_assistant(assistant: Assistant, prompt: String) -> Answer<()> {
     let page = match assistant {
         Assistant::Claude => "https://claude.ai/new",
         Assistant::ChatGpt => "https://chatgpt.com/",
+        Assistant::OpenCode => return Err("OpenCode has no page for a new chat".into()),
     };
     open(Url::parse_with_params(page, [("q", prompt)]).map_err(|e| e.to_string())?.as_str())
 }

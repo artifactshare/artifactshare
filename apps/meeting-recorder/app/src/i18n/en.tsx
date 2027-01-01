@@ -134,9 +134,13 @@ export const en: Text = {
 
   ways: {
     title: 'AI for minutes',
-    body: 'Claude Code or Codex on this PC writes the minutes. The app sets no model or effort, so each uses its default.',
+    choose:
+      'Choose the AI that usually writes the minutes. You can use another one for any meeting.',
+    only: 'This AI writes the minutes.',
+    usual: 'AI to use',
     checking: 'Looking for AI on this PC',
-    none: 'Claude Code or Codex isn’t ready on this PC. Install one and sign in to make minutes in the app. For now, you can use Claude or ChatGPT in the browser.',
+    none: 'No AI is ready on this PC. You can make minutes with Claude or ChatGPT in the browser. To make them in the app, sign in to Claude Code or Codex. OpenCode works once a model is set in its config file.',
+    set: (model) => `Model set: ${model}`,
     unused: 'The model appears after the next use',
     untold: 'The model could not be read',
     last: (model) => `Last model: ${model}`,
@@ -152,7 +156,7 @@ export const en: Text = {
       revising:
         'The prompt for changing minutes or asking about them. Dashed parts are filled in with the meeting and what you typed.',
       commands:
-        'The prompt is passed on standard input. The AI can’t work with files or run commands.',
+        'The prompt is passed on standard input. The AI can’t work with files or run commands. Claude Code and Codex use their default model and effort, and OpenCode uses the model in its config file.',
     },
     copyPrompt: 'Copy prompt',
     copyCommand: 'Copy command',
@@ -536,6 +540,7 @@ export const en: Text = {
     },
     thenMinutes: (assistant) => `Then write minutes with ${assistant}`,
     thenMinutesHint: 'Sends the transcript and notes. Audio is never sent.',
+    change: 'Use another AI',
     changeTo: (assistant) => `Use ${assistant} instead`,
     retry: 'Transcribe again',
     startFailed: 'Transcription did not start. Try again.',
@@ -642,18 +647,21 @@ export const en: Text = {
     lead: 'Summarizes the meeting into decisions, to-dos, and discussion.',
     inBrowser: (place) =>
       `Saves the transcript and notes to ${place} as files that only you can see, and has the AI in your browser write the minutes. They appear here when they are ready.`,
-    inApp:
-      'Sends the transcript and notes to an AI that you are signed in to on this computer.',
+    inApp: (assistant) => `Sends the transcript and notes to ${assistant}.`,
     noAudio: 'Audio is never sent.',
     companyPlace: (company) => `Artifact Share (${company})`,
     with: (assistant) => `Write with ${assistant}`,
+    withInBrowser: (assistant) => `Write with ${assistant} in the browser`,
     withBrowser: 'Use an AI in the browser',
+    withinApp: 'Write in the app',
+    otherwise: 'Use another AI',
     startFailed: 'Writing did not start. Try again.',
     syncs: 'Your edits are also saved to the page on Artifact Share.',
     savesPrivately:
       'On Artifact Share, this is saved as a file that only you can see. You choose there who to share it with.',
     redoLater: 'You can rewrite the minutes when transcription is finished.',
     redo: (assistant) => `Rewrite with ${assistant}`,
+    redoOtherwise: 'Rewrite with another AI',
     redoTitle: 'Rewrite the minutes?',
     redoBody: (assistant) =>
       `Your edits to these minutes are lost, and new minutes by ${assistant} replace them. You cannot undo this.`,
@@ -668,7 +676,7 @@ export const en: Text = {
     writingHint:
       'This can take a few minutes for a long meeting. You can use other screens in the meantime.',
     failed: (assistant) =>
-      `${assistant} could not write the minutes. The recording and transcript are still here. Make sure that you are signed in to ${assistant} and have not reached your usage limit.`,
+      `${assistant} could not write the minutes. The recording and transcript are still here. Check that ${assistant} works as usual (sign-in, usage limit).`,
     offline:
       'Could not reach Artifact Share. Check your network. The app keeps trying.',
     late: (assistant) =>
@@ -768,7 +776,8 @@ export const en: Text = {
     hint: 'This can take a minute or two. You can open other meetings in the meantime.',
     asked: (words) => `You asked: ${words}`,
     failed: (assistant) =>
-      `No reply came, and the minutes have not changed. Send your request again. If this keeps happening, make sure that you are signed in to ${assistant} and have not reached your usage limit.`,
+      `No reply came, and the minutes have not changed. Send your request again. If this keeps happening, check that ${assistant} works as usual (sign-in, usage limit).`,
+    sendElsewhere: 'Send to another AI',
     sendTo: (assistant) => `Send to ${assistant}`,
     closeReply: 'Close reply',
     unchanged: 'The minutes have not changed',
