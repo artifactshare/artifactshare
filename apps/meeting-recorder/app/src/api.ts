@@ -80,10 +80,13 @@ export type Company = {
   has_pages: boolean
 }
 
+export type ModelState =
+  | { state: 'downloading' | 'waiting'; share: number }
+  | { state: 'ready' }
+
 export type Setup = {
-  model:
-    | { state: 'downloading' | 'waiting'; share: number }
-    | { state: 'ready' }
+  model: ModelState
+  english_model: ModelState | { state: 'missing' }
   mic_heard: boolean
   version: string
   update:
@@ -306,6 +309,8 @@ export const saveMinutes = (id: number, minutes: Minutes) => {
   return saving
 }
 export const stopMinutes = (id: number) => invoke<void>('stop_minutes', { id })
+
+export const downloadEnglish = () => invoke<void>('download_english')
 
 export type AssistantWay = {
   assistant: Assistant

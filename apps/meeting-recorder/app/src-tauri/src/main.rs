@@ -171,6 +171,7 @@ impl App {
             && self.library.has_unread(meeting.id).inspect_err(|error| eprintln!("{error:#}")).ok()?;
         has_unread.then(|| match self.models.english() {
             _ if self.finisher.is_unreadable(meeting.id) => English::Failed,
+            ModelState::Missing => English::Downloading { share: 0.0 },
             ModelState::Downloading { share } => English::Downloading { share },
             ModelState::Waiting { .. } => English::Waiting,
             ModelState::Ready => English::Reading,
@@ -373,6 +374,7 @@ struct MinutesView {
 #[derive(Serialize)]
 struct Setup {
     model: ModelState,
+    english_model: ModelState,
     mic_heard: bool,
     version: String,
     update: updates::State,
@@ -409,11 +411,18 @@ fn meetings(app: State<Arc<App>>) -> Answer<Vec<MeetingView>> {
 fn setup(app: State<Arc<App>>, tauri: AppHandle) -> Setup {
     Setup {
         model: app.models.state(),
+        english_model: app.models.english(),
         mic_heard: app.mic_heard.exists(),
         version: tauri.package_info().version.to_string(),
         update: app.updates.state(app.finisher.is_idle() && app.desk.is_idle()),
         companies: app.companies(),
     }
+}
+
+/// Returns at once. `setup` tells how the download goes.
+#[tauri::command(async)]
+fn download_english(app: State<Arc<App>>) {
+    app.models.want_english();
 }
 
 /// Returns at once. `setup` tells how the check goes.
@@ -919,6 +928,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             meetings,
             setup,
+            download_english,
             check_update,
             update,
             try_recording,

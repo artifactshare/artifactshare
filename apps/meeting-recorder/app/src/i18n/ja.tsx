@@ -78,6 +78,12 @@ export const ja = {
 
   settings: {
     title: '設定',
+    tabs: {
+      general: '一般',
+      speech: '文字起こし',
+      links: '連携',
+      ai: 'AI',
+    },
     language: '表示言語 / Language',
     languageHint:
       '画面と、これから作る議事録の言語です。すでに作った議事録は変わりません。',
@@ -96,30 +102,59 @@ export const ja = {
       '設定を変更できませんでした。Mac では、アプリを「アプリケーション」フォルダに入れてから、もう一度お試しください',
   },
 
+  models: {
+    title: '文字起こしのモデル',
+    body: '文字起こしは、この PC にダウンロードしたモデルで行います。英語のモデルは、英語の発言があると自動でダウンロードされます。先にダウンロードしておくこともできます。',
+    japanese: {
+      name: '日本語',
+      model: 'Haas-ja-v1.5、話者分離、言語の判別',
+      size: '約 510 MB',
+    },
+    english: {
+      name: '英語',
+      model: 'Parakeet TDT 0.6B v3',
+      size: '約 714 MB',
+    },
+    ready: 'ダウンロード済み',
+    download: 'ダウンロード',
+    downloadNamed: (language: string) => `${language}のモデルをダウンロード`,
+    downloading: 'ダウンロード中',
+    stuck: '自動で再試行します',
+    stuckHint:
+      'ダウンロードが止まっています。ネットワークと PC の空き容量を確認してください。',
+    progress: (language: string) => `${language}のモデルのダウンロード`,
+    failed: 'ダウンロードを始められませんでした。もう一度お試しください',
+  },
+
   ways: {
-    title: 'AI のモデルとプロンプト',
-    body: 'このアプリで議事録を作るときは、この PC の Claude Code または Codex を、次の内容で実行します。前回までのやることなど、会議によって送らない部分もあります。AI にはファイル操作やコマンド実行をさせず、回答だけを受け取ります。',
-    models: 'モデルとコマンド',
-    model: '前回のモデル',
-    effort: 'effort',
-    command: 'コマンド',
-    unused: '次に議事録を作ると表示されます',
-    untold: '読み取れませんでした',
-    unset: (effort?: string) =>
-      effort ? `指定なし（前回は ${effort}）` : '指定なし（モデルの標準）',
-    tool: (name: string, tool: string) => `${name}（${tool}）`,
-    writing: '議事録を作成するプロンプト',
-    revising: '議事録を修正するプロンプト',
-    copy: 'プロンプトをコピー',
-    filled: {
-      transcript:
-        '（ここに、会議名と日時、メモ、前回までのやること、文字起こしが入ります）',
-      minutes: '（ここに、現在の議事録が JSON 形式で入ります）',
-      words: '（ここに、入力した指示が入ります）',
-      last: {
-        words: '（続けて指示するときは、ここに 1 つ前の指示が入ります）',
-        say: '（ここに、1 つ前の指示への回答が入ります）',
-      },
+    title: '議事録を作る AI',
+    body: 'この PC の Claude Code か Codex で議事録を作ります。モデルと effort は指定せず、それぞれの標準設定を使います。',
+    checking: 'この PC の AI を確認しています',
+    none: 'Claude Code も Codex も、この PC で使える状態になっていません。どちらかをインストールしてログインすると、アプリの中で議事録を作れます。今は、ブラウザの Claude か ChatGPT で作れます。',
+    unused: '次に使うと、モデルが表示されます',
+    untold: 'モデル名を読み取れませんでした',
+    last: (model: string) => `前回のモデル: ${model}`,
+    effort: (effort?: string) => `effort: ${effort ?? '指定なし'}`,
+    open: 'プロンプトとコマンドを見る',
+    details: 'プロンプトとコマンド',
+    writing: '議事録の作成',
+    revising: '議事録の修正',
+    commands: 'コマンド',
+    about: {
+      writing:
+        '議事録を作るときに送るプロンプトです。点線の部分には、会議の内容が入ります。前回までのやることがない会議では、"finished" の説明を省きます。',
+      revising:
+        '議事録の修正を指示したときや、質問したときに送るプロンプトです。点線の部分には、会議の内容や入力した指示が入ります。',
+      commands:
+        'プロンプトは、標準入力で渡します。ファイル操作やコマンドの実行はできないようにしています。',
+    },
+    copyPrompt: 'プロンプトをコピー',
+    copyCommand: 'コマンドをコピー',
+    slots: {
+      transcript: '会議名、日時、メモ、前回までのやること、文字起こし',
+      minutes: '現在の議事録（JSON）',
+      words: '入力した指示',
+      last: { words: '1 つ前の指示', say: '1 つ前の回答' },
     },
   },
 

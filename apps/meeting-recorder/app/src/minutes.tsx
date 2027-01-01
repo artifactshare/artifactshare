@@ -40,12 +40,10 @@ import { Confirm } from './confirm'
 import {
   CopyButton,
   ErrorNote,
-  Folded,
   Heading,
   Lead,
   Offer,
   Page,
-  Prompt,
   useAutosave,
 } from './parts'
 import {
@@ -521,6 +519,21 @@ export function UnreadableNotice({ id }: { id: number }) {
   )
 }
 
+function Prompt({ text, isMain }: { text: string; isMain: boolean }) {
+  return (
+    <div className="flex w-full flex-col items-start gap-3">
+      <CopyButton
+        variant={isMain ? 'default' : 'outline'}
+        label={t().write.copyRequest}
+        text={() => text}
+      />
+      <pre className="bg-muted max-h-60 w-full overflow-auto rounded-[var(--r-md)] p-4 font-sans text-sm leading-(--lh-prose) whitespace-pre-wrap">
+        {text}
+      </pre>
+    </div>
+  )
+}
+
 export function AskedScreen({
   request,
   fails,
@@ -572,9 +585,12 @@ export function AskedScreen({
           }
         />
         {opened && (
-          <Folded title={t().write.emptyField}>
-            <Prompt text={request.prompt} />
-          </Folded>
+          <details className="w-full">
+            <summary className="text-muted-foreground hover:text-foreground mb-3 w-fit cursor-pointer rounded-sm text-sm">
+              {t().write.emptyField}
+            </summary>
+            <Prompt text={request.prompt} isMain={false} />
+          </details>
         )}
       </Page>
     </>
