@@ -100,7 +100,7 @@ const production = {
       enabled: true,
       redactQueryString: true,
       logs: { enabled: true, headSamplingRate: 1 },
-      traces: { enabled: true, headSamplingRate: 1 },
+      traces: { enabled: true, headSamplingRate: 0.1 },
     },
     domains: [
       'artifactshare.com',
