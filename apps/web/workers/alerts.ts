@@ -194,7 +194,7 @@ async function alertFromTrace(
       cooldownSeconds: immediateCooldownSeconds,
     }
   }
-  const linkAbuseJudgment = linkAbuseJudgmentFromLogs(item)
+  const linkAbuseJudgment = actionableLinkAbuseJudgmentFromLogs(item)
   if (linkAbuseJudgment) {
     const artifactUrl = linkViewerUrl(true, linkAbuseJudgment.shareableId, 0)
     const actionUrl = await linkOpsActionUrl(linkAbuseJudgment, env)
@@ -204,9 +204,7 @@ async function alertFromTrace(
       key: `link-abuse:${linkAbuseJudgment.shareableId}:${linkAbuseJudgment.risk}`,
       title: 'Artifact Share link abuse judgment',
       summary:
-        linkAbuseJudgment.risk === 'low'
-          ? 'A triggered review found no concern; visibility was not changed.'
-          : 'A triggered review requires operator attention; visibility was not changed.',
+        'A triggered review requires operator attention; visibility was not changed.',
       fields: [
         `risk: ${linkAbuseJudgment.risk}`,
         `trigger: ${linkAbuseJudgment.trigger}`,
@@ -567,11 +565,12 @@ function linkAppealFromLogs(item: TraceItem): {
 
 type LinkAbuseJudgmentLog =
   WorkerLogContract['artifactshare_link_abuse_judgment']
+type ActionableLinkAbuseRisk = Exclude<LinkAbuseJudgmentLog['risk'], 'low'>
 
-function linkAbuseJudgmentFromLogs(item: TraceItem): {
+function actionableLinkAbuseJudgmentFromLogs(item: TraceItem): {
   shareableId: string
   trigger: LinkAbuseJudgmentLog['trigger']
-  risk: LinkAbuseJudgmentLog['risk']
+  risk: ActionableLinkAbuseRisk
   reason: string
   impersonatedBrand: string | null
   externalTargets: string[]
@@ -594,7 +593,7 @@ function linkAbuseJudgmentFromLogs(item: TraceItem): {
       )
     )
       continue
-    if (!['low', 'medium', 'high'].includes(String(raw.risk))) continue
+    if (!['medium', 'high'].includes(String(raw.risk))) continue
     if (
       typeof raw.reason !== 'string' ||
       raw.reason.length < 1 ||
@@ -622,7 +621,7 @@ function linkAbuseJudgmentFromLogs(item: TraceItem): {
     return {
       shareableId: raw.shareableId,
       trigger: raw.trigger as LinkAbuseJudgmentLog['trigger'],
-      risk: raw.risk as LinkAbuseJudgmentLog['risk'],
+      risk: raw.risk as ActionableLinkAbuseRisk,
       reason: raw.reason,
       impersonatedBrand: raw.impersonatedBrand as string | null,
       externalTargets: raw.externalTargets,
