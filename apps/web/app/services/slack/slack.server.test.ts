@@ -255,6 +255,43 @@ describe('processSlackLinkShared', () => {
     )
   })
 
+  test.each([
+    { error: 'cannot_auth_user', outcome: 'resolves' },
+    { error: 'invalid_auth', outcome: 'rejects' },
+  ])(
+    '$outcome when Slack answers the connect prompt with $error',
+    async ({ error, outcome }) => {
+      vi.spyOn(console, 'info').mockImplementation(() => {})
+      const slack = vi.fn(async (url: string) =>
+        Response.json(
+          url.endsWith('users.info')
+            ? { ok: true, user: { profile: {} } }
+            : { ok: false, error },
+        ),
+      )
+      vi.stubGlobal('fetch', slack)
+      const processed = processSlackLinkShared(
+        db,
+        {
+          team_id: 'T123',
+          user: 'U-unlinked',
+          channel: 'C123',
+          message_ts: '1710000000.000000',
+          links: [{ url: 'https://artifactshare.com/a/site123abc' }],
+        },
+        'https://artifactshare.com/api/slack/events',
+      )
+      if (outcome === 'resolves')
+        await expect(processed).resolves.toBe(undefined)
+      else await expect(processed).rejects.toThrow(error)
+      expect(slack).toHaveBeenLastCalledWith(
+        'https://slack.com/api/chat.unfurl',
+        expect.anything(),
+      )
+      vi.unstubAllGlobals()
+    },
+  )
+
   test('does not rich-unfurl private artifacts for linked users without access', async () => {
     await db
       .insertInto('workspaces')
