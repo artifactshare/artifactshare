@@ -568,6 +568,7 @@ const MD_CONTENT_STYLES = `.md p, .md ul, .md ol, .md blockquote, .md table { ma
 .mermaid-diagram:focus-visible { outline: 2px solid #333; outline-offset: -2px; }
 .md-code-block .mermaid-diagram { margin: 0; }
 .mermaid-diagram svg { display: block; max-width: none; height: auto; margin: 0 auto; }
+.mermaid-diagram svg[aria-roledescription="gantt"] { min-width: 680px; }
 .mermaid-error { border: 1px solid #cf222e; }
 .md hr {
   height: 0.25em;

@@ -51,6 +51,8 @@ export default defineConfig({
     include: [
       '@conform-to/react/future',
       '@conform-to/zod/v4/future',
+      '@mermaid-js/layout-elk',
+      '@mermaid-js/plugin-hand-drawn',
       '@mozilla/readability',
       'axe-core',
       '@phosphor-icons/react',
