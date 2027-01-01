@@ -226,6 +226,9 @@ test('shortcuts focus keywords immediately and slash ignores editable ancestors 
     await expect
       .element(page.getByRole('button', { name: /^Search(?::|$)/ }))
       .toHaveFocus()
+    await vi.waitFor(() =>
+      expect(document.querySelector('[role="dialog"]')).toBeNull(),
+    )
   }
   for (const selector of [
     'input[aria-label="Outside input"]',
