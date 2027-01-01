@@ -432,6 +432,34 @@ describe('alerts tail worker', () => {
     expect(body).toContain('visibility was not changed')
   })
 
+  test.each([
+    { risk: 'low', alerts: 0 },
+    { risk: 'medium', alerts: 1 },
+    { risk: 'high', alerts: 1 },
+  ])(
+    'sends $alerts alerts for a $risk-risk link abuse judgment',
+    async ({ risk, alerts: expected }) => {
+      await alerts.tail?.(
+        [
+          linkAbuseJudgmentTrace({
+            shareableId: 'abc123def4',
+            workspaceId: 'ws-1',
+            trigger: 'ad_click',
+            risk,
+            reason: 'ordinary educational content',
+            impersonatedBrand: null,
+            externalTargets: [],
+            manageUrl: 'https://artifactshare.com/a/abc123def4',
+            source: { kind: 'judgment', id: 'judgment-1' },
+          }),
+        ],
+        testEnv(),
+      )
+
+      expect(fetch).toHaveBeenCalledTimes(expected)
+    },
+  )
+
   test('bounds link abuse alert block text and summarizes external targets', async () => {
     const targets = Array.from(
       { length: 50 },
