@@ -137,6 +137,31 @@ describe('App menu', () => {
     await expect.element(dialog()).not.toBeInTheDocument()
   })
 
+  test('a closing menu covers the page until it is gone', async () => {
+    await mount(768)
+    const { x, y, width, height } = menuButton()
+      .element()
+      .getBoundingClientRect()
+    await menuButton().click()
+    await expect.element(dialog()).toBeVisible()
+    const reachable = () =>
+      document
+        .elementFromPoint(x + width / 2, y + height / 2)
+        ?.closest('button')?.textContent === 'Menu'
+    const sheet = () => document.querySelector('[data-slot="sheet-content"]')
+    await dialog().getByRole('link', { name: 'My files' }).click()
+    let closingFrames = 0
+    let reachableFrames = 0
+    while (sheet()) {
+      closingFrames++
+      if (reachable()) reachableFrames++
+      await new Promise(requestAnimationFrame)
+    }
+    expect(closingFrames).toBeGreaterThan(0)
+    expect(reachableFrames).toBe(0)
+    expect(reachable()).toBe(true)
+  })
+
   test('the menu stays closed after Back and Forward', async () => {
     await mount(768)
     await menuButton().click()
