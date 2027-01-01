@@ -44,7 +44,7 @@ afterEach(() => {
 })
 
 function at(day: number): Date {
-  return new Date(Date.UTC(2026, 5, 1 + day, 19))
+  return new Date(Date.UTC(2027, 5, 1 + day, 19))
 }
 
 async function runInstances({
@@ -225,7 +225,7 @@ describe('file backup', () => {
     ])
     expect(await textOf(backupBucket, 'files/v-b')).toBe('body of v-b')
     expect(await backupBucket.head('files/v-b')).toMatchObject({
-      storageClass: 'InfrequentAccess',
+      storageClass: 'Standard',
       httpMetadata: { contentType: 'text/markdown; charset=utf-8' },
     })
     expect(slack).toEqual([])
@@ -247,6 +247,36 @@ describe('file backup', () => {
     await run({ day: 2 })
     await run({ day: 32 })
     expect(await keysOf(backupBucket)).toEqual([])
+  })
+
+  test('moves copies made before the switch to standard storage, and can restore them until then', async () => {
+    seedWorkspace('team', 'team')
+    await seedFile('team', 'a')
+    await seedFile('team', 'b')
+    await run({ day: 0 })
+    for (const key of ['files/v-a', 'files/v-b']) {
+      await backupBucket.put(key, `body of ${key.slice(6)}`, {
+        storageClass: 'InfrequentAccess',
+      })
+    }
+    sqlite
+      .prepare("UPDATE file_backups SET copied_at = '2026-12-31T19:00:00.000Z'")
+      .run()
+    await bucket.delete('v-b')
+
+    await expect(run({ day: 1 })).resolves.toMatchObject({
+      copied: 1,
+      skipped: 1,
+      failed: 0,
+    })
+    expect(await backupBucket.head('files/v-a')).toMatchObject({
+      storageClass: 'Standard',
+    })
+    await run({ day: 1, params: { mode: 'restore' } })
+    expect(await textOf(bucket, 'v-b')).toBe('body of v-b')
+
+    await expect(run({ day: 2 })).resolves.toMatchObject({ copied: 1 })
+    await expect(run({ day: 3 })).resolves.toMatchObject({ copied: 0 })
   })
 
   test('copies nothing again on the next run', async () => {
