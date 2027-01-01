@@ -47,18 +47,23 @@ describe('link abuse judgment providers', () => {
     )
   })
 
-  test('rejects undeclared external targets', () => {
-    expect(() =>
+  test('keeps the judgment and drops external targets that were not supplied', () => {
+    expect(
       parseLinkAbuseJudgment(
         {
           risk: 'high',
           reason: 'redirect',
           impersonatedBrand: null,
-          externalTargets: ['not-supplied.example.test'],
+          externalTargets: ['not-supplied.example.test', 'docs.example.test'],
         },
-        input.externalDomains,
+        ['docs.example.test'],
       ),
-    ).toThrow('outside the input')
+    ).toEqual({
+      risk: 'high',
+      reason: 'redirect',
+      impersonatedBrand: null,
+      externalTargets: ['docs.example.test'],
+    })
   })
 
   test('normalizes model-controlled display fields to one line', () => {

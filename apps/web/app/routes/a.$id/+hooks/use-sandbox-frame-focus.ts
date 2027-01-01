@@ -14,6 +14,7 @@ export type SandboxFrameFocus = {
   offerInitialFocus: () => void
   noteFrameAnswered: (answered: boolean) => void
   requestFocusAfterRetry: () => void
+  keepPanelFocusThroughRecovery: () => void
   focusAfterRetryRequested: () => boolean
   focusFrameAfterRetry: () => void
 }
@@ -84,6 +85,12 @@ export function useSandboxFrameFocus({
   const requestFocusAfterRetry = useCallback(() => {
     focusAfterRetryRef.current = true
   }, [])
+  const keepPanelFocusThroughRecovery = useCallback(() => {
+    const frame = frameRef.current
+    const active = document.activeElement
+    if (active !== frame && frame?.parentElement?.contains(active))
+      requestFocusAfterRetry()
+  }, [frameRef, requestFocusAfterRetry])
   const focusAfterRetryRequested = useCallback(
     () => focusAfterRetryRef.current,
     [],
@@ -100,6 +107,7 @@ export function useSandboxFrameFocus({
     offerInitialFocus,
     noteFrameAnswered,
     requestFocusAfterRetry,
+    keepPanelFocusThroughRecovery,
     focusAfterRetryRequested,
     focusFrameAfterRetry,
   }
