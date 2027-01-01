@@ -18,6 +18,7 @@ type Alert = {
   title: string
   summary: string
   fields: string[]
+  next: string
   cooldownSeconds: number | null
 }
 import {
@@ -25,7 +26,10 @@ import {
   isSandboxBlockFailureType,
   isUtcIsoMilliseconds,
 } from '../app/lib/sandbox-block-report'
-import { isLinkReportReason } from '../app/lib/link-report'
+import {
+  isLinkReportReason,
+  type LinkReportReason,
+} from '../app/lib/link-report'
 import { linkOpsUrl, signLinkOpsToken } from '../app/lib/link-ops-token'
 import { nanoid } from 'nanoid'
 import { escapeSlackText } from '../app/lib/slack-escape'
@@ -34,20 +38,39 @@ import {
   type WorkerLogContract,
 } from '../app/lib/worker-log-contract'
 import { APEX_HOST, apexManageUrl, linkViewerUrl } from '../app/lib/hosts'
+import {
+  occurrenceSpike,
+  recordOccurrence,
+  sendOccurrenceDigest,
+  type Occurrence,
+} from './alert-occurrences'
 
 const alertPrefix = 'ops-alerts'
-const fiveXxWindowSeconds = 300
-const fiveXxBucketSeconds = 30
-const fiveXxThreshold = 5
-const fiveXxCooldownSeconds = 900
 const immediateCooldownSeconds = 300
+const spikeCooldownSeconds = 6 * 3600
 const slackFailureBackoffSeconds = 60
+const frequentCron = '*/5 * * * *'
+const connectionLostMessage = 'Network connection lost.'
 const clientDisconnectOutcomes = ['canceled', 'responseStreamDisconnected']
+
+const linkReportReasonLabels: Record<LinkReportReason, string> = {
+  phishing: 'フィッシング',
+  malware: 'マルウェア',
+  impersonation: 'なりすまし',
+  other: 'その他',
+}
+
+const linkAbuseTriggerLabels: Record<LinkAbuseJudgmentLog['trigger'], string> =
+  {
+    view_spike: '閲覧の急増',
+    ad_click: '広告などのパラメータが付いた URL からの閲覧',
+    publish_burst: '短時間に多くのリンクを公開',
+    manual: '手動での依頼',
+  }
 
 export default {
   async tail(events, env) {
-    // cooldown 判定と 5xx バケット加算の KV read-modify-write が順序依存のため
-    // sequential が仕様。
+    // cooldown 判定の KV read-modify-write が順序依存のため sequential が仕様。
     for (const event of events) {
       try {
         // react-doctor-disable-next-line react-doctor/async-await-in-loop
@@ -55,6 +78,10 @@ export default {
         if (alert) {
           // react-doctor-disable-next-line react-doctor/async-await-in-loop
           await sendAlertWithCooldown(alert, env)
+        } else {
+          const occurrence = occurrenceFromTrace(event)
+          // react-doctor-disable-next-line react-doctor/async-await-in-loop
+          if (occurrence) await handleOccurrence(occurrence, env)
         }
       } catch {
         console.error('slack_alert_event_failed', {
@@ -69,9 +96,10 @@ export default {
           await sendAlertWithCooldown(
             {
               key: `workspace-migration-wait:${migrationWait.revision}`,
-              title: 'Artifact Share workspace migration waiting',
-              summary: 'Workspace migrations require operator review.',
-              fields: ['action: Review the protected operations dashboard.'],
+              title: 'ワークスペースの移行が確認待ちです',
+              summary: '運用者が確認するまで、移行は進みません。',
+              fields: [],
+              next: '運用ダッシュボードで移行の内容を確かめてください。',
               cooldownSeconds: null,
             },
             env,
@@ -85,6 +113,22 @@ export default {
       }
     }
   },
+  async scheduled(controller, env) {
+    await sendOccurrenceDigest(
+      env.ALERT_STATE,
+      controller.scheduledTime,
+      async (text) => {
+        if (!env.SLACK_ALERT_WEBHOOK_URL)
+          throw new Error('slack_alert_webhook_missing')
+        const response = await postToSlack(env.SLACK_ALERT_WEBHOOK_URL, {
+          title: 'Artifact Share の 1 日のまとめ',
+          body: text,
+        })
+        if (!response.ok)
+          throw new Error(`slack_digest_failed_${response.status}`)
+      },
+    )
+  },
 } satisfies ExportedHandler<AlertEnv>
 
 async function alertFromTrace(
@@ -92,68 +136,34 @@ async function alertFromTrace(
   env: AlertEnv,
 ): Promise<Alert | null> {
   const scheduled = scheduledEvent(item)
-  if (scheduled && item.outcome !== 'ok') {
+  if (scheduled && item.outcome !== 'ok' && scheduled.cron !== frequentCron) {
     return {
       key: `cron:${safeScriptName(item)}:${scheduled.cron}`,
-      title: 'Artifact Share cron failed',
-      summary: 'Scheduled Worker invocation finished with a failed outcome.',
+      title: '毎日の定期処理が失敗しました',
+      summary: '次に動くのは翌日です。',
       fields: [
-        `worker: ${safeScriptName(item)}`,
-        `cron: ${escapeSlackText(scheduled.cron)}`,
-        `outcome: ${escapeSlackText(item.outcome)}`,
-        `scheduled: ${new Date(scheduled.scheduledTime).toISOString()}`,
+        `定期処理: ${escapeSlackText(scheduled.cron)}（UTC）`,
+        `予定時刻: ${new Date(scheduled.scheduledTime).toISOString()}`,
+        `結果: ${escapeSlackText(item.outcome)}`,
       ],
+      next: 'Cloudflare のログで、この時刻のエラーを調べてください。',
       cooldownSeconds: immediateCooldownSeconds,
     }
   }
-
-  if (item.exceptions.length > 0) {
-    const exceptionFields = [
-      `worker: ${safeScriptName(item)}`,
-      `outcome: ${escapeSlackText(item.outcome)}`,
-      `exceptions: ${exceptionSummary(item.exceptions)}`,
-    ]
-    const fetchInfo = fetchEvent(item)
-    if (fetchInfo)
-      exceptionFields.push(`path: ${safePath(fetchInfo.request.url)}`)
-
-    return {
-      key: `exception:${safeScriptName(item)}:${item.outcome}`,
-      title: 'Artifact Share uncaught exception',
-      summary: 'Worker invocation recorded an exception.',
-      fields: exceptionFields,
-      cooldownSeconds: immediateCooldownSeconds,
-    }
-  }
-
-  const fetchInfo = fetchEvent(item)
-  const status = fetchInfo?.response?.status
-  const sandboxReport = sandboxBlockReportFromLogs(item)
-  if (sandboxReport)
-    return {
-      key: `sandbox-block:${sandboxReport.artifactId}:${sandboxReport.failureType}`,
-      title: 'Artifact Share sandbox blocked',
-      summary: 'A browser confirmed that sandbox delivery was blocked.',
-      fields: [
-        `artifact: ${escapeSlackText(sandboxReport.artifactId)}`,
-        `failure: ${escapeSlackText(sandboxReport.failureType)}`,
-        `confirmed: ${escapeSlackText(sandboxReport.confirmedAt)}`,
-      ],
-      cooldownSeconds: immediateCooldownSeconds,
-    }
 
   const linkReport = linkReportFromLogs(item)
   if (linkReport)
     return {
       key: `link-report:${linkReport.shareableId}`,
-      title: 'Artifact Share link reported',
-      summary: 'A visitor reported user-shared content.',
+      title: '共有リンクが通報されました',
+      summary: '閲覧した人が、共有中のファイルを通報しました。',
       fields: [
-        `artifact: ${escapeSlackText(linkReport.shareableId)}`,
-        `workspace: ${escapeSlackText(linkReport.workspaceId)}`,
-        `reason: ${escapeSlackText(linkReport.reason)}`,
-        `viewer: ${escapeSlackText(linkReport.viewerUrl)}`,
+        `ファイル: ${escapeSlackText(linkReport.shareableId)}`,
+        `ワークスペース: ${escapeSlackText(linkReport.workspaceId)}`,
+        `通報の理由: ${linkReportReasonLabels[linkReport.reason]}`,
+        `共有リンク: ${escapeSlackText(linkReport.viewerUrl)}`,
       ],
+      next: '共有リンクの内容を確かめ、問題があれば共有を止めてください。',
       cooldownSeconds: immediateCooldownSeconds,
     }
   const linkSuspension = linkSuspensionFromLogs(item)
@@ -162,17 +172,18 @@ async function alertFromTrace(
       key: `link-suspension:${linkSuspension.shareableId}:${linkSuspension.action}`,
       title:
         linkSuspension.action === 'suspend'
-          ? 'Artifact Share link paused'
-          : 'Artifact Share link resumed',
+          ? '共有を止めました'
+          : '共有を再開しました',
       summary:
         linkSuspension.action === 'suspend'
-          ? 'An operator paused link sharing.'
-          : 'An operator resumed link sharing.',
+          ? '運用者がリンクの共有を止めました。'
+          : '運用者がリンクの共有を再開しました。',
       fields: [
-        `artifact: ${escapeSlackText(linkSuspension.shareableId)}`,
-        `workspace: ${escapeSlackText(linkSuspension.workspaceId)}`,
-        `owner email: ${linkSuspension.ownerNotice}`,
+        `ファイル: ${escapeSlackText(linkSuspension.shareableId)}`,
+        `ワークスペース: ${escapeSlackText(linkSuspension.workspaceId)}`,
+        `所有者へのメール: ${linkSuspension.ownerNotice}`,
       ],
+      next: '所有者へのメール送信に失敗していたら、直接連絡してください。',
       cooldownSeconds: immediateCooldownSeconds,
     }
   const linkAppeal = linkAppealFromLogs(item)
@@ -180,17 +191,15 @@ async function alertFromTrace(
     const actionUrl = await linkOpsActionUrl(linkAppeal, env)
     return {
       key: `link-appeal:${linkAppeal.shareableId}`,
-      title: 'Artifact Share link appeal',
-      summary: 'The owner of a paused link asked for it to be shared again.',
+      title: '共有の再開依頼が届いています',
+      summary: '停止中の共有リンクの所有者から、再開の依頼が届きました。',
       fields: [
-        `artifact: ${escapeSlackText(linkAppeal.shareableId)}`,
-        `workspace: ${escapeSlackText(linkAppeal.workspaceId)}`,
-        `appeal: ${escapeSlackText(linkAppeal.message)}`,
-        `manage: <${linkAppeal.manageUrl}|file page>`,
-        actionUrl
-          ? `operate: <${actionUrl}|resume link sharing>`
-          : 'operate: no signed link in this notification',
+        `ファイル: <${linkAppeal.manageUrl}|${escapeSlackText(linkAppeal.shareableId)}>`,
+        `ワークスペース: ${escapeSlackText(linkAppeal.workspaceId)}`,
+        `所有者の説明: ${escapeSlackText(linkAppeal.message)}`,
+        ...(actionUrl ? [`操作: <${actionUrl}|共有を再開する>`] : []),
       ],
+      next: '説明とファイルの内容を確かめ、問題がなければ共有を再開してください。',
       cooldownSeconds: immediateCooldownSeconds,
     }
   }
@@ -202,75 +211,113 @@ async function alertFromTrace(
     const remainingTargets = linkAbuseJudgment.externalTargets.length - 10
     return {
       key: `link-abuse:${linkAbuseJudgment.shareableId}:${linkAbuseJudgment.risk}`,
-      title: 'Artifact Share link abuse judgment',
-      summary:
-        'A triggered review requires operator attention; visibility was not changed.',
+      title:
+        linkAbuseJudgment.reason === 'judgment_failed'
+          ? '共有リンクの自動チェックに失敗しました'
+          : '共有リンクに不正利用の疑いがあります',
+      summary: '公開範囲は変えていません。',
       fields: [
-        `risk: ${linkAbuseJudgment.risk}`,
-        `trigger: ${linkAbuseJudgment.trigger}`,
-        `reason: ${escapeSlackText(truncateCodePoints(linkAbuseJudgment.reason, 300))}`,
-        `artifact: <${artifactUrl}|anonymous link>`,
-        `manage: <${linkAbuseJudgment.manageUrl}|visibility controls>`,
-        actionUrl
-          ? `operate: <${actionUrl}|pause or resume link sharing>`
-          : 'operate: no signed link in this notification',
-        `impersonated brand: ${escapeSlackText(linkAbuseJudgment.impersonatedBrand ?? 'none')}`,
-        `external targets: ${listedTargets.length > 0 ? `${escapeSlackText(truncateCodePoints(listedTargets.join(', '), 500))}${remainingTargets > 0 ? `, +${remainingTargets} more` : ''}` : 'none'}`,
+        `危険度: ${linkAbuseJudgment.risk === 'high' ? '高' : '中'}`,
+        `チェックのきっかけ: ${linkAbuseTriggerLabels[linkAbuseJudgment.trigger]}`,
+        `理由: ${escapeSlackText(truncateCodePoints(linkAbuseJudgment.reason, 300))}`,
+        `なりすましの疑いがあるブランド: ${escapeSlackText(linkAbuseJudgment.impersonatedBrand ?? 'なし')}`,
+        `外部への誘導先: ${listedTargets.length > 0 ? `${escapeSlackText(truncateCodePoints(listedTargets.join(', '), 500))}${remainingTargets > 0 ? `、ほか ${remainingTargets} 件` : ''}` : 'なし'}`,
+        `共有リンク: <${artifactUrl}|匿名で開く>`,
+        `管理: <${linkAbuseJudgment.manageUrl}|公開範囲を変える>`,
+        ...(actionUrl
+          ? [`操作: <${actionUrl}|共有を止める、または再開する>`]
+          : []),
       ],
+      next: '共有リンクの内容を確かめ、問題があれば共有を止めてください。',
       cooldownSeconds: immediateCooldownSeconds,
     }
   }
+
+  return null
+}
+
+function occurrenceFromTrace(item: TraceItem): Occurrence | null {
+  const scheduled = scheduledEvent(item)
+  if (scheduled && item.outcome !== 'ok')
+    return { kind: 'cron-failed', detail: scheduled.cron }
+
+  const fetchInfo = fetchEvent(item)
+  const path = fetchInfo ? safePath(fetchInfo.request.url) : '画面以外の処理'
+
+  const exceptions = item.exceptions.filter(
+    (exception) =>
+      item.outcome !== 'ok' || exception.message !== connectionLostMessage,
+  )
+  if (exceptions.length > 0)
+    return {
+      kind: 'internal-error',
+      detail: `${path} ${exceptionSummary(exceptions)}`,
+    }
+
+  const sandboxReport = sandboxBlockReportFromLogs(item)
+  if (sandboxReport)
+    return {
+      kind: 'display-failed',
+      detail: `${sandboxReport.artifactId} ${sandboxReport.failureType}`,
+    }
 
   const authHang = authHangFromLogs(item)
-  if (authHang) {
+  if (authHang)
     return {
-      key: 'auth-hang',
-      title: 'Artifact Share auth hang',
-      summary: 'An auth call never answered, and the request failed.',
-      fields: [
-        `worker: ${safeScriptName(item)}`,
-        `route: ${authHang.route}`,
-        `auth init finished: ${authHang.initReady}`,
-      ],
-      cooldownSeconds: immediateCooldownSeconds,
+      kind: 'auth-unavailable',
+      detail: `${authHang.route}（初期化${authHang.initReady ? '済み' : '前'}）`,
     }
-  }
 
-  if (!status || status < 500) {
-    if (
-      !fetchInfo ||
-      item.outcome === 'ok' ||
-      clientDisconnectOutcomes.includes(item.outcome)
-    )
-      return null
-    return {
-      key: `fetch-outcome:${safeScriptName(item)}:${item.outcome}`,
-      title: 'Artifact Share request failed',
-      summary: 'Fetch Worker invocation finished with a failed outcome.',
-      fields: [
-        `worker: ${safeScriptName(item)}`,
-        `outcome: ${escapeSlackText(item.outcome)}`,
-        `path: ${safePath(fetchInfo.request.url)}`,
-      ],
-      cooldownSeconds: immediateCooldownSeconds,
-    }
-  }
+  const status = fetchInfo?.response?.status
+  if (status && status >= 500)
+    return { kind: 'server-error', detail: `${path} ${status}` }
 
-  const count = await incrementFiveXxCount(item, env)
-  if (count < fiveXxThreshold) return null
+  if (
+    fetchInfo &&
+    item.outcome !== 'ok' &&
+    !clientDisconnectOutcomes.includes(item.outcome)
+  )
+    return { kind: 'request-failed', detail: `${path} ${item.outcome}` }
+  return null
+}
 
-  return {
-    key: `5xx:${safeScriptName(item)}`,
-    title: 'Artifact Share 5xx burst',
-    summary: `HTTP 5xx reached ${count} events in ${fiveXxWindowSeconds / 60} minutes.`,
-    fields: [
-      `worker: ${safeScriptName(item)}`,
-      `status: ${status}`,
-      `path: ${safePath(fetchInfo.request.url)}`,
-      `window: ${fiveXxWindowSeconds / 60} minutes`,
-    ],
-    cooldownSeconds: fiveXxCooldownSeconds,
-  }
+async function handleOccurrence(
+  occurrence: Occurrence,
+  env: AlertEnv,
+): Promise<void> {
+  const now = Date.now()
+  await recordOccurrence(env.ALERT_STATE, occurrence, now)
+  const key = `spike:${occurrence.kind}`
+  if (await isQuiet(key, env)) return
+  const spike = await occurrenceSpike(env.ALERT_STATE, occurrence.kind, now)
+  if (!spike) return
+  await sendAlertWithCooldown(
+    {
+      key,
+      title: `${spike.label}が続いています`,
+      summary: `直近 ${spike.minutes} 分で ${spike.count} 件ありました。`,
+      fields: [`内訳: ${spike.details}`],
+      next: spike.next,
+      cooldownSeconds: spikeCooldownSeconds,
+    },
+    env,
+  )
+}
+
+async function isQuiet(key: string, env: AlertEnv): Promise<boolean> {
+  const marks = await Promise.all([
+    env.ALERT_STATE.get(cooldownKey(key)),
+    env.ALERT_STATE.get(failureBackoffKey(key)),
+  ])
+  return marks.some((mark) => mark !== null)
+}
+
+function cooldownKey(key: string): string {
+  return `${alertPrefix}/cooldown/${key}`
+}
+
+function failureBackoffKey(key: string): string {
+  return `${alertPrefix}/slack-failure/${key}`
 }
 
 async function sendAlertWithCooldown(
@@ -285,21 +332,16 @@ async function sendAlertWithCooldown(
     return
   }
 
-  const cooldownKey = `${alertPrefix}/cooldown/${alert.key}`
-  if (await env.ALERT_STATE.get(cooldownKey)) return
-
-  const failureBackoffKey = `${alertPrefix}/slack-failure/${alert.key}`
-  if (await env.ALERT_STATE.get(failureBackoffKey)) return
+  if (await isQuiet(alert.key, env)) return
 
   try {
-    const response = await fetch(env.SLACK_ALERT_WEBHOOK_URL, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(slackPayload(alert)),
+    const response = await postToSlack(env.SLACK_ALERT_WEBHOOK_URL, {
+      title: `${alert.title}: ${alert.summary}`,
+      body: alertText(alert),
     })
     if (response.ok) {
       await env.ALERT_STATE.put(
-        cooldownKey,
+        cooldownKey(alert.key),
         new Date().toISOString(),
         alert.cooldownSeconds === null
           ? undefined
@@ -314,76 +356,46 @@ async function sendAlertWithCooldown(
   } catch {
     console.error('slack_alert_webhook_failed', { alert: alert.key })
   }
-  await env.ALERT_STATE.put(failureBackoffKey, new Date().toISOString(), {
-    expirationTtl: slackFailureBackoffSeconds,
-  })
+  await env.ALERT_STATE.put(
+    failureBackoffKey(alert.key),
+    new Date().toISOString(),
+    {
+      expirationTtl: slackFailureBackoffSeconds,
+    },
+  )
 }
 
-function slackPayload(alert: Alert): { text: string; blocks: SlackBlock[] } {
-  const body = [
+function alertText(alert: Alert): string {
+  return [
     `*${escapeSlackText(alert.title)}*`,
     escapeSlackText(alert.summary),
     ...alert.fields.map((field) => `• ${field}`),
+    `*次にすること:* ${escapeSlackText(alert.next)}`,
   ].join('\n')
-  return {
-    text: `${alert.title}: ${alert.summary}`,
-    blocks: [
-      {
-        type: 'section',
-        text: {
-          type: 'mrkdwn',
-          text: body,
-        },
-      },
-    ],
-  }
 }
 
-async function incrementFiveXxCount(
-  item: TraceItem,
-  env: AlertEnv,
-): Promise<number> {
-  const timestamp = item.eventTimestamp ?? Date.now()
-  const bucket = Math.floor(timestamp / (fiveXxBucketSeconds * 1000))
-  const currentKey = fiveXxBucketKey(item, bucket)
-  const current = Number.parseInt(
-    (await env.ALERT_STATE.get(currentKey)) ?? '0',
-    10,
-  )
-  const next = Number.isFinite(current) ? current + 1 : 1
-
-  const bucketsToRead = Math.ceil(fiveXxWindowSeconds / fiveXxBucketSeconds)
-  const pastBucketValues = (
-    await Promise.all([
-      env.ALERT_STATE.put(currentKey, String(next), {
-        expirationTtl: fiveXxWindowSeconds + fiveXxBucketSeconds * 2,
-      }),
-      ...Array.from({ length: bucketsToRead }, (_, index) =>
-        env.ALERT_STATE.get(fiveXxBucketKey(item, bucket - (index + 1))),
-      ),
-    ])
-  ).slice(1)
-  let count = next
-  for (const value of pastBucketValues) {
-    count += Number.parseInt(value ?? '0', 10) || 0
-  }
-  return count
-}
-
-function fiveXxBucketKey(item: TraceItem, bucket: number): string {
-  return `${alertPrefix}/5xx/${safeScriptName(item)}/${bucket}`
+function postToSlack(
+  webhookUrl: string,
+  { title, body }: { title: string; body: string },
+): Promise<Response> {
+  const blocks: SlackBlock[] = [
+    { type: 'section', text: { type: 'mrkdwn', text: body } },
+  ]
+  return fetch(webhookUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ text: title, blocks }),
+  })
 }
 
 function authHangFromLogs(
   item: TraceItem,
-): Record<keyof WorkerLogContract['artifactshare_auth_hang'], string> | null {
-  for (const raw of workerLogDetails(item.logs, 'artifactshare_auth_hang')) {
-    const text = (value: unknown) => escapeSlackText(String(value ?? '?'))
+): { route: string; initReady: boolean } | null {
+  for (const raw of workerLogDetails(item.logs, 'artifactshare_auth_hang'))
     return {
-      route: text(raw.route),
-      initReady: text(raw.initReady),
+      route: String(raw.route ?? '不明'),
+      initReady: raw.initReady === true,
     }
-  }
   return null
 }
 
@@ -413,7 +425,7 @@ function sandboxBlockReportFromLogs(
 function linkReportFromLogs(item: TraceItem): {
   shareableId: string
   workspaceId: string
-  reason: string
+  reason: LinkReportReason
   viewerUrl: string
 } | null {
   for (const raw of workerLogDetails(item.logs, 'artifactshare_link_report')) {
@@ -474,7 +486,7 @@ function safeScriptName(item: TraceItem): string {
 function safePath(rawUrl: string): string {
   try {
     const url = new URL(rawUrl)
-    return escapeSlackText(url.pathname || '/')
+    return url.pathname || '/'
   } catch {
     return 'unknown-path'
   }
@@ -484,7 +496,6 @@ function exceptionSummary(exceptions: TraceException[]): string {
   const names = exceptions
     .map((exception) => exception.name || 'Error')
     .slice(0, 3)
-    .map(escapeSlackText)
   const suffix =
     exceptions.length > names.length
       ? ` +${exceptions.length - names.length}`
@@ -511,7 +522,7 @@ function linkSuspensionFromLogs(item: TraceItem): {
     if (!parseLinkOpsSource(raw.source)) continue
     const counts = notificationCounts(raw.notifications)
     if (!counts) continue
-    const ownerNotice = `sent ${counts.sent}, failed ${counts.failed}, skipped ${counts.skipped}`
+    const ownerNotice = `送信 ${counts.sent} 件、失敗 ${counts.failed} 件、対象外 ${counts.skipped} 件`
     if (!isSandboxArtifactId(raw.shareableId)) continue
     if (
       typeof raw.workspaceId !== 'string' ||

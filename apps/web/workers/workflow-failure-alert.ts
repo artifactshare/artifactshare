@@ -6,11 +6,13 @@ export async function notifyWorkflowFailure(
   {
     title,
     summary,
+    next,
     event,
     error,
   }: {
     title: string
     summary: string
+    next: string
     event: Readonly<WorkflowEvent<unknown>>
     error: unknown
   },
@@ -24,9 +26,10 @@ export async function notifyWorkflowFailure(
   const text = [
     `*${title}*`,
     summary,
-    `• workflow: ${escapeSlackText(event.workflowName)}`,
-    `• scheduled: ${scheduledTime}`,
-    `• error: ${escapeSlackText(errorName)}`,
+    `• 処理: ${escapeSlackText(event.workflowName)}`,
+    `• 予定時刻: ${scheduledTime}`,
+    `• エラー: ${escapeSlackText(errorName)}`,
+    `*次にすること:* ${next}`,
   ].join('\n')
 
   try {

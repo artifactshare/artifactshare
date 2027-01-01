@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from 'cf/config'
+import { bindings, defineConfig, triggers } from 'cf/config'
 
 const worker = {
   compatibilityDate: '2026-12-10',
@@ -14,6 +14,8 @@ export default defineConfig((ctx) =>
         worker: {
           ...worker,
           name: 'artifactshare-alerts',
+          observability: { enabled: true, redactQueryString: true },
+          triggers: [triggers.scheduled({ schedule: '0 0 * * *' })],
           env: {
             SLACK_ALERT_WEBHOOK_URL: bindings.secret(),
             APP_ENV: bindings.text('production'),

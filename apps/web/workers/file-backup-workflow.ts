@@ -63,8 +63,9 @@ export class FileBackupWorkflow extends WorkflowEntrypoint<
     } catch (error) {
       await step.do('notify file backup failure', async () => {
         await notifyWorkflowFailure(this.env.SLACK_ALERT_WEBHOOK_URL, {
-          title: 'Artifact Share file backup workflow failed',
-          summary: `The run did not copy every file. See the file_backup logs of instance ${event.instanceId}.`,
+          title: 'ファイルのバックアップが失敗しました',
+          summary: 'コピーできなかったファイルがあります。',
+          next: `Cloudflare のログで file_backup を検索し、実行 ID ${event.instanceId} のエラーを調べてください。`,
           event,
           error,
         })

@@ -230,7 +230,17 @@ export async function processSlackLinkShared(
 
     const user = await resolveSlackUser(db, client, teamId, event.user)
     if (!user) {
-      await client.chatUnfurl(await buildConnectCtaPayload(event, requestUrl))
+      try {
+        await client.chatUnfurl(await buildConnectCtaPayload(event, requestUrl))
+      } catch (error) {
+        if (
+          !(error instanceof SlackApiError) ||
+          error.code !== 'cannot_auth_user'
+        )
+          throw error
+        console.info('slack_connect_prompt_refused', { code: error.code })
+        return
+      }
       continue
     }
     if (!isVisibility(shareable.visibility)) continue
@@ -891,6 +901,15 @@ function slackDate(iso: string): string {
   return `<!date^${ts}^{date_short_pretty} {time}|${iso}>`
 }
 
+class SlackApiError extends Error {
+  constructor(
+    method: string,
+    readonly code: string,
+  ) {
+    super(`Slack API ${method} failed: ${code}`)
+  }
+}
+
 async function slackApi(
   botToken: string,
   method: string,
@@ -908,9 +927,7 @@ async function slackApi(
   })
   const result = await readSlackJson(response, slackApiEnvelopeSchema)
   if (!response.ok || result.ok === false) {
-    throw new Error(
-      `Slack API ${method} failed: ${result.error ?? response.status}`,
-    )
+    throw new SlackApiError(method, result.error ?? String(response.status))
   }
   return result
 }
