@@ -4,13 +4,8 @@ import { cn } from '@artifactshare/ui/utils'
 import type { UserInfo } from '~/lib/user'
 import { useT } from '~/hooks/use-t'
 import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
-import {
-  AppHeader,
-  type AppHeaderProps,
-} from '~/routes/_home/+components/app-header'
+import { AppHeader } from '~/routes/_home/+components/app-header'
 import { MenuTabBar } from '~/routes/_home/+components/menu-tab-bar'
-import { Topbar } from '~/routes/_home/+components/topbar'
-import { BottomTabBar } from '~/routes/_home/+components/bottom-tab-bar'
 import type { JoinedProjectNav } from '~/components/app/menu-items'
 
 export const APP_SHELL_ROUTE_ID = 'routes/_protected/_shell'
@@ -23,7 +18,6 @@ export type AppShellData = {
   joinedProjects: JoinedProjectNav[]
   skills?: boolean
   meetings?: boolean
-  leftNav?: boolean
 }
 
 export type AppShellHandle = {
@@ -48,32 +42,11 @@ export function AppShell({
   data: AppShellData
   children: ReactNode
 }) {
-  const searchProject = useSearchProject()
-  const { leftNav, meetings, joinedProjects, ...rest } = data
-  const shell = {
-    ...rest,
-    workspaceName: data.workspaceName || '—',
-    joinedProjects,
-    searchProject,
-  }
-  return leftNav ? (
-    <LeftNavShell {...shell} meetings={meetings}>
-      {children}
-    </LeftNavShell>
-  ) : (
-    <>
-      <Topbar {...shell} />
-      {children}
-      <BottomTabBar skills={data.skills} />
-    </>
-  )
-}
-
-function LeftNavShell({
-  children,
-  ...header
-}: AppHeaderProps & { children: ReactNode }) {
   const { t } = useT()
+  const searchProject = useSearchProject()
+  const { user, joinedProjects, skills, meetings } = data
+  const workspaceName = data.workspaceName || '—'
+  const menu = { joinedProjects, skills, meetings }
   return (
     <>
       <a
@@ -83,7 +56,12 @@ function LeftNavShell({
         {t('lp.nav.skip')}
       </a>
       <div data-left-nav className="tablet:flex">
-        <AppHeader {...header} />
+        <AppHeader
+          workspaceName={workspaceName}
+          user={user}
+          searchProject={searchProject}
+          {...menu}
+        />
         <div
           id={APP_CONTENT_ID}
           tabIndex={-1}
@@ -95,12 +73,7 @@ function LeftNavShell({
           {children}
         </div>
       </div>
-      <MenuTabBar
-        joinedProjects={header.joinedProjects}
-        skills={header.skills}
-        meetings={header.meetings}
-        workspaceName={header.workspaceName}
-      />
+      <MenuTabBar workspaceName={workspaceName} {...menu} />
     </>
   )
 }

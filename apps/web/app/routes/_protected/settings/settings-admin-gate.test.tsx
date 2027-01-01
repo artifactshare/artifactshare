@@ -298,17 +298,11 @@ beforeEach(() => {
 })
 
 /** Values only an admin's bots, activity or inventory page contains. */
-const protectedValues = [
-  'Nightly',
-  'botCreationEnabled',
-  'Audit Beacon',
-  'Ledger Alpha',
-]
+const protectedValues = ['Nightly', 'Audit Beacon', 'Ledger Alpha']
 
 /** Keys only a guarded page's loader data carries. */
 const withheldKeys = [
   'bots',
-  'botCreationEnabled',
   'events',
   'total',
   'page',
@@ -474,7 +468,7 @@ describe('an eligible Team admin', () => {
         if (shown) expect(html, url).toContain(shown)
         // The healthy control hands the browser the keys refusals withhold.
         const expectedKeys = {
-          '/settings/bots': ['bots', 'botCreationEnabled'],
+          '/settings/bots': ['bots'],
           '/settings/activity': ['events', 'total', 'page'],
           '/settings/inventory/projects': ['projects', 'total', 'page'],
           '/settings/inventory/artifacts': ['artifacts', 'filters'],

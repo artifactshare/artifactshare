@@ -312,7 +312,6 @@ function screenFor(type: keyof typeof pages, intent: string) {
       return (
         <bots.default
           loaderData={{
-            botCreationEnabled: false,
             currentUser: {
               id: 'admin1',
               name: 'Admin',

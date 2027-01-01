@@ -367,8 +367,8 @@ describe('project files subpage loader', () => {
   })
 })
 
-vi.mock('../_home/+components/topbar', () => ({
-  Topbar: ({
+vi.mock('../_home/+components/app-header', () => ({
+  AppHeader: ({
     searchProject,
   }: {
     searchProject?: { id: string; name: string }

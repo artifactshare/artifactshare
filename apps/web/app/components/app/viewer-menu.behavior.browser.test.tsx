@@ -25,14 +25,14 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function render({ leftNav = true, anonymous = false } = {}) {
+async function render({ anonymous = false } = {}) {
   await page.viewport(1200, 800)
   const router = createMemoryRouter(
     [
       {
         id: 'root',
         path: '*',
-        loader: () => ({ leftNav }),
+        loader: () => ({ user: anonymous ? null : { id: 'viewer' } }),
         element: (
           <div>
             <AppTopbar>
@@ -62,11 +62,8 @@ const trigger = () => page.getByRole('button', { name: 'Menu' })
 const menu = () => page.getByRole('dialog', { name: 'Menu' })
 const file = () => page.getByTitle('File')
 
-test.each([
-  ['the flag is off', { leftNav: false }],
-  ['the visitor is signed out', { anonymous: true }],
-])('the logo stays a plain link home when %s', async (_, options) => {
-  await render(options)
+test('the logo stays a plain link home when the visitor is signed out', async () => {
+  await render({ anonymous: true })
   await expect.element(trigger()).not.toBeInTheDocument()
   await userEvent.hover(logo())
   expect(window.fetch).not.toHaveBeenCalled()

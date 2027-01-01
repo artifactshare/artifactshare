@@ -24,10 +24,8 @@ export type FlagSource = {
 }
 
 const FEATURE_FLAGS = {
-  'bot-members': { target: 'workspace' },
   'business-bot-limit': { target: 'workspace' },
   'github-app': { target: 'workspace' },
-  'left-nav': { target: 'workspace' },
   maintenance: { target: 'host' },
   meetings: { target: 'workspace' },
   skills: { target: 'workspace' },

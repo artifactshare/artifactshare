@@ -62,7 +62,6 @@ afterEach(() => {
 
 describe('AvatarMenu access requests', () => {
   test.each([
-    { name: 'app avatar', variant: undefined, accessRequestsTopbar: undefined },
     {
       name: 'viewer-styled avatar in an app-height error topbar',
       variant: 'viewer' as const,

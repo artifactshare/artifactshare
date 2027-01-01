@@ -25,7 +25,6 @@ const data = {
     newCount: index === 0 ? 120 : 0,
   })),
   skills: true,
-  leftNav: true,
 }
 
 const Stub = createRoutesStub([

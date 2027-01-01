@@ -82,7 +82,7 @@ test('the menu lists the meetings page only where meetings are on', async () => 
   flags.dev = ''
 })
 
-test('the left menu, with room for more projects, shows only where its flag is on', async () => {
+test('the menu gets one project more than it lists, so it can offer all projects', async () => {
   joined.mockImplementation(async (_db, _user, limit: number) =>
     Array.from({ length: limit }, (_, index) => ({
       id: `p${index}`,
@@ -90,14 +90,8 @@ test('the left menu, with room for more projects, shows only where its flag is o
       newCount: 0,
     })),
   )
-  const off = await loadAppShell(signedIn())
-  expect(off.leftNav).toBe(false)
-  expect(off.joinedProjects).toHaveLength(5)
-  flags.dev = 'left-nav'
-  const on = await loadAppShell(signedIn())
-  expect(on.leftNav).toBe(true)
-  expect(on.joinedProjects.length).toBeGreaterThan(8)
-  flags.dev = ''
+  const shell = await loadAppShell(signedIn())
+  expect(shell.joinedProjects).toHaveLength(9)
 })
 
 test('a failed joined-projects read leaves the header with an empty list', async () => {
@@ -192,7 +186,7 @@ test.each([
 
 test('the menu on a file page gets its projects and optional pages, and nothing else', async () => {
   joined.mockResolvedValue([{ id: 'p1', name: 'Launch', newCount: 2 }])
-  flags.dev = 'left-nav,skills'
+  flags.dev = 'skills'
   expect(
     await (await navMenuLoader(loaderArgs({ context: signedIn() }))).json(),
   ).toEqual({

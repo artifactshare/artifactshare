@@ -6,16 +6,12 @@ import { settingsAdminGate } from '../+lib/settings-admin.server'
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 
 const services = vi.hoisted(() => ({
-  isFlagOn: vi.fn(),
   removeBotProjectRole: vi.fn(),
 }))
 
 const db = vi.hoisted(() => ({}))
 
 vi.mock('~/services/db.server', () => ({ createDb: () => db }))
-vi.mock('~/lib/feature-flags.server', () => ({
-  isFlagOn: services.isFlagOn,
-}))
 vi.mock('~/modules/membership', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/modules/membership')>()),
   listWorkspaceBots: vi.fn(),
@@ -39,9 +35,8 @@ function admittedContext() {
 }
 
 test.each(['ok', 'forbidden', 'not-found'] as const)(
-  'removing a project role is available with creation off and preserves %s result',
+  'removing a project role preserves the %s result',
   async (kind) => {
-    services.isFlagOn.mockResolvedValue(false)
     services.removeBotProjectRole.mockResolvedValue({ kind })
     const response = await action(
       actionArgs({

@@ -32,7 +32,6 @@ import { documentLocale } from '~/lib/document-locale.server'
 import { MESSAGES } from '~/i18n/messages'
 import { sandboxBlockReportMiddleware } from '~/middleware/sandbox-block-report.server'
 import { sessionMiddleware } from '~/middleware/auth'
-import { isFlagOn } from '~/lib/feature-flags.server'
 import { linkDomainContext, userContext } from '~/middleware/context'
 import { LocaleProvider } from '~/hooks/use-t'
 import { AppToaster } from '~/components/app/app-toaster'
@@ -98,13 +97,12 @@ export async function loader({ request, url, context }: Route.LoaderArgs) {
   const user = context.get(userContext)
   const locale = documentLocale(request, { url, user, linkDomain })
   const appTheme = getAppTheme(request)
-  const [notice, leftNav, accessRequestCount] = user
+  const [notice, accessRequestCount] = user
     ? await Promise.all([
         getLatestVisibleNotice(),
-        isFlagOn('left-nav', { workspaceId: user.workspaceId }),
         countReceivedAccessRequests(createDb(), user).catch(() => 0),
       ])
-    : [undefined, false, 0]
+    : [undefined, 0]
   const noticeState = readUpdatesNotice(request)
   const updatesNotice = updatesNoticePresentation(noticeState, notice?.slug)
   const accessRequestNotice = { count: accessRequestCount }
@@ -145,7 +143,6 @@ export async function loader({ request, url, context }: Route.LoaderArgs) {
     appTheme,
     updatesNotice,
     accessRequestNotice,
-    leftNav,
     maintenance: isMaintenanceRequest(request),
     lastLoginMethod: readLastLoginMethod(request.headers.get('cookie')),
     analyticsConsent,

@@ -39,13 +39,10 @@ GITHUB_APP_CLIENT_SECRET=
 GITHUB_APP_WEBHOOK_SECRET=
 
 # Comma-separated non-production feature flag overrides.
-# bot-members enables the workspace bot creation UI in local dev.
-# left-nav shows the signed-in menu as a left column, and from the logo on a
-# shared file.
 # meetings lets the recorder app save meetings and shows their transcripts.
 # skills enables skill publishing (`skill publish`) and serves skills over
 # MCP, as tools and through the MCP skills extension, in local dev.
-DEV_FLAGS=bot-members,left-nav,meetings,skills
+DEV_FLAGS=meetings,skills
 
 # Signs the operator link in link-abuse judgment alerts (pause / resume a link
 # share from Slack). Optional; when empty the notification carries no link.

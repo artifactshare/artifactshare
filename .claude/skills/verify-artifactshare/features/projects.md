@@ -32,7 +32,7 @@ Preconditions:
 - **Date headings only after hydration.** The heading uses the viewer's time zone, so the server-rendered list has none: a context with `javaScriptEnabled: false` (a copy of the signed-in `storageState`) shows every row and no level-2 heading, and the hydrated page logs no hydration error.
 - **Mobile navigation.** At a phone viewport (390x844) `nav[data-bottom-tab-bar]` is visible on the files subpage; at 1280 it is not.
 - **Japanese browser.** A context with `locale: 'ja'` shows the Japanese count label and a Japanese date heading (`今日`).
-- **Archive.** On `/projects/<id>`, the `Project menu` button opens a menu with `Archive`; its alert dialog `Archive this project?` confirms with `Archive`, and the browser returns to `/projects`. `/projects/archived` (heading `Archived projects`, level 1) lists the project in a `listitem` whose text is `<file count> · Archived <time>`, and keeps both the `Menu` navigation (`left-nav` in `DEV_FLAGS`) and the bottom tab bar.
+- **Archive.** On `/projects/<id>`, the `Project menu` button opens a menu with `Archive`; its alert dialog `Archive this project?` confirms with `Archive`, and the browser returns to `/projects`. `/projects/archived` (heading `Archived projects`, level 1) lists the project in a `listitem` whose text is `<file count> · Archived <time>`, and keeps both the `Menu` navigation and the bottom tab bar.
 - **Create via CLI.** `runCli(..., ['projects', 'create', name, '--json'], { token })` exits `0`. `projects list --json` includes both projects, and `/projects` lists a link named with the CLI project.
 - **Archive via CLI.** `runCli(..., ['projects', 'edit', id, '--archive', '--json'], { token })` exits `0`, and `/projects/archived` lists the project in a `listitem` that includes the zero file count. The row text also holds the project name and a `Restore` button, so match with `includes`.
 - **Delete.** No journey drives it. `Project menu` › `Delete` on a project with files opens an alert dialog `This project can't be deleted` with only `Close`. When the viewer sees no files there, it asks `Delete <name>?`; `Delete` returns to `/projects` with the toast `Deleted <name>`. If the project still holds a skill, which its file list leaves out, the dialog stays open and the toast reads `Move its files out first, then delete it.`
@@ -40,7 +40,7 @@ Preconditions:
 
 ## Gotchas
 
-- The left menu comes from `left-nav` in `DEV_FLAGS` (the `.dev.vars.example` default). It links to followed projects, so scope a project link on `/projects` to `main`. On a shared file (`/a/<id>`), the button `Menu` (exact) opens the same menu, with `Search` at the top and `Settings` at the foot.
+- The left menu links to followed projects, so scope a project link on `/projects` to `main`. On a shared file (`/a/<id>`), the button `Menu` (exact) opens the same menu, with `Search` at the top and `Settings` at the foot.
 - A Free persona can have 5 projects that are not archived (`PLAN_PROJECT_LIMITS`). The projects journey archives both projects it creates, so it leaves the count as it found it; a hand-driven run that does not archive uses up the slots. If `Create` is refused on a busy run, record the message and retry with `Plus owner` or `Team owner` before calling it a bug.
 - A project share defaults to `project` visibility. Pass `--visibility` explicitly when asserting on audience.
 - `/projects/archived` also matches `/projects/<id>`, so exclude it when waiting for the new project's URL.

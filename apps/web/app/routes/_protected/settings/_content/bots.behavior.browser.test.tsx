@@ -127,7 +127,6 @@ test('lists every project with its role and removes the bot from one of them', a
                 ],
               },
             ]}
-            canCreate={false}
             currentUser={VIEWER}
           />
         ),
@@ -250,7 +249,7 @@ test('creation picks one project and recovers from candidate failure and empty c
     [
       {
         path: '/settings/bots',
-        element: <BotSection bots={[]} canCreate currentUser={VIEWER} />,
+        element: <BotSection bots={[]} currentUser={VIEWER} />,
         action: submitBot,
       },
     ],
@@ -374,11 +373,7 @@ test.each([
             ],
           }),
           Component: () => (
-            <BotSection
-              bots={useLoaderData().bots}
-              canCreate={false}
-              currentUser={VIEWER}
-            />
+            <BotSection bots={useLoaderData().bots} currentUser={VIEWER} />
           ),
           action: submitBot,
         },
@@ -667,7 +662,7 @@ async function renderCreate({
     [
       {
         path: '/settings/bots',
-        element: <BotSection bots={[]} canCreate currentUser={VIEWER} />,
+        element: <BotSection bots={[]} currentUser={VIEWER} />,
         action: throughClientAction(clientAction, serverAction),
       },
     ],
@@ -1234,7 +1229,6 @@ test('stop returns focus to the Bots heading when revalidation removes the row',
         Component: () => (
           <BotSection
             bots={useLoaderData<typeof bots>()}
-            canCreate={false}
             currentUser={VIEWER}
           />
         ),

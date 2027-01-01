@@ -532,7 +532,6 @@ describe('/settings/bots page', () => {
     }
     const loaderData = {
       bots,
-      botCreationEnabled: true,
       currentUser: {
         id: 'admin1',
         name: 'Admin',

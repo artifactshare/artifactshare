@@ -593,7 +593,7 @@ for (const theme of ['light', 'dark'])
       try {
         await page.viewport(390, 844)
         await withScreen(
-          <BotSection bots={[bot]} canCreate currentUser={botViewer} />,
+          <BotSection bots={[bot]} currentUser={botViewer} />,
           async (container) => {
             const name = page.getByText(bot.name, { exact: true }).element()
             expect(fits(name)).toBe(true)
@@ -1409,7 +1409,7 @@ const ledgerPages = () => [
   },
   {
     path: '/settings/bots',
-    content: <BotSection bots={[bot]} canCreate currentUser={botViewer} />,
+    content: <BotSection bots={[bot]} currentUser={botViewer} />,
   },
   {
     path: '/settings/general',

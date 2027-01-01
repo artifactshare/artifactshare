@@ -15,7 +15,7 @@ import {
   SearchResults,
   type SearchResponse,
 } from '~/components/app/search-results'
-import { Topbar } from '~/routes/_home/+components/topbar'
+import { AppHeader } from '~/routes/_home/+components/app-header'
 import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import { SearchPalette } from '~/components/app/search-palette'
 import { parseSearchQuery } from '~/lib/search-query'
@@ -169,7 +169,7 @@ test.each([667, 480])(
             return (
               <>
                 <TooltipProvider>
-                  <Topbar
+                  <AppHeader
                     workspaceName="Example workspace"
                     user={{
                       id: 'viewer',

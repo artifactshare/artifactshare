@@ -73,8 +73,6 @@ import {
 } from '~/lib/shareable-types'
 import type { RecipientSuggestion } from '~/lib/recipient-suggestions'
 
-export type ProjectBots = { list: WorkspaceBotRow[]; canCreate: boolean }
-
 const botNoteLinkClassName = 'text-link underline underline-offset-2'
 
 interface ProjectMembersDialogProps {
@@ -88,7 +86,7 @@ interface ProjectMembersDialogProps {
   defaults: ReadonlyArray<ProjectShareDefault>
   artifactCount: number
   currentUser: { id: string; name: string | null; email: string }
-  bots: ProjectBots | null
+  bots: WorkspaceBotRow[] | null
 }
 
 function useProjectMembersEditor({
@@ -377,7 +375,7 @@ export function ProjectMembersDialog(props: ProjectMembersDialogProps) {
   const editor = useProjectMembersEditor(props)
   const { view } = editor
   const [botFlow, setBotFlow] = useState<BotFlow | null>(null)
-  const botById = new Map((bots?.list ?? []).map((bot) => [bot.id, bot]))
+  const botById = new Map((bots ?? []).map((bot) => [bot.id, bot]))
   const counts = countProjectMembers(
     view.visibleEntries.filter(
       (entry) => !editor.pendingRemoves.has(entry.email),
@@ -420,7 +418,6 @@ export function ProjectMembersDialog(props: ProjectMembersDialogProps) {
                   note={
                     bots ? (
                       <BotNoteLinks
-                        canCreate={bots.canCreate}
                         saving={editor.saving}
                         onCreate={() => setBotFlow({ kind: 'create' })}
                       />
@@ -544,31 +541,25 @@ export function ProjectMembersDialog(props: ProjectMembersDialogProps) {
 const BOT_CREATE_OPENER_ID = 'project-bot-create-open'
 
 function BotNoteLinks({
-  canCreate,
   saving,
   onCreate,
 }: {
-  canCreate: boolean
   saving: boolean
   onCreate: () => void
 }) {
   const { t, locale } = useT()
   return (
     <>
-      {canCreate ? (
-        <>
-          <button
-            id={BOT_CREATE_OPENER_ID}
-            type="button"
-            className={botNoteLinkClassName}
-            disabled={saving}
-            onClick={onCreate}
-          >
-            {t('team.bots.add')}
-          </button>
-          {' · '}
-        </>
-      ) : null}
+      <button
+        id={BOT_CREATE_OPENER_ID}
+        type="button"
+        className={botNoteLinkClassName}
+        disabled={saving}
+        onClick={onCreate}
+      >
+        {t('team.bots.add')}
+      </button>
+      {' · '}
       <a
         className={botNoteLinkClassName}
         href={withLang('/guides/bots', locale)}

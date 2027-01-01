@@ -86,8 +86,8 @@ interface ViewerMenuProps {
 }
 
 export function ViewerMenu(props: ViewerMenuProps) {
-  const root = useRouteLoaderData<{ leftNav?: boolean }>('root')
-  return root?.leftNav ? <LogoMenu {...props} /> : props.home
+  const root = useRouteLoaderData<{ user?: object | null }>('root')
+  return root?.user ? <LogoMenu {...props} /> : props.home
 }
 
 function LogoMenu({ brand, home }: ViewerMenuProps) {

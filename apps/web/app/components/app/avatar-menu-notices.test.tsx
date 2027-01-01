@@ -71,7 +71,7 @@ const user = {
 
 async function render(rootData: RootData) {
   state.rootData = rootData
-  await act(async () => root.render(<AvatarMenu user={user} />))
+  await act(async () => root.render(<AvatarMenu user={user} variant="shell" />))
 }
 
 async function openMenu() {

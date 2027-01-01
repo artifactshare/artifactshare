@@ -35,8 +35,8 @@ vi.mock('react-router', async (importOriginal) => {
     useFetcher: () => ({ ...fetcherState, load: vi.fn() }),
   }
 })
-vi.mock('../_home/+components/topbar', () => ({
-  Topbar: ({
+vi.mock('../_home/+components/app-header', () => ({
+  AppHeader: ({
     searchProject,
   }: {
     searchProject?: { id: string; name: string }
@@ -45,9 +45,6 @@ vi.mock('../_home/+components/topbar', () => ({
       {searchProject?.name}
     </header>
   ),
-}))
-vi.mock('../_home/+components/bottom-tab-bar', () => ({
-  BottomTabBar: () => <div data-bottom-tab-bar />,
 }))
 vi.mock('../_home/+components/feed-list', () => ({
   FeedList: () => <div data-feed-list="true" />,

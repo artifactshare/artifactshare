@@ -260,9 +260,8 @@ breakpoint の正本は `packages/ui/src/styles/theme.css` の `@theme` にあ�
 - **stack**: mobile / desktop の主境界。フォーム複合部品や一覧ツールバーが縦積みに切り替わる。
 - **sheet**: コメントパネルのサイドシート → ボトムシート切替。
 - **viewer**: ビューア chrome のアクション圧縮。
-- **wide**: 一覧の表形式が成立する幅。topbar のナビはこの幅未満でアイコンだけになり、ラベルはツールチップに出る。ログイン後の一覧は `max-wide:` ではなく `content-narrow:` を使う。左のメニューがあるときは viewport ではなく本文の領域 (container `content`) で測る。
+- **wide**: 一覧の表形式が成立する幅。ログイン後の一覧は `max-wide:` ではなく `content-narrow:` を使う。左のメニューがあるときは viewport ではなく本文の領域 (container `content`) で測る。
 - **tablet**: iPad 横置き未満。ビューアの版・スキルのチップを「その他」メニューへ、公開ページのヘッダーのナビをメニューへ移す。左のメニューを使う画面は、この幅から左の列を出す (`left-nav:` variant)。
-- **topbar**: topbar のナビにアイコンとラベルを並べ、ブランドのワードマークと設定のラベルも出せる幅。
 
 semantic な `--breakpoint-*` は media query と container query のどちらから参照しても同じ意味を保つ。配置先の幅で構造を切り替える場合も新しい閾値を作らず、既存の `stack` を使う。
 
@@ -289,7 +288,7 @@ shadcn `Button` (`ui/button.tsx`) を唯一のボタン実装とする。独自�
 - サーバーへ書き込むボタンは `pending` と `pendingLabel` を渡す。押したボタンだけが「〜しています…」に変わり、0.3 秒たっても終わらなければ先頭にスピナーを出す。幅は通常の文言と処理中の文言の長い方で固定し、`aria-disabled` と `aria-busy` で押し直しを止める。`disabled` で薄くするだけにしない。同じ処理を待つ周りのボタンは `disabled` にしてよい。確認ダイアログでは `AlertDialogAction` に同じ props を渡し、処理が終わるまでダイアログを閉じない。
 - 件数のある一括操作は、処理中の文言に「3/10 件」のように進み具合を入れる。
 
-アイコンだけの app 操作は shadcn `Button` を土台にした `IconButton` (`packages/ui/src/icon-button.tsx`) を使う。`sm` は 28px、`md` は viewer・comment・project 用の 30px。home topbar は `NavigationLink` の `topbar` variant、左のメニューは `MenuRow` の行 (アイコンと文字)、settings navigation はグループ別のサイドバーとモバイルの `Sheet` を使う。
+アイコンだけの app 操作は shadcn `Button` を土台にした `IconButton` (`packages/ui/src/icon-button.tsx`) を使う。`sm` は 28px、`md` は viewer・comment・project 用の 30px。左のメニューは `MenuRow` の行 (アイコンと文字)、settings navigation はグループ別のサイドバーとモバイルの `Sheet` を使う。
 
 ### 11.2 Avatar
 
@@ -336,7 +335,7 @@ shadcn `Empty` (`ui/empty.tsx`) で組む: `EmptyHeader` (`EmptyMedia variant="i
 
 #### 左のメニュー
 
-ワークスペース単位の feature flag `left-nav` がオンのとき、`AppShell` は `Topbar` と `BottomTabBar` の代わりに `AppHeader` と `MenuTabBar` を出す。全員に出すときに、flag と古い 2 つを消す。
+ログイン後の画面では、`AppShell` が `AppHeader` と `MenuTabBar` を出す。
 
 `AppHeader` (`routes/_home/+components/app-header.tsx`) が、どの幅でも 1 つの header 要素で出す。項目は `components/app/menu-items.ts` にだけ書き、左の列、引き出し、下タブの「メニュー」が同じ `NavMenu` を描く。
 
@@ -476,7 +475,7 @@ shareable の公開範囲 (`Visibility`) を表す pill 形バッジ。shadcn `B
 **ルール**:
 
 - weight は Bold を既定にする。既定は `lib/icon-defaults.ts` の `iconDefaults` を `IconContext` で配る (`root.tsx` と各 viewer の entry)。個々のアイコンに `weight="bold"` を書かない。Regular・Thin・Light・Duotone は使わない。
-- 現在地とオンの状態だけ `weight="fill"` に切り替える。現在地は topbar の `NavigationLink`、左のメニューの `MenuRow`、下タブ、`TabNavLink`、設定メニューの今いるページ。オンの状態は再生・一時停止と、`IconButton` の `active` (ピン留め中など)。ホバーでは切り替えない。ホバーは背景色で示す。
+- 現在地とオンの状態だけ `weight="fill"` に切り替える。現在地は左のメニューの `MenuRow`、下タブ、`TabNavLink`、設定メニューの今いるページ。オンの状態は再生・一時停止と、`IconButton` の `active` (ピン留め中など)。ホバーでは切り替えない。ホバーは背景色で示す。
 - 寸法は `size` で指定する。ボタン内では `Button` の `iconSize` に従い、`IconButton` は寸法を自分の `size` から決める。
 - 同じ意味には同じアイコンを当てる。対応表がある部品 (§11.9 など) はそれに従う。
 - デザインシステムを表すアイコンは `DiamondsFourIcon` (Figma のコンポーネントの記号) を使う。

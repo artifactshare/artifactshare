@@ -10,8 +10,6 @@ import type { JoinedProjectNav } from '~/components/app/menu-items'
 import type { AppShellData } from '../+components/app-shell'
 import { settingsWorkspace } from '../settings/+lib/settings-request.server'
 
-const PROJECTS_IN_TOPBAR = 5
-
 export type JoinedProjectRow = Awaited<
   ReturnType<typeof listJoinedProjectsForDropdown>
 >[number]
@@ -55,7 +53,7 @@ export async function loadAppShell(
   context: Readonly<RouterContextProvider>,
 ): Promise<AppShellData> {
   const user = requireUser(context)
-  const [workspaceName, joined, skills, meetings, leftNav] = await Promise.all([
+  const [workspaceName, joined, skills, meetings] = await Promise.all([
     shellWorkspaceName(context),
     requestJoinedProjects(context).catch((error) => {
       logErrorDiagnostic('app-shell.joined-projects', error)
@@ -63,16 +61,12 @@ export async function loadAppShell(
     }),
     isFlagOn('skills', { workspaceId: user.workspaceId }),
     isFlagOn('meetings', { workspaceId: user.workspaceId }),
-    isFlagOn('left-nav', { workspaceId: user.workspaceId }),
   ])
   return {
     workspaceName,
     user: toUserInfo(user),
-    joinedProjects: toJoinedProjectNav(
-      leftNav ? joined : joined.slice(0, PROJECTS_IN_TOPBAR),
-    ),
+    joinedProjects: toJoinedProjectNav(joined),
     skills,
     meetings,
-    leftNav,
   }
 }

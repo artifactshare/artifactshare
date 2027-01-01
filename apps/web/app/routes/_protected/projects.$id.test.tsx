@@ -44,7 +44,7 @@ vi.mock('react-router', async (importOriginal) => {
       </a>
     ),
     useFetcher: () => ({ submit: () => {} }),
-    useLocation: () => ({ state: null }),
+    useLocation: () => ({ state: null, pathname: '/projects/proj1' }),
     useNavigation: () => ({ state: 'idle' }),
   }
 })
@@ -352,7 +352,7 @@ describe('project detail loader', () => {
     },
   )
 
-  test('a manager sees the bots issued for the project after bots are turned off, a contributor never does', async () => {
+  test('a manager sees the bots issued for the project, a contributor never does', async () => {
     const { db } = await privateProject('plus')
     viewer = { ...viewer, id: 'u2', email: 'u2@example.com' }
     await db
@@ -375,10 +375,7 @@ describe('project detail loader', () => {
     expect(created.kind).toBe('ok')
     let data = (await loader(loaderArgs())).data
     if (data.access !== 'member') throw new Error('expected member access')
-    expect(data.projectBots).toMatchObject({
-      canCreate: false,
-      list: [{ name: 'Reports' }],
-    })
+    expect(data.projectBots).toMatchObject([{ name: 'Reports' }])
     await db
       .updateTable('project_share_defaults')
       .set({ role: 'contributor' })
@@ -1527,8 +1524,8 @@ test.each(['member', 'shared'] as const)(
   },
 )
 
-vi.mock('../_home/+components/topbar', () => ({
-  Topbar: ({
+vi.mock('../_home/+components/app-header', () => ({
+  AppHeader: ({
     searchProject,
   }: {
     searchProject?: { id: string; name: string }

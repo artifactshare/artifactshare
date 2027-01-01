@@ -33,7 +33,7 @@ import type { SidePanelTopbar } from '~/components/app/app-side-panel'
 
 interface AvatarMenuProps {
   user: UserInfo
-  variant?: 'default' | 'shell' | 'viewer'
+  variant: 'shell' | 'viewer'
   className?: string
   initialAccessRequestId?: string | null
   accessRequestsOpen?: boolean
@@ -50,7 +50,7 @@ async function handleSignOut() {
 
 export function AvatarMenu({
   user,
-  variant = 'default',
+  variant,
   className,
   initialAccessRequestId = null,
   accessRequestsOpen: controlledAccessRequestsOpen,
@@ -291,10 +291,7 @@ export function AvatarMenu({
           if (!open && initialAccessRequestId) onAccessRequestDismiss?.()
         }}
         onCountChange={setAccessRequestCount}
-        topbar={
-          accessRequestsTopbar ??
-          (variant === 'viewer' ? (topbarCollapsed ? 'none' : 'viewer') : 'app')
-        }
+        topbar={accessRequestsTopbar ?? (topbarCollapsed ? 'none' : 'viewer')}
       />
     </>
   )

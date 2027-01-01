@@ -972,9 +972,7 @@ test('the real settings route removes a bot from a project', async () => {
 })
 
 describe('creating a bot from the Settings form', () => {
-  async function submit(fields: Record<string, string>, flags = 'bot-members') {
-    const { env } = await import('cloudflare:workers')
-    Object.assign(env, { DEV_FLAGS: flags })
+  async function submit(fields: Record<string, string>) {
     const form = new FormData()
     form.set('intent', 'create')
     for (const [key, value] of Object.entries(fields)) form.set(key, value)
@@ -1081,15 +1079,11 @@ describe('creating a bot from the Settings form', () => {
     })
   })
 
-  test('the bot limit and a closed feature are refusals for the whole form', async () => {
+  test('the bot limit is a refusal for the whole form', async () => {
     await submit({ name: 'Reports', projectId: 'proj1' })
     expect(await submit({ name: 'Digest', projectId: 'proj1' })).toEqual({
       status: 409,
       body: { ok: false, code: 'bot-limit-reached', intent: 'create' },
-    })
-    expect(await submit({ name: 'Digest', projectId: 'proj1' }, '')).toEqual({
-      status: 403,
-      body: { ok: false, code: 'feature-not-available', intent: 'create' },
     })
   })
 })
@@ -1426,18 +1420,17 @@ describe('bots a project manager issues', () => {
 })
 
 describe('project bots action', () => {
-  async function post(body: Record<string, unknown>, flags = 'bot-members') {
+  async function post(body: Record<string, unknown>) {
     return send(
       new Request('https://example.test/projects/proj1/bots', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       }),
-      flags,
     )
   }
 
-  async function create(fields: Record<string, string>, flags = 'bot-members') {
+  async function create(fields: Record<string, string>) {
     const form = new FormData()
     form.set('intent', 'create')
     for (const [key, value] of Object.entries(fields)) form.set(key, value)
@@ -1446,13 +1439,10 @@ describe('project bots action', () => {
         method: 'POST',
         body: form,
       }),
-      flags,
     )
   }
 
-  async function send(request: Request, flags: string) {
-    const { env } = await import('cloudflare:workers')
-    Object.assign(env, { DEV_FLAGS: flags })
+  async function send(request: Request) {
     const context = createRequestContext(request)
     context.set(userContext, {
       id: 'mgr',
@@ -1555,13 +1545,6 @@ describe('project bots action', () => {
     ).toEqual({
       status: 400,
       body: { ok: false, code: 'invalid-body', intent: 'create' },
-    })
-  })
-
-  test('the bot-members gate applies to managers', async () => {
-    expect(await create({ name: 'Reports', role: 'contributor' }, '')).toEqual({
-      status: 403,
-      body: { ok: false, code: 'feature-not-available', intent: 'create' },
     })
   })
 

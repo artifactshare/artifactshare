@@ -471,7 +471,6 @@ test('paid billing shares the shell reads and computes one projection for both v
     'hasSubscription',
     'contract',
     'monthlyEstimate',
-    'botCreationEnabled',
     'linkSharingEnabled',
   ])
     expect(serialized).not.toContain(withheld)

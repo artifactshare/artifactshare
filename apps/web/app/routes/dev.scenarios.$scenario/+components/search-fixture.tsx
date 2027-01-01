@@ -4,7 +4,7 @@ import {
   SearchResults,
   type SearchResponse,
 } from '~/components/app/search-results'
-import { Topbar } from '~/routes/_home/+components/topbar'
+import { AppHeader } from '~/routes/_home/+components/app-header'
 import { listMainClassName } from '~/components/app/page-shell-styles'
 
 export function SearchFixture({
@@ -86,9 +86,9 @@ export function SearchFixture({
     },
   }
   return (
-    <>
+    <div data-left-nav className="tablet:flex">
       <div data-regression-region="header">
-        <Topbar
+        <AppHeader
           searchResults
           workspaceName="Example workspace"
           user={{
@@ -100,13 +100,15 @@ export function SearchFixture({
           }}
         />
       </div>
-      <main data-regression-region="main" className={listMainClassName}>
-        <SearchResults
-          result={fixtureResult(state, result)}
-          actor="fixture-user"
-        />
-      </main>
-    </>
+      <div className="@container/content min-w-0 flex-1">
+        <main data-regression-region="main" className={listMainClassName}>
+          <SearchResults
+            result={fixtureResult(state, result)}
+            actor="fixture-user"
+          />
+        </main>
+      </div>
+    </div>
   )
 }
 

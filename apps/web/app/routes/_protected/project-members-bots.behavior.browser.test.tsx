@@ -10,10 +10,7 @@ import { bindI18n } from '~/lib/i18n'
 import type { Locale } from '~/i18n/messages'
 import type { ProjectShareDefault } from '~/modules/organize'
 import type { createWorkspaceBot, WorkspaceBotRow } from '~/modules/membership'
-import {
-  ProjectMembersDialog,
-  type ProjectBots,
-} from './+components/project-members-dialog'
+import { ProjectMembersDialog } from './+components/project-members-dialog'
 import { submitBotCreate } from './+lib/bot-create.server'
 import { clientAction } from './projects.$id.bots'
 import {
@@ -122,7 +119,7 @@ function stubApi() {
 async function renderDialog(
   locale: Locale,
   defaults: ProjectShareDefault[] = [],
-  bots: ProjectBots | null = null,
+  bots: WorkspaceBotRow[] | null = null,
   createBot: CreateBot = vi.fn<CreateBot>(),
   confirm: (body: unknown) => Promise<unknown> = lostConnection,
 ) {
@@ -275,10 +272,11 @@ test('a bot already in the members list keeps its name and the two roles in Japa
 test('one list holds people and bots, counts them apart, and puts people first', async () => {
   const { t } = bindI18n('ja')
   stubApi()
-  const { dispose } = await renderDialog('ja', [BOT_GRANT, PERSON_GRANT], {
-    list: [botRowData()],
-    canCreate: true,
-  })
+  const { dispose } = await renderDialog(
+    'ja',
+    [BOT_GRANT, PERSON_GRANT],
+    [botRowData()],
+  )
   try {
     await vi.waitFor(() => expect(botRow()).toBeDefined())
     const names = [...document.querySelectorAll('[role="dialog"] li')].map(
@@ -339,10 +337,7 @@ test('the English count reads one person and two bots, not "1 people"', async ()
 test('the owner reaches reissue, change owner and stop from the row menu', async () => {
   const { t } = bindI18n('ja')
   stubApi()
-  const { dispose } = await renderDialog('ja', [BOT_GRANT], {
-    list: [botRowData()],
-    canCreate: true,
-  })
+  const { dispose } = await renderDialog('ja', [BOT_GRANT], [botRowData()])
   try {
     await vi.waitFor(() => expect(botRow()).toBeDefined())
     await page
@@ -369,7 +364,7 @@ test('when the connection drops while stopping a bot, the confirmation stays ope
   const { dispose } = await renderDialog(
     'ja',
     [BOT_GRANT],
-    { list: [botRowData()], canCreate: true },
+    [botRowData()],
     vi.fn<CreateBot>(),
     (body) => {
       asked.push(body)
@@ -406,10 +401,11 @@ test('when the connection drops while stopping a bot, the confirmation stays ope
 test('a manager who does not own the bot is told who to ask instead of getting a short menu', async () => {
   const { t } = bindI18n('ja')
   stubApi()
-  const { dispose } = await renderDialog('ja', [BOT_GRANT], {
-    list: [botRowData({ viewerCanControl: false })],
-    canCreate: true,
-  })
+  const { dispose } = await renderDialog(
+    'ja',
+    [BOT_GRANT],
+    [botRowData({ viewerCanControl: false })],
+  )
   try {
     await vi.waitFor(() => expect(botRow()).toBeDefined())
     await page
@@ -434,10 +430,7 @@ test('a manager who does not own the bot is told who to ask instead of getting a
 test('the create link opens the create form in the same dialog with Can post chosen', async () => {
   const { t } = bindI18n('ja')
   stubApi()
-  const { dispose } = await renderDialog('ja', [], {
-    list: [],
-    canCreate: true,
-  })
+  const { dispose } = await renderDialog('ja', [], [])
   try {
     await page.getByRole('button', { name: t('team.bots.add') }).click()
     await expect
@@ -468,13 +461,7 @@ async function renderCreate(
   confirm?: (body: unknown) => Promise<unknown>,
 ) {
   stubApi()
-  const { dispose } = await renderDialog(
-    locale,
-    [],
-    { list: [], canCreate: true },
-    createBot,
-    confirm,
-  )
+  const { dispose } = await renderDialog(locale, [], [], createBot, confirm)
   const { t } = bindI18n(locale)
   const members = page.getByRole('dialog', {
     name: t('projectShareDefaults.title'),
@@ -839,10 +826,7 @@ test('Escape and Cancel return focus to the create link in the members dialog, a
 test('the bots guide is one click from the members dialog, in the reader locale', async () => {
   const { t } = bindI18n('ja')
   stubApi()
-  const { dispose } = await renderDialog('ja', [BOT_GRANT], {
-    list: [botRowData()],
-    canCreate: false,
-  })
+  const { dispose } = await renderDialog('ja', [BOT_GRANT], [botRowData()])
   try {
     const guide = page.getByRole('link', {
       name: t('projectShareDefaults.bot.guide'),

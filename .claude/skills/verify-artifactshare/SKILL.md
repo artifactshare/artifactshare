@@ -33,7 +33,7 @@ node .claude/skills/verify-artifactshare/scripts/stack.mjs up [--run <id>]
   - `sandbox`: `cf dev` in `apps/sandbox` (forwarding `--persist-to state/` to the dev server) on its own port with the same vars.
   Each process runs in its own process group. Logs go to `logs/app.log` and `logs/sandbox.log`.
 - **Ready** means all of these pass: both process groups are alive, `/dev/sign-in` returns the `Local dev sign-in` page, the sandbox answers `401 Invalid token` for a probe host, and a `free-owner` dev sign-in yields a session with a user. A port answering is not enough. The command prints `READY <id>` and exits 0. It usually takes 20–60 s, and it gives up after 180 s.
-- `--flags <list>` replaces `DEV_FLAGS` for this run, e.g. `--flags bot-members,left-nav` for the screens the public sees. `scripts/guide-screenshots.mjs` uses it to take the images of the public guides, update entries and official skill cards. Retake those with that script, never by hand: it checks which fonts drew the image.
+- `--flags <list>` replaces `DEV_FLAGS` for this run, e.g. `--flags ''` for the screens the public sees. `scripts/guide-screenshots.mjs` uses it to take the images of the public guides, update entries and official skill cards. Retake those with that script, never by hand: it checks which fonts drew the image.
 - The OG image worker (5175) is not started. Nothing in the mapped journeys needs it.
 - Two runs can coexist (different ports and state, verified by running the journey on two stacks at once). Run journeys against the run you started. Without `--run <id>` or `VERIFY_RUN`, `doctor`, `down`, and `openRun()` pick the newest run by `startedAt` that is not stopped yet.
 

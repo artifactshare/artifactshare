@@ -14,7 +14,7 @@ import { page, userEvent } from 'vitest/browser'
 import { bindI18n } from '~/lib/i18n'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import type { WorkspaceLinkPolicy } from '~/lib/link-sharing-policy'
-import { BottomTabBar } from '~/routes/_home/+components/bottom-tab-bar'
+import { MenuTabBar } from '~/routes/_home/+components/menu-tab-bar'
 import {
   expectKeptWithProblem,
   lostConnection,
@@ -1131,7 +1131,7 @@ async function mountTeamPage({
             <Outlet
               context={{ currentUserIsAdmin: true, currentUserRole: 'owner' }}
             />
-            {tabBar ? <BottomTabBar /> : null}
+            {tabBar ? <MenuTabBar workspaceName="Workspace" /> : null}
           </>
         ),
         children: [

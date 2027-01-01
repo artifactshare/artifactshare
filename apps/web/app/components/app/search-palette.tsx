@@ -34,7 +34,6 @@ import { Avatar, AvatarFallback } from '@artifactshare/ui/avatar'
 import { FileTypeIcon } from './file-type-icon'
 import { Highlight, type SearchResponse } from './search-results'
 import { Button } from '@artifactshare/ui/button'
-import { cn } from '@artifactshare/ui/utils'
 import { Input } from '@artifactshare/ui/input'
 import { shortVisibilityLabelKey } from '~/lib/visibility-labels'
 import { useDebouncedRequest } from '~/hooks/use-debounced-request'
@@ -59,11 +58,9 @@ export type SearchProject = { id: string; name: string }
 export function SearchPalette({
   project,
   results = false,
-  inMenu = false,
 }: {
   project?: SearchProject
   results?: boolean
-  inMenu?: boolean
 }) {
   const location = useLocation()
   const trigger = useRef<HTMLButtonElement>(null)
@@ -92,17 +89,9 @@ export function SearchPalette({
     keepFocus.current = false
   }
   useSearchShortcuts(setOpen)
-  const field = inMenu ? (
-    <MenuSearchTrigger
-      trigger={trigger}
-      currentQuery={currentQuery}
-      onOpen={() => setOpen(true)}
-    />
-  ) : (
+  const field = (
     <SearchTrigger
       trigger={trigger}
-      mobile={mobile}
-      resultsPage={resultsPage}
       currentQuery={currentQuery}
       onOpen={() => setOpen(true)}
     />
@@ -118,15 +107,7 @@ export function SearchPalette({
     />
   )
   return (
-    <div
-      className={
-        inMenu
-          ? 'nav:max-w-xl nav:max-tablet:min-w-40 tablet:relative tablet:h-8 tablet:flex-none min-w-0 flex-1'
-          : resultsPage
-            ? 'nav:max-w-xl nav:min-w-40 min-w-0 flex-1'
-            : 'max-nav:ml-auto max-nav:shrink-0 nav:max-w-xl nav:min-w-40 nav:flex-1'
-      }
-    >
+    <div className="nav:max-w-xl nav:max-tablet:min-w-40 tablet:relative tablet:h-8 tablet:flex-none min-w-0 flex-1">
       {mobile ? (
         <MobileSearch
           field={field}
@@ -150,53 +131,6 @@ export function SearchPalette({
 }
 
 function SearchTrigger({
-  trigger,
-  mobile,
-  resultsPage,
-  currentQuery,
-  onOpen,
-}: {
-  trigger: RefObject<HTMLButtonElement | null>
-  mobile: boolean
-  resultsPage: boolean
-  currentQuery: string
-  onOpen: () => void
-}) {
-  const { t } = useT()
-  return (
-    <Button
-      ref={trigger}
-      variant="outline"
-      data-search-trigger
-      aria-label={
-        mobile && !resultsPage
-          ? t('pal.search')
-          : `${t('pal.search')}: ${currentQuery || t('pal.placeholder')}${mobile ? '' : ' ⌘K'}`
-      }
-      className={
-        resultsPage
-          ? 'text-muted-foreground max-nav:min-w-0 max-nav:flex-1 nav:w-full justify-start gap-2'
-          : 'nav:text-muted-foreground nav:w-full nav:justify-start max-nav:size-11 max-nav:border-transparent max-nav:bg-transparent max-nav:shadow-none gap-2'
-      }
-      onClick={onOpen}
-    >
-      <MagnifyingGlassIcon aria-hidden="true" />
-      <span
-        className={cn(
-          'min-w-0 flex-1 truncate text-left',
-          !resultsPage && 'max-nav:hidden',
-        )}
-      >
-        {currentQuery || t('pal.placeholder')}
-      </span>
-      <kbd aria-hidden="true" className="max-nav:hidden text-xs">
-        ⌘K
-      </kbd>
-    </Button>
-  )
-}
-
-function MenuSearchTrigger({
   trigger,
   currentQuery,
   onOpen,
