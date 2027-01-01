@@ -210,6 +210,11 @@ export const PUBLIC_COPY_MODULES = [
   'share-with-ai-content.ts',
 ]
 
+const MEETING_APP_COPY = {
+  ja: ['ja.tsx', 'records.ja.ts'],
+  en: ['en.tsx', 'records.en.ts'],
+}
+
 export const COPY_GLOSSARY_ALLOW = {
   copy: {
     'AI ツールと接続': ['ツール'],
@@ -265,6 +270,12 @@ export function collectCopyGlossary(root = DEFAULT_ROOT) {
       }),
     ),
   )
+  for (const [locale, names] of Object.entries(MEETING_APP_COPY)) {
+    for (const name of names) {
+      const file = `apps/meeting-recorder/app/src/i18n/${name}`
+      publicCopy[`${file}.${locale}`] = readFileSync(join(root, file), 'utf8')
+    }
+  }
   const violations = findViolations({
     deny: glossary.deny,
     json: { ja: jsonByLocale.ja, en: jsonByLocale.en },

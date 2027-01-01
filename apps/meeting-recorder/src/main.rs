@@ -50,7 +50,7 @@ enum Command {
     },
     /// List the meetings of the app, newest first. Read one with `read`.
     Meetings {
-        /// List only the meetings of this company, as the list writes it.
+        /// List only the meetings of this workspace, as the list writes it.
         #[arg(long)]
         company: Option<String>,
         /// Print JSON, for a program.

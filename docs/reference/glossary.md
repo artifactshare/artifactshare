@@ -1,8 +1,8 @@
 # glossary — 製品語彙の用語集
 
-Artifact Share で使う言葉の基準をまとめた用語集です。画面の文言（`apps/web/app/i18n/ja.json` / `en.json`）、公開ページ、法務文書、ガイド、メールの表記は、この表の表示語にそろえます。
+Artifact Share で使う言葉の基準をまとめた用語集です。画面の文言（`apps/web/app/i18n/ja.json` / `en.json`）、会議アプリの文言（`apps/meeting-recorder/app/src/i18n/`）、公開ページ、法務文書、ガイド、メールの表記は、この表の表示語にそろえます。
 
-lint の `copy-glossary/no-violations` ルールは、表の「使わない語」列を禁止語のリストとして読み込み、画面の文言の JSON、法務文書、ガイド、Updates、公開ページ用の TypeScript ファイルを検査します。接頭辞なしはすべての対象、`en:` は英語版のすべての対象、`ui:` は画面の文言の JSON だけに適用します。`ui:` は、公開文書の中で別の概念として正しく使う語にだけ付けます。例外は、lint プラグイン側でキー単位の許可リスト（allowlist）に登録します。
+lint の `copy-glossary/no-violations` ルールは、表の「使わない語」列を禁止語のリストとして読み込み、画面の文言の JSON、会議アプリの文言、法務文書、ガイド、Updates、公開ページ用の TypeScript ファイルを検査します。接頭辞なしはすべての対象、`en:` は英語版のすべての対象、`ui:` は画面の文言の JSON だけに適用します。`ui:` は、公開文書の中で別の概念として正しく使う語にだけ付けます。例外は、lint プラグイン側でキー単位の許可リスト（allowlist）に登録します。
 
 ## 製品の一文
 
@@ -84,7 +84,7 @@ AI は道具として書き、人のように扱いません。AI にさせる�
 | ファイルごとに 1 件ずつ足す共有 | 個別共有 | specific people | `shareable_grants` | 個別招待 |
 | 同じワークスペースに属する人 | 社内 | internal | `internal` | 組織内、テナント内 |
 | 同じワークスペースに属さない人 | 社外 | external | `external` | ゲスト、部外者 |
-| 利用の単位となる組織 | ワークスペース | workspace | `workspace` | 組織 |
+| 利用の単位となる組織 | ワークスペース | workspace | `workspace` | 組織、すべての会社、ほかの会社、別の会社、会社ごと、en:all companies、en:other companies、en:each company |
 | ファイルをまとめる単位 | プロジェクト | project | `artifact_containers` | ui:フォルダ、コレクション |
 | ファイルがどのプロジェクトにも入っていないこと（場所チップ、移動先、アップロード先、検索の絞り込み） | プロジェクトなし | No project | `inbox` | ホーム（置き場の意味で） |
 | 自分が所有するファイルを、プロジェクト内のものも含めて全部並べるページ | 自分のファイル | My files | `/files` | マイファイル |

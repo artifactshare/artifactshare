@@ -304,7 +304,7 @@ function MeetingList({ onChosen }: { onChosen?: () => void }) {
                   detail={t().common.list([
                     factsOf(meeting, phaseOf(meeting)),
                     ...(hasSeveral && filter === ALL_COMPANIES
-                      ? [ownerOf(meeting)?.name ?? t().sidebar.noCompany]
+                      ? [ownerOf(meeting)?.name ?? t().sidebar.noCompanyInRow]
                       : []),
                   ])}
                   trailing={
