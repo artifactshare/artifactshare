@@ -110,7 +110,7 @@ export function NewMeetingScreen({
         {hasExpired && (
           <CalendarLink calendar={calendar} onChanged={onCalendar} />
         )}
-        {setup?.update_ready && <UpdateNotice />}
+        {setup?.update === 'ready' && <UpdateNotice />}
         {calendar && setup && isSetUp(setup) && !hasExpired && !startError && (
           <NextOffer
             calendar={calendar}

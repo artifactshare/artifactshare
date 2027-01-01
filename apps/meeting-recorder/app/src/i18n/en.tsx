@@ -54,6 +54,21 @@ export const en: Text = {
   },
 
   update: {
+    section: 'App updates',
+    version: (version) => `Version ${version}`,
+    check: 'Check for updates',
+    checking: 'Checking',
+    checkingBody: 'Looking for a new version.',
+    downloading: 'Downloading',
+    downloadingBody:
+      'Downloading the new version. You can update from here when it is done.',
+    latest: 'You have the latest version',
+    waiting:
+      'The new version is ready. You can update from here once the transcript or minutes in progress are done.',
+    checkFailed:
+      'The app could not check for or download an update. You can keep using this version. Check your network, then try again.',
+    afterRecording:
+      'After the recording ends, you can see the update check in Settings.',
     title: 'A new version is available',
     action: 'Update',
     updating: 'Updating',

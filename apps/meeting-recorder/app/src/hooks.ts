@@ -80,10 +80,13 @@ export function useStaysTrue(value: boolean, ms: number): boolean {
   return stayed
 }
 
-export function useSubscription(subscribe: () => () => void) {
-  const start = useEffectEvent(subscribe)
+export function useSubscription(
+  subscribe: (onEvent: () => void) => () => void,
+  onEvent: () => void,
+) {
+  const handle = useEffectEvent(onEvent)
   // agent-allow(effect): a subscription to events from outside React
-  useEffect(() => start(), [])
+  useEffect(() => subscribe(() => handle()), [subscribe])
 }
 
 export function useFollow(at: number, jumps: number) {
