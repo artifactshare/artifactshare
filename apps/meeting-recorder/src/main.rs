@@ -7,7 +7,7 @@ use clap::{Parser, Subcommand};
 use meeting_recorder::document::{Clock, Document, Overview, Part};
 use meeting_recorder::folder::RecordingFolder;
 use meeting_recorder::library::{Library, MeetingId};
-use meeting_recorder::transcript::{self, Diarizer, Engine};
+use meeting_recorder::transcript::{self, Engine, NemoSpeech};
 use meeting_recorder::{audio_use, capture, check, job};
 
 #[derive(Parser)]
@@ -43,10 +43,10 @@ enum Command {
         engines: Vec<Engine>,
         #[arg(long)]
         models: PathBuf,
-        /// Tell the voices of the system audio apart with this device and NeMo-Speech.cpp release, such
+        /// Tell the voices of the system audio apart, and read English, with this device and NeMo-Speech.cpp release, such
         /// as `cpu=DIR`. Give several, and the first that works is used.
         #[arg(long)]
-        speakers: Vec<Diarizer>,
+        speakers: Vec<NemoSpeech>,
     },
     /// List the meetings of the app, newest first. Read one with `read`.
     Meetings {

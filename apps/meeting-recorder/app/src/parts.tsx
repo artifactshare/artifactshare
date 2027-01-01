@@ -231,6 +231,7 @@ export function Offer({
   title,
   live,
   isWaiting = live,
+  hasFailed,
   takesFocus,
   children,
   action,
@@ -239,6 +240,7 @@ export function Offer({
   title: string
   live?: boolean
   isWaiting?: boolean
+  hasFailed?: boolean
   takesFocus?: boolean
   children: ReactNode
   action?: ReactNode
@@ -258,6 +260,12 @@ export function Offer({
           {isWaiting && (
             <CircleNotchIcon
               className="text-link shrink-0 motion-safe:animate-spin"
+              aria-hidden="true"
+            />
+          )}
+          {hasFailed && (
+            <WarningCircleIcon
+              className="text-destructive shrink-0"
               aria-hidden="true"
             />
           )}

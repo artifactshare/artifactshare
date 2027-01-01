@@ -1,6 +1,7 @@
 //! The meetings on this PC, one folder each. The files hold all there is to know, so the app shows
 //! the right state after a crash or a restart.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -15,6 +16,8 @@ pub struct Library {
     pub(crate) root: PathBuf,
     /// Held while minutes are saved, because a to-do changes the files of several meetings.
     pub(crate) saving: Mutex<()>,
+    /// Whether the transcript of this time has unread segments. The app asks every second.
+    unread: Mutex<HashMap<MeetingId, (SystemTime, bool)>>,
 }
 
 /// The time of the start in milliseconds since 1970, which is also the name of the folder.
@@ -178,7 +181,7 @@ pub enum SharedText {
 
 impl Library {
     pub fn new(root: PathBuf) -> Self {
-        Self { root, saving: Mutex::default() }
+        Self { root, saving: Mutex::default(), unread: Mutex::default() }
     }
 
     /// The library of the installed app.
@@ -287,6 +290,19 @@ impl Library {
     pub fn segments(&self, id: MeetingId) -> Result<Vec<Segment>> {
         let transcript = self.recording(id).transcript()?;
         Ok(transcript.context("the meeting has no transcript yet")?.segments)
+    }
+
+    /// Whether the transcript lacks utterances in English.
+    pub fn has_unread(&self, id: MeetingId) -> Result<bool> {
+        let folder = self.recording(id);
+        let written = std::fs::metadata(folder.transcript_path())?.modified()?;
+        let mut known = self.unread.lock().unwrap();
+        if let Some((_, answer)) = known.get(&id).filter(|(time, _)| *time == written) {
+            return Ok(*answer);
+        }
+        let answer = folder.transcript()?.is_some_and(|transcript| transcript.has_unread());
+        known.insert(id, (written, answer));
+        Ok(answer)
     }
 
     /// Deletes the audio, the text and the notes for good. What followed the meeting then follows the one

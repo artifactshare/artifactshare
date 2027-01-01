@@ -11,7 +11,7 @@ import {
   LockSimpleIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
 import {
   type Detail,
@@ -22,10 +22,10 @@ import {
   type SharedText,
   type Upload,
   deleteMeeting,
+  getsEnglish,
   isRecording,
   loadDetail,
   openShared,
-  redoTranscript,
   saveShared,
 } from './api'
 import type { Access } from './companies'
@@ -80,6 +80,8 @@ import { PlayerBar, usePlayer } from './player'
 import { ConsentButton } from './new-meeting-screen'
 import { RecordingDock } from './recording-dock'
 import type { Phase } from './minutes-queue'
+import { EnglishComing } from './english-coming'
+import { RedoTranscript } from './redo-transcript'
 import { PreviousField } from './previous-field'
 import { ProgressBar, TranscriptComing } from './transcript-coming'
 import { QuestionBar, useQuestions } from './question-bar'
@@ -113,8 +115,11 @@ function useReview(meeting: Meeting, access: Access) {
   const isReady = meeting.status.state === 'transcribed'
   const readDetail = async () =>
     isReady ? await loadDetail(meeting.id) : undefined
-  useLoad(`${meeting.id} ${isReady}`, readDetail, setDetail, () =>
-    setFailed(true),
+  useLoad(
+    `${meeting.id} ${isReady} ${meeting.english === null}`,
+    readDetail,
+    setDetail,
+    () => setFailed(true),
   )
 
   const title = titleOf({
@@ -237,6 +242,11 @@ function useAsk(
   }
 }
 
+const minutesWait = (meeting: Meeting, earlier: Meeting | undefined) => {
+  if (getsEnglish(meeting)) return t().write.startsAfterEnglish
+  return earlier && t().write.startsAfter(titleOf(earlier))
+}
+
 function MinutesToCome({
   meeting,
   earlier,
@@ -259,7 +269,7 @@ function MinutesToCome({
     return (
       <MinutesComing
         assistant={notes.minutes_by}
-        after={phase === 'waiting' ? earlier && titleOf(earlier) : undefined}
+        after={phase === 'waiting' ? minutesWait(meeting, earlier) : undefined}
         onStop={() => change({ minutes_by: null })}
       />
     )
@@ -385,6 +395,18 @@ export function MeetingScreen({
       onChanged={onChanged}
     />
   )
+  const englishComing = (where: 'minutes' | 'transcript') =>
+    meeting.english &&
+    detail && (
+      <EnglishComing
+        meeting={meeting}
+        english={meeting.english}
+        isRecording={recording !== undefined}
+        isReadable={segments.some((segment) => !segment.unread)}
+        place={where}
+        onChanged={onChanged}
+      />
+    )
   return (
     <>
       <TopBar
@@ -427,6 +449,7 @@ export function MeetingScreen({
               uploads={access.hasPages && notes?.uploads === true}
               play={recording ? undefined : player.playFrom}
             />
+            {englishComing('minutes')}
             <MinutesToCome
               meeting={meeting}
               earlier={meetings.find(({ id }) => id === meeting.follows)}
@@ -441,8 +464,15 @@ export function MeetingScreen({
             />
             <NobodySpoke review={review} />
           </TabsContent>
-          <TabsContent value="transcript">
-            <NobodySpoke review={review} />
+          <TabsContent value="transcript" className="flex flex-col gap-6">
+            {englishComing('transcript')}
+            <NobodySpoke review={review}>
+              <RedoTranscript id={meeting.id} onRedone={onChanged}>
+                <Button variant="outline" className="mt-4">
+                  {t().meeting.redoAction}
+                </Button>
+              </RedoTranscript>
+            </NobodySpoke>
             {!isReady && comingIn('transcript')}
             <TranscriptTab
               segments={segments}
@@ -481,11 +511,18 @@ export function MeetingScreen({
 
 function NobodySpoke({
   review: { written, detail, segments },
+  children,
 }: {
   review: ReturnType<typeof useReview>
+  children?: ReactNode
 }) {
   if (written || !detail || segments.length > 0) return null
-  return <Lead>{t().meeting.noSpeech}</Lead>
+  return (
+    <div>
+      <Lead>{t().meeting.noSpeech}</Lead>
+      {children}
+    </div>
+  )
 }
 
 function TabNames() {
@@ -771,42 +808,6 @@ function Whereabouts({
   )
 }
 
-function RedoButton({
-  id,
-  onRedone,
-}: {
-  id: number
-  onRedone: () => Promise<void>
-}) {
-  return (
-    <Confirm
-      title={t().meeting.redoTitle}
-      details={
-        <>
-          <p>{t().meeting.redoBody}</p>
-          <p>{t().meeting.redoKeeps}</p>
-        </>
-      }
-      action={t().meeting.redoAction}
-      failure={t().transcribing.startFailed}
-      run={async () => {
-        await redoTranscript(id)
-        await onRedone()
-      }}
-    >
-      <Button
-        ref={keepFocus}
-        variant="ghost"
-        size="sm"
-        className="text-muted-foreground"
-      >
-        <ArrowClockwiseIcon aria-hidden="true" />
-        <span className="max-tablet:sr-only">{t().meeting.redo}</span>
-      </Button>
-    </Confirm>
-  )
-}
-
 function DeleteButton({
   meeting,
   title,
@@ -978,7 +979,6 @@ function TranscriptTab({
   notes,
   player,
   canPlay,
-
   onChange,
 }: {
   segments: Segment[]
@@ -990,7 +990,7 @@ function TranscriptTab({
 }) {
   const playing = lineAt(player.time, segments)
   return (
-    <>
+    <div>
       {notes && (
         <VoiceNames
           voices={voices}
@@ -1008,7 +1008,7 @@ function TranscriptTab({
         jumps={player.jumps}
         onPlay={canPlay ? player.playFrom : undefined}
       />
-    </>
+    </div>
   )
 }
 
@@ -1069,7 +1069,17 @@ function TabActions({
   if (tab !== 'transcript' || !isReady) return null
   return (
     <>
-      <RedoButton id={id} onRedone={onRedone} />
+      <RedoTranscript id={id} hint={t().meeting.redoAction} onRedone={onRedone}>
+        <Button
+          ref={keepFocus}
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground"
+        >
+          <ArrowClockwiseIcon aria-hidden="true" />
+          <span className="max-tablet:sr-only">{t().meeting.redoAction}</span>
+        </Button>
+      </RedoTranscript>
       <CopyButton
         icon
         label={t().meeting.copyTranscript}

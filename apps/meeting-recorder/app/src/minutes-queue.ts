@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import {
   type Assistant,
   type Meeting,
+  getsEnglish,
   isBusy,
   loadDetail,
   openTodos,
@@ -67,6 +68,7 @@ export function useMinutesQueue(refresh: () => Promise<void>) {
     const next = meetings.find((meeting) => {
       if (
         meeting.status.state !== 'transcribed' ||
+        getsEnglish(meeting) ||
         phaseOf(meeting) !== 'waiting'
       )
         return false

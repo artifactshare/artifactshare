@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tries the app in $1, a ArtifactShareMeetings.dmg, on a Mac with an Apple chip, before it is published.
-# Run it from the repository. It reads the sample meeting on the GPU and on the CPU, or only on the
+# Run it from the repository. It reads the sample meetings, in Japanese and English, on the GPU and on the CPU, or only on the
 # devices named after $1, then opens the app for a moment. The Macs of GitHub have only a CPU for it:
 # the driver of their virtual GPU crashes. Everything happens in a temporary folder, away from an
 # installed app and its meetings.
@@ -48,6 +48,15 @@ for device in "${devices[@]}"; do
     --speakers "$device=$app/Contents/Resources/speakers/metal" | tee "$work/$device.json"
   grep -q '"text": "[^"]' "$work/$device.json"
   grep -q '"speaker": 0' "$work/$device.json"
+  english="$work/$device-english"
+  mkdir "$english"
+  cp samples/mic.wav "$english/mic.wav"
+  cp samples/english.wav "$english/system.wav"
+  touch "$english/recording.lock"
+  "$programs/meeting-recorder" recover "$english" > /dev/null
+  "$programs/meeting-recorder" transcribe "$english" --models "$data/models" --engine "$device=$programs" \
+    --speakers "$device=$app/Contents/Resources/speakers/metal" | tee "$work/$device-english.json"
+  grep -q cabbage "$work/$device-english.json"
 done
 
 HOME=$work CFFIXED_USER_HOME=$work "$programs/meeting-recorder-app" > "$work/app.log" 2>&1 &

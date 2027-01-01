@@ -27,7 +27,7 @@ export const ja = {
     done: '完了しました',
     downloadStuck:
       'ダウンロードが止まっています。録音はできます。自動でやり直しています。続くときは、ネットワークと PC の空き容量を確認してください',
-    downloading: '約 470 MB をダウンロードしています。終わる前でも録音できます',
+    downloading: '約 510 MB をダウンロードしています。終わる前でも録音できます',
     progress: 'ダウンロードの進み具合',
     calls:
       'このアプリを開いておくと、Zoom、Teams、ブラウザの会議が始まったときに、録音するかを確認します。会議が終わると、録音は自動で止まります。',
@@ -139,7 +139,8 @@ export const ja = {
     title: '会議を録音する',
     lead: '自分の声と、この PC から聞こえる相手の声を録音して、文字起こしと議事録にします。音声はこの PC の外に送りません。',
     consent: '始める前に、参加者の同意を取ってください。',
-    spokenLanguage: null as string | null,
+    spokenLanguage:
+      '日本語と英語の会議を文字起こしできます。どちらで話したかは自動で判別します。',
     start: '録音を始める',
     startUnplanned: '予定にない会議を録音する',
     listFailed:
@@ -363,7 +364,8 @@ export const ja = {
     memoFailed: 'メモを保存できませんでした。PC の空き容量を確認してください',
     showRequest: '指示を見る',
     stopWaiting: '待つのをやめる',
-    noSpeech: '話し声は見つかりませんでした。録音は残っています。',
+    noSpeech:
+      '日本語か英語の話し声は見つかりませんでした。録音は残っています。',
     recordingSince: (started: string) =>
       `${started} から。ウィンドウを閉じても録音は続きます`,
     onlyHere: 'この PC だけにあります',
@@ -373,13 +375,40 @@ export const ja = {
         {names.length > 1 && <>と{names[1]}</>}は Artifact Share にもあります
       </>
     ),
-    redo: 'やり直す',
     redoTitle: '録音から文字起こしをやり直しますか？',
     redoBody:
-      '今のバージョンで、文字起こしを最初からやり直します。前のバージョンで録音した会議は、より正確になることがあります。',
-    redoKeeps:
-      '終わると、新しい文字起こしに置き換わります。途中でも、「前の文字起こしに戻す」で元に戻せます。相手の名前、メモ、議事録は残ります。',
+      '終わると、今の文字起こしと置き換わり、元に戻せません。途中なら、やめて戻せます。',
+    redoKeeps: '相手の名前、メモ、議事録は残ります。',
     redoAction: '文字起こしをやり直す',
+    spoken: {
+      label: '話していた言語',
+      auto: '自動で判別する',
+      autoHint: '日本語と英語が混ざった会議も、これで文字起こしできます',
+      japanese: '日本語だけ',
+      english: '英語だけ',
+      download:
+        '英語を初めて文字起こしするときは、約 710 MB をダウンロードします。',
+    },
+    english: {
+      label: '英語の文字起こし',
+      downloading: '英語の発言を文字起こしする準備をしています',
+      downloadingBody:
+        '初回だけ、約 710 MB をダウンロードします。ほかの画面に移っても続きます',
+      readable: '日本語の発言は、もう読めます',
+      notInMinutes: '今議事録を作ると、英語の発言は入りません',
+      join: (parts: string[]) => parts.join('。'),
+      queuedBody: '今の録音が終わりしだい始めます',
+      percent: (n: number) => `${n}%`,
+      progress: 'ダウンロードの進み具合',
+      waiting: '英語の発言をまだ文字起こしできません',
+      reading: '英語の発言を文字起こししています',
+      readingBody:
+        '終わると、文字起こしに加わります。ほかの画面に移っても続きます',
+      queued: '英語の発言は、このあと文字起こしします',
+      failed: '英語の発言を文字起こしできませんでした',
+      failedBody:
+        '録音は残っています。ほかのアプリを閉じて PC に余裕を作ると、うまくいくことがあります',
+    },
     remove: '削除',
     removeTitle: (title: string) => `「${title}」を削除しますか？`,
     removeBody:
@@ -572,6 +601,8 @@ export const ja = {
     next: (assistant: string) => `このあと ${assistant} で議事録を作ります`,
     startsAfter: (title: string) =>
       `前回の「${title}」の議事録ができたら始めます。ほかの画面に移ってもかまいません`,
+    startsAfterEnglish:
+      '英語の発言の文字起こしが終わったら始めます。ほかの画面に移ってもかまいません',
     writing: (assistant: string) => `${assistant} で議事録を作っています`,
     writingHint: '長い会議では数分かかります。ほかの画面に移っても続きます',
     failed: (assistant: string) =>

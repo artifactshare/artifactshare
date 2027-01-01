@@ -111,7 +111,7 @@ jobs:
             --jq ".workflow_runs[] | select(.run_number == ${last##*.}) | .head_sha")
           echo "The last release is $last, built from ${commit:-an unknown commit}."
           if [ -n "$commit" ] && git diff --exit-code --stat "$commit" HEAD -- \
-            scripts/haas.sh scripts/speakers.sh app/src-tauri/src/{model,tools}.rs src/{job,speakers,speech,transcript}.rs; then
+            scripts/haas.sh scripts/speakers.sh app/src-tauri/src/{model,tools}.rs src/{job,language,speakers,speech,transcript}.rs; then
             echo 'speech=same' >> "$GITHUB_OUTPUT"
           else
             echo "::warning::The speech code changed since $last. Try this app on a real Mac, then publish it with: gh workflow run release-meeting-recorder.yml -f run=$GITHUB_RUN_ID"

@@ -2,6 +2,7 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 
 import type { Language } from './i18n/language.ts'
+import { records } from './i18n/records.ts'
 
 type Status =
   | { state: 'empty' | 'interrupted' | 'recorded' | 'transcribed' }
@@ -20,6 +21,7 @@ export type Meeting = {
   status: Status
   remaining_seconds: number | null
   failure: string | null
+  english: English | null
   has_previous: boolean
   follows: number | null
   minutes_by: Assistant | null
@@ -28,6 +30,17 @@ export type Meeting = {
   upload: Upload | null
   planned: string | null
 }
+
+// agent-allow(comment): what becomes of the utterances in English that the transcript still lacks. `waiting`: the
+// download stopped, and the next try comes by itself.
+export type English =
+  | { state: 'downloading'; share: number }
+  | { state: 'waiting' | 'reading' | 'failed' }
+
+export const getsEnglish = ({ english }: Meeting) =>
+  english !== null && english.state !== 'failed'
+
+export type Spoken = 'auto' | 'japanese' | 'english'
 
 export type PlannedEvent = {
   id: string
@@ -104,6 +117,7 @@ export type Segment = {
   end: number
   speaker?: number | null
   text: string
+  unread?: boolean
 }
 
 export type Detail = {
@@ -191,7 +205,8 @@ export const loadNotes = (id: number) => invoke<Notes>('notes', { id })
 export const saveNotes = (id: number, notes: Notes) =>
   invoke<void>('save_notes', { id, notes })
 export const retryTranscript = (id: number) => invoke<void>('retry', { id })
-export const redoTranscript = (id: number) => invoke<void>('redo', { id })
+export const redoTranscript = (id: number, spoken: Spoken) =>
+  invoke<void>('redo', { id, spoken })
 export const takeBackTranscript = (id: number) =>
   invoke<void>('go_back', { id })
 export const deleteMeeting = (id: number) => invoke<void>('delete', { id })
@@ -302,7 +317,14 @@ export const askAssistant = (assistant: Assistant, prompt: string) =>
 
 export async function loadDetail(id: number): Promise<Detail> {
   const detail = await invoke<Omit<Detail, 'audio'>>('detail', { id })
-  return { ...detail, audio: convertFileSrc(String(id), 'meeting-audio') }
+  const segments = detail.segments.map((segment) =>
+    segment.unread ? { ...segment, text: records().unread } : segment,
+  )
+  return {
+    ...detail,
+    segments,
+    audio: convertFileSrc(String(id), 'meeting-audio'),
+  }
 }
 
 export const loadLanguage = () => invoke<Language>('language')

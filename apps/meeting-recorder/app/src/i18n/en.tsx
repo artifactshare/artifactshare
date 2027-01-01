@@ -31,7 +31,7 @@ export const en: Text = {
     done: 'Done',
     downloadStuck:
       'The download has stopped, and the app keeps trying. You can already record. If this keeps happening, check your network and the free space on this computer.',
-    downloading: 'Downloading about 470 MB. You can record before it finishes.',
+    downloading: 'Downloading about 510 MB. You can record before it finishes.',
     progress: 'Download progress',
     calls:
       'While this app is open, it asks whether to record when a meeting starts in Zoom, Teams, or your browser. Recording stops automatically when the meeting ends.',
@@ -146,7 +146,7 @@ export const en: Text = {
     lead: 'Records your voice and the voices you hear from this computer, and turns them into a transcript and minutes. Audio never leaves this computer.',
     consent: 'Get everyone’s consent before you start.',
     spokenLanguage:
-      'For now, only meetings in Japanese can be transcribed. You can still record in other languages.',
+      'Meetings in Japanese and English can be transcribed. The app detects which one was spoken.',
     start: 'Start recording',
     startUnplanned: 'Record an unscheduled meeting',
     listFailed:
@@ -195,7 +195,7 @@ export const en: Text = {
     stopFailed: 'The recording did not stop. Try again.',
     apps: { zoom: 'Zoom', teams: 'Teams', browser: 'Your browser' },
     usesMic: (app) =>
-      `${app} is using the mic. Get everyone’s consent. Only Japanese can be transcribed.`,
+      `${app} is using the mic. Get everyone’s consent before you start.`,
     stopsSoon: 'The recording will stop soon, and transcription will start.',
     decline: 'Do not record',
     goOn: 'Keep recording',
@@ -367,7 +367,7 @@ export const en: Text = {
     showRequest: 'Show instructions',
     stopWaiting: 'Stop waiting',
     noSpeech:
-      'No Japanese speech was found. Only meetings in Japanese can be transcribed for now. The recording is still here.',
+      'No speech in Japanese or English was found. The recording is still here.',
     recordingSince: (started) =>
       `Since ${started}. Recording continues even if you close the window.`,
     onlyHere: 'Only on this computer',
@@ -377,13 +377,39 @@ export const en: Text = {
         {names.length > 1 && <> and {names[1]}</>}
       </>
     ),
-    redo: 'Redo',
     redoTitle: 'Transcribe the recording again?',
     redoBody:
-      'This transcribes the recording from the start with the current version. Meetings recorded with an earlier version may become more accurate.',
-    redoKeeps:
-      'The new transcript replaces the old one when it is ready. Until then, you can go back with “Restore previous transcript”. Speaker names, your notes, and the minutes stay.',
+      'The new transcript replaces this one when it is ready, and you cannot undo that. Until then, you can stop and go back.',
+    redoKeeps: 'Speaker names, your notes, and the minutes stay.',
     redoAction: 'Transcribe again',
+    spoken: {
+      label: 'Spoken language',
+      auto: 'Detect automatically',
+      autoHint: 'Also works for meetings that mix Japanese and English.',
+      japanese: 'Japanese only',
+      english: 'English only',
+      download:
+        'The first time that you transcribe English, about 710 MB is downloaded.',
+    },
+    english: {
+      label: 'English transcription',
+      downloading: 'Getting ready to transcribe the English parts',
+      downloadingBody:
+        'About 710 MB is downloaded, only this once. You can use other screens in the meantime.',
+      readable: 'You can already read the Japanese parts.',
+      notInMinutes: 'Minutes written now leave out the English parts.',
+      join: (parts) => parts.join(' '),
+      queuedBody: 'This starts when the current recording ends.',
+      percent: (n) => `${n}%`,
+      progress: 'Download progress',
+      waiting: 'The English parts cannot be transcribed yet',
+      reading: 'Transcribing the English parts',
+      readingBody:
+        'They are added to the transcript when this is finished. You can use other screens in the meantime.',
+      queued: 'The English parts are transcribed next',
+      failed: 'The English parts could not be transcribed',
+      failedBody: 'The recording is still here. Closing other apps can help.',
+    },
     remove: 'Delete',
     removeTitle: (title) => `Delete “${title}”?`,
     removeBody:
@@ -434,8 +460,7 @@ export const en: Text = {
           ? ' You can try again when the current recording ends.'
           : ''
       }`,
-    failedAgain:
-      'If it keeps failing, try closing other apps. Only meetings in Japanese can be transcribed for now.',
+    failedAgain: 'If it keeps failing, try closing other apps.',
     details: 'Details',
     kept: 'The recording of this meeting is saved.',
     goesOn:
@@ -573,6 +598,8 @@ export const en: Text = {
     next: (assistant) => `${assistant} writes these minutes next`,
     startsAfter: (title) =>
       `This starts when the minutes of the previous meeting, “${title}”, are ready. You can use other screens meanwhile.`,
+    startsAfterEnglish:
+      'This starts when the English parts are transcribed. You can use other screens meanwhile.',
     writing: (assistant) => `${assistant} is writing the minutes`,
     writingHint:
       'This can take a few minutes for a long meeting. You can use other screens in the meantime.',

@@ -430,7 +430,7 @@ export function MinutesComing({
         </Button>
       }
     >
-      {t().write.startsAfter(after)}
+      {after}
     </Offer>
   )
 }

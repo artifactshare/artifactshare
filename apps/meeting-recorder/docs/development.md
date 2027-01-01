@@ -18,6 +18,8 @@ AI エージェントに入れるスキルの文面は `app/src-tauri/src/skill.
 | 処理 | 使うもの | 動かす順番 |
 | --- | --- | --- |
 | 文字起こし | Haas-ja-v1.5（`haas-gguf`） | Windows は Vulkan、CPU の順。Mac は Metal、macOS 標準の音声認識の順 |
+| 言語の判別 | Whisper tiny（`candle` で `meeting-recorder` の中で動かす） | CPU だけ。日本語の文字が少ない発言だけを調べる。動かないときは、すべて日本語として扱う |
+| 英語の文字起こし | Parakeet TDT 0.6B v3（NeMo-Speech.cpp） | 話者分離と同じ。英語の発言があるときだけデータを取得し、`transcript.json` で `unread` の付いた発言を埋める |
 | 話者分離 | Nemotron 3 Diarization（NeMo-Speech.cpp） | Windows は Vulkan、CPU の順。Mac は Metal、CPU の順。どれも動かなければ、分けずに文字起こしだけ残す |
 | 議事録 | 利用者の PC にある Claude Code か Codex | 画面で選んだほう |
 

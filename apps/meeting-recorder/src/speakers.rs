@@ -35,23 +35,30 @@ pub fn find(
     waiting: impl Fn(Duration) -> Result<()>,
 ) -> Result<Vec<Turn>> {
     let (turns, log) = (work.join("turns.rttm"), work.join("speakers.txt"));
+    let mut command = program(runtime);
+    command
+        .arg("diarize")
+        .arg(audio)
+        .arg("--model")
+        .arg(models.join(SPEAKER_MODEL))
+        // The default is made for live audio and takes ten times as long.
+        .args(["--device", device, "--preset", "v3-offline", "--format", "rttm", "--force"])
+        .arg("--output")
+        .arg(&turns);
+    run(command, &log, waiting)?;
+    parse(&std::fs::read_to_string(&turns)?)
+}
+
+pub fn program(runtime: &Path) -> Command {
+    Command::new(runtime.join("bin").join("nemo-speech"))
+}
+
+/// Returns once the program of NeMo-Speech.cpp is done. `waiting` hears again and again how long this has
+/// taken so far.
+pub fn run(mut command: Command, log: &Path, waiting: impl Fn(Duration) -> Result<()>) -> Result<()> {
     let since = Instant::now();
-    let mut program = Running(
-        Command::new(runtime.join("bin").join("nemo-speech"))
-            .arg("diarize")
-            .arg(audio)
-            .arg("--model")
-            .arg(models.join(SPEAKER_MODEL))
-            // The default is made for live audio and takes ten times as long.
-            .args(["--device", device, "--preset", "v3-offline", "--format", "rttm", "--force"])
-            .arg("--output")
-            .arg(&turns)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(File::create(&log)?)
-            .spawn()
-            .context("cannot start nemo-speech")?,
-    );
+    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(File::create(log)?);
+    let mut program = Running(command.spawn().context("cannot start nemo-speech")?);
     let status = loop {
         if let Some(status) = program.0.try_wait()? {
             break status;
@@ -62,9 +69,9 @@ pub fn find(
     ensure!(
         status.success(),
         "nemo-speech stopped with {status}: {}",
-        String::from_utf8_lossy(&std::fs::read(&log)?).trim()
+        String::from_utf8_lossy(&std::fs::read(log)?).trim()
     );
-    parse(&std::fs::read_to_string(&turns)?)
+    Ok(())
 }
 
 /// Reads lines such as `SPEAKER system 1 54.411 0.998 <NA> <NA> speaker_1 <NA> <NA>`.
