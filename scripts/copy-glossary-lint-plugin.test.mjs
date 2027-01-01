@@ -252,6 +252,13 @@ test('lint rule reports deny words and summary drift', () => {
         `apps/web/app/lib/${name}`,
         'const EN = {}\nconst JA = {}\n',
       )
+    for (const name of ['ja.tsx', 'records.ja.ts', 'records.en.ts'])
+      writeFixture(root, `apps/meeting-recorder/app/src/i18n/${name}`, '')
+    writeFixture(
+      root,
+      'apps/meeting-recorder/app/src/i18n/en.tsx',
+      'export const en = { open: () => <>Open the artifact</> }\n',
+    )
 
     const reports = []
     const listeners = createCopyGlossaryRule({ root }).create({
@@ -264,6 +271,7 @@ test('lint rule reports deny words and summary drift', () => {
       reports.map(({ message }) => message),
       [
         'apps/web/app/i18n/en.json:bad: Artifact',
+        'apps/meeting-recorder/app/src/i18n/en.tsx.en: Artifact',
         'en.about.meta.description: product summary differs',
       ],
     )
