@@ -603,6 +603,68 @@ describe('SandboxFrame recovery', () => {
     expect(stateOf(host)).toBe('resuming')
   })
 
+  test('recovers from a connection that drops for a moment without reporting a block', async () => {
+    vi.useFakeTimers()
+    const delivery = stubDelivery({ failedProbes: 2 })
+    const host = await renderFrame(undefined, false, false, undefined, {
+      url: 'https://l-abc123def4--v-7631.usercontent.localhost:5174/sandbox-frame-test?__as_token=old',
+    })
+
+    await act(async () => vi.advanceTimersByTimeAsync(3000))
+    await expectFrameState(host, 'blocked')
+    await act(async () => vi.advanceTimersByTimeAsync(2000))
+    await expectFrameState(host, 'blocked')
+    await act(async () => vi.advanceTimersByTimeAsync(5000))
+    await expectFrameState(host, 'loading')
+    expect(host.querySelector('iframe')?.src).toContain('__as_token=fresh')
+    expect(delivery.reports).toEqual([])
+  })
+
+  test('keeps keyboard focus in the viewer when a dropped connection returns', async () => {
+    vi.useFakeTimers()
+    stubDelivery({ failedProbes: 1, sandboxUrl: 'not a URL' })
+    const host = await renderFrame()
+
+    await act(async () => vi.advanceTimersByTimeAsync(3000))
+    await expectFrameState(host, 'blocked')
+    host.querySelector('summary')!.focus()
+    await act(async () => vi.advanceTimersByTimeAsync(2000))
+    await expectFrameState(host, 'paused')
+    await act(async () => vi.advanceTimersByTimeAsync(100))
+    expect(document.activeElement).toBe(host.querySelector('button'))
+  })
+
+  test('reports a block once when delivery stays unreachable', async () => {
+    vi.useFakeTimers()
+    const delivery = stubDelivery({ failedProbes: Infinity })
+    const host = await renderFrame()
+
+    await act(async () => vi.advanceTimersByTimeAsync(19_000))
+    expect(stateOf(host)).toBe('blocked')
+    expect(delivery.reports).toEqual([])
+    await act(async () => vi.advanceTimersByTimeAsync(60_000))
+    expect(stateOf(host)).toBe('blocked')
+    expect(delivery.reports).toEqual([
+      expect.objectContaining({
+        artifactId: 'abc123def4',
+        failureType: 'network-error',
+      }),
+    ])
+  })
+
+  test('stops checking delivery once the viewer leaves the page', async () => {
+    vi.useFakeTimers()
+    const delivery = stubDelivery({ failedProbes: Infinity })
+    await renderFrame()
+    await act(async () => vi.advanceTimersByTimeAsync(3000))
+    expect(delivery.probes()).toBe(1)
+    await act(async () => root?.unmount())
+    root = undefined
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(delivery.probes()).toBe(1)
+    expect(delivery.reports).toEqual([])
+  })
+
   test('returns to the manual retry state when a refreshed URL is invalid', async () => {
     vi.useFakeTimers()
     const tokenRequests: Array<Deferred<Response>> = []
@@ -660,6 +722,38 @@ describe('SandboxFrame recovery', () => {
     )
   })
 })
+
+function stubDelivery({
+  failedProbes,
+  sandboxUrl = 'https://l-abc123def4--v-7632.usercontent.localhost:5174/sandbox-frame-test?__as_token=fresh',
+}: {
+  failedProbes: number
+  sandboxUrl?: string
+}) {
+  let probes = 0
+  const reports: unknown[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('/sandbox-block-report')) {
+        reports.push(JSON.parse(String(init?.body)))
+        return Response.json({})
+      }
+      if (url.includes('/__artifactshare_probe')) {
+        probes += 1
+        if (probes <= failedProbes) throw new TypeError('Failed to fetch')
+        return new Response('artifactshare-sandbox-probe-v1', {
+          headers: {
+            'X-ArtifactShare-Sandbox-Probe': 'artifactshare-sandbox-probe-v1',
+          },
+        })
+      }
+      return Response.json({ sandboxUrl, renderType: 'html' })
+    }),
+  )
+  return { reports, probes: () => probes }
+}
 
 // Native Response body reads can finish after the microtask queue drains.
 // Poll without advancing the fake recovery deadlines, flushing React each time.

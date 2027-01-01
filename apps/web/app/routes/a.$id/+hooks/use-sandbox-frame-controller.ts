@@ -38,6 +38,7 @@ import { t as translate, tPlural as translatePlural } from '~/lib/i18n'
 import {
   SANDBOX_PROBE_MARKER,
   SANDBOX_PROBE_PATH,
+  type SandboxBlockFailureType,
 } from '~/lib/sandbox-block-report'
 import {
   classifySandboxProbeResponse,
@@ -85,6 +86,7 @@ type ExternalNavigationAction = Extract<
 const AUTOMATIC_RECOVERY_ATTEMPT_LIMIT = 1
 const BLOCK_REPORT_DELAY_MS = 50
 const PROBE_TIMEOUT_MS = 3000
+const BLOCK_CONFIRMATION_DELAYS_MS = [2000, 5000, 10_000]
 const STATIC_SITE_AUTH_LIFETIME_MS = 9 * 60 * 1000
 
 export type SandboxFrameProps = {
@@ -201,6 +203,27 @@ function frameReducer(current: FrameState, action: FrameAction): FrameState {
   }
 }
 
+async function probeSandbox(
+  origin: string,
+): Promise<'reachable' | SandboxBlockFailureType> {
+  try {
+    const response = await fetch(origin + SANDBOX_PROBE_PATH, {
+      credentials: 'omit',
+      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+    })
+    return classifySandboxProbeResponse(
+      response.status,
+      response.headers.get('X-ArtifactShare-Sandbox-Probe'),
+      response.ok ? await response.text() : '',
+      SANDBOX_PROBE_MARKER,
+    )
+  } catch (error) {
+    return error instanceof DOMException && error.name === 'TimeoutError'
+      ? 'timeout'
+      : 'network-error'
+  }
+}
+
 function addFrameOffset(
   rect: TextSelectionMessage['rect'],
   frameRect: DOMRect,
@@ -274,7 +297,13 @@ export function useSandboxFrameController({
   const reportTimerRef = useRef<number | null>(null)
   const mermaidRenderChallengeRef = useRef<string | null>(null)
   const [hashSync] = useState(createViewerHashSync)
-  useEffect(() => () => hashSync.clear(), [hashSync])
+  useEffect(
+    () => () => {
+      hashSync.clear()
+      session.navigationId.current += 1
+    },
+    [hashSync, session],
+  )
   const trustedMessageOrigin = new URL(frameUrl).origin
 
   const commentLabels = useMemo(
@@ -383,6 +412,7 @@ export function useSandboxFrameController({
     offerInitialFocus,
     noteFrameAnswered,
     requestFocusAfterRetry,
+    keepPanelFocusThroughRecovery,
     focusAfterRetryRequested,
     focusFrameAfterRetry,
   } = useSandboxFrameFocus({
@@ -394,7 +424,7 @@ export function useSandboxFrameController({
   useSandboxAnchorChecking({ url, loadState, onAnchorCheckingChange })
 
   const reportBlock = useCallback(
-    (failureType: 'forbidden' | 'network-error' | 'timeout') => {
+    (failureType: SandboxBlockFailureType) => {
       const generation = session.navigationId.current
       if (!shouldReportBlock(reportedGenerationRef.current, generation)) return
       const timer = window.setTimeout(() => {
@@ -423,104 +453,68 @@ export function useSandboxFrameController({
 
   const probe = useCallback(
     async (generation: number) => {
+      const isCurrent = () =>
+        shouldAcceptNavigationResult(generation, session.navigationId.current)
       const origin = new URL(frameUrl).origin
-      const controller = new AbortController()
-      const timeout = window.setTimeout(
-        () => controller.abort(),
-        PROBE_TIMEOUT_MS,
-      )
-      try {
-        const response = await fetch(origin + SANDBOX_PROBE_PATH, {
-          credentials: 'omit',
-          signal: controller.signal,
-        })
-        const marker = response.headers.get('X-ArtifactShare-Sandbox-Probe')
-        const body = response.ok ? await response.text() : ''
-        if (
-          !shouldAcceptNavigationResult(
-            generation,
-            session.navigationId.current,
-          )
-        )
-          return
-        const outcome = classifySandboxProbeResponse(
-          response.status,
-          marker,
-          body,
-          SANDBOX_PROBE_MARKER,
-        )
-        if (outcome === 'reachable') {
-          if (
-            !shouldAttemptAutomaticRecovery(
-              session.automaticRecoveryAttempts.current,
-              AUTOMATIC_RECOVERY_ATTEMPT_LIMIT,
-            )
-          ) {
-            dispatchFrame({
-              type: 'paused',
-              retryFailed: focusAfterRetryRequested(),
-            })
-            return
-          }
-          session.automaticRecoveryAttempts.current += 1
-          session.destination.current += 1
-          dispatchFrame({ type: 'load-state', loadState: 'resuming' })
-          const next = await refreshSandboxFrameUrl(
-            shareableId,
-            versionId,
-            frameUrl,
-            {
-              getHash: hashSync.latest,
-              getTargetUrl: () => recoveryDestinationRef.current,
-            },
-          )
-          if (
-            !shouldAcceptNavigationResult(
-              generation,
-              session.navigationId.current,
-            )
-          )
-            return
-          if (next) {
-            session.token.current = null
-            session.challenge.current = createSandboxChallenge()
-            dispatchFrame({ type: 'reload', url: next })
-            restartFrameInstance()
-          } else {
-            dispatchFrame({
-              type: 'paused',
-              retryFailed: focusAfterRetryRequested(),
-            })
-          }
-        } else if (outcome === 'forbidden') {
-          dispatchFrame({ type: 'load-state', loadState: 'blocked' })
-          reportBlock('forbidden')
-        } else {
-          dispatchFrame({ type: 'load-state', loadState: 'blocked' })
-          reportBlock('network-error')
-        }
-      } catch (error) {
-        if (
-          !shouldAcceptNavigationResult(
-            generation,
-            session.navigationId.current,
-          )
-        )
-          return
+      let outcome = await probeSandbox(origin)
+      for (const delay of BLOCK_CONFIRMATION_DELAYS_MS) {
+        if (!isCurrent()) return
+        if (outcome === 'reachable' || outcome === 'forbidden') break
         dispatchFrame({ type: 'load-state', loadState: 'blocked' })
-        reportBlock(
-          error instanceof DOMException && error.name === 'AbortError'
-            ? 'timeout'
-            : 'network-error',
+        // agent-allow(timer): a dropped connection comes back after a while, with no event to wait for
+        await new Promise((resolve) => window.setTimeout(resolve, delay))
+        if (!isCurrent()) return
+        outcome = await probeSandbox(origin)
+      }
+      if (!isCurrent()) return
+      if (outcome !== 'reachable') {
+        dispatchFrame({ type: 'load-state', loadState: 'blocked' })
+        reportBlock(outcome)
+        return
+      }
+      if (
+        !shouldAttemptAutomaticRecovery(
+          session.automaticRecoveryAttempts.current,
+          AUTOMATIC_RECOVERY_ATTEMPT_LIMIT,
         )
-      } finally {
-        window.clearTimeout(timeout)
+      ) {
+        dispatchFrame({
+          type: 'paused',
+          retryFailed: focusAfterRetryRequested(),
+        })
+        return
+      }
+      session.automaticRecoveryAttempts.current += 1
+      session.destination.current += 1
+      keepPanelFocusThroughRecovery()
+      dispatchFrame({ type: 'load-state', loadState: 'resuming' })
+      const next = await refreshSandboxFrameUrl(
+        shareableId,
+        versionId,
+        frameUrl,
+        {
+          getHash: hashSync.latest,
+          getTargetUrl: () => recoveryDestinationRef.current,
+        },
+      ).catch(() => null)
+      if (!isCurrent()) return
+      if (next) {
+        session.token.current = null
+        session.challenge.current = createSandboxChallenge()
+        dispatchFrame({ type: 'reload', url: next })
+        restartFrameInstance()
+      } else {
+        dispatchFrame({
+          type: 'paused',
+          retryFailed: focusAfterRetryRequested(),
+        })
       }
     },
     [
       focusAfterRetryRequested,
       frameUrl,
       hashSync,
+      keepPanelFocusThroughRecovery,
       recoveryDestinationRef,
       reportBlock,
       session,
