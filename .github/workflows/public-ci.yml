@@ -368,16 +368,18 @@ jobs:
       # sharded because it dominated the lane's wall time.
       matrix:
         include:
-          - lane: checks
-            command: pnpm validate:checks
-          - lane: d1 and support units
-            command: pnpm test:d1 && pnpm test:unit:support
-          - lane: web units 1/3
-            command: pnpm test:unit:web --shard=1/3
-          - lane: web units 2/3
-            command: pnpm test:unit:web --shard=2/3
-          - lane: web units 3/3
-            command: pnpm test:unit:web --shard=3/3
+          - lane: checks and support units
+            command: pnpm validate:checks && pnpm test:unit:support
+          - lane: d1
+            command: pnpm test:d1
+          - lane: web units 1/4
+            command: pnpm test:unit:web --shard=1/4
+          - lane: web units 2/4
+            command: pnpm test:unit:web --shard=2/4
+          - lane: web units 3/4
+            command: pnpm test:unit:web --shard=3/4
+          - lane: web units 4/4
+            command: pnpm test:unit:web --shard=4/4
     steps:
       # Like the other pull-request lanes, run code only from same-repository
       # pull requests; fork proposals succeed without checkout and are fully
@@ -534,9 +536,14 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm validate:cli
+      - name: Validate the upload boundary
+        env: &upload-boundary-env
+          ARTIFACTSHARE_DISABLE_NATIVE_TOKEN_STORE: '1'
+          ARTIFACTSHARE_TOKEN: ''
+        run: pnpm --filter @artifactshare/cli exec vitest run src/upload-boundary.test.ts src/upload-boundary-commands.test.ts
 
   windows-cli-validation:
-    name: Windows CLI credential validation
+    name: Windows CLI credential and upload boundary validation
     if: github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     timeout-minutes: 15
@@ -569,36 +576,12 @@ jobs:
             if ($LASTEXITCODE -ne 0) { $failedRuns++ }
           }
           if ($failedRuns -gt 0) { throw "$failedRuns Windows credential repetitions failed" }
-
-  upload-boundary-validation:
-    name: CLI upload boundary (${{ matrix.os }})
-    if: github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch'
-    strategy:
-      fail-fast: false
-      matrix:
-        # macOS runs outside the merge queue in macos-cli.yml: hosted macOS
-        # runner shortages cancelled it often enough to block every merge.
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    env:
-      ARTIFACTSHARE_DISABLE_NATIVE_TOKEN_STORE: '1'
-      ARTIFACTSHARE_TOKEN: ''
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          fetch-tags: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24.22.3
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm --filter @artifactshare/cli build
-      - run: pnpm --filter @artifactshare/cli exec vitest run src/upload-boundary.test.ts src/upload-boundary-commands.test.ts
+      # macOS runs outside the merge queue in macos-cli.yml: hosted macOS
+      # runner shortages cancelled it often enough to block every merge.
+      - name: Validate the upload boundary
+        env: *upload-boundary-env
+        run: pnpm --filter @artifactshare/cli exec vitest run src/upload-boundary.test.ts src/upload-boundary-commands.test.ts
 
   browser-validation:
     name: Public browser and local-state validation (${{ matrix.project }}, ${{ matrix.shard }}/${{ matrix.total }})
@@ -618,13 +601,17 @@ jobs:
     # independent runners without adding resource contention inside a browser.
     # Refresh them with scripts/ci/browser-shard-durations.mjs. Firefox runs
     # only in the nightly Flaky detector.
+    #
+    # A merge group starts 20 jobs, as many as GitHub runs at once for us. One
+    # more job would wait for another to end.
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { project: chromium, shard: 1, total: 3 }
-          - { project: chromium, shard: 2, total: 3 }
-          - { project: chromium, shard: 3, total: 3 }
+          - { project: chromium, shard: 1, total: 4 }
+          - { project: chromium, shard: 2, total: 4 }
+          - { project: chromium, shard: 3, total: 4 }
+          - { project: chromium, shard: 4, total: 4 }
           - { project: webkit, shard: 1, total: 3 }
           - { project: webkit, shard: 2, total: 3 }
           - { project: webkit, shard: 3, total: 3 }
@@ -649,6 +636,9 @@ jobs:
       - run: pnpm test:behavior-browser --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ matrix.total }}
         env:
           DEBUG: pw:browser
+          # Shard 1 of Chromium also runs the two steps below. Every shard needs
+          # the same value, because each one works out the whole split.
+          BROWSER_FIRST_SHARD_RESERVED_MS: ${{ matrix.project == 'chromium' && '50000' || '0' }}
       - name: Verify native browser waits and popup cancellation
         if: matrix.project == 'chromium' && matrix.shard == 1
         timeout-minutes: 2
@@ -659,17 +649,32 @@ jobs:
 
   visual-validation:
     name: Public Linux visual validation
-    if: github.event_name == 'merge_group'
+    # Also on pull requests: most merge groups that failed had failed only here.
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Decide whether to run
+        id: classify
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUBLIC_PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PUBLIC_PR_BASE_REPO: ${{ github.event.pull_request.base.repo.full_name }}
+        run: |
+          if [ "$EVENT_NAME" = merge_group ] || { [ -n "$PUBLIC_PR_HEAD_REPO" ] && [ "$PUBLIC_PR_HEAD_REPO" = "$PUBLIC_PR_BASE_REPO" ]; }; then
+            echo run_visual=true >> "$GITHUB_OUTPUT"
+          else
+            echo run_visual=false >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ steps.classify.outputs.run_visual == 'true' }}
         with:
           persist-credentials: false
-          ref: ${{ github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           fetch-tags: false
       - run: docker compose -f compose.playwright.yml run --rm visual
+        if: ${{ steps.classify.outputs.run_visual == 'true' }}
 
   validate:
     name: Public full validation
@@ -682,14 +687,13 @@ jobs:
         integration-validation,
         cli-validation,
         windows-cli-validation,
-        upload-boundary-validation,
         browser-validation,
         visual-validation,
       ]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Pull requests gate on static and model validation with every other lane skipped;
+      # Pull requests gate on static, model and visual validation with every other lane skipped;
       # merge groups require every lane to pass.
       - name: Require every validation lane to pass
         env:
@@ -699,7 +703,6 @@ jobs:
           BUILD_RESULT: ${{ needs.build-validation.result }}
           INTEGRATION_RESULT: ${{ needs.integration-validation.result }}
           CLI_RESULT: ${{ needs.cli-validation.result }}
-          UPLOAD_BOUNDARY_RESULT: ${{ needs.upload-boundary-validation.result }}
           WINDOWS_CLI_RESULT: ${{ needs.windows-cli-validation.result }}
           BROWSER_RESULT: ${{ needs.browser-validation.result }}
           VISUAL_RESULT: ${{ needs.visual-validation.result }}
@@ -707,11 +710,12 @@ jobs:
           set -euo pipefail
           test "$STATIC_RESULT" = success
           test "$MODEL_RESULT" = success
+          test "$VISUAL_RESULT" = success
           case "$EVENT_NAME" in
             merge_group) expected=success ;;
             pull_request) expected=skipped ;;
             *) exit 1 ;;
           esac
-          for result in "$BUILD_RESULT" "$INTEGRATION_RESULT" "$CLI_RESULT" "$WINDOWS_CLI_RESULT" "$UPLOAD_BOUNDARY_RESULT" "$BROWSER_RESULT" "$VISUAL_RESULT"; do
+          for result in "$BUILD_RESULT" "$INTEGRATION_RESULT" "$CLI_RESULT" "$WINDOWS_CLI_RESULT" "$BROWSER_RESULT"; do
             test "$result" = "$expected"
           done

@@ -15,6 +15,16 @@ test('balances heavy files across runners without depending on discovery order',
   )
 })
 
+test('gives the first shard less work when its runner has other steps', () => {
+  const shards = partitionBrowserFiles(files, 3, weights, 12)
+  expect(shards.map((shard) => shard.milliseconds)).toEqual([17, 19, 15])
+  expect(shards.flatMap((shard) => shard.specifications)).toHaveLength(6)
+  for (const reserved of [-1, NaN])
+    expect(() => partitionBrowserFiles(files, 3, weights, reserved)).toThrow(
+      'Reserved',
+    )
+})
+
 test('discovery owns coverage even with new, renamed, removed and cross-project files', () => {
   const changed = [
     ...files.slice(1),

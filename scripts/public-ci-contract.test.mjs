@@ -299,7 +299,6 @@ const aggregateResultVariables = {
   'integration-validation': 'INTEGRATION_RESULT',
   'cli-validation': 'CLI_RESULT',
   'windows-cli-validation': 'WINDOWS_CLI_RESULT',
-  'upload-boundary-validation': 'UPLOAD_BOUNDARY_RESULT',
   'browser-validation': 'BROWSER_RESULT',
   'visual-validation': 'VISUAL_RESULT',
 }
@@ -312,7 +311,11 @@ function runAggregate(eventName, results) {
   })
 }
 
-const pullRequestLanes = new Set(['STATIC_RESULT', 'MODEL_RESULT'])
+const pullRequestLanes = new Set([
+  'STATIC_RESULT',
+  'MODEL_RESULT',
+  'VISUAL_RESULT',
+])
 
 function aggregateResults(staticResult, otherResult) {
   return Object.fromEntries(
@@ -323,7 +326,7 @@ function aggregateResults(staticResult, otherResult) {
   )
 }
 
-test('pull request aggregate requires static and model success with other lanes skipped', () => {
+test('pull request aggregate requires static, model and visual success with other lanes skipped', () => {
   const healthy = runAggregate(
     'pull_request',
     aggregateResults('success', 'skipped'),
@@ -372,6 +375,7 @@ test('merge group aggregate requires every lane to succeed', () => {
 for (const [lane, decision] of [
   ['static-validation', 'run_static'],
   ['model-validation', 'run_models'],
+  ['visual-validation', 'run_visual'],
 ])
   test(`${lane} runs code only for same-repository pull requests`, () => {
     const classify = parsedWorkflow.jobs[lane].steps[0]
@@ -443,7 +447,7 @@ test('static lanes together run all of validate:static', () => {
   )
   assert.deepEqual(
     commands.filter((command) => !command.startsWith('pnpm test:unit:web ')),
-    ['pnpm validate:checks', 'pnpm test:d1', 'pnpm test:unit:support'],
+    ['pnpm validate:checks', 'pnpm test:unit:support', 'pnpm test:d1'],
   )
 })
 
@@ -556,12 +560,18 @@ test('pnpm lint runs the agent pattern ratchet against the pull request or merge
   assert.equal(checkout.with['fetch-depth'], 0)
 })
 
+function lanesRunning(pattern) {
+  return Object.entries(parsedWorkflow.jobs)
+    .filter(([, job]) =>
+      jobCommands(job).some((command) => pattern.test(command)),
+    )
+    .map(([name]) => name)
+}
+
 function laneRunning(pattern) {
-  const owners = Object.entries(parsedWorkflow.jobs).filter(([, job]) =>
-    jobCommands(job).some((command) => pattern.test(command)),
-  )
+  const owners = lanesRunning(pattern)
   assert.equal(owners.length, 1, String(pattern))
-  return owners[0][0]
+  return owners[0]
 }
 
 test('every merge gate lane keeps the validation only it runs', () => {
@@ -580,7 +590,6 @@ test('every merge gate lane keeps the validation only it runs', () => {
     /pnpm check:browser-local-state/u,
     /node --test scripts\/browser-waits\.integration\.mjs/u,
     /vitest run src\/token-store\.test\.ts/u,
-    /vitest run src\/upload-boundary\.test\.ts src\/upload-boundary-commands\.test\.ts/u,
     /docker compose -f compose\.playwright\.yml run --rm visual/u,
   ]) {
     const lane = laneRunning(command)
@@ -591,6 +600,26 @@ test('every merge gate lane keeps the validation only it runs', () => {
   }
   const root = JSON.parse(fs.readFileSync('package.json', 'utf8'))
   assert.doesNotMatch(root.scripts['test:scripts'], /integration/)
+})
+
+test('the merge gate checks the upload boundary on Linux and Windows', () => {
+  const lanes = lanesRunning(
+    /vitest run src\/upload-boundary\.test\.ts src\/upload-boundary-commands\.test\.ts/u,
+  )
+  assert.deepEqual(
+    lanes.map((name) => parsedWorkflow.jobs[name]['runs-on']).sort(),
+    ['ubuntu-latest', 'windows-latest'],
+  )
+  for (const name of lanes) {
+    assert.ok(parsedWorkflow.jobs.validate.needs.includes(name), name)
+    const step = parsedWorkflow.jobs[name].steps.find((entry) =>
+      entry.run?.includes('src/upload-boundary.test.ts'),
+    )
+    assert.deepEqual(step.env, {
+      ARTIFACTSHARE_DISABLE_NATIVE_TOKEN_STORE: '1',
+      ARTIFACTSHARE_TOKEN: '',
+    })
+  }
 })
 
 test('every merge gate lane checks out the code under test', () => {
