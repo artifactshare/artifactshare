@@ -183,10 +183,10 @@ export const ja = {
 
   accounts: {
     title: 'Artifact Share のアカウント',
-    none: 'ログインすると、文字起こしと議事録を、自分だけが見られるページに保存できます。会社ごとに別のアカウントを使えます。',
-    some: '会社ごとに別のアカウントを使えます。2 つ以上あるときは、会議ごとに、どの会社のものかを選びます。',
+    none: 'ログインすると、文字起こしと議事録を、自分だけが見られるページに保存できます。ワークスペースごとに別のアカウントを使えます。',
+    some: 'ワークスペースごとに別のアカウントを使えます。2 つ以上あるときは、会議ごとに、どのワークスペースのものかを選びます。',
     signIn: 'ログイン',
-    signInOther: '別の会社でログイン',
+    signInOther: '別のワークスペースにログイン',
     signedIn: (email: string) => `${email} でログインしました`,
     outdated: 'アプリを更新したため、もう一度ログインが必要です。',
     signedOut: 'ログアウトしています。',
@@ -275,7 +275,7 @@ export const ja = {
       saved: '保存済み',
       edited: 'Artifact Share で直した議事録を残しています',
       gone: 'ページが見つかりません。自動では保存しません',
-      chooseCompany: '会社を選ぶと保存します',
+      chooseCompany: 'ワークスペースを選ぶと保存します',
       signIn: 'ログインすると、自動で保存します',
       signInUnsaved: (company: string) =>
         `ログインが必要です（${company}、未保存）`,
@@ -299,10 +299,10 @@ export const ja = {
   },
 
   company: {
-    label: '会社',
+    label: 'ワークスペース',
     signedOut: 'ログアウト中',
-    undecided: '会社が決まるまで、この PC の中だけに保存します',
-    failed: '会社を設定できませんでした。もう一度お試しください',
+    undecided: 'ワークスペースが決まるまで、この PC の中だけに保存します',
+    failed: 'ワークスペースを設定できませんでした。もう一度お試しください',
     moveTitle: (to: string) => `この会議を ${to} に移しますか？`,
     moveFiles: (from: string, to: string) =>
       `${from} に保存したページは削除し、${to} に保存し直します。ページの URL は変わり、付いていたコメントは消えます。`,
@@ -318,11 +318,13 @@ export const ja = {
     hasFailed: '文字起こしや議事録の作成ができなかった会議があります',
     isWorking: '文字起こし中、または議事録を作成中の会議があります',
     newMeeting: '新しい会議',
-    filter: '会社で絞り込む',
-    allCompanies: 'すべての会社',
-    noCompany: '会社が未設定',
-    hidden: '画面共有で見えないように、ほかの会社の会議を隠しています',
-    empty: 'この会社の会議はまだありません',
+    filter: 'ワークスペースで絞り込む',
+    allCompanies: 'すべてのワークスペース',
+    noCompany: 'ワークスペース未設定',
+    noCompanyInRow: '未設定',
+    hidden:
+      '画面共有で見えないように、ほかのワークスペースの会議を隠しています',
+    empty: 'このワークスペースの会議はまだありません',
     periods: {
       today: '今日',
       thisWeek: '今週',
@@ -495,9 +497,9 @@ export const ja = {
     more: '共有先を追加（ブラウザで開く）',
     cannotPost: '投稿する権限がありません',
     readers: (isWorkspace: boolean, hasGuests: boolean) =>
-      `${isWorkspace ? '社内全員' : 'プロジェクトのメンバー'}${
-        hasGuests ? 'と、招待された社外の人' : ''
-      }`,
+      isWorkspace
+        ? `社内全員${hasGuests ? 'と、プロジェクトの社外メンバー' : ''}`
+        : `プロジェクトのメンバー${hasGuests ? '（社外を含む）' : ''}`,
     sharing: '共有しています',
     onlyYou: '今見られるのは自分だけです',
     before: (readers: ReactNode, what: string, isSynced: boolean) => (
@@ -638,7 +640,7 @@ export const ja = {
     takeBack: '前の答えを取り消す',
     left: (n: number) => `AI からの確認、残り ${n} 件`,
     showPlace: '場所を見る',
-    askElse: 'ほかのことを頼む',
+    askElse: 'ほかの指示を書く',
     listen: 'この発言を聞く',
     examples: { who: '例: 佐藤さん', due: '例: 来週の水曜' },
     rightAnswer: '正しい内容',
@@ -652,11 +654,11 @@ export const ja = {
   },
 
   revise: {
-    label: 'AI に頼む',
+    label: 'AI への指示',
     writing: (assistant: string) => `${assistant} が返事を書いています`,
     late: 'まだ続いています。ほかの会議を開いて待てます',
     hint: '1、2 分かかることがあります。ほかの会議を開いても続きます',
-    asked: (words: string) => `頼んだこと: ${words}`,
+    asked: (words: string) => `送った内容: ${words}`,
     failed: (assistant: string) =>
       `返事を受け取れませんでした。議事録は変わっていません。もう一度送ってください。続くときは、${assistant} にログインしているか、利用上限に達していないかを確認してください`,
     sendTo: (assistant: string) => `${assistant} に送る`,

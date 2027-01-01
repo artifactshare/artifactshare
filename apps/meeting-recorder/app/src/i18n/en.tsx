@@ -189,10 +189,10 @@ export const en: Text = {
 
   accounts: {
     title: 'Artifact Share accounts',
-    none: 'Sign in to save transcripts and minutes to pages that only you can see. You can use a different account for each company.',
-    some: 'You can use a different account for each company. With two or more, you choose which company each meeting belongs to.',
+    none: 'Sign in to save transcripts and minutes to pages that only you can see. You can use a different account for each workspace.',
+    some: 'You can use a different account for each workspace. With two or more, you choose which workspace each meeting belongs to.',
     signIn: 'Sign in',
-    signInOther: 'Add another company account',
+    signInOther: 'Sign in to another workspace',
     signedIn: (email) => `Signed in as ${email}`,
     outdated: 'The app was updated, so you need to sign in again.',
     signedOut: 'You are signed out.',
@@ -276,7 +276,7 @@ export const en: Text = {
       saved: 'Saved',
       edited: 'Kept the minutes edited on Artifact Share',
       gone: 'Page not found. Not saved automatically',
-      chooseCompany: 'Choose a company to save',
+      chooseCompany: 'Choose a workspace to save',
       signIn: 'Sign in to save automatically',
       signInUnsaved: (company) => `Sign in to ${company} to save`,
       willSave: (company) => `Will be saved to ${company}`,
@@ -299,10 +299,10 @@ export const en: Text = {
   },
 
   company: {
-    label: 'Company',
+    label: 'Workspace',
     signedOut: 'signed out',
-    undecided: 'Until you choose a company, this stays on this computer.',
-    failed: 'The company could not be set. Try again.',
+    undecided: 'Until you choose a workspace, this stays on this computer.',
+    failed: 'The workspace could not be set. Try again.',
     moveTitle: (to) => `Move this meeting to ${to}?`,
     moveFiles: (from, to) =>
       `The page saved to ${from} is deleted and saved again to ${to}. Its URL changes, and its comments are lost.`,
@@ -319,12 +319,13 @@ export const en: Text = {
     isWorking:
       'A meeting is being transcribed or its minutes are being written',
     newMeeting: 'New meeting',
-    filter: 'Filter by company',
-    allCompanies: 'All companies',
-    noCompany: 'No company',
+    filter: 'Filter by workspace',
+    allCompanies: 'All workspaces',
+    noCompany: 'No workspace',
+    noCompanyInRow: 'No workspace',
     hidden:
-      'Meetings of other companies are hidden, in case you share your screen.',
-    empty: 'No meetings for this company yet',
+      'Meetings of other workspaces are hidden, in case you share your screen.',
+    empty: 'No meetings in this workspace yet',
     periods: {
       today: 'Today',
       thisWeek: 'This week',
@@ -455,7 +456,7 @@ export const en: Text = {
       </>
     ),
     sameCompany: (company) =>
-      `Set to ${company}, the company of the previous meeting.`,
+      `Set to ${company}, the workspace of the previous meeting.`,
     failed: 'The previous meeting could not be changed. Try again.',
     change: 'Change',
     changeLabel: 'Change previous meeting',
@@ -499,9 +500,9 @@ export const en: Text = {
     more: 'Add project (opens your browser)',
     cannotPost: 'you cannot post here',
     readers: (isWorkspace, hasGuests) =>
-      `${isWorkspace ? 'everyone in your company' : 'the members of the project'}${
-        hasGuests ? ' and invited guests' : ''
-      }`,
+      isWorkspace
+        ? `everyone at your company${hasGuests ? ' and project members outside it' : ''}`
+        : `project members${hasGuests ? ' (including people outside your company)' : ''}`,
     sharing: 'Sharing',
     onlyYou: 'Only you can see this now',
     before: (readers, what, isSynced) => (
@@ -655,7 +656,7 @@ export const en: Text = {
   },
 
   revise: {
-    label: 'Ask the AI',
+    label: 'Instructions for the AI',
     writing: (assistant) => `${assistant} is replying`,
     late: 'Still working. You can open other meetings while you wait.',
     hint: 'This can take a minute or two. You can open other meetings in the meantime.',

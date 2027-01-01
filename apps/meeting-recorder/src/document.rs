@@ -87,7 +87,7 @@ impl Document {
 
     pub fn text(&self, part: &Part) -> String {
         let mut blocks = vec![format!(
-            "# {}\nid: {}\n開始: {}\n長さ: {}\n会社: {}",
+            "# {}\nid: {}\n開始: {}\n長さ: {}\nワークスペース: {}",
             titled(&self.title),
             self.id,
             self.started,
@@ -139,7 +139,7 @@ impl Display for Overview {
         if self.0.is_empty() {
             return writeln!(out, "録音した会議は 0 件");
         }
-        writeln!(out, "id\t開始\t長さ\t状態\t会社\t題名")?;
+        writeln!(out, "id\t開始\t長さ\t状態\tワークスペース\t題名")?;
         for Entry { id, started, seconds, title, company, status } in &self.0 {
             let state = match status {
                 Status::Transcribed => "読める",
@@ -309,7 +309,8 @@ mod tests {
 
     #[test]
     fn a_meeting_reads_as_short_text() {
-        let head = "# 定例\nid: 1\n開始: 2026-12-25T10:00:00+09:00\n長さ: 1:02:40\n会社: example.com\n\n";
+        let head =
+            "# 定例\nid: 1\n開始: 2026-12-25T10:00:00+09:00\n長さ: 1:02:40\nワークスペース: example.com\n\n";
         let memo = "## 議事録\nまだ作られていない\n\n## メモ\n議題\n";
         assert_eq!(document().text(&Part::Minutes), format!("{head}{memo}"));
         assert_eq!(

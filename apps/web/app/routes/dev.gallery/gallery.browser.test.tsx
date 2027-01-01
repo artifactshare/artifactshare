@@ -78,6 +78,7 @@ function galleryControlsArePainted() {
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   toast.dismiss()
   root?.unmount()
   root = undefined
@@ -90,6 +91,7 @@ afterEach(() => {
 
 describe('component gallery visual regression', () => {
   test.each(['light', 'dark'] as const)('%s', async (theme) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-01') })
     await page.viewport(1440, 900)
     consoleError = vi.spyOn(console, 'error')
     await renderGallery(theme)
