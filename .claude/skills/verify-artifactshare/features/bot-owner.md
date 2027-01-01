@@ -14,6 +14,7 @@ Every bot has exactly one responsible person, its owner, and that person can be 
 
 - Project page › the members button (`Add project members`, `<n> members`, or `<n> members · <m> bots`, each noun singular at 1) › one list of the project's people and bots. A bot's row carries its `bot` badge, its status, and a line naming its owner, its last use and how many other projects it is in. Its workspace-wide actions sit behind the row's `Actions for <bot>` … menu: `Reissue token`, `Change owner` and `Stop bot` for the people allowed them. Taking the bot out of this project is the row's own remove button, like a person's, and it saves with the rest of the dialog.
 - Settings › `Bots` (`/settings/bots`) › each row's `Owner` cell, with the row's actions behind the same `Actions for <bot>` … menu, which there also offers `Cancel creation` while the bot has never been used. The page is admin-only; a non-admin who opens it sees the heading `Access denied`, is told that only workspace admins can open the workspace-wide bot list and that the bots in their own projects are managed from that project's members.
+- Settings › `Activity` (`/settings/activity`, admins only) lists each handover as `Bot owner changed`.
 
 ## Driving it with Playwright and the CLI
 

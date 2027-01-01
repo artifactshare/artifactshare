@@ -5,21 +5,40 @@ const MAX_MERMAID_DIAGRAMS = 16
 
 let mermaidPromise: Promise<(typeof import('mermaid'))['default']> | null = null
 
-async function getMermaid() {
-  mermaidPromise ??= import('mermaid').then(({ default: mermaid }) => {
-    mermaid.initialize({
-      layout: 'dagre',
-      theme: 'default',
-      look: 'classic',
-      startOnLoad: false,
-      securityLevel: 'strict',
-      suppressErrorRendering: true,
-      htmlLabels: false,
-      flowchart: { useMaxWidth: false },
-      sequence: { useMaxWidth: false },
-    })
-    return mermaid
+async function loadMermaid() {
+  const [{ default: mermaid }, { default: handDrawn }, { default: elk }] =
+    await Promise.all([
+      import('mermaid'),
+      import('@mermaid-js/plugin-hand-drawn'),
+      import('@mermaid-js/layout-elk'),
+    ])
+  await mermaid.registerPlugins([handDrawn, elk])
+  mermaid.initialize({
+    layout: 'dagre',
+    theme: 'classic',
+    look: 'classic',
+    startOnLoad: false,
+    securityLevel: 'strict',
+    suppressErrorRendering: true,
+    flowchart: { useMaxWidth: false, groupTitlePosition: 'top-left' },
+    gantt: {
+      useWidth: 800,
+      fontSize: 13,
+      sectionFontSize: 13,
+      leftPadding: 90,
+    },
+    sequence: { useMaxWidth: false },
+    themeVariables: {
+      taskBkgColor: '#8a90dd',
+      taskBorderColor: '#534fbc',
+      taskTextColor: '#1f1f1f',
+    },
   })
+  return mermaid
+}
+
+async function getMermaid() {
+  mermaidPromise ??= loadMermaid()
   try {
     return await mermaidPromise
   } catch (error) {

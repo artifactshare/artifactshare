@@ -55,7 +55,7 @@ function fixture() {
 function sources({ workspace, lock }) {
   return [
     stringify(workspace),
-    `lockfileVersion: '9.0'\npackages:\n  pnpm@12.30.1: {}\n---\n${stringify(lock)}`,
+    `lockfileVersion: '9.0'\npackages:\n  pnpm@12.31.0: {}\n---\n${stringify(lock)}`,
   ]
 }
 function rejects(data, expected) {
@@ -217,13 +217,13 @@ test('real exceptions and scoped sharp override match resolved package identitie
       assert.ok(!identities.has(identity), identity)
   }
   for (const config of [workspace, lock]) {
-    assert.equal(config.overrides['sharp@>=0.34.0 <0.35.5'], undefined)
-    assert.equal(config.overrides['miniflare>sharp@>=0.34.0 <0.35.5'], '0.35.5')
+    assert.equal(config.overrides['sharp@>=0.34.0 <0.35.6'], undefined)
+    assert.equal(config.overrides['miniflare>sharp@>=0.34.0 <0.35.6'], '0.35.6')
   }
   const miniflare = Object.entries(lock.snapshots).filter(([key]) =>
     key.startsWith('miniflare@'),
   )
   assert.ok(miniflare.length)
   for (const [, snapshot] of miniflare)
-    assert.equal(snapshot.dependencies.sharp.split('(')[0], '0.35.5')
+    assert.equal(snapshot.dependencies.sharp.split('(')[0], '0.35.6')
 })

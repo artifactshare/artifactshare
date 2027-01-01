@@ -13,13 +13,9 @@ export function validateForm<Schema extends z.core.$ZodType>(
   schema: Schema,
   payload: Record<string, FormValue>,
 ) {
-  const result = coerceFormValue(schema).safeParse(payload)
-  return {
-    error: formatResult(result, {
-      formatIssues: (issues) => issues.map((issue) => issue.message as TKey),
-    }),
-    value: result.data,
-  }
+  return formatResult(coerceFormValue(schema).safeParse(payload), {
+    formatIssues: (issues) => issues.map((issue) => issue.message as TKey),
+  })
 }
 
 type Forms = ReturnType<

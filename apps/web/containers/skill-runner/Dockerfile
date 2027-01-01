@@ -8,7 +8,7 @@
 # tini runs as PID 1 so the background processes a script leaves, which
 # clean.sh kills before and after each run, are reaped instead of piling up
 # as zombies.
-FROM mirror.gcr.io/library/node:24.23.0-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS network
+FROM mirror.gcr.io/library/node:24.24.0-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS network
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends gcc libc6-dev \
@@ -16,7 +16,7 @@ RUN apt-get update \
 COPY network.c /src/network.c
 RUN gcc -O2 -Wall -Wextra -Werror -shared -fPIC -o /src/network.so /src/network.c -ldl
 
-FROM mirror.gcr.io/library/node:24.23.0-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143
+FROM mirror.gcr.io/library/node:24.24.0-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \

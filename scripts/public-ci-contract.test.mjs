@@ -786,7 +786,7 @@ test('visual gate uses exact Linux Compose baselines', () => {
       ].map(([source, target]) => ({ type: 'volume', source, target })),
     ])
     assert.deepEqual(service.command, [
-      'npm install --global --prefix /opt/toolchain node@24.22.3 pnpm@12.30.1 && ' +
+      'npm install --global --prefix /opt/toolchain node@24.24.0 pnpm@12.31.0 && ' +
         'export PATH=/opt/toolchain/bin:$$PATH && node --version && pnpm --version && ' +
         'pnpm config set store-dir /pnpm/store && pnpm install --frozen-lockfile --ignore-scripts && ' +
         'pnpm --filter @artifactshare/web exec vitest --config vitest.visual.browser.config.ts --run ' +
@@ -986,7 +986,7 @@ test('every container in public CI is the locked Playwright image', () => {
   assert.ok(lock.packages[`playwright-core@${version}`])
   assert.equal(
     JSON.parse(fs.readFileSync('package.json', 'utf8')).packageManager,
-    'pnpm@12.30.1',
+    'pnpm@12.31.0',
   )
   const containers = Object.entries(parsedWorkflow.jobs).filter(
     ([, job]) => job.container !== undefined,

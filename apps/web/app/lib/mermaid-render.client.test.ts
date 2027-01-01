@@ -9,6 +9,7 @@ const render = vi.fn(async (_id: string, source: string) => ({
 vi.mock('mermaid', () => ({
   default: {
     initialize: vi.fn(),
+    registerPlugins: vi.fn(),
     render,
   },
 }))
@@ -44,11 +45,11 @@ describe('renderMermaidInDocument', () => {
     const { default: mermaid } = await import('mermaid')
     expect(mermaid.initialize).toHaveBeenCalledWith(
       expect.objectContaining({
-        theme: 'default',
+        theme: 'classic',
         securityLevel: 'strict',
         suppressErrorRendering: true,
-        htmlLabels: false,
-        flowchart: { useMaxWidth: false },
+        flowchart: { useMaxWidth: false, groupTitlePosition: 'top-left' },
+        gantt: expect.objectContaining({ useWidth: 800, fontSize: 13 }),
         sequence: { useMaxWidth: false },
       }),
     )

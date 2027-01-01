@@ -10,6 +10,7 @@ Users create a project in their workspace as a shared destination for files from
 - `project-files` lists the project's files at `/projects/<id>/files`, grouped under the viewer's local date headings, with the file count in the page header.
 - `project-archive` archives a project from its menu or with `artifactshare projects edit <id> --archive`, and lists it, with its file count, at `/projects/archived`.
 - `project-view-only` lets the other members of a workspace project only view it: `Project menu` › `Edit` › `People at your company can only view`, or `artifactshare projects edit <id> --workspace-default-role viewer|contributor`.
+- `project-new-badge` shows `<n> new` beside a followed project in the left menu, on `/projects` and in Home's `Projects` rail. It counts other people's files that the project could first see since the viewer last opened the project page, so an older private file shared later counts.
 
 ## How to get to it (user POV)
 
@@ -37,6 +38,7 @@ Preconditions:
 - **Archive via CLI.** `runCli(..., ['projects', 'edit', id, '--archive', '--json'], { token })` exits `0`, and `/projects/archived` lists the project in a `listitem` that includes the zero file count. The row text also holds the project name and a `Restore` button, so match with `includes`.
 - **Delete.** No journey drives it. `Project menu` › `Delete` on a project with files opens an alert dialog `This project can't be deleted` with only `Close`. When the viewer sees no files there, it asks `Delete <name>?`; `Delete` returns to `/projects` with the toast `Deleted <name>`. If the project still holds a skill, which its file list leaves out, the dialog stays open and the toast reads `Move its files out first, then delete it.`
 - **Members only view.** As `Team owner`, create a project (it defaults to `Everyone in this workspace`), open `Project menu` › `Edit`. The `Edit project` dialog shows the checkbox `People at your company can only view` only while `Everyone in this workspace` is selected. Check it and click `Save`. As `Team member`, `/projects/<id>` opens with the project heading and no `Add a file` button. `projects edit <id> --workspace-default-role contributor --json` exits `0` with `data.project.workspace_default_role: "contributor"`, and after a reload the member has `Add a file` (two buttons while the project is empty, in the header and in the empty state, so take `.first()`); `viewer` takes it away again. `projects list --json` does not include `workspace_default_role`, so read it from the `edit` response.
+- **New badge.** No journey drives it. `Team owner` shares a file into a project with `--visibility private`. `Team member` clicks `Follow` on the project page and sees no badge on `/projects`. After the owner runs `edit <id> --visibility project`, the member's `/projects`, left menu and Home show `1 new`. Opening the project page clears it, and the owner never sees one for their own file.
 
 ## Gotchas
 
