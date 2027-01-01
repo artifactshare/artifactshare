@@ -17,6 +17,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::tools::hide_console;
+use meeting_recorder::folder::write_whole;
 use meeting_recorder::library::{AskedTodo, Decision, MeetingId, Minutes, Question, Todo, TodoPart, Topic};
 
 /// Long enough for a meeting of several hours.
@@ -51,13 +52,68 @@ impl Work {
     }
 }
 
+/// How an assistant answered, as far as its program tells. The app leaves the choice to the program.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct Run {
+    model: Option<String>,
+    effort: Option<String>,
+}
+
+/// How the app asks an assistant.
+#[derive(Serialize)]
+pub struct Way {
+    assistant: Assistant,
+    command: String,
+    last: Option<Run>,
+}
+
 /// The minutes that are being written, at most one for each meeting.
-#[derive(Default)]
 pub struct Desk {
     works: Mutex<HashMap<MeetingId, (u64, Work)>>,
+    /// Holds the last run of each assistant.
+    runs: PathBuf,
 }
 
 impl Desk {
+    pub fn new(runs: PathBuf) -> Self {
+        Self { works: Mutex::default(), runs }
+    }
+
+    pub fn ways(&self) -> Vec<Way> {
+        let way = |assistant| Way {
+            assistant,
+            command: [&[name(assistant)], arguments(assistant)]
+                .concat()
+                .iter()
+                .map(quoted)
+                .collect::<Vec<_>>()
+                .join(" "),
+            last: std::fs::read(self.run_path(assistant))
+                .ok()
+                .and_then(|run| serde_json::from_slice(&run).ok()),
+        };
+        ready().into_iter().map(way).collect()
+    }
+
+    fn run_path(&self, assistant: Assistant) -> PathBuf {
+        self.runs.join(format!("{}.json", name(assistant)))
+    }
+
+    fn ask(&self, assistant: Assistant, request: &str, given_up: impl Fn() -> bool) -> Result<String> {
+        let program = program(assistant).context("the assistant is not installed")?;
+        let Reply { text, run } = write(assistant, &program, request, given_up)?;
+        // The answer is good without it.
+        if let Err(error) = self.keep(assistant, &run) {
+            eprintln!("cannot keep how the assistant ran: {error:#}");
+        }
+        Ok(text)
+    }
+
+    fn keep(&self, assistant: Assistant, run: &Run) -> Result<()> {
+        std::fs::create_dir_all(&self.runs)?;
+        write_whole(&self.run_path(assistant), &serde_json::to_vec(run)?)
+    }
+
     pub fn work(&self, id: MeetingId) -> Work {
         self.works.lock().unwrap().get(&id).map_or(Work::Idle, |(_, work)| *work)
     }
@@ -80,10 +136,7 @@ impl Desk {
         let desk = self.clone();
         std::thread::spawn(move || {
             let given_up = || !desk.is_current(id, turn);
-            let written = program(assistant)
-                .context("the assistant is not installed")
-                .and_then(|program| write(assistant, &program, &request, given_up))
-                .and_then(|answer| parse(&answer, carried));
+            let written = desk.ask(assistant, &request, given_up).and_then(|answer| parse(&answer, carried));
             let mut works = desk.works.lock().unwrap();
             if works.get(&id).is_none_or(|(current, _)| *current != turn) {
                 return;
@@ -110,9 +163,8 @@ impl Desk {
     ) -> Result<Option<String>> {
         ensure!(!self.work(id).is_busy(), "an assistant is at work on the minutes");
         let turn = self.enter(id, Work::Revising { assistant });
-        let revision = program(assistant)
-            .context("the assistant is not installed")
-            .and_then(|program| write(assistant, &program, request, || !self.is_current(id, turn)))
+        let revision = self
+            .ask(assistant, request, || !self.is_current(id, turn))
             .and_then(|answer| from_json::<Revision>(&answer));
         let mut works = self.works.lock().unwrap();
         if works.get(&id).is_none_or(|(current, _)| *current != turn) {
@@ -171,18 +223,116 @@ fn is_signed_in(assistant: Assistant) -> bool {
     false
 }
 
-fn write(assistant: Assistant, program: &Path, request: &str, given_up: impl Fn() -> bool) -> Result<String> {
+fn arguments(assistant: Assistant) -> &'static [&'static str] {
+    match assistant {
+        Assistant::Claude => &[
+            "-p",
+            "--tools",
+            "",
+            "--strict-mcp-config",
+            "--setting-sources",
+            "",
+            "--no-session-persistence",
+            "--output-format",
+            "stream-json",
+            "--verbose",
+        ],
+        Assistant::ChatGpt => &[
+            "exec",
+            "--skip-git-repo-check",
+            "--sandbox",
+            "read-only",
+            "--ephemeral",
+            "--ignore-user-config",
+            "--disable",
+            "shell_tool",
+            "--disable",
+            "apps",
+            "--disable",
+            "plugins",
+            "--color",
+            "never",
+            "-",
+        ],
+    }
+}
+
+fn quoted(argument: &&str) -> String {
+    if argument.is_empty() { "\"\"".into() } else { (*argument).into() }
+}
+
+#[derive(Debug)]
+struct Reply {
+    text: String,
+    run: Run,
+}
+
+fn reply(assistant: Assistant, answer: String, log: &str) -> Result<Reply> {
+    match assistant {
+        Assistant::Claude => claude_reply(&answer),
+        Assistant::ChatGpt => Ok(Reply { text: answer, run: codex_run(log) }),
+    }
+}
+
+/// Claude Code tells what happens in lines of JSON. The last answer names the model, and the result
+/// has the text.
+fn claude_reply(events: &str) -> Result<Reply> {
+    #[derive(Deserialize)]
+    #[serde(tag = "type", rename_all = "lowercase")]
+    enum Event {
+        Assistant {
+            message: Message,
+        },
+        Result {
+            #[serde(default)]
+            is_error: bool,
+            result: Option<String>,
+        },
+        #[serde(other)]
+        Other,
+    }
+    #[derive(Deserialize)]
+    struct Message {
+        model: Option<String>,
+    }
+    let (mut run, mut text) = (Run::default(), None);
+    for event in events.lines().filter_map(|line| serde_json::from_str(line).ok()) {
+        match event {
+            Event::Assistant { message } => run.model = message.model.or(run.model),
+            Event::Result { is_error, result } => {
+                let result = result.unwrap_or_default();
+                ensure!(!is_error, "the assistant failed: {result}");
+                text = Some(result);
+            }
+            Event::Other => {}
+        }
+    }
+    Ok(Reply { text: text.context("the assistant ended without a result")?, run })
+}
+
+/// Codex writes its settings at the top of its log, between two lines of dashes.
+fn codex_run(log: &str) -> Run {
+    let settings = || log.lines().skip_while(|line| !is_rule(line)).skip(1).take_while(|line| !is_rule(line));
+    let value = |name: &str| {
+        settings()
+            .find_map(|line| line.strip_prefix(name)?.strip_prefix(": "))
+            .map(|value| value.trim().into())
+    };
+    // It writes "none" when nothing was set, and the model then takes its own default.
+    Run {
+        model: value("model"),
+        effort: value("reasoning effort").filter(|effort: &String| effort != "none"),
+    }
+}
+
+fn is_rule(line: &str) -> bool {
+    line.len() >= 3 && line.bytes().all(|byte| byte == b'-')
+}
+
+fn write(assistant: Assistant, program: &Path, request: &str, given_up: impl Fn() -> bool) -> Result<Reply> {
     let folder = Scratch::new()?;
     let mut command = command(program);
-    match assistant {
-        Assistant::Claude => command
-            .args(["-p", "--tools", "", "--strict-mcp-config", "--setting-sources", ""])
-            .args(["--no-session-persistence", "--output-format", "text"]),
-        Assistant::ChatGpt => command
-            .args(["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral"])
-            .args(["--ignore-user-config", "--disable", "shell_tool", "--disable", "apps"])
-            .args(["--disable", "plugins", "--color", "never", "-"]),
-    };
+    command.args(arguments(assistant));
     command.current_dir(&folder.0);
     command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = command.spawn().with_context(|| format!("cannot start {}", program.display()))?;
@@ -206,11 +356,11 @@ fn write(assistant: Assistant, program: &Path, request: &str, given_up: impl Fn(
         }
         std::thread::sleep(Duration::from_millis(100));
     };
-    let answer = answer.join().unwrap()?;
+    let (answer, complaint) = (answer.join().unwrap()?, complaint.join().unwrap()?);
     if !status.success() {
-        bail!("the assistant failed with {status}: {} {}", complaint.join().unwrap()?.trim(), answer.trim());
+        bail!("the assistant failed with {status}: {} {}", complaint.trim(), answer.trim());
     }
-    Ok(answer)
+    reply(assistant, answer, &complaint)
 }
 
 /// What the assistant answers to the words of the user. A part that is left out stays as it is.
@@ -356,12 +506,16 @@ fn command(program: &Path) -> Command {
     command
 }
 
-fn program(assistant: Assistant) -> Option<PathBuf> {
-    let name = match assistant {
+/// What its command line program is called.
+fn name(assistant: Assistant) -> &'static str {
+    match assistant {
         Assistant::Claude => "claude",
         Assistant::ChatGpt => "codex",
-    };
-    installed(name).or_else(|| inside_desktop_app(assistant))
+    }
+}
+
+fn program(assistant: Assistant) -> Option<PathBuf> {
+    installed(name(assistant)).or_else(|| inside_desktop_app(assistant))
 }
 
 /// The command line program of this name.
@@ -529,6 +683,40 @@ mod tests {
     }
 
     #[test]
+    fn claude_tells_its_answer_and_model() {
+        let events = r#"{"type":"system","subtype":"init","model":"claude-first"}
+{"type":"assistant","message":{"model":"claude-second","content":[]}}
+not JSON
+{"type":"result","subtype":"success","is_error":false,"result":"{}"}"#;
+        let Reply { text, run } = claude_reply(events).unwrap();
+        assert_eq!(text, "{}");
+        assert_eq!(run, Run { model: Some("claude-second".into()), effort: None });
+        let failed = events.replace("false", "true").replace("{}", "usage limit reached");
+        assert!(format!("{:#}", claude_reply(&failed).unwrap_err()).contains("usage limit reached"));
+        assert!(claude_reply(r#"{"type":"system"}"#).is_err());
+    }
+
+    #[test]
+    fn codex_tells_its_model_and_effort() {
+        let log = "WARNING: x\nmodel: no\n--------\nworkdir: /tmp\nmodel: gpt-x\nreasoning effort: medium\n--------\nuser\nmodel: no\n";
+        let run = codex_run(log);
+        assert_eq!(run, Run { model: Some("gpt-x".into()), effort: Some("medium".into()) });
+        assert_eq!(codex_run(&log.replace("medium", "none")).effort, None);
+        assert_eq!(codex_run("something else"), Run::default());
+    }
+
+    #[test]
+    fn the_last_run_is_kept() {
+        let folder = Scratch::new().unwrap();
+        let desk = Desk::new(folder.0.join("runs"));
+        let run = Run { model: Some("m".into()), effort: None };
+        desk.keep(Assistant::Claude, &Run::default()).unwrap();
+        desk.keep(Assistant::Claude, &run).unwrap();
+        let kept = std::fs::read(desk.run_path(Assistant::Claude)).unwrap();
+        assert_eq!(serde_json::from_slice::<Run>(&kept).unwrap(), run);
+    }
+
+    #[test]
     fn the_newest_program_is_taken() {
         let folder = Scratch::new().unwrap();
         for (version, age) in [("2.1.9", 100), ("2.1.10", 50)] {
@@ -560,10 +748,14 @@ mod tests {
         fn a_long_request_reaches_the_assistant() {
             let folder = Scratch::new().unwrap();
             let request = "あ".repeat(200_000);
-            let program = script(&folder, &format!("[ $(wc -c) = {} ] && echo '{ANSWER}'", request.len()));
-            for assistant in [Assistant::Claude, Assistant::ChatGpt] {
-                let answer = write(assistant, &program, &request, || false).unwrap();
-                assert_eq!(answer.trim(), ANSWER);
+            let result = serde_json::json!({"type": "result", "is_error": false, "result": ANSWER});
+            for (assistant, output) in
+                [(Assistant::Claude, result.to_string()), (Assistant::ChatGpt, ANSWER.into())]
+            {
+                let program =
+                    script(&folder, &format!("[ $(wc -c) = {} ] && echo '{output}'", request.len()));
+                let reply = write(assistant, &program, &request, || false).unwrap();
+                assert_eq!(reply.text.trim(), ANSWER);
             }
         }
 

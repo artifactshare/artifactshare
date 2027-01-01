@@ -1,4 +1,4 @@
-# Waits for a button in the window of the installed app, and can press it. While the app starts, a
+# Waits for a button or a tab in the window of the installed app, and can press it. While the app starts, a
 # press can get lost without an error, so it presses until the button goes away or is disabled, or,
 # for a button that stays, until the button $Until is there. Several names are those of one button in
 # different versions.
@@ -20,7 +20,9 @@ function Find-Button($window, [string[]]$names) {
 }
 function Find-Named($window, $name) {
     $isButton = [Windows.Automation.AndCondition]::new(
-        [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button),
+        [Windows.Automation.OrCondition]::new(
+            [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button),
+            [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::TabItem)),
         [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::IsEnabledProperty, $true),
         [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $name))
     $window.FindFirst('Descendants', $isButton)
@@ -40,7 +42,11 @@ foreach ($i in 1..60) {
         exit 0
     }
     if ($button) {
-        $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        if ($button.Current.ControlType -eq [Windows.Automation.ControlType]::TabItem) {
+            $button.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        } else {
+            $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        }
         $presses++
     }
     Start-Sleep 2

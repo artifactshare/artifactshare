@@ -8,7 +8,7 @@ import {
   removeAgentSkill,
 } from './api'
 import { useLoad } from './hooks'
-import { Done, ErrorNote, Offer } from './parts'
+import { Done, ErrorNote, Heading } from './parts'
 import { t } from './i18n/text.ts'
 
 export function AgentSkillSection() {
@@ -39,28 +39,23 @@ export function AgentSkillSection() {
   const text = t().skill
   const agents = t().common.all(skill.agents)
   return (
-    <div className="flex flex-col gap-2">
-      <Offer
-        title={text.title}
-        action={
-          <Button
-            variant="outline"
-            onClick={() =>
-              change(skill.installed ? removeAgentSkill : installAgentSkill)
-            }
-            disabled={busy}
-          >
-            {skill.installed ? text.remove : text.install}
-          </Button>
+    <section className="flex flex-col items-start gap-3 text-sm">
+      <Heading>{text.title}</Heading>
+      {skill.installed ? (
+        <Done role="status">{text.installed(agents)}</Done>
+      ) : (
+        <p className="text-muted-foreground text-pretty">{text.body(agents)}</p>
+      )}
+      <Button
+        variant="outline"
+        onClick={() =>
+          change(skill.installed ? removeAgentSkill : installAgentSkill)
         }
+        disabled={busy}
       >
-        {skill.installed ? (
-          <Done role="status">{text.installed(agents)}</Done>
-        ) : (
-          text.body(agents)
-        )}
-      </Offer>
+        {skill.installed ? text.remove : text.install}
+      </Button>
       {failed && <ErrorNote>{text.failed}</ErrorNote>}
-    </div>
+    </section>
   )
 }

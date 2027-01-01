@@ -56,6 +56,8 @@ const RETRY_AFTER: Duration = Duration::from_secs(15);
 #[derive(Serialize, Clone, Copy, Debug, PartialEq)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum ModelState {
+    /// Nobody wanted it yet.
+    Missing,
     /// `share` is 0 to 1.
     Downloading {
         share: f64,
@@ -76,15 +78,18 @@ pub struct Models {
 
 impl Models {
     pub fn new(folder: &Path) -> Self {
-        let state = |sources: &[Source]| {
+        let state = |sources: &[Source], otherwise| {
             let ready = sources.iter().all(|source| folder.join(source.name).exists());
-            Mutex::new(if ready { ModelState::Ready } else { ModelState::Downloading { share: 0.0 } })
+            Mutex::new(if ready { ModelState::Ready } else { otherwise })
         };
+        let begun = ModelState::Downloading { share: 0.0 };
+        // It was wanted before the app was closed.
+        let wanted = partial(&folder.join(ENGLISH.name)).exists();
         Self {
             folder: folder.into(),
-            state: state(&SOURCES),
-            english: state(&[ENGLISH]),
-            english_wanted: AtomicBool::new(false),
+            state: state(&SOURCES, begun),
+            english: state(&[ENGLISH], if wanted { begun } else { ModelState::Missing }),
+            english_wanted: AtomicBool::new(wanted),
         }
     }
 
@@ -97,6 +102,10 @@ impl Models {
     }
 
     pub fn want_english(&self) {
+        let mut state = self.english.lock().unwrap();
+        if *state == ModelState::Missing {
+            *state = ModelState::Downloading { share: 0.0 };
+        }
         self.english_wanted.store(true, Ordering::Relaxed);
     }
 
@@ -166,9 +175,14 @@ fn delete_others(folder: &Path, current: &[&str]) -> io::Result<()> {
     Ok(())
 }
 
+/// Where the download of `path` grows.
+fn partial(path: &Path) -> PathBuf {
+    path.with_extension("part")
+}
+
 /// Downloads to a file next to `path` and moves it there when it is complete and correct.
 fn fetch(url: &str, sha256: &str, path: &Path, mut progress: impl FnMut(f64)) -> Result<()> {
-    let partial = path.with_extension("part");
+    let partial = partial(path);
     std::fs::create_dir_all(path.parent().context("the model has no folder")?)?;
     let mut file = File::options().create(true).append(true).open(&partial)?;
     let mut done = file.metadata()?.len();
@@ -292,6 +306,26 @@ mod tests {
         fetch(&url, SHA256, &path, |_| {}).unwrap();
         assert!(path.exists());
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn english_waits_until_it_is_wanted_and_goes_on_after_a_restart() {
+        let path = temp("wanted");
+        let folder = path.parent().unwrap();
+        let models = Models::new(folder);
+        assert_eq!(models.english(), ModelState::Missing);
+        models.want_english();
+        assert_eq!(models.english(), ModelState::Downloading { share: 0.0 });
+
+        std::fs::create_dir_all(folder).unwrap();
+        std::fs::write(partial(&folder.join(ENGLISH.name)), CONTENT).unwrap();
+        let restarted = Models::new(folder);
+        assert!(restarted.english_wanted.load(Ordering::Relaxed));
+        assert_eq!(restarted.english(), ModelState::Downloading { share: 0.0 });
+
+        std::fs::write(folder.join(ENGLISH.name), CONTENT).unwrap();
+        assert_eq!(Models::new(folder).english(), ModelState::Ready);
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

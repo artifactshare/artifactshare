@@ -192,7 +192,7 @@ test('a request in words carries the minutes with numbers and the talk before', 
     words: '前の頼み',
     say: '前の返事',
   })
-  assert.ok(request.includes('## 本人の頼み\n\n短くして'))
+  assert.ok(request.includes('## 本人の指示\n\n短くして'))
   assert.ok(request.includes('本人: 前の頼み\nあなた: 前の返事'))
   assert.ok(request.includes('"number": 1'))
   assert.ok(!request.includes('"questions"'))

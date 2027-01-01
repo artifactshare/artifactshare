@@ -84,6 +84,12 @@ export const en: Text = {
 
   settings: {
     title: 'Settings',
+    tabs: {
+      general: 'General',
+      speech: 'Transcription',
+      links: 'Connections',
+      ai: 'AI',
+    },
     language: 'Language',
     languageHint:
       'Used for the app and new minutes. Existing minutes don’t change.',
@@ -100,6 +106,62 @@ export const en: Text = {
       `Adds a file that lets ${agents} find and read your meetings. The transcripts and minutes they read are sent to the service of that AI. Audio is never sent.`,
     failed:
       'The setting could not be changed. On a Mac, move the app to the Applications folder, then try again.',
+  },
+
+  models: {
+    title: 'Transcription models',
+    body: 'Transcription uses models downloaded to this PC. The English model downloads by itself when someone speaks English. You can also download it ahead of time.',
+    japanese: {
+      name: 'Japanese',
+      model: 'Haas-ja-v1.5, speaker separation, language detection',
+      size: 'About 510 MB',
+    },
+    english: {
+      name: 'English',
+      model: 'Parakeet TDT 0.6B v3',
+      size: 'About 714 MB',
+    },
+    ready: 'Downloaded',
+    download: 'Download',
+    downloadNamed: (language) => `Download the ${language} model`,
+    downloading: 'Downloading',
+    stuck: 'Retrying automatically',
+    stuckHint:
+      'The download has stopped. Check your network and the free space on this PC.',
+    progress: (language) => `Download of the ${language} model`,
+    failed: 'The download could not be started. Try again.',
+  },
+
+  ways: {
+    title: 'AI for minutes',
+    body: 'Claude Code or Codex on this PC writes the minutes. The app sets no model or effort, so each uses its default.',
+    checking: 'Looking for AI on this PC',
+    none: 'Claude Code or Codex isn’t ready on this PC. Install one and sign in to make minutes in the app. For now, you can use Claude or ChatGPT in the browser.',
+    unused: 'The model appears after the next use',
+    untold: 'The model could not be read',
+    last: (model) => `Last model: ${model}`,
+    effort: (effort) => `Effort: ${effort ?? 'not set'}`,
+    open: 'View prompts and commands',
+    details: 'Prompts and commands',
+    writing: 'Write minutes',
+    revising: 'Change minutes',
+    commands: 'Commands',
+    about: {
+      writing:
+        'The prompt for writing minutes. Dashed parts are filled in with the meeting. Without to-dos from earlier meetings, the lines about "finished" are left out.',
+      revising:
+        'The prompt for changing minutes or asking about them. Dashed parts are filled in with the meeting and what you typed.',
+      commands:
+        'The prompt is passed on standard input. The AI can’t work with files or run commands.',
+    },
+    copyPrompt: 'Copy prompt',
+    copyCommand: 'Copy command',
+    slots: {
+      transcript: 'Meeting name, time, notes, earlier to-dos, and transcript',
+      minutes: 'Current minutes (JSON)',
+      words: 'What you typed',
+      last: { words: 'Your previous request', say: 'The previous answer' },
+    },
   },
 
   calendar: {

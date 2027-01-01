@@ -38,7 +38,7 @@ use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_opener::open_url;
 
 use crate::artifact_share::{ArtifactShare, Company, Moved, PageContent, Places, Shared, Written};
-use crate::assistant::{Assistant, Desk, Revision, Work};
+use crate::assistant::{Assistant, Desk, Revision, Way, Work};
 use crate::calendar::{Calendar, Event, Google, Identity};
 use crate::calls::{Calls, Notice};
 use crate::finisher::Finisher;
@@ -171,6 +171,7 @@ impl App {
             && self.library.has_unread(meeting.id).inspect_err(|error| eprintln!("{error:#}")).ok()?;
         has_unread.then(|| match self.models.english() {
             _ if self.finisher.is_unreadable(meeting.id) => English::Failed,
+            ModelState::Missing => English::Downloading { share: 0.0 },
             ModelState::Downloading { share } => English::Downloading { share },
             ModelState::Waiting { .. } => English::Waiting,
             ModelState::Ready => English::Reading,
@@ -373,6 +374,7 @@ struct MinutesView {
 #[derive(Serialize)]
 struct Setup {
     model: ModelState,
+    english_model: ModelState,
     mic_heard: bool,
     version: String,
     update: updates::State,
@@ -409,11 +411,18 @@ fn meetings(app: State<Arc<App>>) -> Answer<Vec<MeetingView>> {
 fn setup(app: State<Arc<App>>, tauri: AppHandle) -> Setup {
     Setup {
         model: app.models.state(),
+        english_model: app.models.english(),
         mic_heard: app.mic_heard.exists(),
         version: tauri.package_info().version.to_string(),
         update: app.updates.state(app.finisher.is_idle() && app.desk.is_idle()),
         companies: app.companies(),
     }
+}
+
+/// Returns at once. `setup` tells how the download goes.
+#[tauri::command(async)]
+fn download_english(app: State<Arc<App>>) {
+    app.models.want_english();
 }
 
 /// Returns at once. `setup` tells how the check goes.
@@ -789,6 +798,12 @@ fn assistants() -> Vec<Assistant> {
     assistant::ready()
 }
 
+/// How the app asks them, for the user who wants to know.
+#[tauri::command(async)]
+fn assistant_ways(app: State<Arc<App>>) -> Vec<Way> {
+    app.desk.ways()
+}
+
 #[tauri::command(async)]
 fn write_minutes(
     app: State<Arc<App>>,
@@ -913,6 +928,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             meetings,
             setup,
+            download_english,
             check_update,
             update,
             try_recording,
@@ -951,6 +967,7 @@ fn main() {
             page_stamp,
             open_shared,
             assistants,
+            assistant_ways,
             minutes,
             write_minutes,
             revise_minutes,
@@ -974,7 +991,7 @@ fn main() {
                 updates: Updates::default(),
                 share: ArtifactShare::new(artifact_share::SERVER, data.join("accounts")),
                 old_sign_in: data.join("artifact-share.json"),
-                desk: Arc::default(),
+                desk: Arc::new(Desk::new(data.join("assistant-runs"))),
                 calls: Calls::default(),
                 calendar: Calendar::new(
                     Identity::of_this_build(),
