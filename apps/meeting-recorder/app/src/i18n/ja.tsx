@@ -96,6 +96,33 @@ export const ja = {
       '設定を変更できませんでした。Mac では、アプリを「アプリケーション」フォルダに入れてから、もう一度お試しください',
   },
 
+  ways: {
+    title: 'AI のモデルとプロンプト',
+    body: 'このアプリで議事録を作るときは、この PC の Claude Code または Codex を、次の内容で実行します。前回までのやることなど、会議によって送らない部分もあります。AI にはファイル操作やコマンド実行をさせず、回答だけを受け取ります。',
+    models: 'モデルとコマンド',
+    model: '前回のモデル',
+    effort: 'effort',
+    command: 'コマンド',
+    unused: '次に議事録を作ると表示されます',
+    untold: '読み取れませんでした',
+    unset: (effort?: string) =>
+      effort ? `指定なし（前回は ${effort}）` : '指定なし（モデルの標準）',
+    tool: (name: string, tool: string) => `${name}（${tool}）`,
+    writing: '議事録を作成するプロンプト',
+    revising: '議事録を修正するプロンプト',
+    copy: 'プロンプトをコピー',
+    filled: {
+      transcript:
+        '（ここに、会議名と日時、メモ、前回までのやること、文字起こしが入ります）',
+      minutes: '（ここに、現在の議事録が JSON 形式で入ります）',
+      words: '（ここに、入力した指示が入ります）',
+      last: {
+        words: '（続けて指示するときは、ここに 1 つ前の指示が入ります）',
+        say: '（ここに、1 つ前の指示への回答が入ります）',
+      },
+    },
+  },
+
   calendar: {
     title: 'Google カレンダー',
     showing: (account: string | null) =>

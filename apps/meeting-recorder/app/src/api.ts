@@ -307,6 +307,13 @@ export const saveMinutes = (id: number, minutes: Minutes) => {
 }
 export const stopMinutes = (id: number) => invoke<void>('stop_minutes', { id })
 
+export type AssistantWay = {
+  assistant: Assistant
+  command: string
+  last: { model: string | null; effort: string | null } | null
+}
+export const loadAssistantWays = () => invoke<AssistantWay[]>('assistant_ways')
+
 export type AgentSkill = { agents: string[]; installed: boolean }
 export const loadAgentSkill = () => invoke<AgentSkill>('agent_skill')
 export const installAgentSkill = () => invoke<void>('install_agent_skill')

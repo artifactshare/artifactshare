@@ -199,6 +199,53 @@ export function CopyButton({
   )
 }
 
+export function Folded({
+  title,
+  children,
+}: {
+  title: string
+  children: ReactNode
+}) {
+  return (
+    <details className="w-full">
+      <summary className="text-muted-foreground hover:text-foreground mb-3 w-fit cursor-pointer rounded-sm text-sm">
+        {title}
+      </summary>
+      {children}
+    </details>
+  )
+}
+
+export function Prompt({
+  text,
+  isMain = false,
+  isWhole = false,
+  label = t().write.copyRequest,
+}: {
+  text: string
+  isMain?: boolean
+  isWhole?: boolean
+  label?: string
+}) {
+  return (
+    <div className="flex w-full flex-col items-start gap-3">
+      <CopyButton
+        variant={isMain ? 'default' : 'outline'}
+        label={label}
+        text={() => text}
+      />
+      <pre
+        className={cn(
+          'bg-muted w-full overflow-auto rounded-[var(--r-md)] p-4 font-sans text-sm leading-(--lh-prose) wrap-anywhere whitespace-pre-wrap',
+          !isWhole && 'max-h-60',
+        )}
+      >
+        {text}
+      </pre>
+    </div>
+  )
+}
+
 export function ErrorNote({
   className,
   children,

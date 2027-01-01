@@ -102,6 +102,35 @@ export const en: Text = {
       'The setting could not be changed. On a Mac, move the app to the Applications folder, then try again.',
   },
 
+  ways: {
+    title: 'AI models and prompts',
+    body: 'When minutes are made in the app, Claude Code or Codex on this PC runs as shown here. Parts that don’t apply to a meeting, such as earlier to-dos, are left out. The AI can’t use files or commands. It can only answer.',
+    models: 'Models and commands',
+    model: 'Last model',
+    effort: 'Effort',
+    command: 'Command',
+    unused: 'Appears after you next make minutes',
+    untold: 'Unknown',
+    unset: (effort) =>
+      effort
+        ? `Not set (last time: ${effort})`
+        : 'Not set (the model’s default)',
+    tool: (name, tool) => `${name} (${tool})`,
+    writing: 'Prompt for writing minutes',
+    revising: 'Prompt for changing minutes',
+    copy: 'Copy prompt',
+    filled: {
+      transcript:
+        '(The meeting’s name and time, your notes, open to-dos from earlier meetings, and the transcript go here)',
+      minutes: '(The current minutes go here as JSON)',
+      words: '(What you typed goes here)',
+      last: {
+        words: '(For a follow-up, your previous request goes here)',
+        say: '(The answer to it goes here)',
+      },
+    },
+  },
+
   calendar: {
     title: 'Google Calendar',
     showing: (account) =>

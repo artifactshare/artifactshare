@@ -1,5 +1,6 @@
 import { Accounts } from './accounts'
 import { AgentSkillSection } from './agent-skill'
+import { AssistantWays } from './assistant-ways'
 import { AppUpdate } from './app-update'
 import type { Calendar, Company, Meeting, Setup } from './api'
 import { CalendarLink } from './calendar-link'
@@ -53,6 +54,7 @@ export function SettingsScreen({
           <MicCheck onTried={onChanged} />
         </section>
         <AgentSkillSection />
+        <AssistantWays />
       </Page>
     </>
   )
