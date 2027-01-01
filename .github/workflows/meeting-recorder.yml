@@ -27,7 +27,7 @@ concurrency:
 
 # The Mac is an Intel one, because GitHub runs out of Macs with Apple chips for
 # hours. It builds the app for Apple chips, but cannot start it.
-# scripts/try-app.sh does that on a real Mac before a release.
+# release-meeting-recorder.yml does that on a Mac with an Apple chip.
 jobs:
   test:
     strategy:

@@ -1,0 +1,102 @@
+name: Publish the app
+description: >-
+  Signs the update in the folder release, which holds the build of one system, and puts both on the
+  release page. Needs GH_TOKEN, GH_REPO and DOWNLOADS, the URL of the files on that page.
+inputs:
+  key:
+    description: The private key that installed apps check updates against.
+    required: true
+outputs:
+  version:
+    description: The version of the app.
+    value: ${{ steps.build.outputs.version }}
+  updates:
+    description: Whether the installer of the version before is there as last-installer, to update it.
+    value: ${{ steps.last.outputs.updates }}
+runs:
+  using: composite
+  steps:
+    - id: build
+      run: |
+        echo "version=$(cat release/version)" >> "$GITHUB_OUTPUT"
+        if [ -f release/ArtifactShareMeetings-Setup.exe ]; then
+          echo "system=windows target=windows-x86_64 update=ArtifactShareMeetings-Setup.exe" | tr ' ' '\n' >> "$GITHUB_OUTPUT"
+        else
+          echo "system=darwin target=darwin-aarch64 update=ArtifactShareMeetings.app.tar.gz" | tr ' ' '\n' >> "$GITHUB_OUTPUT"
+        fi
+      shell: bash
+    - id: last
+      name: Stop unless this version is newer than the last one
+      env:
+        SYSTEM: ${{ steps.build.outputs.system }}
+        VERSION: ${{ steps.build.outputs.version }}
+      run: |
+        status=$(curl -sSL --retry 3 -o last.json -w '%{http_code}' "$DOWNLOADS/update-$SYSTEM.json")
+        if [ "$status" = 404 ]; then echo 'This is the first release.'; exit 0; fi
+        [ "$status" = 200 ]
+        last=$(jq -er .version last.json)
+        echo "$last -> $VERSION"
+        [ "$last" != "$VERSION" ]
+        [ "$(printf '%s\n' "$last" "$VERSION" | sort -V | tail -1)" = "$VERSION" ]
+        if [ "$SYSTEM" = windows ]; then
+          mkdir last
+          curl -fsSL --retry 3 -o last/setup.exe "$(jq -er '.platforms[].url' last.json)"
+          echo 'updates=true' >> "$GITHUB_OUTPUT"
+        fi
+      shell: bash
+    - if: steps.last.outputs.updates
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: last-installer
+        path: last/
+        if-no-files-found: error
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 24.22.3
+        package-manager-cache: false
+    - run: pnpm install --frozen-lockfile --ignore-scripts --filter "@artifactshare/meeting-recorder"
+      shell: bash
+    - name: Sign
+      working-directory: apps/meeting-recorder/app
+      env:
+        TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.key }}
+        TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        FILE: ${{ github.workspace }}/release/${{ steps.build.outputs.update }}
+        VERSION: ${{ steps.build.outputs.version }}
+      run: pnpm tauri signer sign --app-version "$VERSION" "$FILE"
+      shell: bash
+    - name: Describe the update
+      env:
+        SYSTEM: ${{ steps.build.outputs.system }}
+        TARGET: ${{ steps.build.outputs.target }}
+        UPDATE: ${{ steps.build.outputs.update }}
+        VERSION: ${{ steps.build.outputs.version }}
+      run: |
+        node apps/meeting-recorder/scripts/update-manifest.mjs \
+          "$VERSION" "$TARGET" "$DOWNLOADS/$UPDATE" "release/$UPDATE" > "update-$SYSTEM.json"
+        rm release/version "release/$UPDATE.sig"
+      shell: bash
+    - name: Publish
+      env:
+        GH_TOKEN: ${{ github.token }}
+        SYSTEM: ${{ steps.build.outputs.system }}
+      run: |
+        gh release view meeting-recorder-preview > /dev/null 2>&1 ||
+          gh release create meeting-recorder-preview --prerelease --target "$GITHUB_SHA" \
+            --title 'Artifact Share Meetings (preview)' --notes-file apps/meeting-recorder/docs/release-page.md
+        # It deletes the old file first, so without another try there may be none to download.
+        upload() {
+          for try in 1 2 3; do
+            if gh release upload meeting-recorder-preview "$@" --clobber; then return; fi
+            echo "Upload failed, try $try of 3"
+            sleep 10
+          done
+          return 1
+        }
+        upload release/*
+        gh release edit meeting-recorder-preview \
+          --title 'Artifact Share Meetings (preview)' --notes-file apps/meeting-recorder/docs/release-page.md
+        # Installed apps look at this one, so it comes last.
+        upload "update-$SYSTEM.json"
+      shell: bash

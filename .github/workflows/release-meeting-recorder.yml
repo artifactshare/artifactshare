@@ -1,10 +1,12 @@
 name: Release meeting recorder
 
 # Offers what meeting-recorder.yml built on main to everyone who has the app.
-# Windows goes out by itself. The Mac app is signed and notarized, and waits
-# until someone has tried it with scripts/try-app.sh and starts this workflow
-# again with the id of the run that signed it. The build never sees the signing
-# keys: they are only here.
+# Windows goes out by itself. The Mac app is signed, notarized and tried on a
+# hosted Mac, whose GPU cannot run the speech models. So it goes out by itself
+# only while the code that runs them is that of the last release. Otherwise it
+# waits until someone has tried it with scripts/try-app.sh on a real Mac and
+# starts this workflow again with the id of the run that signed it. The build
+# never sees the signing keys: they are only here.
 on:
   workflow_run:
     workflows: [Meeting recorder]
@@ -20,10 +22,6 @@ on:
 permissions:
   actions: read
   contents: read
-
-concurrency:
-  group: release-meeting-recorder
-  cancel-in-progress: false
 
 defaults:
   run:
@@ -82,24 +80,62 @@ jobs:
           path: release/
           if-no-files-found: error
 
-  publish:
+  try-mac:
+    needs: sign-mac
+    runs-on: macos-26
+    timeout-minutes: 30
+    outputs:
+      speech: ${{ steps.speech.outputs.speech }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-macOS
+          path: release
+      - run: scripts/try-app.sh ../../release/ArtifactShareMeetings.dmg cpu
+        working-directory: apps/meeting-recorder
+      - id: speech
+        name: Compare the speech code with the last release
+        working-directory: apps/meeting-recorder
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          last=$(curl -fsSL --retry 3 "$DOWNLOADS/update-darwin.json" | jq -er .version)
+          # The last number of a version is the one of the run that built it.
+          commit=$(gh api "repos/$GH_REPO/actions/workflows/meeting-recorder.yml/runs?branch=main&per_page=100" \
+            --jq ".workflow_runs[] | select(.run_number == ${last##*.}) | .head_sha")
+          echo "The last release is $last, built from ${commit:-an unknown commit}."
+          if [ -n "$commit" ] && git diff --exit-code --stat "$commit" HEAD -- \
+            scripts/haas.sh scripts/speakers.sh app/src-tauri/src/{model,tools}.rs src/{job,speakers,speech,transcript}.rs; then
+            echo 'speech=same' >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::The speech code changed since $last. Try this app on a real Mac, then publish it with: gh workflow run release-meeting-recorder.yml -f run=$GITHUB_RUN_ID"
+          fi
+
+  publish-windows:
     if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event != 'pull_request'))
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
+    concurrency:
+      group: release-meeting-recorder-windows
     permissions:
       actions: read
       contents: write
     env:
-      RUN: ${{ inputs.run || github.event.workflow_run.id }}
+      RUN: ${{ github.event.workflow_run.id }}
       GH_REPO: ${{ github.repository }}
     outputs:
-      version: ${{ steps.build.outputs.version }}
-      updates: ${{ steps.last.outputs.updates }}
+      version: ${{ steps.publish.outputs.version }}
+      updates: ${{ steps.publish.outputs.updates }}
     steps:
       - name: Accept only a build of main
         env:
@@ -107,104 +143,62 @@ jobs:
         run: |
           gh api "repos/$GH_REPO/actions/runs/$RUN" \
             --jq '"\(.path) \(.head_repository.full_name) \(.head_branch) \(.event)"' | tee run.txt
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            accepted="release-meeting-recorder\.yml $GH_REPO main workflow_run"
-          else
-            accepted="meeting-recorder\.yml $GH_REPO main (push|workflow_dispatch)"
-          fi
-          grep -Eqx "\.github/workflows/$accepted" run.txt
+          grep -Eqx "\.github/workflows/meeting-recorder\.yml $GH_REPO main (push|workflow_dispatch)" run.txt
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ${{ github.event_name == 'workflow_dispatch' && 'signed-macOS' || 'installer-Windows' }}
+          name: installer-Windows
           run-id: ${{ env.RUN }}
           github-token: ${{ github.token }}
           path: release
-      - id: build
-        run: |
-          echo "version=$(cat release/version)" >> "$GITHUB_OUTPUT"
-          if [ -f release/ArtifactShareMeetings-Setup.exe ]; then
-            echo "system=windows target=windows-x86_64 update=ArtifactShareMeetings-Setup.exe" | tr ' ' '\n' >> "$GITHUB_OUTPUT"
-          else
-            echo "system=darwin target=darwin-aarch64 update=ArtifactShareMeetings.app.tar.gz" | tr ' ' '\n' >> "$GITHUB_OUTPUT"
-          fi
-      - id: last
-        name: Stop unless this version is newer than the last one
-        env:
-          SYSTEM: ${{ steps.build.outputs.system }}
-          VERSION: ${{ steps.build.outputs.version }}
-        run: |
-          status=$(curl -sSL --retry 3 -o last.json -w '%{http_code}' "$DOWNLOADS/update-$SYSTEM.json")
-          if [ "$status" = 404 ]; then echo 'This is the first release.'; exit 0; fi
-          [ "$status" = 200 ]
-          last=$(jq -er .version last.json)
-          echo "$last -> $VERSION"
-          [ "$last" != "$VERSION" ]
-          [ "$(printf '%s\n' "$last" "$VERSION" | sort -V | tail -1)" = "$VERSION" ]
-          if [ "$SYSTEM" = windows ]; then
-            mkdir last
-            curl -fsSL --retry 3 -o last/setup.exe "$(jq -er '.platforms[].url' last.json)"
-            echo 'updates=true' >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.last.outputs.updates
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - id: publish
+        uses: ./apps/meeting-recorder/actions/publish
         with:
-          name: last-installer
-          path: last/
-          if-no-files-found: error
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24.22.3
-          package-manager-cache: false
-      - run: pnpm install --frozen-lockfile --ignore-scripts --filter "@artifactshare/meeting-recorder"
-      - name: Sign
-        working-directory: apps/meeting-recorder/app
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
-          FILE: ${{ github.workspace }}/release/${{ steps.build.outputs.update }}
-          VERSION: ${{ steps.build.outputs.version }}
-        run: pnpm tauri signer sign --app-version "$VERSION" "$FILE"
-      - name: Describe the update
-        env:
-          SYSTEM: ${{ steps.build.outputs.system }}
-          TARGET: ${{ steps.build.outputs.target }}
-          UPDATE: ${{ steps.build.outputs.update }}
-          VERSION: ${{ steps.build.outputs.version }}
-        run: |
-          node apps/meeting-recorder/scripts/update-manifest.mjs \
-            "$VERSION" "$TARGET" "$DOWNLOADS/$UPDATE" "release/$UPDATE" > "update-$SYSTEM.json"
-          rm release/version "release/$UPDATE.sig"
-      - name: Publish
+          key: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+
+  publish-mac:
+    needs: try-mac
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || needs.try-mac.outputs.speech == 'same')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: release-meeting-recorder-mac
+    permissions:
+      actions: read
+      contents: write
+    env:
+      RUN: ${{ inputs.run || github.run_id }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Accept only a build of main
         env:
           GH_TOKEN: ${{ github.token }}
-          SYSTEM: ${{ steps.build.outputs.system }}
         run: |
-          gh release view meeting-recorder-preview > /dev/null 2>&1 ||
-            gh release create meeting-recorder-preview --prerelease --target "$GITHUB_SHA" \
-              --title 'Artifact Share Meetings (preview)' --notes-file apps/meeting-recorder/docs/release-page.md
-          # It deletes the old file first, so without another try there may be none to download.
-          upload() {
-            for try in 1 2 3; do
-              if gh release upload meeting-recorder-preview "$@" --clobber; then return; fi
-              echo "Upload failed, try $try of 3"
-              sleep 10
-            done
-            return 1
-          }
-          upload release/*
-          gh release edit meeting-recorder-preview \
-            --title 'Artifact Share Meetings (preview)' --notes-file apps/meeting-recorder/docs/release-page.md
-          # Installed apps look at this one, so it comes last.
-          upload "update-$SYSTEM.json"
+          gh api "repos/$GH_REPO/actions/runs/$RUN" \
+            --jq '"\(.path) \(.head_repository.full_name) \(.head_branch) \(.event)"' | tee run.txt
+          grep -Eqx "\.github/workflows/release-meeting-recorder\.yml $GH_REPO main workflow_run" run.txt
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-macOS
+          run-id: ${{ env.RUN }}
+          github-token: ${{ github.token }}
+          path: release
+      - uses: ./apps/meeting-recorder/actions/publish
+        with:
+          key: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
 
   update:
     name: Update the last release to this one
-    needs: publish
-    if: needs.publish.outputs.updates
+    needs: publish-windows
+    if: needs.publish-windows.outputs.updates
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -220,4 +214,4 @@ jobs:
           path: last
       - run: apps/meeting-recorder/scripts/try-update.ps1 last/setup.exe $env:VERSION
         env:
-          VERSION: ${{ needs.publish.outputs.version }}
+          VERSION: ${{ needs.publish-windows.outputs.version }}

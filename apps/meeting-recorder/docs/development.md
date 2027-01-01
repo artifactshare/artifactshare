@@ -76,7 +76,9 @@ cargo test --locked --workspace
 main にマージして `meeting-recorder.yml` が通ると、`release-meeting-recorder.yml` がそのインストーラーを [preview リリース](https://github.com/artifactshare/artifactshare/releases/tag/meeting-recorder-preview)に出します。版は `0.2.<meeting-recorder.yml の実行番号>` です。README、`PRODUCT.md`、`docs/` だけの変更では動きません。
 
 - **Windows:** 自動で公開します。1 つ前の版からの更新も、その場で試します。
-- **Mac:** 自動では公開しません。`release-meeting-recorder.yml` が Developer ID で署名し、Apple の公証を通したものを `signed-macOS` に置きます。それを Apple シリコンの Mac で確かめてから、同じ実行の id を渡して公開します。
+- **Mac:** `release-meeting-recorder.yml` が Developer ID で署名し、Apple の公証を通したものを `signed-macOS` に置きます。続けて GitHub の Apple シリコンの Mac で `try-app.sh` を動かし、署名、macOS の配布元チェック、CPU での文字起こしと話者分離、起動を確かめます。文字起こしのコードが、公開中の Mac 版を作ったときと同じなら、そのまま公開します。
+
+GitHub の Mac は仮想マシンで、GPU のドライバーが落ちるため、GPU での文字起こしは試せません。文字起こしのコードを変えた版は、公開せずに警告を出して終わります。その版は Apple シリコンの実機で確かめてから、同じ実行の id を渡して公開します。どのファイルを比べるかは、`release-meeting-recorder.yml` の `Compare the speech code with the last release` にあります。文字起こしのファイルを足したら、ここにも足してください。
 
 ```bash
 gh run list --workflow release-meeting-recorder.yml --event workflow_run   # 署名した実行の id を調べる
@@ -85,6 +87,10 @@ git checkout <インストーラーを作った meeting-recorder.yml の実行�
 scripts/try-app.sh release/ArtifactShareMeetings.dmg   # 最後に The app works. と出れば成功
 gh workflow run release-meeting-recorder.yml -f run=<署名した実行の id>
 ```
+
+録音は、どちらの確認でも試しません。録音のコードや、署名、権限を変えたときは、実機で短い録音をして、自分の声と PC の音の両方が文字になることを確かめてください。
+
+Mac の確認が一時的な理由で失敗したときは、その実行の失敗したジョブだけをやり直せば、続きから公開まで進みます。
 
 `try-app.sh` のサンプルは 1 分ほどです。文字起こしか話者分離を変えたときは、10 分ほどの音声でも、抜けた文がないか確かめてください。0.1.12 の「発言が消える」不具合は、短いサンプルでは見つかりませんでした。
 
