@@ -1,5 +1,9 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "github-actions": [
+    ".github/workflows/*.yml",
+    "apps/meeting-recorder/actions/*/action.yml"
+  ],
   "ignoreIssues": {
     "apps/web/app/types/db.ts": ["types"],
     "packages/viewer-kit/src/reporter/state.ts": ["types"]
