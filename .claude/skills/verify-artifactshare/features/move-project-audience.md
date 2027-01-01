@@ -18,7 +18,7 @@ An owner moves a private file into a project from the viewer or the CLI. Moving 
 - Viewer (`/a/<id>`) › `More` › `Move to another place`. A dialog named `Choose a destination` lists the projects as radios.
 - Viewer › the location button beside the title, named `<project, or No project> · Move to another place`, opens the same dialog.
 - `My files` › tick `Select <title>` on your own rows › `Move to another place` in the bar at the bottom. The same `Choose a destination` dialog opens for several files, and a toast reads `Moved <ok> of <total> files`. When a private file is selected and the project could adopt it, the dialog has `Also share Specific people files with project members`, checked. Private files moved into a project with people from outside the workspace stay private.
-- `My files` (`/files`) › a file row's `More` › `Move` opens the same dialog.
+- `My files` (`/files`) › a file row's `More` › `Move` opens the same dialog. So does your own file's row on a project page and on its `/files` page.
 - CLI: `artifactshare move <id> --project-id <project id> [--keep-visibility]`. `edit <id> --project-id <id> --visibility private` moves it and keeps it private.
 
 ## Driving it with Playwright and the CLI
@@ -40,6 +40,6 @@ The journey is `scripts/journeys/move-project-audience.mjs`. It signs in as `Tea
 - For several files, the dialog says `Who can view changes for <n> of <total> files.` and merges the people of all of them. A person who keeps access to some of the files but loses others is listed as losing access.
 - Moving a file with `project` visibility to `No project` makes it private, so only its owner and individual grantees keep it. A file shared by link keeps its link. An admin who moves another person's `project` file there loses access and lands on the home list.
 - The checkbox `Select <title>` shows on hover, at desktop width only.
-- Only a private file adopts the audience, and only when it moves into a different project. A file that is already in the project, or is not private, reports `unchanged`.
+- Only a private file adopts the audience, and only when it moves into a different project. A file that is already in the project, or is not private, reports `unchanged`. So does another person's private file moved by a workspace admin: it moves and stays private.
 - The `Move` button fades in from its disabled state. Capture it once it settles.
 - Build the dialog's names from the catalog with `uiText(locale, …)` (`move.title`, `move.shareWithProject`, `vw.more`, `vw.move`), because the journey drives Japanese too.

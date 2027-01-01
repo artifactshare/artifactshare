@@ -58,7 +58,7 @@ Run the check when a change touches any of these. The model describes them as of
 | same file, `suggestProjects`, `listJoinedProjectsForDropdown`, `accessibleProject` | `SuggestListed`, `DropdownListed`, `Joinable` |
 | same file, `joinProject`, `leaveProject` | `JoinProject`, `LeaveProject` |
 | `modules/organize/project-lifecycle.server.ts` `createProjectContainer`, which inserts the project and the creator's `project_members` row in one D1 batch. Its replay of an earlier create returns the project only while it is unarchived in the creator's workspace and `projectAccessAllowedSql` holds for them (`activeProjectExists`) | `Init` (`joined`), `WorkspaceProjectFound` |
-| `services/events.server.ts` `listFeedEvents`, slice `mine` (`FEED_SLICES`, `feedScope`, `readFeedBatch`) and its recounts: the scope filter `mineScopeSql` and `visibleFiles` with scope `everywhere`, which `readAddRunCandidates` also reads; `readOwnedViewEvents` and `readVersionRunCandidates` read scope `workspace` | `ActivityFeed` |
+| `services/events.server.ts` `listFeedEvents`, slice `mine` (`FEED_SLICES`, `feedScope`, `readFeedBatch`) and its recounts: `visibleFiles` with scope `everywhere` under the scope filter `mineScopeSql` (`readActivityRows`) or `projectShareConcernsViewerSql` (`readProjectShareRows`, the files shared with a project after they were made), which `readAddRunCandidates` also reads; `readOwnedViewEvents` and `readVersionRunCandidates` read scope `workspace` | `ActivityFeed` |
 | same file, `listFeedEvents` slice `project` and `listProjectViewRanking`, which take the `ProjectAccess` and read `visibleFiles` | `ProjectActivity` |
 | `visibleFiles` with scope `discoverable` (`canListSql`, or scope `viewed`): `services/search/search-discovery.server.ts` `discoveryQuery` with its `includeArchived` filter, `services/search/search.server.ts` `metadata` and `searchGroup`, `services/search/search-logs.server.ts`, and the grants of `services/search/search-visibility.server.ts` `searchVisibilitySources`. The index prefilter `services/search-index/visibility.ts` `visibilityPredicate`, whose project clause is `projectActionReaches` with `project.view`, is checked against it by the search-lists unit test, not by the model | `Search` |
 | `services/home/home.server.ts` `recentShareableAccessPredicate` and `recentShownSql`, the home recents through `viewedShareables`, and the recents of `services/search/search-palette.server.ts` `searchPalette` through `visibleFiles`: scope `viewed` (`modules/access/visible-shareables.ts`) | `Recent` |
@@ -67,10 +67,10 @@ Run the check when a change touches any of these. The model describes them as of
 | `services/skill/skill-catalog.server.ts` `madeVersions`, behind `madeArtifacts` (the files a skill made, on the skill page and in the CLI skill details) and `madeCounts`: `visibleShareables` with scope `everywhere` through `skill-default-chain.server.ts` `visibleTo` | `SkillMadeList` |
 | `services/skill/skill-transfer.server.ts` `transferSkill` and `modules/membership/team-management.server.ts` `transferRemovedMemberAssets`, the writes to `shareables.owner_user_id` | `TransferOwnership` |
 
-**Sync commit: `8515fd19162856c1857888a273d2a316e8ce4bed`.** Every change to covered code up to this commit was read against its operator. To see whether covered code moved since then:
+**Sync commit: `e426b4a7994d6f0b313bb09130b221d55195dea6`.** Every change to covered code up to this commit was read against its operator. To see whether covered code moved since then:
 
 ```sh
-git diff --stat 8515fd19162856c1857888a273d2a316e8ce4bed -- $(node -e "import('./.claude/skills/verify-artifact-access/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
+git diff --stat e426b4a7994d6f0b313bb09130b221d55195dea6 -- $(node -e "import('./.claude/skills/verify-artifact-access/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
 ```
 
 These files are large, so a diff there does not always touch a covered function. Read the diff of each covered function against its operator before you trust a pass. A pass on a model that no longer matches the code proves nothing.
@@ -127,7 +127,7 @@ Assumed:
 
 Left out:
 
-- Anonymous viewers (they open only through `AnonymousLinkAllowed`), agent credential scopes (`agentReadableShareableSql` and scope `agent`), bot-specific grants, the owner's own list (scope `owned`), and Slack project channel posts (scope `projectChannel`).
+- Anonymous viewers (they open only through `AnonymousLinkAllowed`), agent credential scopes (`agentReadableShareableSql` and scope `agent`), publisher and installed-app credentials (`modules/access/publisher.ts`), which reach only files their app made for its owner, bot-specific grants, the owner's own list (scope `owned`), and Slack project channel posts (scope `projectChannel`).
 - Bot viewers. The browser session, API tokens, and MCP identities refuse a bot user (`services/auth/auth.server.ts`, `middleware/auth.ts`, `services/mcp/identity.server.ts`), and a bot's CLI credential resolves to an agent authority (`services/cli/cli-authority.server.ts`). The model's viewer is therefore a person, and `Revoked` leaves out the stopped-bot clause. A bot reads, lists and searches through the agent rule, which reads only projects where the bot holds an explicit role (`explicitRoleProjectIdsSql`, and `projectActionAllowedSql`, whose workspace rung never holds for a bot). When that rule allows a read, `modules/comment/comment-access.server.ts` `loadShareableViewAccess` serves the artifact even if `openShareable` denies it, so the agent rule must stay inside `Open`. Read against the code, it does, but the model does not check it.
 - Contributor actions (`project.post`, `artifact.write`, placement) and the project's `workspace_default_role`, which only they read.
 - Manager actions in any archive state: restoring or deleting an archived project (`loadProjectForManagement`) and `project.bots.manage` (`modules/membership/bot-project-roles.server.ts` `projectBotManagerSql`). `ProjectManage` covers unarchived projects only.
@@ -135,6 +135,7 @@ Left out:
 - The search palette's own filters and `listRailProjects`. Search index freshness: the model checks the eligibility SQL, not the index.
 - The Move dialog's preview (`modules/organize/move-audience-preview.server.ts` `previewMoveAudience`), which names the people who gain or lose access and reads `project.view` to find them. It lists people, not artifacts.
 - Who may write: the authority checks on visibility, audience, archive and owner changes, and the skill write rule (`modules/access/write.ts` `skillWriterSql`, which reads `skill_maintainers`; no read decision reads it). Every write is allowed in the model. That includes the move of a private file into a members-only project, which sets `visibility = 'project'` (`modules/organize/shareable-settings.server.ts` `adoptsProjectAudienceSql`, `modules/sharing/shareable-sharing.server.ts` `commitSharingChanges`): it is one `ChangeVisibility` step.
+- Which versions of an open file a viewer sees (`modules/access/version-access.ts` `visibleVersionSql`): a version from before the file was shared with them is for the owner only. Every list and read here decides on the file, not on a version.
 - Time windows other than link expiry, and the `unread` and `relation` filters on recents.
 - The workspace plan. No decision in the coverage table reads it: an owner or admin has the same access on every plan, and plans only switch features on or off.
 
