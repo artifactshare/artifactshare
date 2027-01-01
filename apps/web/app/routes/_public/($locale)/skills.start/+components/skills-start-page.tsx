@@ -2,9 +2,11 @@ import { ArrowSquareOutIcon } from '@phosphor-icons/react'
 import { Link } from 'react-router'
 import { PublicFooter } from '~/components/app/public-footer'
 import { PUBLIC_MAIN_ID, PublicHeader } from '~/components/app/public-header'
+import { guideStepLinkClassName } from '~/components/app/guide-styles'
 import { Stack } from '~/components/layout/stack'
 import { Button } from '@artifactshare/ui/button'
 import { useT } from '~/hooks/use-t'
+import { BLOG_POSTS, blogPostPath } from '~/lib/blog'
 import { withLang } from '~/lib/connect-link'
 import { SKILL_STARTERS } from '~/lib/skill-starters'
 import { showcaseUrl } from '~/routes/_protected/+lib/skill-starters'
@@ -124,6 +126,17 @@ export function SkillsStartPage() {
                   </li>
                 ))}
               </ol>
+              {locale === 'ja' ? (
+                <p className="text-muted-foreground m-0 text-base">
+                  {t('guide.readNext')}:{' '}
+                  <Link
+                    to={blogPostPath(BLOG_POSTS[0])}
+                    className={guideStepLinkClassName}
+                  >
+                    {BLOG_POSTS[0].title}
+                  </Link>
+                </p>
+              ) : null}
             </section>
           </Stack>
         </Stack>

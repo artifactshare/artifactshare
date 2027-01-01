@@ -125,3 +125,13 @@ export const guideRailNavSurfaceClassName = cn(
   '[&_a[aria-current=true]]:border-l-link [&_a[aria-current=true]]:text-link [&_a[aria-current=true]]:font-medium',
   guideLinkFocusRingClassName,
 )
+
+export const stackedTablesClassName = cn(
+  '[&_td:first-child]:text-foreground [&_td:first-child]:font-semibold',
+  'max-sm:[&_table]:block max-sm:[&_tbody]:block max-sm:[&_thead]:block',
+  'max-sm:[&_tr]:border-border max-sm:[&_tr]:grid max-sm:[&_tr]:gap-x-3 max-sm:[&_tr]:gap-y-1 max-sm:[&_tr]:border-b max-sm:[&_tr]:py-3',
+  'max-sm:[&_tr:has(>:nth-child(3))]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]',
+  'max-sm:[&_tr>:first-child]:col-span-full max-sm:[&_tr>:first-child]:min-w-0',
+  'max-sm:[&_td]:border-0 max-sm:[&_td]:p-0 max-sm:[&_th]:border-0 max-sm:[&_th]:p-0',
+  'max-sm:[&_thead:not(:has(th:nth-child(3)))]:sr-only',
+)

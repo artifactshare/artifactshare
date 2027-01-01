@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
+import { BLOG_PATH, BLOG_POSTS, blogPostPath } from '~/lib/blog'
 import {
   getUpdatesDetailSlug,
   isPublicPagePath,
@@ -42,6 +43,14 @@ describe('guide-locale updates paths', () => {
     expect(isPublicPagePath('/ja/updates/2026-07-02-link-share-ogp')).toBe(true)
     expect(pathGuideLocale('/updates/2026-07-02-link-share-ogp')).toBe('en')
     expect(pathGuideLocale('/ja/updates/2026-07-02-link-share-ogp')).toBe('ja')
+  })
+
+  test('treats the blog as public in Japanese only', () => {
+    for (const path of [BLOG_PATH, ...BLOG_POSTS.map(blogPostPath)]) {
+      expect(pathGuideLocale(path)).toBe('ja')
+      expect(isPublicPagePath(path.replace('/ja', ''))).toBe(false)
+    }
+    expect(isPublicPagePath(`${BLOG_PATH}/unknown`)).toBe(false)
   })
 
   test('rejects invalid slug shapes', () => {

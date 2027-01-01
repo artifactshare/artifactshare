@@ -15,6 +15,7 @@ import { Stack } from '~/components/layout/stack'
 import { useT } from '~/hooks/use-t'
 import type { TrustedHtml } from '@artifactshare/viewer-kit/trusted-html'
 import type { Locale } from '~/i18n/messages'
+import { formatUpdateDate, parseUpdateDate } from '~/lib/update-date'
 import { withLang } from '~/lib/connect-link'
 import { cn } from '@artifactshare/ui/utils'
 import type {
@@ -23,13 +24,6 @@ import type {
   UpdateKind,
   UpdateProduct,
 } from '~/lib/updates-types'
-
-const UPDATE_DATE_EN = new Intl.DateTimeFormat('en', {
-  month: 'long',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: 'UTC',
-})
 
 const UPDATE_DAY_EN = new Intl.DateTimeFormat('en', {
   month: 'short',
@@ -54,13 +48,13 @@ const PRODUCT_FILTERS: ReadonlyArray<UpdateProduct | null> = [
   'admin',
 ]
 
-const entrySurfaceClassName =
+export const entrySurfaceClassName =
   'border-border scroll-mt-scroll-anchor border-t py-8 first:border-t-0 first:pt-0'
 
-const entryTitleClassName =
+export const entryTitleClassName =
   'text-foreground text-xl font-semibold tracking-tight no-underline hover:text-link'
 
-const entryMetaClassName = 'text-muted-foreground text-sm'
+export const entryMetaClassName = 'text-muted-foreground text-sm'
 
 const filterLinkClassName = cn(
   guideSubInlineLinksClassName,
@@ -68,24 +62,11 @@ const filterLinkClassName = cn(
   '[&_a[data-active=true]]:text-foreground [&_a[data-active=true]]:font-semibold [&_a[data-active=true]]:no-underline',
 )
 
-function parseUpdateDate(date: string): Date {
-  const [year, month, day] = date.split('-').map(Number)
-  return new Date(Date.UTC(year!, month! - 1, day!))
-}
-
 function UpdatesEntryHtml({ html }: { html: TrustedHtml }) {
   return (
     // react-doctor-disable-next-line react-doctor/dangerous-html-sink
     <GuideProse dangerouslySetInnerHTML={{ __html: html }} />
   )
-}
-
-function formatUpdateDate(date: string, locale: Locale): string {
-  const parsed = parseUpdateDate(date)
-  if (locale === 'ja') {
-    return `${parsed.getUTCFullYear()}年${parsed.getUTCMonth() + 1}月${parsed.getUTCDate()}日`
-  }
-  return UPDATE_DATE_EN.format(parsed)
 }
 
 function formatUpdateDay(date: string, locale: Locale): string {

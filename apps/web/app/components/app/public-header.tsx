@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@artifactshare/ui/dropdown-menu'
 import { useT } from '~/hooks/use-t'
+import { isBlogPath } from '~/lib/blog'
 import { withLang } from '~/lib/connect-link'
 import { cn } from '@artifactshare/ui/utils'
 
@@ -43,7 +44,10 @@ export function PublicHeader({
     label: t(key),
     current: isCurrent(barePath, sections),
   }))
-  const otherLocaleHref = withLang(barePath, locale === 'ja' ? 'en' : 'ja')
+  const otherLocaleHref = withLang(
+    isBlogPath(withLang(barePath, 'ja')) ? '/' : barePath,
+    locale === 'ja' ? 'en' : 'ja',
+  )
   return (
     <header
       data-slot="public-header"

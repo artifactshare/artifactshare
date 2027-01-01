@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { BLOG_POSTS, blogPostPath } from '~/lib/blog'
 import { escapeXml, loader } from './sitemap[.]xml'
 
 const getVisibleUpdatesMock = vi.hoisted(() => vi.fn())
@@ -137,6 +138,15 @@ describe('/sitemap.xml route', () => {
     expect(updateJaEntry).toContain('<lastmod>2026-07-02</lastmod>')
     expect(body).not.toContain('hidden-entry')
     expect(getVisibleUpdatesMock).toHaveBeenCalledWith('en')
+  })
+
+  test('lists blog posts in Japanese only', async () => {
+    const body = await (await loader()).text()
+    for (const post of BLOG_POSTS)
+      expect(body).toContain(
+        `<loc>https://artifactshare.com${blogPostPath(post)}</loc>\n    <lastmod>${post.publishedDate}</lastmod>\n  </url>`,
+      )
+    expect(body).not.toContain('artifactshare.com/blog')
   })
 
   test('escapes XML values', async () => {

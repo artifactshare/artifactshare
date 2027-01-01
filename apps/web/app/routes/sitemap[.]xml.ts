@@ -1,5 +1,6 @@
 import { APEX_HOST } from '~/lib/hosts'
 import { getVisibleUpdates } from '~/services/updates/updates-visibility.server'
+import { BLOG_PATH, BLOG_POSTS, blogPostPath } from '~/lib/blog'
 import { getPublicPagePairs } from '~/lib/public-pages'
 
 const BASE = `https://${APEX_HOST}`
@@ -46,6 +47,15 @@ function i18nUrlEntries(page: I18nPage, lastmod?: string): string[] {
   return entries
 }
 
+function blogUrlEntry(path: string, lastmod?: string): string[] {
+  return [
+    '  <url>',
+    `    <loc>${absoluteUrl(path)}</loc>`,
+    ...(lastmod ? [`    <lastmod>${lastmod}</lastmod>`] : []),
+    '  </url>',
+  ]
+}
+
 export async function loader() {
   const visibleEntries = await getVisibleUpdates('en')
   const updatePages = visibleEntries.map((entry) => ({
@@ -63,6 +73,10 @@ export async function loader() {
     ...i18nPages.flatMap((page) => i18nUrlEntries(page)),
     ...updatePages.flatMap(({ page, lastmod }) =>
       i18nUrlEntries(page, lastmod),
+    ),
+    ...blogUrlEntry(BLOG_PATH),
+    ...BLOG_POSTS.flatMap((post) =>
+      blogUrlEntry(blogPostPath(post), post.publishedDate),
     ),
     '</urlset>',
     '',

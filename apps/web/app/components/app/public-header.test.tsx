@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { renderLocaleMarkup } from '~/test/locale-render'
+import { BLOG_POSTS, blogPostPath } from '~/lib/blog'
 import { PublicHeader } from './public-header'
 
 function anchors(html: string) {
@@ -65,6 +66,16 @@ describe('PublicHeader', () => {
       expect(html).toContain(`>${label}<`)
     },
   )
+
+  test('sends a blog reader to the English home, because posts are Japanese only', () => {
+    const html = renderLocaleMarkup(<PublicHeader />, {
+      locale: 'ja',
+      entries: [blogPostPath(BLOG_POSTS[0])],
+    })
+    const english = anchors(html).find((a) => a.includes('lang="en"'))
+    expect(english).toContain('href="/"')
+    expect(html).not.toContain('href="/blog')
+  })
 
   test('lets keyboard users skip the header to the page content', () => {
     const html = renderLocaleMarkup(<PublicHeader />, {
