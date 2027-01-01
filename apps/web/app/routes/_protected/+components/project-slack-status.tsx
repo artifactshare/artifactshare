@@ -15,12 +15,10 @@ export function ProjectSlackStatus({
   const formatRelative = useRelativeTime()
   const { t, locale } = useT()
   return !data ? (
-    <div className="flex justify-center py-8">
-      <CircleNotchIcon
-        className="size-5 animate-spin"
-        aria-label={t('project.slack.loading')}
-      />
-    </div>
+    <output className="text-muted-foreground flex items-center justify-center gap-2 py-8 text-sm">
+      <CircleNotchIcon className="size-5 animate-spin" aria-hidden="true" />
+      {t('project.slack.loading')}
+    </output>
   ) : data.current ? (
     <div className="space-y-3">
       <div className="flex items-center justify-between">

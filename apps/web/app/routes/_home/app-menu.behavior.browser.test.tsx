@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { createRoot, type Root } from 'react-dom/client'
 import { createRoutesStub, useLocation, useNavigate } from 'react-router'
-import { page, userEvent } from 'vitest/browser'
+import { page, server, userEvent } from 'vitest/browser'
 import { TooltipProvider } from '@artifactshare/ui/tooltip'
 import { AppShell } from '~/routes/_protected/+components/app-shell'
 import '~/app.css'
@@ -160,6 +160,33 @@ describe('App menu', () => {
     expect(closingFrames).toBeGreaterThan(0)
     expect(reachableFrames).toBe(0)
     expect(reachable()).toBe(true)
+  })
+
+  test('the menu opens and closes without motion when reduced motion is on', async () => {
+    const moving = () =>
+      document
+        .getAnimations()
+        .filter((animation) => animation.playState === 'running').length
+    await server.commands.setReducedMotion('no-preference')
+    try {
+      await mount(768)
+      await menuButton().click()
+      await vi.waitFor(() => expect(moving()).toBeGreaterThan(0))
+      await userEvent.keyboard('{Escape}')
+      await expect.element(dialog()).not.toBeInTheDocument()
+      await vi.waitFor(() => expect(moving()).toBe(0))
+
+      await server.commands.setReducedMotion('reduce')
+      await menuButton().click()
+      await expect.element(dialog()).toBeVisible()
+      expect(moving()).toBe(0)
+      await dialog().getByRole('link', { name: 'My files' }).click()
+      await expect.element(page.getByText('/files')).toBeVisible()
+      expect(document.querySelector('[data-slot="sheet-content"]')).toBeNull()
+      expect(moving()).toBe(0)
+    } finally {
+      await server.commands.setReducedMotion(null)
+    }
   })
 
   test('the menu stays closed after Back and Forward', async () => {

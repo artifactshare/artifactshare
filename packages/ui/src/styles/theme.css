@@ -1,7 +1,8 @@
 /*
- * The app's theme: the dark variant, design tokens, semantic color bridges
- * and the light / dark / system color values. app.css and the sandboxed PDF
- * viewer's stylesheet both import this file, the one source of these values.
+ * The app's theme: the dark variant, design tokens, semantic color bridges,
+ * the light / dark / system color values, and the reduced-motion rule.
+ * app.css and the sandboxed PDF and video viewers' stylesheets import this
+ * file, the one source of these values.
  */
 @custom-variant dark {
   &:where([data-theme='dark'], [data-theme='dark'] *) {
@@ -312,5 +313,16 @@ html[data-theme='dark'] {
     --warning-soft: rgba(229, 179, 93, 0.16);
     --search-highlight: rgba(250, 204, 21, 0.18);
     --agent-soft: rgba(107, 92, 231, 0.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    scroll-behavior: auto !important;
+    /* Not `none`: a pending button delays its spinner with transition-delay. */
+    transition-duration: 0s !important;
+    animation: none !important;
   }
 }
