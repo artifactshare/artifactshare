@@ -212,15 +212,15 @@ MUTATIONS.push(
   {
     name: 'activity-feed-without-can-list',
     code: "listFeedEvents 'mine' joins shareables directly under its scope filter",
-    find: '    /\\ sameWs \\/ joined\n    /\\ CanListSql',
-    replace: '    /\\ sameWs \\/ joined',
+    find: '    /\\ sameWs \\/ joined \\/ (kind = "project" /\\ owner /\\ ~Revoked)\n    /\\ CanListSql',
+    replace: '    /\\ sameWs \\/ joined \\/ (kind = "project" /\\ owner /\\ ~Revoked)',
     breaks: 'ActivityFeedOpens',
   },
   {
     name: 'activity-feed-lists-every-link',
     code: "listFeedEvents 'mine' filters with canOpenSql, so a shared project's live link files reach an outside member's feed",
-    find: '    /\\ sameWs \\/ joined\n    /\\ CanListSql',
-    replace: '    /\\ sameWs \\/ joined\n    /\\ CanOpenSql',
+    find: '    /\\ sameWs \\/ joined \\/ (kind = "project" /\\ owner /\\ ~Revoked)\n    /\\ CanListSql',
+    replace: '    /\\ sameWs \\/ joined \\/ (kind = "project" /\\ owner /\\ ~Revoked)\n    /\\ CanOpenSql',
     breaks: 'ListedLinkNeedsGrant',
   },
   {

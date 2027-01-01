@@ -208,9 +208,13 @@ ProjectFileCount == ProjectAccessAllowed /\ CanListSql
 
 (* events.server.ts listFeedEvents, slice 'mine', and its add recount:
    visibleShareables with scope everywhere (canListSql), under the slice's own
-   scope shareables.workspace_id = user.workspaceId OR a project_members row. *)
+   scope. readActivityRows: shareables.workspace_id = user.workspaceId OR a
+   project_members row (mineScopeSql). readProjectShareRows, the files shared
+   with a project after they were made (project_arrivals): a project_members
+   row, or the viewer's own file while their access is not revoked
+   (projectShareConcernsViewerSql), in any workspace. *)
 ActivityFeed ==
-    /\ sameWs \/ joined
+    /\ sameWs \/ joined \/ (kind = "project" /\ owner /\ ~Revoked)
     /\ CanListSql
 
 (* events.server.ts listFeedEvents slice 'project' and listProjectViewRanking

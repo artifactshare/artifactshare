@@ -36,10 +36,10 @@ Run the check when a change touches any of these. The model describes them as of
 | `apps/web/app/services/auth/auth.server.ts`, the `databaseHooks.session.create.before` hook that sets `CLI_DEVICE_SESSION_USER_AGENT` | `DeviceLogin` |
 | `apps/web/app/lib/d1-batch.server.ts` `runD1Batch` (one batch = one atomic step) | every `*Batch` action |
 
-**Sync commit: `8515fd19162856c1857888a273d2a316e8ce4bed`.** To see whether covered code moved since then:
+**Sync commit: `e426b4a7994d6f0b313bb09130b221d55195dea6`.** To see whether covered code moved since then:
 
 ```sh
-git diff --stat 8515fd19162856c1857888a273d2a316e8ce4bed -- $(node -e "import('./.claude/skills/verify-cli-refresh-rotation/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
+git diff --stat e426b4a7994d6f0b313bb09130b221d55195dea6 -- $(node -e "import('./.claude/skills/verify-cli-refresh-rotation/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
 ```
 
 If a covered function changed, read the diff against the model before you trust a pass. A pass on a model that no longer matches the code proves nothing.
