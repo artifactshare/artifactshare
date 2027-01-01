@@ -926,13 +926,7 @@ fn main() {
                     speakers: tauri.path().resource_dir()?.join("speakers"),
                     models,
                 },
-                // macOS ties the permission to record to the exact program while the app has no Apple
-                // signature, so there every version has to try again.
-                mic_heard: data.join(if cfg!(target_os = "macos") {
-                    format!("mic-heard-{}", tauri.package_info().version)
-                } else {
-                    "mic-heard".into()
-                }),
+                mic_heard: data.join("mic-heard"),
                 starting: Mutex::new(()),
             });
             app.library.prepare()?;
