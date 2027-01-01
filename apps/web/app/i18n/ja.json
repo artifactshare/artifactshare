@@ -2042,7 +2042,7 @@
   "project.slack.optOutHint": "投稿時に「今回は通知しない」を選ぶと、そのファイルは通知されません。",
   "project.slack.toast": "#{channel} へ通知します",
   "project.slack.error": "Slack のチャンネルを設定できませんでした。もう一度お試しください。",
-  "project.slack.loading": "読み込み中",
+  "project.slack.loading": "設定を読み込んでいます…",
   "audienceDialog.bot.stopped": "この bot は停止済みのため、メンバーに追加できません。",
   "audienceDialog.bot.roleInvalid": "bot に設定できるのは「閲覧のみ」か「投稿可」だけです。",
   "audienceDialog.bot.workspaceInvalid": "bot を追加できるのは、自分のワークスペースのプロジェクトだけです。",
