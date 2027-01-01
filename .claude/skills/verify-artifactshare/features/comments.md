@@ -14,7 +14,8 @@ People viewing a file open the Comments panel to read threads, select text insid
 
 ## How to get to it (user POV)
 
-- Viewer (`/a/<id>`) › the `Comments` button in the top bar.
+- Viewer (`/a/<id>`) › the `Comments` button in the top bar. A signed-out visitor has no such button.
+- A thread's `Copy link` URL (`/a/<id>?comment=<thread id>`) opens the panel at that thread, on the `Resolved` tab if it is resolved.
 - Select text inside the file content, then `Add comment` (a chip reading `Comment` that floats next to the selection, below it or above when there is more room).
 - Click the badge on commented text in the file to open that thread in a `Text comment` region beside it.
 - Terminal: `artifactshare comments list|post|resolve|reopen|edit|delete <id-or-url>`.

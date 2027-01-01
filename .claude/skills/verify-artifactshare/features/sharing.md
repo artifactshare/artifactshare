@@ -17,9 +17,10 @@ The owner changes who can view a file: only specific people (the default for a F
 ## How to get to it (user POV)
 
 - Viewer top bar › the visibility button (`Only me · Change who can view` for a private file nobody else has been added to, `Specific · Change who can view` once a person is added).
-- In the dialog, the audience button (`Specific people …`) opens a menu with `Specific people` and `Anyone with the link`.
+- In the dialog, the audience button (`Specific people …`) opens a menu with `Specific people` and `Anyone with the link`, plus `Project members` for a file in a project and `Everyone in this workspace` in a workspace with a company domain.
 - Viewer top bar › `More` › `Change who can view` opens the same dialog.
 - `My files` (`/files`, in the left menu, or `See all` beside `My files` on Home; the panel of unopened files on Home adds `See all my files` or `All my files (+N unopened)`) › a file row's `More` › `Who can view` opens the same dialog, with the people already saved.
+- `/access-requests?request=<id>`, the link in an access-request notification, takes the approver to `/a/<id>` with the `Access requests` dialog open.
 - The `Add a file` dialog › `Who can view` (before uploading).
 - Any HTTP client: `GET https://<app>/a/<id>/text`, or the link URL with `Accept: text/markdown`.
 - Terminal: `artifactshare edit <id-or-url> --visibility private|workspace|project|link` (for link, `--no-link-expiry` or `--link-expires-at` sets the expiry; without either the workspace default applies), and `artifactshare share <path> --grant-email <email>` or `artifactshare edit <id-or-url> --grant-email <email>` or `--revoke-email <email>`.
