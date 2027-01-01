@@ -82,11 +82,3 @@ body[data-mode='page'] .pdfViewer .page {
     margin-bottom: var(--spacing-3);
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  * {
-    scroll-behavior: auto !important;
-    transition: none !important;
-    animation: none !important;
-  }
-}

@@ -52,11 +52,3 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  * {
-    scroll-behavior: auto !important;
-    transition: none !important;
-    animation: none !important;
-  }
-}

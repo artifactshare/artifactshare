@@ -42,6 +42,10 @@ beforeEach(() => {
 })
 
 describe('ProjectSlackDialog', () => {
+  test('loading state says so in visible words', () => {
+    expect(render()).toMatch(/<output[^>]*>.*読み込み中<\/output>/s)
+  })
+
   test('unconfigured state links to the Slack install route', () => {
     state.data = { current: null }
     const html = render()
