@@ -395,7 +395,7 @@ describe('GitHub App installation links', () => {
     })
 
     describe('push', () => {
-      const LATER = '9999-12-31T00:00:00.000Z'
+      const LATER = '2099-01-01T00:00:00.000Z'
       const sources = {
         main: { ref: 'main' },
         'default-branch': { ref: null },
@@ -524,7 +524,7 @@ describe('GitHub App installation links', () => {
     })
 
     describe('access coming back', () => {
-      const LATER = '9999-12-31T00:00:00.000Z'
+      const LATER = '2099-01-01T00:00:00.000Z'
 
       beforeEach(async () => {
         await seedSkillSources(
