@@ -129,7 +129,7 @@ export const ja = {
   ways: {
     title: '議事録を作る AI',
     choose:
-      'ふだん議事録を作る AI を選びます。会議ごとに、別の AI でも作れます。',
+      '議事録の作成にふだん使う AI を選びます。会議ごとに、別の AI でも作れます。',
     only: 'この AI で議事録を作ります。',
     usual: 'ふだん使う AI',
     checking: 'この PC の AI を確認しています',
