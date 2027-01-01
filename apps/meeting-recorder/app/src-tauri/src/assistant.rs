@@ -1,11 +1,11 @@
-//! Has Claude Code or Codex write the minutes, if one of them is installed on this PC and signed in.
+//! Has Claude Code, Codex, or OpenCode write the minutes, if one of them is ready on this PC.
 //!
 //! They run as their makers publish them, with the user's own sign-in, which the app never sees. The
 //! transcript may contain anything, so they get no tools and an empty folder: all they can do is
 //! answer.
 
 use std::collections::HashMap;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -16,6 +16,7 @@ use anyhow::{Context, Result, bail, ensure};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use crate::opencode;
 use crate::tools::hide_console;
 use meeting_recorder::folder::write_whole;
 use meeting_recorder::library::{AskedTodo, Decision, MeetingId, Minutes, Question, Todo, TodoPart, Topic};
@@ -28,6 +29,7 @@ const PATIENCE: Duration = Duration::from_secs(15 * 60);
 pub enum Assistant {
     Claude,
     ChatGpt,
+    OpenCode,
 }
 
 #[derive(Serialize, Clone, Copy, PartialEq, Debug)]
@@ -64,6 +66,8 @@ pub struct Run {
 pub struct Way {
     assistant: Assistant,
     command: String,
+    /// What the user set in the program, when that decides where the transcript goes.
+    model: Option<String>,
     last: Option<Run>,
 }
 
@@ -80,19 +84,15 @@ impl Desk {
     }
 
     pub fn ways(&self) -> Vec<Way> {
-        let way = |assistant| Way {
+        let way = |(assistant, call): (Assistant, Call)| Way {
             assistant,
-            command: [&[name(assistant)], arguments(assistant)]
-                .concat()
-                .iter()
-                .map(quoted)
-                .collect::<Vec<_>>()
-                .join(" "),
+            command: call.shown(name(assistant)),
+            model: call.model,
             last: std::fs::read(self.run_path(assistant))
                 .ok()
                 .and_then(|run| serde_json::from_slice(&run).ok()),
         };
-        ready().into_iter().map(way).collect()
+        calls().map(way).collect()
     }
 
     fn run_path(&self, assistant: Assistant) -> PathBuf {
@@ -101,7 +101,8 @@ impl Desk {
 
     fn ask(&self, assistant: Assistant, request: &str, given_up: impl Fn() -> bool) -> Result<String> {
         let program = program(assistant).context("the assistant is not installed")?;
-        let Reply { text, run } = write(assistant, &program, request, given_up)?;
+        let call = call(assistant, &program)?;
+        let Reply { text, run } = write(assistant, &program, &call, request, given_up)?;
         // The answer is good without it.
         if let Err(error) = self.keep(assistant, &run) {
             eprintln!("cannot keep how the assistant ran: {error:#}");
@@ -198,33 +199,60 @@ impl Desk {
 
 /// The assistants that can write on this PC. Takes a moment, because it asks them.
 pub fn ready() -> Vec<Assistant> {
-    [Assistant::Claude, Assistant::ChatGpt].into_iter().filter(|a| is_signed_in(*a)).collect()
+    calls().map(|(assistant, _)| assistant).collect()
 }
 
-fn is_signed_in(assistant: Assistant) -> bool {
-    let Some(program) = program(assistant) else { return false };
-    let arguments = match assistant {
-        Assistant::Claude => ["auth", "status"],
-        Assistant::ChatGpt => ["login", "status"],
-    };
-    let mut command = command(&program);
-    command.args(arguments).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    let Ok(mut asked) = command.spawn() else { return false };
+fn calls() -> impl Iterator<Item = (Assistant, Call)> {
+    [Assistant::Claude, Assistant::ChatGpt, Assistant::OpenCode].into_iter().filter_map(|assistant| {
+        let program = program(assistant)?;
+        let is_ready = match assistant {
+            Assistant::Claude => brief_answer(&program, &["auth", "status"]).is_some(),
+            Assistant::ChatGpt => brief_answer(&program, &["login", "status"]).is_some(),
+            // It has no sign-in of its own, and `call` looks at what it needs.
+            Assistant::OpenCode => true,
+        };
+        is_ready.then(|| call(assistant, &program).ok()).flatten().map(|call| (assistant, call))
+    })
+}
+
+/// What a program says at once, or `None` if it fails.
+fn brief_answer(program: &Path, arguments: &[impl AsRef<OsStr>]) -> Option<String> {
+    let mut command = command(program);
+    command.args(arguments).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    let mut asked = command.spawn().ok()?;
+    let answer = read_all(asked.stdout.take()?);
     let until = Instant::now() + Duration::from_secs(10);
     while Instant::now() < until {
         match asked.try_wait() {
-            Ok(Some(status)) => return status.success(),
+            Ok(Some(status)) => return answer.join().ok()?.ok().filter(|_| status.success()),
             Ok(None) => std::thread::sleep(Duration::from_millis(50)),
             Err(_) => break,
         }
     }
     let _ = asked.kill();
     let _ = asked.wait();
-    false
+    None
 }
 
-fn arguments(assistant: Assistant) -> &'static [&'static str] {
-    match assistant {
+/// How a program is started so that it can only answer.
+#[derive(Default)]
+pub struct Call {
+    pub arguments: Vec<String>,
+    pub variable: Option<(&'static str, String)>,
+    pub model: Option<String>,
+}
+
+impl Call {
+    fn shown(&self, name: &str) -> String {
+        let variable = self.variable.iter().map(|(name, value)| format!("{name}='{value}'"));
+        let arguments =
+            self.arguments.iter().map(|argument| if argument.is_empty() { "\"\"" } else { argument });
+        variable.chain([name.into()]).chain(arguments.map(String::from)).collect::<Vec<_>>().join(" ")
+    }
+}
+
+fn call(assistant: Assistant, program: &Path) -> Result<Call> {
+    let arguments: &[&str] = match assistant {
         Assistant::Claude => &[
             "-p",
             "--tools",
@@ -254,11 +282,13 @@ fn arguments(assistant: Assistant) -> &'static [&'static str] {
             "never",
             "-",
         ],
-    }
-}
-
-fn quoted(argument: &&str) -> String {
-    if argument.is_empty() { "\"\"".into() } else { (*argument).into() }
+        Assistant::OpenCode => {
+            let model = opencode::model().context("no model is set in OpenCode")?;
+            let version = brief_answer(program, &["--version"]).context("OpenCode does not start")?;
+            return opencode::call(model, &version);
+        }
+    };
+    Ok(Call { arguments: arguments.iter().map(|&argument| argument.into()).collect(), ..Call::default() })
 }
 
 #[derive(Debug)]
@@ -267,10 +297,14 @@ struct Reply {
     run: Run,
 }
 
-fn reply(assistant: Assistant, answer: String, log: &str) -> Result<Reply> {
+fn reply(assistant: Assistant, call: &Call, answer: String, log: &str) -> Result<Reply> {
     match assistant {
         Assistant::Claude => claude_reply(&answer),
         Assistant::ChatGpt => Ok(Reply { text: answer, run: codex_run(log) }),
+        Assistant::OpenCode => {
+            let run = Run { model: call.model.clone(), effort: None };
+            Ok(Reply { text: opencode::text(&answer)?, run })
+        }
     }
 }
 
@@ -329,10 +363,16 @@ fn is_rule(line: &str) -> bool {
     line.len() >= 3 && line.bytes().all(|byte| byte == b'-')
 }
 
-fn write(assistant: Assistant, program: &Path, request: &str, given_up: impl Fn() -> bool) -> Result<Reply> {
+fn write(
+    assistant: Assistant,
+    program: &Path,
+    call: &Call,
+    request: &str,
+    given_up: impl Fn() -> bool,
+) -> Result<Reply> {
     let folder = Scratch::new()?;
     let mut command = command(program);
-    command.args(arguments(assistant));
+    command.args(&call.arguments).envs(call.variable.clone());
     command.current_dir(&folder.0);
     command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = command.spawn().with_context(|| format!("cannot start {}", program.display()))?;
@@ -357,10 +397,16 @@ fn write(assistant: Assistant, program: &Path, request: &str, given_up: impl Fn(
         std::thread::sleep(Duration::from_millis(100));
     };
     let (answer, complaint) = (answer.join().unwrap()?, complaint.join().unwrap()?);
+    if assistant == Assistant::OpenCode
+        && let Some(forgetting) = opencode::forgetting(call, &answer)
+        && brief_answer(program, &forgetting).is_none()
+    {
+        eprintln!("cannot delete the session of OpenCode");
+    }
     if !status.success() {
         bail!("the assistant failed with {status}: {} {}", complaint.trim(), answer.trim());
     }
-    reply(assistant, answer, &complaint)
+    reply(assistant, call, answer, &complaint)
 }
 
 /// What the assistant answers to the words of the user. A part that is left out stays as it is.
@@ -511,6 +557,7 @@ fn name(assistant: Assistant) -> &'static str {
     match assistant {
         Assistant::Claude => "claude",
         Assistant::ChatGpt => "codex",
+        Assistant::OpenCode => "opencode",
     }
 }
 
@@ -535,7 +582,7 @@ fn folders() -> Vec<PathBuf> {
         std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect();
     if let Some(home) = std::env::home_dir() {
         folders.extend(
-            [".local/bin", ".claude/local", ".npm-global/bin", ".local/share/mise/shims"]
+            [".local/bin", ".claude/local", ".opencode/bin", ".npm-global/bin", ".local/share/mise/shims"]
                 .map(|folder| home.join(folder)),
         );
     }
@@ -572,14 +619,10 @@ fn inside_desktop_app(assistant: Assistant) -> Option<PathBuf> {
             }
             roots.extend(variable("LOCALAPPDATA").map(|folder| folder.join("OpenAI/Codex/bin")));
         }
+        Assistant::OpenCode => return None,
     }
-    let name = match (assistant, cfg!(windows)) {
-        (Assistant::Claude, true) => "claude.exe",
-        (Assistant::Claude, false) => "claude",
-        (Assistant::ChatGpt, true) => "codex.exe",
-        (Assistant::ChatGpt, false) => "codex",
-    };
-    roots.iter().find_map(|root| newest(root, name))
+    let name = format!("{}{}", name(assistant), std::env::consts::EXE_SUFFIX);
+    roots.iter().find_map(|root| newest(root, &name))
 }
 
 fn variable(name: &str) -> Option<PathBuf> {
@@ -749,12 +792,15 @@ not JSON
             let folder = Scratch::new().unwrap();
             let request = "あ".repeat(200_000);
             let result = serde_json::json!({"type": "result", "is_error": false, "result": ANSWER});
-            for (assistant, output) in
-                [(Assistant::Claude, result.to_string()), (Assistant::ChatGpt, ANSWER.into())]
-            {
+            let part = serde_json::json!({"type": "text", "part": {"text": ANSWER}});
+            for (assistant, output) in [
+                (Assistant::Claude, result.to_string()),
+                (Assistant::ChatGpt, ANSWER.into()),
+                (Assistant::OpenCode, part.to_string()),
+            ] {
                 let program =
                     script(&folder, &format!("[ $(wc -c) = {} ] && echo '{output}'", request.len()));
-                let reply = write(assistant, &program, &request, || false).unwrap();
+                let reply = write(assistant, &program, &Call::default(), &request, || false).unwrap();
                 assert_eq!(reply.text.trim(), ANSWER);
             }
         }
@@ -763,7 +809,7 @@ not JSON
         fn a_failure_tells_what_the_assistant_said() {
             let folder = Scratch::new().unwrap();
             let program = script(&folder, "cat > /dev/null; echo 'usage limit reached' >&2; exit 1");
-            let error = write(Assistant::Claude, &program, "x", || false).unwrap_err();
+            let error = write(Assistant::Claude, &program, &Call::default(), "x", || false).unwrap_err();
             assert!(format!("{error:#}").contains("usage limit reached"), "{error:#}");
         }
 
@@ -772,7 +818,7 @@ not JSON
             let folder = Scratch::new().unwrap();
             let program = script(&folder, "exec sleep 60");
             let start = Instant::now();
-            assert!(write(Assistant::Claude, &program, "x", || true).is_err());
+            assert!(write(Assistant::Claude, &program, &Call::default(), "x", || true).is_err());
             assert!(start.elapsed() < Duration::from_secs(10));
         }
     }

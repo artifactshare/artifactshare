@@ -131,7 +131,7 @@ export type Detail = {
   minutes_shared: boolean
 }
 
-export type Assistant = 'claude' | 'chatgpt'
+export type Assistant = 'claude' | 'chatgpt' | 'opencode'
 export type SharedText = 'transcript' | 'minutes'
 
 export type Todo = {
@@ -314,6 +314,7 @@ export const downloadEnglish = () => invoke<void>('download_english')
 
 export type AssistantWay = {
   assistant: Assistant
+  model: string | null
   command: string
   last: { model: string | null; effort: string | null } | null
 }

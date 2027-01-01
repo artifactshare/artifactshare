@@ -37,6 +37,7 @@ import {
 import { focusOnce, useLoad, usePolling, useStaysTrue } from './hooks'
 import { companyLabel } from './companies'
 import { Confirm } from './confirm'
+import { OtherWays } from './other-ways'
 import {
   CopyButton,
   ErrorNote,
@@ -54,7 +55,7 @@ import {
 import { openQuestions } from './questions'
 import { type Change, changedSections } from './revisions'
 import { MeetingBar } from './sidebar'
-import { NAMES, rememberAssistant, useAssistants } from './use-assistants'
+import { NAMES, useAssistants } from './use-assistants'
 import { records } from './i18n/records.ts'
 import { t } from './i18n/text.ts'
 
@@ -268,7 +269,101 @@ export function MinutesMaker({
   if (work?.state === 'writing')
     return <Writing assistant={work.assistant} onStop={minutes.stop} />
 
-  const askInBrowser = async (assistant: Assistant) => {
+  const [usual, ...others] = assistants
+  const error =
+    work?.state === 'failed' ? (
+      <WriteError assistant={work.assistant} />
+    ) : (
+      hasFailed && <ErrorNote>{t().write.startFailed}</ErrorNote>
+    )
+  return (
+    <section className="flex flex-col items-start gap-4">
+      <Heading>{t().write.title}</Heading>
+      {usual && !wantsBrowser ? (
+        <InApp
+          usual={usual}
+          others={others}
+          error={error}
+          isReady={!!source && !isSharing(sharing)}
+          onAsk={(assistant) => source && minutes.write(assistant, source())}
+          onBrowser={() => setWantsBrowser(true)}
+        />
+      ) : (
+        <InBrowser
+          meeting={meeting}
+          title={title}
+          error={error}
+          sharing={sharing}
+          source={source}
+          onAsked={onAsked}
+          onBack={usual && (() => setWantsBrowser(false))}
+        />
+      )}
+    </section>
+  )
+}
+
+function InApp({
+  usual,
+  others,
+  error,
+  isReady,
+  onAsk,
+  onBrowser,
+}: {
+  usual: Assistant
+  others: Assistant[]
+  error: ReactNode
+  isReady: boolean
+  onAsk: (assistant: Assistant) => unknown
+  onBrowser: () => void
+}) {
+  const text = t().write
+  const name = NAMES[usual]
+  return (
+    <>
+      <Lead>
+        {t().common.sentences([text.lead, text.inApp(name), text.noAudio])}
+      </Lead>
+      {error}
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => onAsk(usual)} disabled={!isReady}>
+          {text.with(name)}
+        </Button>
+        <OtherWays
+          label={text.otherwise}
+          disabled={!isReady}
+          ways={[
+            ...others.map((assistant) => ({
+              label: text.with(NAMES[assistant]),
+              run: () => onAsk(assistant),
+            })),
+            { label: text.withBrowser, run: onBrowser },
+          ]}
+        />
+      </div>
+    </>
+  )
+}
+
+function InBrowser({
+  meeting,
+  title,
+  error,
+  sharing,
+  source,
+  onAsked,
+  onBack,
+}: {
+  meeting: Meeting
+  title: string
+  error: ReactNode
+  sharing: SharingWork
+  source: (() => Source) | undefined
+  onAsked: (request: Request) => void
+  onBack: (() => void) | undefined
+}) {
+  const ask = async (assistant: Assistant) => {
     if (!source) return
     const { transcript, carried } = source()
     const urls = await sharing.share(async () => {
@@ -286,59 +381,38 @@ export function MinutesMaker({
     )
     onAsked({ assistant, prompt, opened })
   }
-  const inBrowser = wantsBrowser || assistants.length === 0
-  const choices: Assistant[] = inBrowser ? ['claude', 'chatgpt'] : assistants
-  const ask = (assistant: Assistant) => {
-    if (inBrowser) return askInBrowser(assistant)
-    if (!source) return
-    rememberAssistant(assistant)
-    return minutes.write(assistant, source())
-  }
   const text = t().write
   const { own, known, mustChoose } = sharing.access
   const there =
     own && known.length > 1
       ? text.companyPlace(companyLabel(own, known))
       : 'Artifact Share'
-  const label = (assistant: Assistant) => text.with(NAMES[assistant])
-
+  const isLocked = !source || isSharing(sharing) || mustChoose
+  const claude = text.withInBrowser(NAMES.claude)
   return (
-    <section className="flex flex-col items-start gap-4">
-      <Heading>{text.title}</Heading>
+    <>
       <Lead>
-        {t().common.sentences([
-          text.lead,
-          inBrowser ? text.inBrowser(there) : text.inApp,
-          text.noAudio,
-        ])}
+        {t().common.sentences([text.lead, text.inBrowser(there), text.noAudio])}
       </Lead>
-      {work?.state === 'failed' ? (
-        <WriteError assistant={work.assistant} />
-      ) : (
-        hasFailed && <ErrorNote>{text.startFailed}</ErrorNote>
-      )}
+      {error}
       <div className="flex flex-wrap gap-2">
-        {choices.map((assistant, i) => (
-          <Button
-            key={assistant}
-            variant={i === 0 ? 'default' : 'outline'}
-            onClick={() => ask(assistant)}
-            disabled={
-              !source || isSharing(sharing) || (inBrowser && mustChoose)
-            }
-          >
-            {i === 0
-              ? sharingLabel(sharing, label(assistant))
-              : label(assistant)}
-          </Button>
-        ))}
-        {!inBrowser && (
-          <Button variant="ghost" onClick={() => setWantsBrowser(true)}>
-            {text.withBrowser}
+        <Button onClick={() => ask('claude')} disabled={isLocked}>
+          {sharingLabel(sharing, claude)}
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => ask('chatgpt')}
+          disabled={isLocked}
+        >
+          {text.withInBrowser(NAMES.chatgpt)}
+        </Button>
+        {onBack && (
+          <Button variant="ghost" onClick={onBack}>
+            {text.withinApp}
           </Button>
         )}
       </div>
-    </section>
+    </>
   )
 }
 
@@ -354,13 +428,18 @@ export function MinutesRedo({
   isReady: boolean
 }) {
   const assistants = useAssistants()
+  const [asked, setAsked] = useState<Assistant>()
+  const buttons = useRef<HTMLDivElement>(null)
   const work = minutes.view?.work
   if (work?.state === 'writing')
     return <Writing assistant={work.assistant} onStop={minutes.stop} />
-  const redo = async (assistant: Assistant) => {
+  const isEdited = minutes.view?.minutes?.edited
+  const write = async (assistant: Assistant) => {
     if (source) await minutes.write(assistant, source())
   }
-  const isEdited = minutes.view?.minutes?.edited
+  const redo = (assistant: Assistant) =>
+    isEdited ? setAsked(assistant) : write(assistant)
+  const [usual, ...others] = assistants ?? []
   return (
     <footer className="border-divider flex flex-col gap-3 border-t pt-4">
       {work?.state === 'failed' && <WriteError assistant={work.assistant} />}
@@ -368,41 +447,46 @@ export function MinutesRedo({
         <p className="text-muted-foreground min-w-0 flex-1 basis-64 text-sm text-pretty">
           {uploads ? t().write.syncs : t().write.savesPrivately}
         </p>
-        <div className="flex flex-wrap gap-2">
+        <div ref={buttons} className="flex flex-wrap gap-2">
           {!isReady && (
             <p className="text-muted-foreground text-sm">
               {t().write.redoLater}
             </p>
           )}
-          {isReady &&
-            assistants?.map((assistant) =>
-              isEdited ? (
-                <Confirm
-                  key={assistant}
-                  title={t().write.redoTitle}
-                  details={<p>{t().write.redoBody(NAMES[assistant])}</p>}
-                  action={t().write.redoAction}
-                  isDestructive
-                  run={() => redo(assistant)}
-                >
-                  <Button variant="outline" size="sm" disabled={!source}>
-                    {t().write.redo(NAMES[assistant])}
-                  </Button>
-                </Confirm>
-              ) : (
-                <Button
-                  key={assistant}
-                  variant="outline"
-                  size="sm"
-                  onClick={() => redo(assistant)}
-                  disabled={!source}
-                >
-                  {t().write.redo(NAMES[assistant])}
-                </Button>
-              ),
-            )}
+          {isReady && usual && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => redo(usual)}
+                disabled={!source}
+              >
+                {t().write.redo(NAMES[usual])}
+              </Button>
+              <OtherWays
+                label={t().write.redoOtherwise}
+                size="sm"
+                disabled={!source}
+                ways={others.map((assistant) => ({
+                  label: t().write.redo(NAMES[assistant]),
+                  run: () => redo(assistant),
+                }))}
+              />
+            </>
+          )}
         </div>
       </div>
+      {asked && (
+        <Confirm
+          title={t().write.redoTitle}
+          details={<p>{t().write.redoBody(NAMES[asked])}</p>}
+          action={t().write.redoAction}
+          isDestructive
+          run={() => write(asked)}
+          onClose={() => setAsked(undefined)}
+          focusAfter={() => buttons.current?.querySelector('button')?.focus()}
+        />
+      )}
     </footer>
   )
 }

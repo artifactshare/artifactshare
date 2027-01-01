@@ -6,8 +6,9 @@ import { useLoad } from './hooks'
 export const NAMES: Record<Assistant, string> = {
   claude: 'Claude',
   chatgpt: 'ChatGPT',
+  opencode: 'OpenCode',
 }
-const LAST = 'last-assistant'
+const USUAL = 'last-assistant'
 let known: Assistant[] | undefined
 
 export function useAssistants(): Assistant[] | undefined {
@@ -17,10 +18,15 @@ export function useAssistants(): Assistant[] | undefined {
     setAssistants(next)
   }
   useLoad('assistants', loadAssistants, show, () => show([]))
-  if (!assistants) return undefined
-  const last = localStorage.getItem(LAST)
-  return assistants.toSorted((a, b) => Number(b === last) - Number(a === last))
+  return assistants && usualFirst(assistants)
 }
 
-export const rememberAssistant = (assistant: Assistant) =>
-  localStorage.setItem(LAST, assistant)
+export function usualFirst(assistants: Assistant[]): Assistant[] {
+  const usual = localStorage.getItem(USUAL)
+  return assistants.toSorted(
+    (a, b) => Number(b === usual) - Number(a === usual),
+  )
+}
+
+export const keepUsual = (assistant: Assistant) =>
+  localStorage.setItem(USUAL, assistant)

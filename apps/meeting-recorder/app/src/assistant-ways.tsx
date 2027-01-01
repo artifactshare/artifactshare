@@ -1,4 +1,5 @@
 import { Button } from '@artifactshare/ui/button'
+import { RadioGroup, RadioGroupItem } from '@artifactshare/ui/radio-group'
 import {
   Tabs,
   TabsContent,
@@ -14,11 +15,12 @@ import { records } from './i18n/records.ts'
 import { t } from './i18n/text.ts'
 import { CopyButton, Heading } from './parts'
 import { CodeBlock, PromptText } from './prompt-text'
-import { NAMES } from './use-assistants'
+import { NAMES, keepUsual, usualFirst } from './use-assistants'
 
 const TOOLS: Record<Assistant, string> = {
   claude: 'Claude Code',
   chatgpt: 'Codex',
+  opencode: 'OpenCode',
 }
 
 export function useAssistantWays() {
@@ -37,6 +39,7 @@ export function AssistantWays({
   onOpen: () => void
 }) {
   const text = t().ways
+  const [chosen, setChosen] = useState<Assistant>()
   if (!ways?.length)
     return (
       <section className="flex flex-col gap-3 text-sm">
@@ -46,39 +49,45 @@ export function AssistantWays({
         </p>
       </section>
     )
+  const usual = chosen ?? usualFirst(ways.map((way) => way.assistant))[0]
+  const choose = (assistant: Assistant) => {
+    keepUsual(assistant)
+    setChosen(assistant)
+  }
+  const hasChoice = ways.length > 1
   return (
     <section className="flex flex-col gap-3 text-sm">
       <div>
         <Heading>{text.title}</Heading>
-        <p className="text-muted-foreground mt-3 text-pretty">{text.body}</p>
+        <p className="text-muted-foreground mt-3 text-pretty">
+          {hasChoice ? text.choose : text.only}
+        </p>
       </div>
-      <ul className="border-divider border-t">
-        {ways.map(({ assistant, last }) => (
-          <li
-            key={assistant}
-            className="border-divider flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b py-3"
-          >
-            <div>
-              <h3 className="font-semibold">{NAMES[assistant]}</h3>
-              <p className="text-muted-foreground text-xs">
-                {TOOLS[assistant]}
-              </p>
-            </div>
-            {last ? (
-              <div className="min-w-0 text-right">
-                <p className="wrap-anywhere">
-                  {last.model ? text.last(last.model) : text.untold}
-                </p>
-                <p className="text-muted-foreground text-xs">
-                  {text.effort(last.effort ?? undefined)}
-                </p>
-              </div>
-            ) : (
-              <p className="text-muted-foreground text-xs">{text.unused}</p>
-            )}
-          </li>
-        ))}
-      </ul>
+      {hasChoice ? (
+        <RadioGroup
+          aria-label={text.usual}
+          value={usual}
+          onValueChange={(value) => choose(value as Assistant)}
+          className="border-divider gap-0 border-t"
+        >
+          {ways.map((way) => (
+            <label key={way.assistant} className={ROW}>
+              <RadioGroupItem
+                value={way.assistant}
+                aria-label={NAMES[way.assistant]}
+                aria-describedby={modelId(way)}
+              />
+              <Facets way={way} />
+            </label>
+          ))}
+        </RadioGroup>
+      ) : (
+        ways.map((way) => (
+          <div key={way.assistant} className={`${ROW} border-t`}>
+            <Facets way={way} />
+          </div>
+        ))
+      )}
       <div>
         <Button
           ref={takesFocus ? focusOnce : undefined}
@@ -89,6 +98,43 @@ export function AssistantWays({
         </Button>
       </div>
     </section>
+  )
+}
+
+const ROW = 'border-divider flex items-center gap-3 border-b py-3'
+const modelId = ({ assistant }: AssistantWay) => `model-of-${assistant}`
+
+function Facets({ way }: { way: AssistantWay }) {
+  const [name, tool] = [NAMES[way.assistant], TOOLS[way.assistant]]
+  return (
+    <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <span>
+        <span className="block font-semibold">{name}</span>
+        {tool !== name && (
+          <span className="text-muted-foreground block text-xs">{tool}</span>
+        )}
+      </span>
+      <span id={modelId(way)} className="min-w-0">
+        <Model way={way} />
+      </span>
+    </span>
+  )
+}
+
+function Model({ way: { model, last } }: { way: AssistantWay }) {
+  const text = t().ways
+  if (model) return <span className="wrap-anywhere">{text.set(model)}</span>
+  if (!last)
+    return <span className="text-muted-foreground text-xs">{text.unused}</span>
+  return (
+    <span className="block text-right">
+      <span className="block wrap-anywhere">
+        {last.model ? text.last(last.model) : text.untold}
+      </span>
+      <span className="text-muted-foreground block text-xs">
+        {text.effort(last.effort ?? undefined)}
+      </span>
+    </span>
   )
 }
 
