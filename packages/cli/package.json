@@ -59,7 +59,7 @@
     "@types/node": "22.20.8",
     "rolldown": "1.6.0",
     "ts-pattern": "5.9.2",
-    "tsdown": "0.23.12",
+    "tsdown": "0.23.13",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
