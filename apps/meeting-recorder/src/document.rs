@@ -241,7 +241,7 @@ fn started(id: MeetingId) -> Result<String> {
 }
 
 /// Stands for what the app has not transcribed yet, so that nobody takes the transcript for complete.
-const UNREAD: &str = "（英語の発言。まだ文字起こししていない）";
+const UNREAD: &str = "（英語：まだ文字起こしされていません）";
 
 /// Names the voices as the app does in `format.ts`.
 fn lines(segments: &[Segment], names: &[String]) -> Vec<Line> {

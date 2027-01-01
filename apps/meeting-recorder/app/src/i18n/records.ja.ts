@@ -58,7 +58,7 @@ export const ja = {
     }`,
   memoOfRecorder: '録音した人のメモ',
   transcript: '文字起こし',
-  unread: '（英語の発言。まだ文字起こししていない）',
+  unread: '（英語：まだ文字起こしされていません）',
 
   minutesRequest: (
     title: string,

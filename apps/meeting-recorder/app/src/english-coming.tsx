@@ -25,7 +25,7 @@ export function EnglishComing({
   const isQueued = english.state === 'reading' && isRecording
   const body = {
     downloading: text.downloadingBody,
-    waiting: t().setup.downloadStuck,
+    waiting: text.waitingBody,
     reading: isQueued ? text.queuedBody : text.readingBody,
     failed: text.failedBody,
   }[english.state]

@@ -393,16 +393,18 @@ export const en: Text = {
     },
     english: {
       label: 'English transcription',
-      downloading: 'Getting ready to transcribe the English parts',
+      downloading: 'Downloading data for English',
       downloadingBody:
-        'About 710 MB is downloaded, only this once. You can use other screens in the meantime.',
+        'About 710 MB, only this once. You can use other screens in the meantime.',
       readable: 'You can already read the Japanese parts.',
       notInMinutes: 'Minutes written now leave out the English parts.',
       join: (parts) => parts.join(' '),
       queuedBody: 'This starts when the current recording ends.',
       percent: (n) => `${n}%`,
       progress: 'Download progress',
-      waiting: 'The English parts cannot be transcribed yet',
+      waiting: 'The download of the English data has stopped',
+      waitingBody:
+        'The app keeps trying. You can still record. If this keeps happening, check your network and the free space on this computer.',
       reading: 'Transcribing the English parts',
       readingBody:
         'They are added to the transcript when this is finished. You can use other screens in the meantime.',
