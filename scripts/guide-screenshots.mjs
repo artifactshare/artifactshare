@@ -698,12 +698,6 @@ async function blogShots(run, versions) {
     })
     await dialog.getByRole('button').first().click()
     await everyone.click()
-    await dialog.getByRole('button').first().click()
-    await everyone.waitFor()
-    await save(page, image('share'), {
-      clip: { x: 200, y: 80, width: 600, height: 480 },
-    })
-    await everyone.click()
     await dialog
       .getByRole('button', { name: t('visibilityDialog.save'), exact: true })
       .click()
