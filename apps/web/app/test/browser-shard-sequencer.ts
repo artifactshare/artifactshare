@@ -17,6 +17,8 @@ export function partitionBrowserFiles<T extends Specification>(
   specifications: readonly T[],
   count: number,
   weights: Durations = durations,
+  // Time the first shard's runner spends on other steps.
+  firstShardReservedMs = 0,
 ) {
   if (
     !Number.isSafeInteger(count) ||
@@ -24,6 +26,8 @@ export function partitionBrowserFiles<T extends Specification>(
     count > specifications.length
   )
     throw new Error('Browser shards require one or more files in every shard')
+  if (!Number.isFinite(firstShardReservedMs) || firstShardReservedMs < 0)
+    throw new Error('Reserved shard time must be zero or more milliseconds')
   const keys = new Set<string>()
   const estimated = specifications.map((specification) => {
     const key = JSON.stringify([specification.project, specification.file])
@@ -42,9 +46,9 @@ export function partitionBrowserFiles<T extends Specification>(
       b.milliseconds - a.milliseconds ||
       (a.key < b.key ? -1 : a.key > b.key ? 1 : 0),
   )
-  const shards = Array.from({ length: count }, () => ({
+  const shards = Array.from({ length: count }, (_, index) => ({
     specifications: [] as T[],
-    milliseconds: 0,
+    milliseconds: index === 0 ? firstShardReservedMs : 0,
   }))
   for (const entry of estimated) {
     const lightest = shards.reduce((best, shard) =>
@@ -74,9 +78,12 @@ export default class BrowserDurationSequencer extends BaseSequencer {
         '/',
       ),
     }))
-    const selected = partitionBrowserFiles(specifications, shard.count)[
-      shard.index - 1
-    ]!
+    const selected = partitionBrowserFiles(
+      specifications,
+      shard.count,
+      durations,
+      Number(process.env.BROWSER_FIRST_SHARD_RESERVED_MS ?? 0),
+    )[shard.index - 1]!
     console.info(
       `Browser shard ${shard.index}/${shard.count}: ${selected.specifications.length}/${files.length} discovered files, ${Math.round(selected.milliseconds / 1000)}s historical estimate`,
     )
