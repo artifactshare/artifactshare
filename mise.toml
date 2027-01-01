@@ -3,5 +3,5 @@
 # a pnpm that cannot switch to the pinned version exits 0 having run nothing,
 # so validation reports success while doing no work.
 [tools]
-node = "24.22.3"
-pnpm = "12.30.1"
+node = "24.24.0"
+pnpm = "12.31.0"
