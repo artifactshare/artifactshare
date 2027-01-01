@@ -379,6 +379,7 @@ fn read_english(
     mut segments: Vec<Segment>,
     progress: impl Fn(f64) -> Result<()>,
 ) -> Result<Vec<Segment>> {
+    join_fragments(&mut segments);
     let unread: Vec<usize> = (0..segments.len()).filter(|i| segments[*i].unread).collect();
     let pieces = work.0.join("english");
     std::fs::create_dir_all(&pieces)?;
@@ -406,6 +407,30 @@ fn read_english(
         }
     }
     bail!("no device could read the English\n{}", failures.join("\n"))
+}
+
+/// Gives a short unread piece back to the one it was cut from without a pause. The voices are not always
+/// told apart where they change, and the model for English makes up a "Thank you." for the end of a word.
+fn join_fragments(segments: &mut Vec<Segment>) {
+    const FRAGMENT: f64 = 1.5;
+    const PAUSE: f64 = 0.1;
+    let mut joined: Vec<Segment> = Vec::new();
+    for segment in segments.drain(..) {
+        let before = joined.iter_mut().rfind(|before| before.source == segment.source);
+        match before {
+            Some(before)
+                if before.unread
+                    && segment.unread
+                    && segment.end - segment.start < FRAGMENT
+                    && segment.start - before.end < PAUSE =>
+            {
+                before.end = segment.end;
+                before.text.push_str(&segment.text);
+            }
+            _ => joined.push(segment),
+        }
+    }
+    *segments = joined;
 }
 
 /// The utterances of both sides, each of one voice.
@@ -647,6 +672,29 @@ mod tests {
         let ends = [0, 4, 11, 12, 14].map(|at| at * second);
         // Nobody was heard after 12 seconds. The silence from 8 seconds on is no piece of its own.
         assert_eq!(pieces, [ends[0]..ends[1], ends[1]..ends[2], ends[2]..ends[3], ends[3]..ends[4]]);
+    }
+
+    #[test]
+    fn only_an_unread_fragment_goes_back_to_the_utterance_before_it() {
+        let segment = |start, end, unread| Segment {
+            source: Source::System,
+            start,
+            end,
+            speaker: None,
+            text: "a".into(),
+            unread,
+        };
+        let joined = |segments: [Segment; 2]| {
+            let mut segments = segments.to_vec();
+            join_fragments(&mut segments);
+            segments.iter().map(|segment| (segment.start, segment.end)).collect::<Vec<_>>()
+        };
+        let sentence = || segment(0.0, 5.0, true);
+        assert_eq!(joined([sentence(), segment(5.02, 6.1, true)]), [(0.0, 6.1)]);
+        // A pause, a whole sentence, and Japanese.
+        assert_eq!(joined([sentence(), segment(5.5, 6.1, true)]), [(0.0, 5.0), (5.5, 6.1)]);
+        assert_eq!(joined([sentence(), segment(5.02, 8.0, true)]), [(0.0, 5.0), (5.02, 8.0)]);
+        assert_eq!(joined([sentence(), segment(5.02, 6.1, false)]), [(0.0, 5.0), (5.02, 6.1)]);
     }
 
     #[test]
