@@ -1,6 +1,7 @@
 import { Accounts } from './accounts'
 import { AgentSkillSection } from './agent-skill'
-import type { Calendar, Company, Meeting } from './api'
+import { AppUpdate } from './app-update'
+import type { Calendar, Company, Meeting, Setup } from './api'
 import { CalendarLink } from './calendar-link'
 import { LanguageField } from './language-field'
 import { Heading, Page } from './parts'
@@ -9,12 +10,16 @@ import { MeetingBar } from './sidebar'
 import { t } from './i18n/text.ts'
 
 export function SettingsScreen({
+  setup,
+  updateAsks,
   meetings,
   companies,
   calendar,
   onCalendar,
   onChanged,
 }: {
+  setup: Setup | undefined
+  updateAsks: number
   meetings: Meeting[]
   companies: Company[]
   calendar: Calendar | undefined
@@ -29,6 +34,14 @@ export function SettingsScreen({
           {t().settings.title}
         </h1>
         <LanguageField />
+        {setup && (
+          <AppUpdate
+            key={updateAsks}
+            setup={setup}
+            takesFocus={updateAsks > 0}
+            onChecked={onChanged}
+          />
+        )}
         <CalendarLink calendar={calendar} onChanged={onCalendar} />
         <Accounts
           companies={companies}

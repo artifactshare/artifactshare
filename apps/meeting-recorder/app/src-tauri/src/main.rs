@@ -7,6 +7,8 @@ mod calendar;
 mod calls;
 mod finisher;
 mod language;
+#[cfg(target_os = "macos")]
+mod menu;
 mod model;
 #[cfg(any(target_os = "macos", test))]
 mod old_name;
@@ -346,8 +348,8 @@ struct MinutesView {
 struct Setup {
     model: ModelState,
     mic_heard: bool,
-    /// A newer version waits for the user, and nothing would be interrupted by it.
-    update_ready: bool,
+    version: String,
+    update: updates::State,
     /// The accounts on Artifact Share that the user signed in to.
     companies: Vec<Company>,
 }
@@ -377,12 +379,38 @@ fn meetings(app: State<Arc<App>>) -> Answer<Vec<MeetingView>> {
 }
 
 #[tauri::command(async)]
-fn setup(app: State<Arc<App>>) -> Setup {
+fn setup(app: State<Arc<App>>, tauri: AppHandle) -> Setup {
     Setup {
         model: app.models.state(),
         mic_heard: app.mic_heard.exists(),
-        update_ready: app.updates.is_ready() && app.finisher.is_idle() && app.desk.is_idle(),
+        version: tauri.package_info().version.to_string(),
+        update: app.updates.state(app.finisher.is_idle() && app.desk.is_idle()),
         companies: app.companies(),
+    }
+}
+
+/// Returns at once. `setup` tells how the check goes.
+#[tauri::command(async)]
+fn check_update(app: State<Arc<App>>, tauri: AppHandle) {
+    start_update_check(&app, &tauri);
+}
+
+fn start_update_check(app: &Arc<App>, tauri: &AppHandle) {
+    if app.updates.begin() {
+        let (app, tauri) = (app.clone(), tauri.clone());
+        std::thread::spawn(move || app.updates.finish(&tauri));
+    }
+}
+
+/// Checks from the menu bar. The settings show how it goes.
+#[cfg(target_os = "macos")]
+fn follow_menu(tauri: &AppHandle, item: &str) {
+    if item != menu::CHECK_UPDATE {
+        return;
+    }
+    start_update_check(&tauri.state::<Arc<App>>(), tauri);
+    if let Err(error) = show_main(tauri).and_then(|()| tauri.emit_to(MAIN, "update-check", ())) {
+        eprintln!("cannot show the update check: {error}");
     }
 }
 
@@ -432,8 +460,14 @@ fn language(app: State<Arc<App>>) -> Language {
 }
 
 #[tauri::command(async)]
-fn choose_language(app: State<Arc<App>>, language: Language) -> Answer<()> {
-    app.language.choose(language).map_err(text)
+#[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
+fn choose_language(app: State<Arc<App>>, tauri: AppHandle, language: Language) -> Answer<()> {
+    app.language.choose(language).map_err(text)?;
+    #[cfg(target_os = "macos")]
+    if let Err(error) = menu::show(&tauri, language) {
+        eprintln!("cannot change the language of the menu: {error}");
+    }
+    Ok(())
 }
 
 #[tauri::command(async)]
@@ -852,6 +886,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             meetings,
             setup,
+            check_update,
             update,
             try_recording,
             open_mic_settings,
@@ -937,6 +972,11 @@ fn main() {
                 eprintln!("cannot bring the skill for agents up to date: {error:#}");
             }
             tauri.manage(app.clone());
+            #[cfg(target_os = "macos")]
+            {
+                menu::show(tauri.handle(), app.language.now())?;
+                tauri.on_menu_event(|tauri, event| follow_menu(tauri, event.id().as_ref()));
+            }
             let handle = tauri.handle().clone();
             tauri.deep_link().on_open_url(move |event| follow_link(&handle, &event.urls()));
             let downloader = app.clone();

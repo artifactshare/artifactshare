@@ -72,7 +72,15 @@ export type Setup = {
     | { state: 'downloading' | 'waiting'; share: number }
     | { state: 'ready' }
   mic_heard: boolean
-  update_ready: boolean
+  version: string
+  update:
+    | 'unchecked'
+    | 'checking'
+    | 'downloading'
+    | 'latest'
+    | 'failed'
+    | 'waiting'
+    | 'ready'
   companies: Company[]
 }
 
@@ -164,11 +172,14 @@ export const listMeetings = () => invoke<Meeting[]>('meetings')
 export const loadSetup = () => invoke<Setup>('setup')
 export const tryRecording = () => invoke<boolean>('try_recording')
 export const openMicSettings = () => invoke<void>('open_mic_settings')
+export const checkUpdate = () => invoke<void>('check_update')
 export const updateApp = () => invoke<void>('update')
-export function onNewMeeting(show: () => void) {
-  const stop = listen('new-meeting', show)
+const subscribeTo = (event: string) => (show: () => void) => {
+  const stop = listen(event, show)
   return () => void stop.then((unlisten) => unlisten())
 }
+export const onNewMeeting = subscribeTo('new-meeting')
+export const onUpdateCheck = subscribeTo('update-check')
 export const startMeeting = (planned: Planned) =>
   invoke<number>('start', { planned })
 export const loadCalendar = () => invoke<Calendar>('calendar')

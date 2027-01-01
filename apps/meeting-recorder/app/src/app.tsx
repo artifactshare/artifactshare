@@ -10,6 +10,7 @@ import {
   loadCalendar,
   loadSetup,
   onNewMeeting,
+  onUpdateCheck,
 } from './api'
 import {
   ALL_COMPANIES,
@@ -46,6 +47,7 @@ export function App() {
   const [calendar, setCalendar] = useState<Calendar>()
   const [openId, setOpenId] = useState<OpenPage>()
   const [arrivedId, setArrivedId] = useState<number>()
+  const [updateAsks, setUpdateAsks] = useState(0)
   const recording = meetings?.find(isRecording)
 
   const { failingPages, updatePages } = usePages()
@@ -115,7 +117,16 @@ export function App() {
   const companies = knownCompanies(meetings ?? [], signedInTo)
   const leave = () => setOpenId(undefined)
 
-  useSubscription(() => onNewMeeting(leave))
+  useSubscription(onNewMeeting, leave)
+  useSubscription(onUpdateCheck, () => {
+    if (recording) {
+      toast(t().update.afterRecording)
+      return
+    }
+    setOpenId('settings')
+    setUpdateAsks((asks) => asks + 1)
+    void refresh()
+  })
 
   const filter = usableFilter(company, companies, meetings ?? [])
   const meeting =
@@ -130,6 +141,7 @@ export function App() {
       openId={page}
       onOpen={(id) => {
         setArrivedId(undefined)
+        setUpdateAsks(0)
         setOpenId(id)
       }}
       filter={filter}
@@ -138,6 +150,8 @@ export function App() {
     >
       {page === 'settings' ? (
         <SettingsScreen
+          setup={setup}
+          updateAsks={updateAsks}
           meetings={meetings ?? []}
           companies={companies}
           calendar={calendar}

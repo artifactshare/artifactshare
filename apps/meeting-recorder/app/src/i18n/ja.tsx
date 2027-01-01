@@ -49,6 +49,20 @@ export const ja = {
   },
 
   update: {
+    section: 'アプリの更新',
+    version: (version: string) => `バージョン ${version}`,
+    check: '更新を確認',
+    checking: '確認中',
+    checkingBody: '新しいバージョンがあるか確認しています',
+    downloading: 'ダウンロード中',
+    downloadingBody:
+      '新しいバージョンをダウンロードしています。終わると、ここから更新できます',
+    latest: '最新のバージョンです',
+    waiting:
+      '新しいバージョンを用意できました。文字起こしや議事録の作成が終わると、ここから更新できます',
+    checkFailed:
+      '新しいバージョンを確認またはダウンロードできませんでした。今のバージョンはそのまま使えます。ネットワークを確認して、もう一度お試しください',
+    afterRecording: '更新の確認は、録音が終わってから「設定」で見られます',
     title: '新しいバージョンがあります',
     action: '更新する',
     updating: '更新しています',
