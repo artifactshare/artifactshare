@@ -1,6 +1,6 @@
 //! Brings every recording to its transcript, one at a time and never during a meeting.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::process::Child;
 use std::sync::Mutex;
@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use meeting_recorder::folder::Status;
+use meeting_recorder::language::Spoken;
 
 use crate::model::{ModelState, Models};
 use crate::tools::{self, Speech};
@@ -27,6 +28,8 @@ struct State {
     running: Option<Running>,
     /// Why the last try failed. The next one waits for the user or a restart of the app.
     failures: HashMap<MeetingId, String>,
+    /// The English in these could not be read. The rest of the transcript is there.
+    unreadable: HashSet<MeetingId>,
     paused: bool,
 }
 
@@ -34,6 +37,18 @@ struct Running {
     id: MeetingId,
     transcriber: Child,
     since: Instant,
+}
+
+impl State {
+    /// Stops the work on a meeting, if there is any.
+    fn interrupt(&mut self, id: MeetingId) -> Result<()> {
+        if let Some(running) = self.running.as_mut().filter(|running| running.id == id) {
+            running.transcriber.kill()?;
+            running.transcriber.wait()?;
+            self.running = None;
+        }
+        Ok(())
+    }
 }
 
 impl Finisher {
@@ -69,7 +84,12 @@ impl Finisher {
                 }
                 state.running = None;
                 if !status.success() {
-                    state.failures.insert(id, error.trim().to_owned());
+                    if matches!(library.recording(id).status()?, Status::Transcribed) {
+                        eprintln!("cannot read the English of {id}: {}", error.trim());
+                        state.unreadable.insert(id);
+                    } else {
+                        state.failures.insert(id, error.trim().to_owned());
+                    }
                 }
             }
         }
@@ -77,9 +97,17 @@ impl Finisher {
             if state.failures.contains_key(&id) {
                 continue;
             }
+            let waits = match status {
+                Status::Recorded => model_ready,
+                Status::Transcribed if !state.unreadable.contains(&id) && library.has_unread(id)? => {
+                    model.want_english();
+                    model.english() == ModelState::Ready
+                }
+                _ => false,
+            };
             let step = match status {
                 Status::Interrupted => library.recording(id).recover().map(drop),
-                Status::Recorded if model_ready && !recording && state.running.is_none() => {
+                _ if waits && !recording && state.running.is_none() => {
                     tools::transcribe(&library.path(id), speech).map(|transcriber| {
                         state.running = Some(Running { id, transcriber, since: Instant::now() });
                     })
@@ -104,24 +132,37 @@ impl Finisher {
         self.state.lock().unwrap().failures.get(&id).cloned()
     }
 
+    pub fn is_unreadable(&self, id: MeetingId) -> bool {
+        self.state.lock().unwrap().unreadable.contains(&id)
+    }
+
     pub fn retry(&self, id: MeetingId) {
-        self.state.lock().unwrap().failures.remove(&id);
+        let mut state = self.state.lock().unwrap();
+        state.failures.remove(&id);
+        state.unreadable.remove(&id);
     }
 
     /// Makes the transcript of a meeting anew.
-    pub fn redo(&self, library: &Library, id: MeetingId) -> Result<()> {
-        let _state = self.state.lock().unwrap();
-        library.recording(id).redo_transcript()
+    pub fn redo(&self, library: &Library, id: MeetingId, spoken: Spoken) -> Result<()> {
+        let mut state = self.state.lock().unwrap();
+        state.interrupt(id)?;
+        state.unreadable.remove(&id);
+        library.recording(id).redo_transcript(spoken)
+    }
+
+    pub fn delete(&self, library: &Library, id: MeetingId) -> Result<()> {
+        let mut state = self.state.lock().unwrap();
+        // A meeting without a transcript waits for it, and the library refuses.
+        if matches!(library.recording(id).status()?, Status::Transcribed) {
+            state.interrupt(id)?;
+        }
+        library.delete(id)
     }
 
     /// Gives up on a new transcript and takes the previous one back.
     pub fn go_back(&self, library: &Library, id: MeetingId) -> Result<()> {
         let mut state = self.state.lock().unwrap();
-        if let Some(running) = state.running.as_mut().filter(|running| running.id == id) {
-            running.transcriber.kill()?;
-            running.transcriber.wait()?;
-            state.running = None;
-        }
+        state.interrupt(id)?;
         state.failures.remove(&id);
         library.recording(id).restore_transcript()
     }

@@ -6,6 +6,9 @@ import { useFollow } from './hooks'
 import { PlayFrom } from './player'
 import { t } from './i18n/text.ts'
 
+const languageOf = (text: string) =>
+  /[\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Han}]/u.test(text) ? 'ja' : 'en'
+
 export function Transcript({
   segments,
   nameOf,
@@ -44,7 +47,13 @@ export function Transcript({
               >
                 {name}
               </p>
-              <p className="text-base leading-(--lh-prose) wrap-anywhere">
+              <p
+                lang={segment.unread ? undefined : languageOf(segment.text)}
+                className={cn(
+                  'text-base leading-(--lh-prose) wrap-anywhere',
+                  segment.unread && 'text-muted-foreground',
+                )}
+              >
                 {segment.text}
               </p>
             </div>

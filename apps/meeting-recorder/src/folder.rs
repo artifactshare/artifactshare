@@ -10,6 +10,7 @@
 //! | `transcript.lock` | locked by the transcriber for as long as it runs |
 //! | `transcribing/` | its unfinished work |
 //! | `transcript.json` | the transcript is complete |
+//! | `language.json` | the language that the user gave for the meeting, if any |
 //! | `previous.json` | the transcript to go back to while a new one is made |
 
 use std::fs::{File, OpenOptions, TryLockError};
@@ -21,6 +22,7 @@ use anyhow::{Context, Result, ensure};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use crate::language::Spoken;
 use crate::track::{self, Track, TrackStats};
 use crate::transcript::Transcript;
 
@@ -183,9 +185,19 @@ impl RecordingFolder {
     }
 
     /// Puts the transcript aside, so that the recording waits for a new one.
-    pub fn redo_transcript(&self) -> Result<()> {
+    pub fn redo_transcript(&self, spoken: Spoken) -> Result<()> {
         let _lock = self.lock_transcript()?;
+        write_whole(&self.spoken_path(), &serde_json::to_vec(&spoken)?)?;
         Ok(std::fs::rename(self.transcript_path(), self.previous_path())?)
+    }
+
+    /// The language that the user gave for the meeting.
+    pub fn spoken(&self) -> Result<Spoken> {
+        Ok(read_json(&self.spoken_path())?.unwrap_or_default())
+    }
+
+    fn spoken_path(&self) -> PathBuf {
+        self.path.join("language.json")
     }
 
     /// Takes the transcript back that was put aside, unless the new one is complete.
@@ -393,16 +405,16 @@ mod tests {
         let engine = || folder.transcript().unwrap().map(|transcript| transcript.engine);
         drop(folder.start().unwrap());
         folder.recover().unwrap();
-        assert!(folder.redo_transcript().is_err());
+        assert!(folder.redo_transcript(Spoken::Auto).is_err());
         save("old");
-        folder.redo_transcript().unwrap();
+        folder.redo_transcript(Spoken::Auto).unwrap();
         assert!(matches!(folder.status().unwrap(), Status::Recorded) && folder.has_previous_transcript());
         std::fs::create_dir(folder.scratch_path()).unwrap();
         folder.restore_transcript().unwrap();
         assert_eq!(engine().as_deref(), Some("old"));
         assert!(!folder.scratch_path().exists());
 
-        folder.redo_transcript().unwrap();
+        folder.redo_transcript(Spoken::Auto).unwrap();
         save("new");
         assert!(!folder.has_previous_transcript());
         folder.restore_transcript().unwrap();

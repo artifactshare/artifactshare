@@ -19,6 +19,7 @@ export function Confirm({
   hint,
   title,
   details,
+  fields,
   action,
   isDestructive,
   failure,
@@ -30,6 +31,7 @@ export function Confirm({
   hint?: string
   title: string
   details: ReactNode
+  fields?: ReactNode
   action: string
   isDestructive?: boolean
   failure?: string
@@ -76,6 +78,7 @@ export function Confirm({
             <div className="flex flex-col gap-2">{details}</div>
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {fields}
         {state === 'failed' && failure && <ErrorNote>{failure}</ErrorNote>}
         <AlertDialogFooter>
           <AlertDialogCancel>{t().common.cancel}</AlertDialogCancel>

@@ -163,7 +163,7 @@ function FailureIcon() {
   )
 }
 
-function useRetry({ id }: Meeting, onChanged: () => Promise<void>) {
+export function useRetry({ id }: Meeting, onChanged: () => Promise<void>) {
   const [state, setState] = useState<'idle' | 'asked' | 'failed'>('idle')
   const start = async () => {
     setState('asked')
@@ -181,15 +181,25 @@ function useRetry({ id }: Meeting, onChanged: () => Promise<void>) {
 
 type Retry = ReturnType<typeof useRetry>
 
-function RetryButton({ retry }: { retry: Retry }) {
+export function RetryButton({
+  retry,
+  variant,
+}: {
+  retry: Retry
+  variant?: 'outline'
+}) {
   return (
-    <Button onClick={retry.start} pending={retry.state === 'asked'}>
+    <Button
+      variant={variant}
+      onClick={retry.start}
+      pending={retry.state === 'asked'}
+    >
       {t().transcribing.retry}
     </Button>
   )
 }
 
-function RetryError({ retry }: { retry: Retry }) {
+export function RetryError({ retry }: { retry: Retry }) {
   if (retry.state !== 'failed') return null
   return (
     <ErrorNote className="basis-full">{t().transcribing.startFailed}</ErrorNote>

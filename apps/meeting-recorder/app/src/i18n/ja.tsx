@@ -26,8 +26,8 @@ export const ja = {
     transcription: '文字起こしの準備',
     done: '完了しました',
     downloadStuck:
-      'ダウンロードが止まっています。録音はできます。自動でやり直しています。続くときは、ネットワークと PC の空き容量を確認してください',
-    downloading: '約 470 MB をダウンロードしています。終わる前でも録音できます',
+      'ダウンロードが止まったため、自動でやり直しています。このまま録音はできます。続くときは、ネットワークと PC の空き容量を確認してください',
+    downloading: '約 510 MB をダウンロードしています。終わる前でも録音できます',
     progress: 'ダウンロードの進み具合',
     calls:
       'このアプリを開いておくと、Zoom、Teams、ブラウザの会議が始まったときに、録音するかを確認します。会議が終わると、録音は自動で止まります。',
@@ -45,7 +45,7 @@ export const ja = {
     settingsFailed:
       '設定を開けませんでした。PC の設定で「マイク」を検索すると、許可を確認できます',
     startFailed:
-      '録音は始まっていません。マイクがつながっているか、このアプリにマイクが許可されているかを確認して、もう一度お試しください',
+      '録音を始められませんでした。マイクがつながっているか、このアプリにマイクが許可されているかを確認して、もう一度お試しください',
   },
 
   update: {
@@ -59,10 +59,10 @@ export const ja = {
       '新しいバージョンをダウンロードしています。終わると、ここから更新できます',
     latest: '最新のバージョンです',
     waiting:
-      '新しいバージョンを用意できました。文字起こしや議事録の作成が終わると、ここから更新できます',
+      '新しいバージョンの準備ができました。文字起こしや議事録の作成が終わると、ここから更新できます',
     checkFailed:
-      '新しいバージョンを確認またはダウンロードできませんでした。今のバージョンはそのまま使えます。ネットワークを確認して、もう一度お試しください',
-    afterRecording: '更新の確認は、録音が終わってから「設定」で見られます',
+      '新しいバージョンの確認やダウンロードができませんでした。今のバージョンはそのまま使えます。ネットワークを確認して、もう一度お試しください',
+    afterRecording: '録音が終わってから、「設定」で更新を確認できます',
     title: '新しいバージョンがあります',
     action: '更新する',
     updating: '更新しています',
@@ -110,7 +110,7 @@ export const ja = {
     disconnectFailed: '解除できませんでした。もう一度お試しください',
     expired:
       'カレンダーを読み込めなくなりました。もう一度つなぐと、今日の予定がまた表示されます',
-    body: 'つなぐと、今日の会議が「新しい会議」に並びます。録音に予定の名前が付き、毎週の会議なら前回とつながります。自分のカレンダーの予定を読むだけで、変更はしません。',
+    body: 'つなぐと、今日の会議が「新しい会議」に並びます。録音に予定の名前が付き、毎週の会議なら前回とつながります。自分のカレンダーの予定を読み取るだけで、変更はしません。',
     waiting: 'ブラウザで Google にログインして、許可してください',
     connect: 'Google カレンダーにつなぐ',
     reconnect: 'もう一度つなぐ',
@@ -139,11 +139,12 @@ export const ja = {
     title: '会議を録音する',
     lead: '自分の声と、この PC から聞こえる相手の声を録音して、文字起こしと議事録にします。音声はこの PC の外に送りません。',
     consent: '始める前に、参加者の同意を取ってください。',
-    spokenLanguage: null as string | null,
+    spokenLanguage:
+      '日本語と英語の会議を文字起こしできます。言語は自動で判別します。',
     start: '録音を始める',
     startUnplanned: '予定にない会議を録音する',
     listFailed:
-      '会議の一覧を読み込めませんでした。録音は消していません。自動でやり直しています。続くときは、アプリを開き直してください',
+      '会議の一覧を読み込めませんでした。録音は残っています。自動でやり直しています。続くときは、アプリを開き直してください',
     copyConsent: '同意のお願いをコピー',
     consentRequest: (hasPages: boolean) =>
       `この会議を録音して、文字起こしを作成してもよろしいでしょうか。音声は私の PC の中だけに保存します。${
@@ -209,7 +210,7 @@ export const ja = {
     signOutNamed: (name: string) => `${name} からログアウト`,
     signOutTitle: (name: string) => `${name} からログアウトしますか？`,
     signOutBody: (email: string) =>
-      `会議は、この PC にも Artifact Share にも残ります。${email} でログインし直すまで、新しい変更は保存しません。`,
+      `会議は、この PC にも Artifact Share にも残ります。${email} でログインし直すまで、新しい変更は Artifact Share に保存しません。`,
     signOutAction: 'ログアウトする',
     signOutFailed:
       'ログアウトできませんでした。ネットワークを確認して、もう一度お試しください',
@@ -217,7 +218,7 @@ export const ja = {
     signInAgain: 'ログインし直す',
     signInAgainNamed: (name: string) => `${name} にログインし直す`,
     remove: 'この PC の会議を削除',
-    removeNamed: (name: string) => `${name} の、この PC の会議を削除`,
+    removeNamed: (name: string) => `この PC にある ${name} の会議を削除`,
     removeTitle: (name: string) =>
       `${name} の会議を、この PC から削除しますか？`,
     removeBody: (count: number) =>
@@ -363,7 +364,8 @@ export const ja = {
     memoFailed: 'メモを保存できませんでした。PC の空き容量を確認してください',
     showRequest: '指示を見る',
     stopWaiting: '待つのをやめる',
-    noSpeech: '話し声は見つかりませんでした。録音は残っています。',
+    noSpeech:
+      '日本語か英語の話し声を聞き取れませんでした。録音は残っています。',
     recordingSince: (started: string) =>
       `${started} から。ウィンドウを閉じても録音は続きます`,
     onlyHere: 'この PC だけにあります',
@@ -373,13 +375,42 @@ export const ja = {
         {names.length > 1 && <>と{names[1]}</>}は Artifact Share にもあります
       </>
     ),
-    redo: 'やり直す',
-    redoTitle: '録音から文字起こしをやり直しますか？',
+    redoTitle: 'この録音の文字起こしをやり直しますか？',
     redoBody:
-      '今のバージョンで、文字起こしを最初からやり直します。前のバージョンで録音した会議は、より正確になることがあります。',
-    redoKeeps:
-      '終わると、新しい文字起こしに置き換わります。途中でも、「前の文字起こしに戻す」で元に戻せます。相手の名前、メモ、議事録は残ります。',
+      '完了すると今の文字起こしは上書きされ、元に戻せません。途中で中止すれば元に戻せます。',
+    redoKeeps: '相手の名前、メモ、議事録は残ります。',
     redoAction: '文字起こしをやり直す',
+    spoken: {
+      label: '会議の言語',
+      auto: '自動判別',
+      autoHint: '日本語と英語が混ざった会議もそのまま文字起こしできます',
+      japanese: '日本語のみ',
+      english: '英語のみ',
+      download:
+        '英語を初めて文字起こしするときは、約 710 MB のデータをダウンロードします。',
+    },
+    english: {
+      label: '英語の文字起こし',
+      downloading: '英語用のデータをダウンロードしています',
+      downloadingBody:
+        '初回だけ必要なデータです（約 710 MB）。ほかの画面に移っても続きます',
+      readable: '日本語の部分はすでに読めます',
+      notInMinutes: 'いま議事録を作ると、英語の部分は含まれません',
+      join: (parts: string[]) => parts.join('。'),
+      queuedBody: '今の録音が終わったら始めます',
+      percent: (n: number) => `${n}%`,
+      progress: 'ダウンロードの進み具合',
+      waiting: '英語用のデータのダウンロードが止まっています',
+      waitingBody:
+        '自動でやり直しています。録音はそのまま続けられます。続くときは、ネットワークと PC の空き容量を確認してください',
+      reading: '英語の部分を文字起こししています',
+      readingBody:
+        '終わると、文字起こしに自動で追加されます。ほかの画面に移っても続きます',
+      queued: '英語の部分はこのあと文字起こしします',
+      failed: '英語の部分を文字起こしできませんでした',
+      failedBody:
+        '録音は残っています。ほかのアプリを閉じてからやり直すと、うまくいくことがあります',
+    },
     remove: '削除',
     removeTitle: (title: string) => `「${title}」を削除しますか？`,
     removeBody:
@@ -438,8 +469,8 @@ export const ja = {
       'ほかの画面に移っても、文字起こしは続きます。アプリを終了すると、次に開いたときに最初からやり直します。',
     startsAfter: {
       recording: '今の録音が終わりしだい、文字起こしを始めます。',
-      meeting: '前の会議が終わりしだい、文字起こしを始めます。',
-      setup: '文字起こしの準備が終わりしだい、文字起こしを始めます。',
+      meeting: '前の会議の文字起こしが終わりしだい、始めます。',
+      setup: '準備が終わりしだい、文字起こしを始めます。',
     },
     thenMinutes: (assistant: string) => `続けて ${assistant} で議事録を作る`,
     thenMinutesHint: '文字起こしとメモを送ります。音声は送りません',
@@ -507,7 +538,7 @@ export const ja = {
     checkAgain: 'もう一度確認',
     add: '共有先を追加',
     addHint:
-      '見られるのは自分だけです。このアプリから共有できるプロジェクトを、ブラウザで追加します。プロジェクトごとに 1 回だけです',
+      '今は自分だけが見られます。このアプリから共有できるプロジェクトを、ブラウザで追加します。追加はプロジェクトごとに 1 回だけです',
     more: '共有先を追加（ブラウザで開く）',
     cannotPost: '投稿する権限がありません',
     readers: (isWorkspace: boolean, hasGuests: boolean) =>
@@ -542,7 +573,7 @@ export const ja = {
       <>
         {readers}が、{what}を見られます
         {isSynced && '。直した内容も、自動で反映されます'}
-        。取り消すと、見られるのは自分だけに戻ります。すでに読まれた内容と、Slack
+        。取り消すと、自分だけが見られる状態に戻ります。すでに読まれた内容と、Slack
         に知らせた投稿は残ります
       </>
     ),
@@ -572,6 +603,8 @@ export const ja = {
     next: (assistant: string) => `このあと ${assistant} で議事録を作ります`,
     startsAfter: (title: string) =>
       `前回の「${title}」の議事録ができたら始めます。ほかの画面に移ってもかまいません`,
+    startsAfterEnglish:
+      '英語の部分の文字起こしが終わったら始めます。ほかの画面に移ってもかまいません',
     writing: (assistant: string) => `${assistant} で議事録を作っています`,
     writingHint: '長い会議では数分かかります。ほかの画面に移っても続きます',
     failed: (assistant: string) =>
@@ -648,7 +681,8 @@ export const ja = {
   questions: {
     label: 'AI からの確認',
     count: (n: number) => `AI から確認したいことが ${n} 件あります`,
-    laterHint: '答えるまで、共有するページとコピーには「（要確認）」と付きます',
+    laterHint:
+      '答えるまで、共有するページとコピーした文章には「（要確認）」と付きます',
     resume: '質問に答える',
     over: '確認が終わりました。議事録に反映しました',
     takeBack: '前の答えを取り消す',
@@ -670,7 +704,7 @@ export const ja = {
   revise: {
     label: 'AI への指示',
     writing: (assistant: string) => `${assistant} が返事を書いています`,
-    late: 'まだ続いています。ほかの会議を開いて待てます',
+    late: 'まだ続いています。ほかの会議を見ながら待てます',
     hint: '1、2 分かかることがあります。ほかの会議を開いても続きます',
     asked: (words: string) => `送った内容: ${words}`,
     failed: (assistant: string) =>

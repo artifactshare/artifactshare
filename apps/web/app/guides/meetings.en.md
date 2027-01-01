@@ -2,7 +2,7 @@
 
 Artifact Share Meetings is a desktop app that records your meetings and transcribes them on your computer. Claude or ChatGPT, whichever you already use, writes the minutes.
 
-It is a preview. It runs on Windows 11 and on Macs with Apple silicon and macOS 26 or later. The app is in English and Japanese, but it can transcribe only meetings in Japanese for now.
+It is a preview. It runs on Windows 11 and on Macs with Apple silicon and macOS 26 or later. The app is in English and Japanese. It transcribes speech in both languages and detects which one was spoken.
 
 ## What it does
 
@@ -23,7 +23,7 @@ Before you record, ask the other people if they agree to it.
 3. Start recording when the meeting begins, and stop when it ends.
 4. When the transcript is ready, choose to make the minutes. If Claude Code or Codex is installed and signed in, the app makes them. Otherwise, use Claude or ChatGPT in your browser with the Artifact Share connector added.
 
-The app first downloads about 470 MB of data for transcription. You can record before the download ends.
+The app first downloads about 510 MB of data for transcription. The first time that it finds English speech, it downloads about 710 MB more. You can record before the download ends.
 
 ## Connect Google Calendar
 

@@ -55,6 +55,7 @@ export const en: Records = {
     }`,
   memoOfRecorder: 'Notes by the person who recorded',
   transcript: 'Transcript',
+  unread: '(Spoken in English, not transcribed yet)',
 
   minutesRequest: (
     title,

@@ -81,6 +81,15 @@ runs:
         & "$app/meeting-recorder.exe" transcribe 会議 --models モデル --engine "vulkan=$app/runtimes/vulkan" --engine "cpu=$app/runtimes/cpu" --speakers "vulkan=$app/speakers/vulkan" --speakers "cpu=$app/speakers/cpu"
         if ($LASTEXITCODE -ne 0) { exit 1 }
         if (-not (Select-String '"speaker": 0' 会議/transcript.json)) { throw 'the voices were not told apart' }
+        # Nobody should have to wait for a real meeting to hear that the English cannot be read.
+        $english = New-Item -ItemType Directory 英語の会議
+        Copy-Item samples/mic.wav $english/mic.wav
+        Copy-Item samples/english.wav $english/system.wav
+        New-Item $english/recording.lock | Out-Null
+        & "$app/meeting-recorder.exe" recover $english
+        & "$app/meeting-recorder.exe" transcribe $english --models モデル --engine "cpu=$app/runtimes/cpu" --speakers "vulkan=$app/speakers/vulkan" --speakers "cpu=$app/speakers/cpu"
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        if (-not (Select-String 'cabbage' $english/transcript.json)) { throw 'the English was not read' }
         New-Item -ItemType Directory -Force "$HOME/.claude" | Out-Null
         # The app follows the language of this PC, which is English.
         $running = Start-Process -PassThru "$app/ArtifactShareMeetings.exe"

@@ -240,6 +240,9 @@ fn started(id: MeetingId) -> Result<String> {
     Ok(time.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%Y-%m-%dT%H:%M:%S%:z").to_string())
 }
 
+/// Stands for what the app has not transcribed yet, so that nobody takes the transcript for complete.
+const UNREAD: &str = "（英語：まだ文字起こしされていません）";
+
 /// Names the voices as the app does in `format.ts`.
 fn lines(segments: &[Segment], names: &[String]) -> Vec<Line> {
     let from_pc = || segments.iter().filter(|segment| segment.source == Source::System);
@@ -258,7 +261,7 @@ fn lines(segments: &[Segment], names: &[String]) -> Vec<Line> {
     let line = |segment: &Segment| Line {
         at: Clock(segment.start as u64),
         who: who(segment),
-        text: segment.text.clone(),
+        text: if segment.unread { UNREAD.into() } else { segment.text.clone() },
     };
     segments.iter().map(line).collect()
 }
@@ -269,7 +272,7 @@ mod tests {
     use crate::library::{Decision, Question, Topic};
 
     fn segment(source: Source, start: f64, speaker: Option<usize>) -> Segment {
-        Segment { source, start, end: start + 1.0, speaker, text: "はい".into() }
+        Segment { source, start, end: start + 1.0, speaker, text: "はい".into(), unread: false }
     }
 
     fn document() -> Document {

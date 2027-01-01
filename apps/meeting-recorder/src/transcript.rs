@@ -12,11 +12,14 @@ use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 
 use crate::folder::{RecordingFolder, Source};
+use crate::language::{self, Detector, LANGUAGE_MODEL, Spoken};
 use crate::speakers::{self, Turn};
 use crate::track::{SAMPLE_RATE, read_wav, write_wav};
 use crate::{echo, macos_speech, speech};
 
 pub const FINAL_MODEL: &str = "haas-ja-v1.5-q4_k.gguf";
+/// It is large, so the app downloads it once a meeting needs it.
+pub const ENGLISH_MODEL: &str = "parakeet-tdt-0.6b-v3.q8_0.gguf";
 /// The runtime keeps all audio of a run in memory, and Windows limits the length of a command line.
 const UTTERANCES_PER_RUN: usize = 100;
 
@@ -38,6 +41,16 @@ pub struct Segment {
     #[serde(default)]
     pub speaker: Option<usize>,
     pub text: String,
+    /// This is in English, and nobody has read it with the model for English yet. `text` holds what the
+    /// model for Japanese made of it, which is of little use.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unread: bool,
+}
+
+impl Transcript {
+    pub fn has_unread(&self) -> bool {
+        self.segments.iter().any(|segment| segment.unread)
+    }
 }
 
 /// `macos`, or the device and folder of a Haas runtime, such as `vulkan=C:\haas`.
@@ -61,15 +74,15 @@ impl FromStr for Engine {
     }
 }
 
-/// What tells the voices of the system audio apart: the device and folder of a NeMo-Speech.cpp
-/// release, such as `cpu=/opt/nemo-speech`.
+/// What tells the voices of the system audio apart and reads English: the device and folder of a
+/// NeMo-Speech.cpp release, such as `cpu=/opt/nemo-speech`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Diarizer {
+pub struct NemoSpeech {
     device: String,
     runtime: PathBuf,
 }
 
-impl FromStr for Diarizer {
+impl FromStr for NemoSpeech {
     type Err = String;
 
     fn from_str(text: &str) -> Result<Self, String> {
@@ -82,8 +95,8 @@ impl FromStr for Diarizer {
     }
 }
 
-impl Diarizer {
-    /// How much of the whole work this is, measured on 4 cores and on an M5 Pro.
+impl NemoSpeech {
+    /// How much of the whole work it is to tell the voices apart, measured on 4 cores and on an M5 Pro.
     fn share(&self) -> f64 {
         if self.device == "cpu" { 0.4 } else { 0.1 }
     }
@@ -100,6 +113,30 @@ impl Diarizer {
             folder.save_progress(share * self.share())
         })
     }
+
+    /// Writes the text of each of the `count` WAV files in `pieces` into a file of its own in `texts`.
+    fn read_english(
+        &self,
+        pieces: &Path,
+        texts: &Path,
+        work: &Path,
+        models: &Path,
+        count: usize,
+        progress: impl Fn(f64) -> Result<()>,
+    ) -> Result<()> {
+        let mut command = speakers::program(&self.runtime);
+        command
+            .arg("transcribe")
+            .arg(pieces)
+            .arg("--model")
+            .arg(models.join(ENGLISH_MODEL))
+            .args(["--device", &self.device, "--force", "--output-dir"])
+            .arg(texts);
+        speakers::run(command, &work.join("english.txt"), |_| {
+            let done = std::fs::read_dir(texts).map_or(0, Iterator::count);
+            progress(done as f64 / count as f64)
+        })
+    }
 }
 
 /// Who speaks when in the system audio, and the share of the whole work that took. Without an answer,
@@ -107,13 +144,13 @@ impl Diarizer {
 fn voices(
     folder: &RecordingFolder,
     work: &Scratch,
-    diarizers: &[Diarizer],
+    runtimes: &[NemoSpeech],
     models: &Path,
 ) -> (Vec<Turn>, f64) {
-    for diarizer in diarizers {
-        match diarizer.turns(folder, work, models) {
-            Ok(turns) => return (turns, diarizer.share()),
-            Err(error) => eprintln!("cannot tell the voices apart on {}: {error:#}", diarizer.device),
+    for runtime in runtimes {
+        match runtime.turns(folder, work, models) {
+            Ok(turns) => return (turns, runtime.share()),
+            Err(error) => eprintln!("cannot tell the voices apart on {}: {error:#}", runtime.device),
         }
     }
     (Vec::new(), 0.0)
@@ -168,24 +205,18 @@ impl Engine {
         }
     }
 
-    /// `begun` is the share of the whole work that is done already.
     fn transcribe(
         &self,
-        folder: &RecordingFolder,
+        progress: &Progress,
         work: &Scratch,
         models: &Path,
+        sound: &Sound,
         turns: &[Turn],
-        begun: f64,
     ) -> Result<Vec<Segment>> {
-        folder.save_progress(begun)?;
-        let system = read_wav(&folder.audio(Source::System))?;
-        let mut mic = read_wav(&folder.audio(Source::Mic))?;
-        let progress = Progress { folder, begun, echo_share: self.echo_share() };
-        echo::remove(&mut mic, &system, |share| progress.echo_removed(share))?;
         match self {
-            Self::Macos => with_macos(&progress, work, mic, system, turns),
+            Self::Macos => with_macos(progress, work, sound, turns),
             Self::Haas { device, runtime } => {
-                with_haas(&progress, work, runtime, device, models, mic, system, turns)
+                with_haas(progress, work, runtime, device, models, sound, turns)
             }
         }
     }
@@ -201,67 +232,206 @@ impl Engine {
     }
 }
 
-/// Transcribes the recording unless that is already done. Uses the first of `engines` that works.
+/// Both sides of the recording. The microphone also hears the speakers of the PC, and that is removed.
+struct Sound {
+    mic: Vec<f32>,
+    system: Vec<f32>,
+}
+
+impl Sound {
+    fn read(folder: &RecordingFolder, removed: impl FnMut(f64) -> Result<()>) -> Result<Self> {
+        let system = read_wav(&folder.audio(Source::System))?;
+        let mut mic = read_wav(&folder.audio(Source::Mic))?;
+        echo::remove(&mut mic, &system, removed)?;
+        Ok(Self { mic, system })
+    }
+
+    fn of(&self, source: Source) -> &[f32] {
+        match source {
+            Source::Mic => &self.mic,
+            Source::System => &self.system,
+        }
+    }
+
+    /// The talk of a segment, with a moment around it for soft beginnings and endings.
+    fn around(&self, segment: &Segment) -> &[f32] {
+        const MARGIN: f64 = 0.2;
+        within(self.of(segment.source), segment.start - MARGIN, segment.end + MARGIN)
+    }
+}
+
+/// Transcribes the recording unless that is already done. Uses the first of `engines` that works, and the
+/// first of `runtimes` for the voices and for English. Without the model for English, the utterances in it
+/// stay unread, and the next call reads them once the model is there.
 pub fn transcribe(
     folder: &RecordingFolder,
     engines: &[Engine],
     models: &Path,
-    diarizers: &[Diarizer],
+    runtimes: &[NemoSpeech],
 ) -> Result<Transcript> {
     let _lock = folder.lock_transcript()?;
-    if let Some(transcript) = folder.transcript()? {
+    let has_english = models.join(ENGLISH_MODEL).exists();
+    let done = folder.transcript()?;
+    if let Some(transcript) = done {
+        if !transcript.has_unread() || !has_english {
+            return Ok(transcript);
+        }
+        // An earlier run may have died here.
+        let work = Scratch::new(folder.scratch_path())?;
+        let sound = Sound::read(folder, |_| Ok(()))?;
+        let segments = read_english(&work, models, runtimes, &sound, transcript.segments, |_| Ok(()))?;
+        let transcript = Transcript { engine: transcript.engine, segments };
+        folder.save_transcript(&transcript)?;
         return Ok(transcript);
     }
-    // An earlier run may have died here.
     let work = Scratch::new(folder.scratch_path())?;
     folder.save_progress(0.0)?;
     let previous = folder.previous_transcript()?.map(turns_of).unwrap_or_default();
-    let (mut turns, begun) = voices(folder, &work, diarizers, models);
+    let (mut turns, begun) = voices(folder, &work, runtimes, models);
     if turns.is_empty() {
         turns.clone_from(&previous);
     }
+    let spoken = folder.spoken()?;
+    let engine = engines.first().context("no engine was given")?;
+    let mut progress = Progress {
+        folder,
+        begun,
+        echo_share: engine.echo_share(),
+        // Most meetings are in Japanese, and then the rest takes no time.
+        read_share: if has_english && spoken != Spoken::Japanese { 0.6 } else { 0.95 },
+    };
+    let sound = Sound::read(folder, |share| progress.echo_removed(share))?;
+    let (name, mut segments) = if spoken == Spoken::English {
+        progress.read_share = 0.0;
+        ("english".to_owned(), unread_utterances(&sound, &turns))
+    } else {
+        let (name, mut segments) = read_japanese(engines, &progress, &work, models, &sound, &turns)?;
+        if spoken == Spoken::Auto
+            && let Err(error) = find_english(models, &sound, &mut segments)
+        {
+            eprintln!("cannot tell the languages apart: {error:#}");
+        }
+        (name, segments)
+    };
+    if has_english && segments.iter().any(|segment| segment.unread) {
+        let read = |share| progress.english_read(share);
+        match read_english(&work, models, runtimes, &sound, segments.clone(), read) {
+            Ok(read) => segments = read,
+            // The Japanese is worth keeping, and the English can be read later.
+            Err(error) => eprintln!("cannot read the English: {error:#}"),
+        }
+    }
+    segments.retain(|segment| segment.unread || says_something(&segment.text));
+    segments.sort_by(|a, b| a.start.total_cmp(&b.start));
+    renumber(&mut segments, &previous);
+    let transcript = Transcript { engine: name, segments };
+    folder.save_transcript(&transcript)?;
+    Ok(transcript)
+}
+
+/// Reads everything as Japanese with the first engine that works, and names that one.
+fn read_japanese(
+    engines: &[Engine],
+    progress: &Progress,
+    work: &Scratch,
+    models: &Path,
+    sound: &Sound,
+    turns: &[Turn],
+) -> Result<(String, Vec<Segment>)> {
     let mut failures = Vec::new();
     for engine in engines {
-        match engine.transcribe(folder, &work, models, &turns, begun) {
-            Ok(mut segments) => {
-                segments.retain(|segment| says_something(&segment.text));
-                segments.sort_by(|a, b| a.start.total_cmp(&b.start));
-                renumber(&mut segments, &previous);
-                let transcript = Transcript { engine: engine.name().into(), segments };
-                folder.save_transcript(&transcript)?;
-                return Ok(transcript);
-            }
+        match engine.transcribe(progress, work, models, sound, turns) {
+            Ok(segments) => return Ok((engine.name().into(), segments)),
             Err(error) => failures.push(format!("{}: {error:#}", engine.name())),
         }
     }
     bail!("no engine could transcribe the recording\n{}", failures.join("\n"))
 }
 
-/// Cuts both sides into utterances and lets the runtime read them.
-#[expect(clippy::too_many_arguments)]
+fn find_english(models: &Path, sound: &Sound, segments: &mut [Segment]) -> Result<()> {
+    let mut detector = Detector::load(&models.join(LANGUAGE_MODEL))?;
+    language::mark_english(segments, |segment| detector.hear(sound.around(segment)))
+}
+
+/// Everything that is said, for a meeting that the user calls English.
+fn unread_utterances(sound: &Sound, turns: &[Turn]) -> Vec<Segment> {
+    let segment = |(source, range): (Source, Range<usize>)| {
+        let talk = speech::talk(&sound.of(source)[range.clone()]);
+        let talk = range.start + talk.start..range.start + talk.end;
+        Segment {
+            source,
+            start: seconds(talk.start),
+            end: seconds(talk.end),
+            speaker: voice(source, &talk, turns),
+            text: String::new(),
+            unread: true,
+        }
+    };
+    utterances(sound, turns).into_iter().map(segment).collect()
+}
+
+/// Reads the unread segments with the model for English, on the first of `runtimes` that works.
+fn read_english(
+    work: &Scratch,
+    models: &Path,
+    runtimes: &[NemoSpeech],
+    sound: &Sound,
+    mut segments: Vec<Segment>,
+    progress: impl Fn(f64) -> Result<()>,
+) -> Result<Vec<Segment>> {
+    let unread: Vec<usize> = (0..segments.len()).filter(|i| segments[*i].unread).collect();
+    let pieces = work.0.join("english");
+    std::fs::create_dir_all(&pieces)?;
+    for i in &unread {
+        write_wav(&pieces.join(piece(*i)), sound.around(&segments[*i]))?;
+    }
+    let mut failures = Vec::new();
+    for runtime in runtimes {
+        let texts = work.0.join(format!("english-{}", runtime.device));
+        match runtime.read_english(&pieces, &texts, &work.0, models, unread.len(), &progress) {
+            Ok(()) => {
+                for i in &unread {
+                    let text = std::fs::read_to_string(texts.join(piece(*i)).with_extension("txt"))?;
+                    let segment = &mut segments[*i];
+                    segment.unread = false;
+                    // A cough sounds English, too. The model for Japanese knows more of those.
+                    if says_something(&text) {
+                        segment.text = text.trim().into();
+                    }
+                }
+                segments.retain(|segment| segment.unread || says_something(&segment.text));
+                return Ok(segments);
+            }
+            Err(error) => failures.push(format!("{}: {error:#}", runtime.device)),
+        }
+    }
+    bail!("no device could read the English\n{}", failures.join("\n"))
+}
+
+/// The utterances of both sides, each of one voice.
+fn utterances(sound: &Sound, turns: &[Turn]) -> Vec<(Source, Range<usize>)> {
+    let mic = speech::utterances(&sound.mic);
+    let system = cut_between_voices(&sound.system, speech::utterances(&sound.system), turns);
+    let on = |source| move |range| (source, range);
+    mic.into_iter().map(on(Source::Mic)).chain(system.into_iter().map(on(Source::System))).collect()
+}
+
+/// Lets the runtime read the utterances.
 fn with_haas(
     progress: &Progress,
     Scratch(work): &Scratch,
     runtime: &Path,
     device: &str,
     models: &Path,
-    mic: Vec<f32>,
-    system: Vec<f32>,
+    sound: &Sound,
     turns: &[Turn],
 ) -> Result<Vec<Segment>> {
-    let mut utterances: Vec<(Source, Range<usize>)> = Vec::new();
-    for (source, samples) in [(Source::Mic, mic), (Source::System, system)] {
-        let mut ranges = speech::utterances(&samples);
-        if source == Source::System {
-            ranges = cut_between_voices(&samples, ranges, turns);
-        }
-        for range in ranges {
-            let utterance = &samples[range.clone()];
-            let talk = speech::talk(utterance);
-            let talk = range.start + talk.start..range.start + talk.end;
-            write_wav(&work.join(piece(utterances.len())), utterance)?;
-            utterances.push((source, talk));
-        }
+    let mut utterances = utterances(sound, turns);
+    for (i, (source, range)) in utterances.iter_mut().enumerate() {
+        let utterance = &sound.of(*source)[range.clone()];
+        write_wav(&work.join(piece(i)), utterance)?;
+        let talk = speech::talk(utterance);
+        *range = range.start + talk.start..range.start + talk.end;
     }
     let total: usize = utterances.iter().map(|(_, range)| range.len()).sum();
     let (mut segments, mut done) = (Vec::new(), 0);
@@ -273,6 +443,7 @@ fn with_haas(
             end: seconds(range.end),
             speaker: voice(*source, range, turns),
             text: text.trim().into(),
+            unread: false,
         });
         done += range.len();
         progress.recognized(done as f64 / total as f64)
@@ -308,11 +479,14 @@ fn with_haas(
     Ok(segments)
 }
 
-/// Joins the progress of the two steps. Each hears its own finished share, 0 to 1.
+/// Joins the progress of the three steps. Each hears its own finished share, 0 to 1.
 struct Progress<'a> {
     folder: &'a RecordingFolder,
+    /// The share of the whole work that was done before.
     begun: f64,
     echo_share: f64,
+    /// How much of what follows the echo it is to read everything as Japanese.
+    read_share: f64,
 }
 
 impl Progress<'_> {
@@ -321,7 +495,15 @@ impl Progress<'_> {
     }
 
     fn recognized(&self, share: f64) -> Result<()> {
+        self.after_echo(share * self.read_share)
+    }
+
+    fn after_echo(&self, share: f64) -> Result<()> {
         self.save(self.echo_share + share * (1.0 - self.echo_share))
+    }
+
+    fn english_read(&self, share: f64) -> Result<()> {
+        self.after_echo(self.read_share + share * (1.0 - self.read_share))
     }
 
     fn save(&self, share: f64) -> Result<()> {
@@ -372,25 +554,24 @@ fn piece(index: usize) -> String {
 fn with_macos(
     progress: &Progress,
     Scratch(work): &Scratch,
-    mic: Vec<f32>,
-    system: Vec<f32>,
+    sound: &Sound,
     turns: &[Turn],
 ) -> Result<Vec<Segment>> {
     let clean_mic = work.join("mic.wav");
-    write_wav(&clean_mic, &mic)?;
+    write_wav(&clean_mic, &sound.mic)?;
     let mut segments = Vec::new();
-    let total = seconds(mic.len() + system.len());
+    let total = seconds(sound.mic.len() + sound.system.len());
     let mut done = 0.0;
-    for (source, audio, samples) in
-        [(Source::Mic, clean_mic, mic), (Source::System, progress.folder.audio(Source::System), system)]
+    for (source, audio) in [(Source::Mic, clean_mic), (Source::System, progress.folder.audio(Source::System))]
     {
+        let samples = sound.of(source);
         let phrases =
             macos_speech::transcribe(&audio, |position| progress.recognized((done + position) / total))?;
         done += seconds(samples.len());
         progress.recognized(done / total)?;
         for phrase in phrases {
             // It makes up a word now and then for complete silence.
-            if speech::is_silent(within(&samples, phrase.start, phrase.end)) {
+            if speech::is_silent(within(samples, phrase.start, phrase.end)) {
                 continue;
             }
             segments.push(Segment {
@@ -399,6 +580,7 @@ fn with_macos(
                 end: phrase.end,
                 speaker: voice(source, &(at(phrase.start)..at(phrase.end)), turns),
                 text: phrase.text.trim().into(),
+                unread: false,
             });
         }
     }
@@ -469,10 +651,14 @@ mod tests {
 
     #[test]
     fn voices_without_a_segment_leave_no_gap() {
-        let segment =
-            |speaker| Segment {
-                source: Source::System, start: 0.0, end: 1.0, speaker, text: "はい".into()
-            };
+        let segment = |speaker| Segment {
+            source: Source::System,
+            start: 0.0,
+            end: 1.0,
+            speaker,
+            text: "はい".into(),
+            unread: false,
+        };
         let mut segments = [Some(2), None, Some(0), Some(2)].map(segment);
         renumber(&mut segments, &[]);
         assert_eq!(segments.map(|segment| segment.speaker), [Some(0), None, Some(1), Some(0)]);
@@ -486,6 +672,7 @@ mod tests {
             end,
             speaker: Some(speaker),
             text: "はい".into(),
+            unread: false,
         };
         let previous = [segment(0.0, 5.0, 0), segment(5.0, 9.0, 1)].to_vec();
         let previous = turns_of(Transcript { engine: "cpu".into(), segments: previous });

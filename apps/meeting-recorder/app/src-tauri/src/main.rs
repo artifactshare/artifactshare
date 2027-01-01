@@ -25,6 +25,7 @@ use std::time::{Duration, Instant};
 use anyhow::Context;
 use meeting_recorder::audio_use;
 use meeting_recorder::folder::Status;
+use meeting_recorder::language::Spoken;
 use meeting_recorder::transcript::Segment;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
@@ -162,6 +163,17 @@ impl App {
                     eprintln!("cannot tell whose meeting {id} is: {error:#}");
                 }
             }
+        })
+    }
+
+    fn english(&self, meeting: &Meeting) -> Option<English> {
+        let has_unread = matches!(meeting.status, Status::Transcribed)
+            && self.library.has_unread(meeting.id).inspect_err(|error| eprintln!("{error:#}")).ok()?;
+        has_unread.then(|| match self.models.english() {
+            _ if self.finisher.is_unreadable(meeting.id) => English::Failed,
+            ModelState::Downloading { share } => English::Downloading { share },
+            ModelState::Waiting { .. } => English::Waiting,
+            ModelState::Ready => English::Reading,
         })
     }
 
@@ -314,12 +326,26 @@ enum Page {
 }
 
 #[derive(Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+enum English {
+    Downloading {
+        share: f64,
+    },
+    /// The download stopped. The next try comes by itself.
+    Waiting,
+    Reading,
+    Failed,
+}
+
+#[derive(Serialize)]
 struct MeetingView {
     #[serde(flatten)]
     meeting: Meeting,
     remaining_seconds: Option<f64>,
     /// Why there is no transcript.
     failure: Option<String>,
+    /// What becomes of the utterances in English that the transcript still lacks.
+    english: Option<English>,
     /// The transcript is being made anew, and the previous one can be taken back.
     has_previous: bool,
     /// What becomes of the minutes.
@@ -370,6 +396,7 @@ fn meetings(app: State<Arc<App>>) -> Answer<Vec<MeetingView>> {
             _ => None,
         },
         failure: app.finisher.failure(meeting.id),
+        english: app.english(&meeting),
         work: app.desk.work(meeting.id),
         has_previous: app.library.recording(meeting.id).has_previous_transcript(),
         upload: app.upload(meeting.id, &companies).inspect_err(|error| eprintln!("{error:#}")).ok(),
@@ -568,8 +595,8 @@ fn retry(app: State<Arc<App>>, id: MeetingId) {
 
 /// Makes the transcript anew. The previous one stays until that is done.
 #[tauri::command(async)]
-fn redo(app: State<Arc<App>>, id: MeetingId) -> Answer<()> {
-    app.finisher.redo(&app.library, id).map_err(text)
+fn redo(app: State<Arc<App>>, id: MeetingId, spoken: Spoken) -> Answer<()> {
+    app.finisher.redo(&app.library, id, spoken).map_err(text)
 }
 
 #[tauri::command(async)]
@@ -580,7 +607,7 @@ fn go_back(app: State<Arc<App>>, id: MeetingId) -> Answer<()> {
 #[tauri::command(async)]
 fn delete(app: State<Arc<App>>, id: MeetingId) -> Answer<()> {
     app.desk.stop(id);
-    app.library.delete(id).map_err(text)
+    app.finisher.delete(&app.library, id).map_err(text)
 }
 
 /// Returns once the user has answered in the browser, with nothing when they refused.
@@ -624,7 +651,7 @@ fn delete_meetings(app: State<Arc<App>>, company: String) -> Answer<()> {
     let delete = |id| {
         if app.library.account(id)?.is_some_and(|account| account.id == company) {
             app.desk.stop(id);
-            app.library.delete(id)?;
+            app.finisher.delete(&app.library, id)?;
         }
         anyhow::Ok(())
     };

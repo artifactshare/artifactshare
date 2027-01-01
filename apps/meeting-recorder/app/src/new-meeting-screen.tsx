@@ -82,8 +82,8 @@ export function NewMeetingScreen({
               text.consent,
             ])}
           </Lead>
-          {text.spokenLanguage && (
-            <p className="mt-3 max-w-[40em] text-sm text-pretty">
+          {isNew && (
+            <p className="text-muted-foreground mt-3 max-w-[40em] text-sm text-pretty">
               {text.spokenLanguage}
             </p>
           )}
