@@ -93,7 +93,8 @@ runs:
         New-Item -ItemType Directory -Force "$HOME/.claude" | Out-Null
         # The app follows the language of this PC, which is English.
         $running = Start-Process -PassThru "$app/ArtifactShareMeetings.exe"
-        ./scripts/press.ps1 Settings -Press -Until 'Turn on'
+        ./scripts/press.ps1 Settings -Press -Until AI
+        ./scripts/press.ps1 AI -Press -Until 'Turn on'
         ./scripts/press.ps1 'Turn on' -Press
         # Takes its place once the skill is there.
         ./scripts/press.ps1 'Turn off'
