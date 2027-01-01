@@ -24,12 +24,13 @@ volume=$work/volume
 app="$volume/Artifact Share Meetings.app"
 dmg=$work/ArtifactShareMeetings.dmg
 archive=$work/ArtifactShareMeetings.app.tar.gz
+disk=
 
 # The Bash of macOS takes an empty array for an unset one.
 list_keychains() { security list-keychains -d user -s "$@" ${keychains[@]+"${keychains[@]}"}; }
 
 clean_up() {
-  hdiutil detach -quiet -force "$volume" 2>/dev/null || true
+  if [[ -n $disk ]]; then hdiutil detach -quiet -force "$disk" 2>/dev/null || true; fi
   security delete-keychain "$keychain" 2>/dev/null || true
   list_keychains || true
   rm -rf "$work"
@@ -45,6 +46,19 @@ keep_trying() {
     sleep 20
   done
   return 1
+}
+
+# A busy disk can be unmounted and still attached, so only its name finds it again, not the folder.
+attach() {
+  local attached
+  attached=$(hdiutil attach -nobrowse -mountpoint "$volume" "$@")
+  echo "$attached"
+  disk=$(awk '/^\/dev\// { print $1; exit }' <<< "$attached")
+}
+
+detach() {
+  keep_trying hdiutil detach "$disk"
+  disk=
 }
 
 sign() { codesign --force --timestamp --keychain "$keychain" --sign "$identity" "$@"; }
@@ -67,7 +81,7 @@ fi
 hdiutil convert "$folder/ArtifactShareMeetings.dmg" -format UDRW -o "$work/writable.dmg"
 # codesign writes a copy of each program next to it.
 hdiutil resize -size "$(($(stat -f %z "$work/writable.dmg") * 2 / 1024))k" "$work/writable.dmg"
-hdiutil attach -nobrowse -mountpoint "$volume" "$work/writable.dmg"
+attach "$work/writable.dmg"
 
 main="$app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")"
 programs=()
@@ -84,7 +98,7 @@ done
 sign --options runtime --entitlements "$entitlements" "$app"
 
 tar czf "$archive" --no-mac-metadata -C "$volume" "$(basename "$app")"
-keep_trying hdiutil detach "$volume"
+detach
 keep_trying hdiutil convert "$work/writable.dmg" -format UDZO -imagekey zlib-level=9 -ov -o "$dmg"
 sign "$dmg"
 
@@ -107,13 +121,13 @@ if [[ -n ${APPLE_API_KEY:-} ]]; then
   spctl --assess --type open --context context:primary-signature -v "$dmg"
 fi
 
-hdiutil attach -nobrowse -readonly -mountpoint "$volume" "$dmg"
+attach -readonly "$dmg"
 mkdir "$work/update"
 tar xzf "$archive" -C "$work/update"
 codesign --verify --deep --strict "$app"
 codesign --verify --deep --strict "$work/update/$(basename "$app")"
 diff -r "$app" "$work/update/$(basename "$app")"
-keep_trying hdiutil detach "$volume"
+detach
 
 mv "$dmg" "$archive" "$folder/"
 if [[ -n ${APPLE_API_KEY:-} ]]; then
