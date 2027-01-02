@@ -34,7 +34,7 @@ pub fn call(model: String, version: &str) -> Result<Call> {
     let common = ["run", "--format", "json", "--title", "minutes", "--agent", AGENT, "--model", &model];
     Ok(Call {
         arguments: common.iter().chain(own).map(|&argument| argument.into()).collect(),
-        variable: Some(("OPENCODE_CONFIG_CONTENT", agent.to_string())),
+        variables: vec![("OPENCODE_CONFIG_CONTENT", agent.to_string())],
         model: Some(model),
         ..Call::default()
     })
@@ -145,8 +145,8 @@ mod tests {
                 "--standalone",
             ),
         ] {
-            let Call { arguments, variable, model, .. } = call("a/b".into(), version).unwrap();
-            assert!(variable.unwrap().1.contains(rule));
+            let Call { arguments, variables, model, .. } = call("a/b".into(), version).unwrap();
+            assert!(variables[0].1.contains(rule));
             assert!(arguments.iter().any(|argument| argument == own));
             assert!(arguments.windows(2).any(|pair| pair == ["--model", "a/b"]));
             assert!(arguments.windows(2).any(|pair| pair == ["--agent", AGENT]));
