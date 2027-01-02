@@ -116,7 +116,7 @@ function useReview(meeting: Meeting, meetings: Meeting[], access: Access) {
   const readDetail = async () =>
     isReady ? await loadDetail(meeting.id) : undefined
   useLoad(
-    `${meeting.id} ${isReady} ${meeting.english === null}`,
+    `${meeting.id} ${isReady} ${meeting.english === null} ${meeting.has_previous}`,
     readDetail,
     setDetail,
     () => setFailed(true),

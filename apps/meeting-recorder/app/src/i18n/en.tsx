@@ -487,6 +487,7 @@ export const en: Text = {
       downloadingBody:
         'About 710 MB, only this once. You can use other screens in the meantime.',
       readable: 'You can already read the Japanese parts.',
+      previousKept: 'The previous transcript is still here.',
       notInMinutes: 'Minutes written now leave out the English parts.',
       join: (parts) => parts.join(' '),
       queuedBody: 'This starts when the current recording ends.',
@@ -500,7 +501,10 @@ export const en: Text = {
         'They are added to the transcript when this is finished. You can use other screens in the meantime.',
       queued: 'The English parts are transcribed next',
       failed: 'The English parts could not be transcribed',
-      failedBody: 'The recording is still here. Closing other apps can help.',
+      failedBody: (hasPrevious) =>
+        `The recording ${
+          hasPrevious ? 'and the previous transcript are' : 'is'
+        } still here. Closing other apps can help.`,
     },
     remove: 'Delete',
     removeTitle: (title) => `Delete “${title}”?`,
