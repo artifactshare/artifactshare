@@ -97,7 +97,8 @@ export function useFollow(at: number, jumps: number) {
     const before = last.current
     last.current = { at, jumps }
     const lines = list.current?.children
-    const line = lines?.[at]
+    const isBeforeFirst = at < 0 && jumps > 0
+    const line = lines?.[isBeforeFirst ? 0 : at]
     if (!line || isInSight(line)) return
     const lineBefore = lines[before.at]
     if (before.jumps !== jumps) line.scrollIntoView({ block: 'center' })
