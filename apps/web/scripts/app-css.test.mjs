@@ -70,3 +70,14 @@ test('the app CSS leaves out the utilities only the viewers use', async () => {
   assert.doesNotMatch(app, viewerOnly)
   assert.match(scanningViewers, viewerOnly)
 })
+
+test('light-dark() gives a color in light mode after the build', async () => {
+  const css = await buildAppCss(
+    `${appCss}\n.probe { color: light-dark(#123456, #abcdef); }`,
+  )
+  // The build turns light-dark() into a pair of variables. One of the two is
+  // empty and the other `initial`, and only a color-scheme rule sets them.
+  assert.match(css, /\.probe\{color:var\(--lightningcss-light,#123456\)/)
+  const light = css.match(/:root\{[^}]*color-scheme:light;[^}]*\}/)?.[0] ?? ''
+  assert.match(light, /--lightningcss-light:initial;--lightningcss-dark: ;/)
+})

@@ -206,6 +206,9 @@
 
 /* Semantic values flow through the @theme inline bridge into named utilities. */
 :root {
+  /* The build rewrites light-dark() into variables that only a declared
+     color-scheme sets. Without this line those colors vanish in light mode. */
+  color-scheme: light;
   --background: #ffffff;
   --surface-warm: #fbfaf8;
   --muted: #f7f6f3;
