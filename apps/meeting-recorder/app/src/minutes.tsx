@@ -73,15 +73,18 @@ type Revised =
 export type Source = { transcript: string; carried: Todo[] }
 export type Request = { assistant: Assistant; prompt: string; opened: boolean }
 
-export function useMinutes({ id, work, has_minutes }: Meeting) {
+export function useMinutes(
+  { id, work, has_minutes }: Meeting,
+  meetings: Meeting[],
+) {
   const [view, setView] = useState<MinutesView>()
   const [failed, setFailed] = useState(false)
-  const { queue, flush, error } = useAutosave((minutes: Minutes) =>
-    saveMinutes(id, {
-      ...tidied(minutes),
-      questions: openQuestions(minutes),
-    }),
-  )
+  const seen = useRef<Todo[]>([])
+  const { queue, flush, error } = useAutosave(async (minutes: Minutes) => {
+    const next = { ...tidied(minutes), questions: openQuestions(minutes) }
+    await saveMinutes(id, next, seen.current)
+    seen.current = next.todos
+  })
   const turn = useRef(0)
   const latest = useRef<MinutesView>(undefined)
   const show = (next: MinutesView) => {
@@ -94,6 +97,7 @@ export function useMinutes({ id, work, has_minutes }: Meeting) {
       const next = await loadMinutes(id)
       if (turn.current === mine) {
         show(next)
+        seen.current = next.minutes?.todos ?? []
         setFailed(false)
       }
     } catch (e) {
@@ -106,7 +110,21 @@ export function useMinutes({ id, work, has_minutes }: Meeting) {
     turn.current += 1
   })
 
-  useLoad(`${work.state} ${has_minutes}`, load, noop, noop)
+  const catchUp = async () => {
+    let before: number
+    do {
+      await flush()
+      before = turn.current
+      await load()
+    } while (turn.current !== before)
+  }
+  const busy = meetings.filter((meeting) => isBusy(meeting.work))
+  useLoad(
+    [work.state, has_minutes, ...busy.map((meeting) => meeting.id)].join(),
+    catchUp,
+    noop,
+    noop,
+  )
 
   const act = async (action: () => Promise<void>) => {
     turn.current += 1
@@ -141,6 +159,7 @@ export function useMinutes({ id, work, has_minutes }: Meeting) {
           assistant,
           writingRequest(transcript, carried),
           carried,
+          false,
         ),
       ),
     revise: async ({
@@ -214,14 +233,14 @@ export function useMinutesThere({
     busy.current = true
     try {
       const written = await loadMinutesThere(meeting.id)
-      const minutes =
-        written && minutesFrom(written.text, meeting, source().carried)
+      const { carried } = source()
+      const minutes = written && minutesFrom(written.text, meeting, carried)
       const next = written && !minutes ? written.version : undefined
       setUnreadable(next)
       setFails(false)
       if (next !== undefined && next !== unreadable) onUnreadable()
       if (!written || !minutes) return
-      await takeMinutes(meeting.id, minutes, written)
+      await takeMinutes(meeting.id, minutes, carried, written)
       await onTaken()
     } catch (e) {
       console.error(e)

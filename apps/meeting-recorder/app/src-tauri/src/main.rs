@@ -768,13 +768,14 @@ fn take_minutes(
     app: State<Arc<App>>,
     id: MeetingId,
     minutes: Minutes,
+    carried: Vec<Todo>,
     version: String,
     markdown: String,
 ) -> Answer<()> {
     if app.desk.work(id).is_busy() || app.library.minutes(id).map_err(text)?.is_some() {
         return Err("the meeting has minutes".into());
     }
-    app.library.save_minutes(id, &minutes).map_err(text)?;
+    app.library.replace_minutes(id, &minutes, &carried).map_err(text)?;
     app.share.take_over(&app.minutes_record(id), version, &markdown).map_err(text)
 }
 
@@ -815,24 +816,25 @@ fn open_assistant_guide(assistant: Assistant) -> Answer<()> {
     open(assistant::guide(assistant))
 }
 
+/// `is_queued` tells that they start by themselves, as the user asked for when the recording ended.
 #[tauri::command(async)]
 fn write_minutes(
     app: State<Arc<App>>,
     id: MeetingId,
     assistant: Assistant,
     request: String,
-    mut carried: Vec<Todo>,
+    carried: Vec<Todo>,
+    is_queued: bool,
 ) -> Answer<()> {
-    // The user may have changed them since the request was made.
-    if let Some(earlier) = app.library.notes(id).map_err(text)?.follows {
-        for current in app.library.open_todos(earlier, id).map_err(text)? {
-            if let Some(todo) = carried.iter_mut().find(|todo| todo.key == current.key) {
-                *todo = current;
-            }
-        }
+    let (asker, keeper) = (app.inner().clone(), app.inner().clone());
+    let is_wanted = move || Ok(!is_queued || asker.library.notes(id)?.minutes_by.is_some());
+    // After a stop, the user may already have asked an assistant by hand, whose work goes on.
+    if !is_wanted().map_err(text)? {
+        return Ok(());
     }
-    let keeper = app.inner().clone();
-    app.desk.start(id, assistant, request, carried, move |minutes| keeper.library.save_minutes(id, minutes));
+    let seen = carried.clone();
+    let save = move |minutes: &Minutes| keeper.library.replace_minutes(id, minutes, &seen);
+    app.desk.start(id, assistant, request, carried, is_wanted, save);
     Ok(())
 }
 
@@ -870,13 +872,13 @@ fn open_todos(app: State<Arc<App>>, earlier: MeetingId, id: MeetingId) -> Answer
     app.library.open_todos(earlier, id).map_err(text)
 }
 
-/// Keeps what the user changed in the minutes.
+/// Keeps what the user changed in the minutes, whose to-dos were on the screen as `seen`.
 #[tauri::command(async)]
-fn save_minutes(app: State<Arc<App>>, id: MeetingId, minutes: Minutes) -> Answer<()> {
+fn save_minutes(app: State<Arc<App>>, id: MeetingId, minutes: Minutes, seen: Vec<Todo>) -> Answer<()> {
     if app.desk.work(id).is_busy() {
         return Err("an assistant is writing the minutes".into());
     }
-    app.library.save_minutes(id, &minutes).map_err(text)
+    app.library.edit_minutes(id, &minutes, &seen).map_err(text)
 }
 
 /// Whether the AI agents on this PC can read the meetings.

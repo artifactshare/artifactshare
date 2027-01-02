@@ -42,28 +42,11 @@ export function TranscriptComing({
   onChanged: () => Promise<void>
 }) {
   const assistants = useAssistants() ?? []
-  const [isAsked, setIsAsked] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const takeBack = async () => {
-    setIsAsked(true)
-    setFailed(false)
-    try {
-      await takeBackTranscript(meeting.id)
-      await onChanged()
-    } catch (e) {
-      console.error(e)
-      setFailed(true)
-    }
-    setIsAsked(false)
-  }
   const text = t().transcribing
   const retry = useRetry(meeting, onChanged)
   const canRetry = after !== 'recording'
-  const back = meeting.has_previous && (
-    <Button variant="outline" onClick={takeBack} pending={isAsked}>
-      {text.takeBack}
-    </Button>
-  )
+  const takeBack = useTakeBack(meeting, onChanged)
+  const back = meeting.has_previous && <TakeBackButton takeBack={takeBack} />
 
   if (place === 'above-minutes' && !meeting.failure)
     return <Lead>{text.redoing}</Lead>
@@ -109,7 +92,7 @@ export function TranscriptComing({
           onChange={(minutes_by) => onChange({ minutes_by })}
         />
       )}
-      {failed && <ErrorNote>{text.takeBackFailed}</ErrorNote>}
+      <TakeBackError takeBack={takeBack} />
     </section>
   )
 }
@@ -164,12 +147,15 @@ function FailureIcon() {
   )
 }
 
-export function useRetry({ id }: Meeting, onChanged: () => Promise<void>) {
+function useRequest(
+  request: () => Promise<void>,
+  onChanged: () => Promise<void>,
+) {
   const [state, setState] = useState<'idle' | 'asked' | 'failed'>('idle')
   const start = async () => {
     setState('asked')
     try {
-      await retryTranscript(id)
+      await request()
       await onChanged()
       setState('idle')
     } catch (e) {
@@ -180,18 +166,55 @@ export function useRetry({ id }: Meeting, onChanged: () => Promise<void>) {
   return { state, start }
 }
 
-type Retry = ReturnType<typeof useRetry>
+type Request = ReturnType<typeof useRequest>
+
+export const useRetry = ({ id }: Meeting, onChanged: () => Promise<void>) =>
+  useRequest(() => retryTranscript(id), onChanged)
+
+export const useTakeBack = ({ id }: Meeting, onChanged: () => Promise<void>) =>
+  useRequest(() => takeBackTranscript(id), onChanged)
+
+export function TakeBackButton({
+  takeBack,
+  disabled,
+}: {
+  takeBack: Request
+  disabled?: boolean
+}) {
+  return (
+    <Button
+      variant="outline"
+      disabled={disabled}
+      onClick={takeBack.start}
+      pending={takeBack.state === 'asked'}
+    >
+      {t().transcribing.takeBack}
+    </Button>
+  )
+}
+
+export function TakeBackError({ takeBack }: { takeBack: Request }) {
+  if (takeBack.state !== 'failed') return null
+  return (
+    <ErrorNote className="basis-full">
+      {t().transcribing.takeBackFailed}
+    </ErrorNote>
+  )
+}
 
 export function RetryButton({
   retry,
   variant,
+  disabled,
 }: {
-  retry: Retry
+  retry: Request
   variant?: 'outline'
+  disabled?: boolean
 }) {
   return (
     <Button
       variant={variant}
+      disabled={disabled}
       onClick={retry.start}
       pending={retry.state === 'asked'}
     >
@@ -200,7 +223,7 @@ export function RetryButton({
   )
 }
 
-export function RetryError({ retry }: { retry: Retry }) {
+export function RetryError({ retry }: { retry: Request }) {
   if (retry.state !== 'failed') return null
   return (
     <ErrorNote className="basis-full">{t().transcribing.startFailed}</ErrorNote>

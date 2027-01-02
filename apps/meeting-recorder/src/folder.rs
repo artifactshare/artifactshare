@@ -11,7 +11,7 @@
 //! | `transcribing/` | its unfinished work, with which the next one goes on |
 //! | `transcript.json` | the transcript is complete |
 //! | `language.json` | the language that the user gave for the meeting, if any |
-//! | `previous.json` | the transcript to go back to while a new one is made |
+//! | `previous.json` | the transcript to go back to until the new one is made and its English is read |
 
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io::Write;
@@ -180,7 +180,9 @@ impl RecordingFolder {
 
     pub fn save_transcript(&self, transcript: &Transcript) -> Result<()> {
         write_whole(&self.transcript_path(), &serde_json::to_vec_pretty(transcript)?)?;
-        let _ = std::fs::remove_file(self.previous_path());
+        if !transcript.has_unread() {
+            let _ = std::fs::remove_file(self.previous_path());
+        }
         Ok(())
     }
 
@@ -190,6 +192,10 @@ impl RecordingFolder {
         write_whole(&self.spoken_path(), &serde_json::to_vec(&spoken)?)?;
         // The user wants everything anew.
         self.discard_work()?;
+        if self.has_previous_transcript() {
+            // What is put aside already is complete, unlike this one.
+            return Ok(std::fs::remove_file(self.transcript_path())?);
+        }
         Ok(std::fs::rename(self.transcript_path(), self.previous_path())?)
     }
 
@@ -213,9 +219,10 @@ impl RecordingFolder {
         Ok(())
     }
 
-    /// Whether a transcript was put aside, and the new one is not complete.
+    /// Whether a transcript was put aside, and the new one is not complete or lacks utterances in English.
     pub fn has_previous_transcript(&self) -> bool {
-        self.previous_path().exists() && !self.transcript_path().exists()
+        let is_whole = || self.transcript().is_ok_and(|new| new.is_some_and(|new| !new.has_unread()));
+        self.previous_path().exists() && !is_whole()
     }
 
     pub fn previous_transcript(&self) -> Result<Option<Transcript>> {
@@ -347,6 +354,7 @@ pub fn keep(partial: &Path, path: &Path) -> Result<()> {
 mod tests {
     use super::*;
     use crate::track::read_wav;
+    use crate::transcript::Segment;
 
     struct Temp(RecordingFolder);
 
@@ -419,6 +427,34 @@ mod tests {
         let _lock = folder.lock_transcript().unwrap();
         folder.save_transcript(&Transcript { engine: "cpu".into(), segments: Vec::new() }).unwrap();
         assert!(matches!(folder.status().unwrap(), Status::Transcribed));
+    }
+
+    #[test]
+    fn a_transcript_stays_until_the_english_of_the_new_one_is_read() {
+        let Temp(folder) = &Temp::new("unread");
+        drop(folder.start().unwrap());
+        folder.recover().unwrap();
+        let save = |engine: &str, unread| {
+            let (source, text) = (Source::Mic, engine.into());
+            let segment = Segment { source, start: 0.0, end: 1.0, speaker: None, text, unread };
+            folder.save_transcript(&Transcript { engine: engine.into(), segments: vec![segment] }).unwrap();
+        };
+        let engine = || folder.transcript().unwrap().unwrap().engine;
+        save("old", false);
+        for _ in 0..2 {
+            folder.redo_transcript(Spoken::English).unwrap();
+            save("new", true);
+            assert!(folder.has_previous_transcript());
+        }
+        folder.restore_transcript().unwrap();
+        assert_eq!((engine().as_str(), folder.has_previous_transcript()), ("old", false));
+
+        folder.redo_transcript(Spoken::English).unwrap();
+        save("new", true);
+        save("new", false);
+        assert!(!folder.has_previous_transcript());
+        folder.restore_transcript().unwrap();
+        assert_eq!(engine(), "new");
     }
 
     #[test]

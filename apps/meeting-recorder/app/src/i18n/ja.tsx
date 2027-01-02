@@ -484,6 +484,7 @@ export const ja = {
       downloadingBody:
         '初回だけ必要なデータです（約 710 MB）。ほかの画面に移っても続きます',
       readable: '日本語の部分はすでに読めます',
+      previousKept: '前の文字起こしは残っています',
       notInMinutes: 'いま議事録を作ると、英語の部分は含まれません',
       join: (parts: string[]) => parts.join('。'),
       queuedBody: '今の録音が終わったら始めます',
@@ -497,8 +498,10 @@ export const ja = {
         '終わると、文字起こしに自動で追加されます。ほかの画面に移っても続きます',
       queued: '英語の部分はこのあと文字起こしします',
       failed: '英語の部分を文字起こしできませんでした',
-      failedBody:
-        '録音は残っています。ほかのアプリを閉じてからやり直すと、うまくいくことがあります',
+      failedBody: (hasPrevious: boolean) =>
+        `録音${
+          hasPrevious ? 'と前の文字起こし' : ''
+        }は残っています。ほかのアプリを閉じてからやり直すと、うまくいくことがあります`,
     },
     remove: '削除',
     removeTitle: (title: string) => `「${title}」を削除しますか？`,

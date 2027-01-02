@@ -97,17 +97,18 @@ import { TABS, type Tab, useView } from './view'
 import { records } from './i18n/records.ts'
 import { t } from './i18n/text.ts'
 
-function useReview(meeting: Meeting, access: Access) {
+function useReview(meeting: Meeting, meetings: Meeting[], access: Access) {
   const { notes, change, flush, reload, error } = useNotes(meeting.id)
   const followed = useFollowed(meeting.id, notes)
   const [detail, setDetail] = useState<Detail>()
   const [failed, setFailed] = useState(false)
-  const { stop, ...work } = useMinutes(meeting)
+  const { stop, ...work } = useMinutes(meeting, meetings)
   const minutes = {
     ...work,
-    stop: () => {
+    stop: async () => {
       change({ minutes_by: null })
-      return stop()
+      await flush()
+      await stop()
     },
   }
 
@@ -115,7 +116,7 @@ function useReview(meeting: Meeting, access: Access) {
   const readDetail = async () =>
     isReady ? await loadDetail(meeting.id) : undefined
   useLoad(
-    `${meeting.id} ${isReady} ${meeting.english === null}`,
+    `${meeting.id} ${isReady} ${meeting.english === null} ${meeting.has_previous}`,
     readDetail,
     setDetail,
     () => setFailed(true),
@@ -250,7 +251,7 @@ function MinutesToCome({
   meeting,
   earlier,
   phase,
-  review: { title, minutes, source, written, segments, notes, change },
+  review: { title, minutes, source, written, segments, notes },
   sharing,
   asking,
   onAsked,
@@ -269,7 +270,7 @@ function MinutesToCome({
       <MinutesComing
         assistant={notes.minutes_by}
         after={phase === 'waiting' ? minutesWait(meeting, earlier) : undefined}
-        onStop={() => change({ minutes_by: null })}
+        onStop={minutes.stop}
       />
     )
   if (asking.request)
@@ -337,7 +338,7 @@ export function MeetingScreen({
   onDeleted: () => void
   onChanged: () => Promise<void>
 }) {
-  const review = useReview(meeting, access)
+  const review = useReview(meeting, meetings, access)
   const {
     isReady,
     notes,

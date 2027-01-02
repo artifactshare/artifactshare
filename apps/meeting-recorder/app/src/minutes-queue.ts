@@ -26,6 +26,7 @@ async function write(meeting: Meeting, assistant: Assistant) {
     assistant,
     writingRequest(transcript, carried),
     carried,
+    true,
   )
 }
 

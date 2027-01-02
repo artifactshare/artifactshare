@@ -12,6 +12,29 @@ impl Library {
     /// Keeps the minutes. What changed in a to-do since then changes in the other meetings that have it.
     pub fn save_minutes(&self, id: MeetingId, minutes: &Minutes) -> Result<()> {
         let _saving = self.saving.lock().unwrap();
+        self.keep_minutes(id, minutes.clone())
+    }
+
+    /// Keeps what the user changed in the minutes, on a screen that showed the to-dos as `seen`.
+    pub fn edit_minutes(&self, id: MeetingId, minutes: &Minutes, seen: &[Todo]) -> Result<()> {
+        let _saving = self.saving.lock().unwrap();
+        let now = self.minutes(id)?.map(|minutes| minutes.todos).unwrap_or_default();
+        self.keep_minutes(id, caught_up(minutes, seen, &now))
+    }
+
+    /// Keeps new minutes in place of older ones. Whoever wrote them took over the to-dos as `carried`.
+    pub fn replace_minutes(&self, id: MeetingId, minutes: &Minutes, carried: &[Todo]) -> Result<()> {
+        let _saving = self.saving.lock().unwrap();
+        let earlier = self.notes(id)?.follows.map(|earlier| self.minutes(earlier)).transpose()?.flatten();
+        let mut now = earlier.map(|minutes| minutes.todos).unwrap_or_default();
+        // The new minutes tell anew what this meeting finished.
+        for todo in now.iter_mut().filter(|todo| todo.done_in == Some(id)) {
+            (todo.done, todo.done_in) = (false, None);
+        }
+        self.keep_minutes(id, caught_up(minutes, carried, &now))
+    }
+
+    fn keep_minutes(&self, id: MeetingId, mut minutes: Minutes) -> Result<()> {
         let before = match self.minutes(id)? {
             Some(minutes) => minutes.todos,
             None => match self.notes(id)?.follows {
@@ -19,7 +42,6 @@ impl Library {
                 None => Vec::new(),
             },
         };
-        let mut minutes = minutes.clone();
         name(id, &mut minutes.todos);
         for todo in &mut minutes.todos {
             todo.done_in = todo.done.then(|| todo.done_in.unwrap_or(id));
@@ -78,6 +100,28 @@ pub(crate) fn name(id: MeetingId, todos: &mut [Todo]) {
         }
         todo.key = key;
     }
+}
+
+/// The minutes with what changed in their to-dos between `seen` and `now`, unless they change the same.
+fn caught_up(minutes: &Minutes, seen: &[Todo], now: &[Todo]) -> Minutes {
+    let mut minutes = minutes.clone();
+    for todo in &mut minutes.todos {
+        let find = |todos: &[Todo]| todos.iter().find(|other| other.key == todo.key).cloned();
+        let (Some(seen), Some(now)) = (find(seen), find(now)) else { continue };
+        for (text, seen, now) in [
+            (&mut todo.what, seen.what, now.what),
+            (&mut todo.who, seen.who, now.who),
+            (&mut todo.due, seen.due, now.due),
+        ] {
+            if *text == seen {
+                *text = now;
+            }
+        }
+        if todo.done == seen.done {
+            (todo.done, todo.done_in) = (now.done, now.done_in);
+        }
+    }
+    minutes
 }
 
 /// What is the same in every copy.
@@ -213,6 +257,53 @@ mod tests {
         temp.write_old(30, SEND_SINCE);
         temp.change(30, |todos| todos[0].done = true);
         assert_eq!(temp.carried(10, 20), [is("送る", true)]);
+    }
+
+    #[test]
+    fn a_screen_from_before_keeps_what_another_meeting_changed() {
+        let temp = Temp::new("screen");
+        temp.write_old(10, SEND);
+        temp.write_old(20, SEND_SINCE);
+        let seen = temp.0.minutes(10).unwrap().unwrap();
+        temp.change(20, |todos| todos[0].done = true);
+
+        let mut screen = seen.clone();
+        screen.overview = "直した".into();
+        screen.todos[0].who = "相手".into();
+        temp.0.edit_minutes(10, &screen, &seen.todos).unwrap();
+        for id in [10, 20] {
+            let todo = temp.0.minutes(id).unwrap().unwrap().todos.remove(0);
+            assert_eq!((todo.who.as_str(), todo.done, todo.done_in), ("相手", true, Some(20)));
+        }
+        assert_eq!(temp.0.minutes(10).unwrap().unwrap().overview, "直した");
+
+        let seen = temp.0.minutes(10).unwrap().unwrap();
+        let mut screen = seen.clone();
+        screen.todos[0].done = false;
+        temp.0.edit_minutes(10, &screen, &seen.todos).unwrap();
+        assert_eq!(temp.states(20), [is("送る", false)]);
+    }
+
+    #[test]
+    fn minutes_keep_what_changed_in_the_meeting_before_while_they_were_written() {
+        let temp = Temp::new("while");
+        temp.write_old(10, &format!("{SEND},{}", SEND.replace("送る", "予約する")));
+        let carried = temp.0.open_todos(10, 20).unwrap();
+        temp.change(10, |todos| {
+            todos[0].what = "見積もりを送る".into();
+            todos[1].done = true;
+        });
+        let mut minutes = temp.0.minutes(10).unwrap().unwrap();
+        minutes.todos = carried.clone();
+        minutes.todos[0].done = true;
+        temp.0.replace_minutes(20, &minutes, &carried).unwrap();
+        for id in [10, 20] {
+            assert_eq!(temp.states(id), [is("見積もりを送る", true), is("予約する", true)]);
+        }
+        // Written anew, they tell anew what the meeting finished.
+        minutes.todos = temp.0.open_todos(10, 20).unwrap();
+        temp.0.replace_minutes(20, &minutes, &minutes.todos).unwrap();
+        assert_eq!(temp.states(10), [is("見積もりを送る", false), is("予約する", true)]);
     }
 
     #[test]
