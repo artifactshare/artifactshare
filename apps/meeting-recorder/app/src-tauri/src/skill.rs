@@ -17,10 +17,30 @@ const MARK: &str = "<!-- Meeting Recorder が書いたファイル。";
 
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Skill {
-    /// The agents on this PC, by the names their users know.
+    /// The agents on this PC that can have the skill, by the names their users know.
     agents: Vec<&'static str>,
     /// All of them can use the skill.
     installed: bool,
+    places: Vec<Place>,
+    /// The file as it is there, or as it would be written.
+    text: String,
+}
+
+/// Where the skill is or would be, for Settings.
+#[derive(Serialize, Debug, PartialEq)]
+struct Place {
+    agents: Vec<&'static str>,
+    file: PathBuf,
+    holds: Holds,
+}
+
+#[derive(Serialize, Debug, PartialEq, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+enum Holds {
+    Nothing,
+    Ours,
+    /// A file of the user with the same name.
+    Other,
 }
 
 /// A folder of skills, and the agents on this PC that read it.
@@ -30,16 +50,27 @@ struct Shelf {
 }
 
 pub fn state() -> Skill {
-    let shelves = shelves();
+    of(shelves().iter().map(Shelf::place).collect())
+}
+
+fn of(places: Vec<Place>) -> Skill {
+    let open = || places.iter().filter(|place| place.holds != Holds::Other);
+    let ours = || places.iter().filter(|place| place.holds == Holds::Ours);
+    let written = ours().find_map(|place| std::fs::read_to_string(&place.file).ok());
+    // Shown even where the app cannot install it yet, so a command that will move is fine.
+    let planned = || text(&tools::recorder().unwrap_or_else(|_| NAME.into()));
     Skill {
-        installed: !shelves.is_empty() && shelves.iter().all(|shelf| is_ours(&shelf.file())),
-        agents: shelves.into_iter().flat_map(|shelf| shelf.agents).collect(),
+        agents: open().flat_map(|place| place.agents.clone()).collect(),
+        installed: ours().next().is_some() && ours().count() == open().count(),
+        text: written.unwrap_or_else(planned),
+        places,
     }
 }
 
 pub fn install() -> Result<()> {
     let text = text(&command()?);
-    shelves().iter().try_for_each(|shelf| shelf.put(&text))
+    let shelves = shelves();
+    shelves.iter().filter(|shelf| shelf.place().holds != Holds::Other).try_for_each(|shelf| shelf.put(&text))
 }
 
 pub fn remove() -> Result<()> {
@@ -58,6 +89,16 @@ pub fn refresh() -> Result<()> {
 impl Shelf {
     fn file(&self) -> PathBuf {
         self.folder.join(NAME).join("SKILL.md")
+    }
+
+    fn place(&self) -> Place {
+        let file = self.file();
+        let holds = match file.exists() {
+            false => Holds::Nothing,
+            true if is_ours(&file) => Holds::Ours,
+            true => Holds::Other,
+        };
+        Place { agents: self.agents.clone(), file, holds }
     }
 
     fn put(&self, text: &str) -> Result<()> {
@@ -85,14 +126,14 @@ fn is_ours(file: &Path) -> bool {
 fn shelves() -> Vec<Shelf> {
     let Some(home) = std::env::home_dir() else { return Vec::new() };
     let shelf = |folder: &str, agents: &[(&'static str, bool)]| Shelf {
-        folder: home.join(folder),
+        folder: home.join(folder).join("skills"),
         agents: agents.iter().filter(|(_, is_here)| *is_here).map(|(name, _)| *name).collect(),
     };
     let has = |program: &str, folder: &str| installed(program).is_some() || home.join(folder).is_dir();
     let all = [
-        shelf(".claude/skills", &[("Claude Code", has("claude", ".claude"))]),
+        shelf(".claude", &[("Claude Code", has("claude", ".claude"))]),
         shelf(
-            ".agents/skills",
+            ".agents",
             &[("Codex", has("codex", ".codex")), ("Antigravity", has("agy", ".gemini/antigravity-cli"))],
         ),
     ];
@@ -126,7 +167,9 @@ mod tests {
     fn a_skill_is_put_replaced_and_cleared() {
         let folder = std::env::temp_dir().join(format!("skills-{}", uuid::Uuid::new_v4()));
         let shelf = Shelf { folder: folder.clone(), agents: vec![] };
+        assert_eq!(shelf.place().holds, Holds::Nothing);
         shelf.put(&text(Path::new("/old/meeting-recorder"))).unwrap();
+        assert_eq!(shelf.place().holds, Holds::Ours);
         shelf.put(&text(Path::new("/new place/meeting-recorder"))).unwrap();
         let written = std::fs::read_to_string(shelf.file()).unwrap();
         assert!(written.starts_with("---\nname: meeting-recorder\ndescription: "));
@@ -138,11 +181,24 @@ mod tests {
     }
 
     #[test]
+    fn a_place_that_the_user_took_does_not_count() {
+        let place = |agent, holds| Place { agents: vec![agent], file: PathBuf::new(), holds };
+        let skill = of(vec![place("Claude Code", Holds::Ours), place("Codex", Holds::Other)]);
+        assert!(skill.installed);
+        assert_eq!(skill.agents, ["Claude Code"]);
+        let skill = of(vec![place("Claude Code", Holds::Nothing), place("Codex", Holds::Ours)]);
+        assert!(!skill.installed);
+        let skill = of(vec![place("Codex", Holds::Other)]);
+        assert!(!skill.installed && skill.agents.is_empty());
+    }
+
+    #[test]
     fn a_skill_of_the_user_is_left_alone() {
         let folder = std::env::temp_dir().join(format!("skills-{}", uuid::Uuid::new_v4()));
         let shelf = Shelf { folder: folder.clone(), agents: vec![] };
         std::fs::create_dir_all(folder.join(NAME)).unwrap();
         std::fs::write(shelf.file(), "mine").unwrap();
+        assert_eq!(shelf.place().holds, Holds::Other);
         assert!(shelf.put(&text(Path::new("/x"))).is_err());
         shelf.clear().unwrap();
         assert_eq!(std::fs::read_to_string(shelf.file()).unwrap(), "mine");

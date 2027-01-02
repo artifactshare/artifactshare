@@ -6,14 +6,13 @@ import {
   TabsList,
   TabsTrigger,
 } from '@artifactshare/ui/tabs'
-import { ArrowLeftIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 
 import { type Assistant, type AssistantWay, loadAssistantWays } from './api'
 import { focusOnce, useLoad } from './hooks'
 import { records } from './i18n/records.ts'
 import { t } from './i18n/text.ts'
-import { CopyButton, Heading } from './parts'
+import { CopyButton, DetailTop, Heading } from './parts'
 import { CodeBlock, PromptText } from './prompt-text'
 import { NAMES, keepUsual, usualFirst } from './use-assistants'
 
@@ -154,17 +153,7 @@ export function AssistantPrompts({
   }
   return (
     <>
-      <Button variant="ghost" className="-ml-2.5 self-start" onClick={onBack}>
-        <ArrowLeftIcon aria-hidden="true" />
-        {t().settings.title}
-      </Button>
-      <h1
-        ref={focusOnce}
-        tabIndex={-1}
-        className="mt-4 text-2xl leading-(--lh-snug) font-semibold outline-none"
-      >
-        {text.details}
-      </h1>
+      <DetailTop title={text.details} onBack={onBack} />
       <Tabs defaultValue="writing" className="mt-6 gap-6">
         <TabsList>
           <TabsTrigger value="writing" className="px-3">

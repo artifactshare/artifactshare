@@ -320,7 +320,16 @@ export type AssistantWay = {
 }
 export const loadAssistantWays = () => invoke<AssistantWay[]>('assistant_ways')
 
-export type AgentSkill = { agents: string[]; installed: boolean }
+export type AgentSkill = {
+  agents: string[]
+  installed: boolean
+  places: {
+    agents: string[]
+    file: string
+    holds: 'nothing' | 'ours' | 'other'
+  }[]
+  text: string
+}
 export const loadAgentSkill = () => invoke<AgentSkill>('agent_skill')
 export const installAgentSkill = () => invoke<void>('install_agent_skill')
 export const removeAgentSkill = () => invoke<void>('remove_agent_skill')

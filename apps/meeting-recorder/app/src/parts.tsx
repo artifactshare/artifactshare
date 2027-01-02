@@ -9,6 +9,7 @@ import {
 } from '@artifactshare/ui/tooltip'
 import { cn } from '@artifactshare/ui/utils'
 import {
+  ArrowLeftIcon,
   CheckCircleIcon,
   CheckIcon,
   CircleNotchIcon,
@@ -91,6 +92,30 @@ export function Heading({
     >
       {children}
     </h2>
+  )
+}
+
+export function DetailTop({
+  title,
+  onBack,
+}: {
+  title: string
+  onBack: () => void
+}) {
+  return (
+    <>
+      <Button variant="ghost" className="-ml-2.5 self-start" onClick={onBack}>
+        <ArrowLeftIcon aria-hidden="true" />
+        {t().settings.title}
+      </Button>
+      <h1
+        ref={focusOnce}
+        tabIndex={-1}
+        className="mt-4 text-2xl leading-(--lh-snug) font-semibold outline-none"
+      >
+        {title}
+      </h1>
+    </>
   )
 }
 
