@@ -6,6 +6,7 @@ import { useLoad } from './hooks'
 export const NAMES: Record<Assistant, string> = {
   claude: 'Claude',
   chatgpt: 'ChatGPT',
+  antigravity: 'Antigravity',
   opencode: 'OpenCode',
 }
 const USUAL = 'last-assistant'

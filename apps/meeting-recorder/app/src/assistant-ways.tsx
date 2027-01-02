@@ -19,6 +19,7 @@ import { NAMES, keepUsual, usualFirst } from './use-assistants'
 const TOOLS: Record<Assistant, string> = {
   claude: 'Claude Code',
   chatgpt: 'Codex',
+  antigravity: 'Antigravity',
   opencode: 'OpenCode',
 }
 

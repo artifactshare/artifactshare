@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod antigravity;
 mod artifact_share;
 mod assistant;
 mod browser;
@@ -891,7 +892,7 @@ fn ask_assistant(assistant: Assistant, prompt: String) -> Answer<()> {
     let page = match assistant {
         Assistant::Claude => "https://claude.ai/new",
         Assistant::ChatGpt => "https://chatgpt.com/",
-        Assistant::OpenCode => return Err("OpenCode has no page for a new chat".into()),
+        Assistant::Antigravity | Assistant::OpenCode => return Err("it has no page for a new chat".into()),
     };
     open(Url::parse_with_params(page, [("q", prompt)]).map_err(|e| e.to_string())?.as_str())
 }

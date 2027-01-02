@@ -146,7 +146,7 @@ export const ja = {
     only: 'この AI で議事録を作ります。',
     usual: 'ふだん使う AI',
     checking: 'この PC の AI を確認しています',
-    none: 'この PC で使える AI が見つかりません。議事録は、ブラウザの Claude か ChatGPT で作れます。アプリの中で作るには、Claude Code か Codex にログインしてください。OpenCode は、設定ファイルでモデルを指定すると使えます。',
+    none: 'この PC で使える AI が見つかりません。議事録は、ブラウザの Claude か ChatGPT で作れます。アプリの中で作るには、Claude Code、Codex、Antigravity CLI のどれかにログインしてください。OpenCode は、設定ファイルでモデルを指定すると使えます。',
     set: (model: string) => `設定中のモデル: ${model}`,
     unused: '次に使うと、モデルが表示されます',
     untold: 'モデル名を読み取れませんでした',
@@ -163,7 +163,7 @@ export const ja = {
       revising:
         '議事録の修正を指示したときや、質問したときに送るプロンプトです。点線の部分には、会議の内容や入力した指示が入ります。',
       commands:
-        'プロンプトは、標準入力で渡します。ファイル操作やコマンドの実行はできないようにしています。Claude Code と Codex では標準のモデルと effort を、OpenCode では設定ファイルのモデルを使います。',
+        'プロンプトは、標準入力で渡します。ファイル操作やコマンドの実行はできないようにしています。Claude Code と Codex では標準のモデルと effort を、Antigravity と OpenCode では設定してあるモデルを使います。Antigravity には、ツールを持たないエージェントの定義ファイルも渡します。',
     },
     copyPrompt: 'プロンプトをコピー',
     copyCommand: 'コマンドをコピー',
