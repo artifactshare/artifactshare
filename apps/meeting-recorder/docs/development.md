@@ -23,6 +23,8 @@ AI エージェントに入れるスキルの文面は `app/src-tauri/src/skill.
 | 話者分離 | Nemotron 3 Diarization（NeMo-Speech.cpp） | Windows は Vulkan、CPU の順。Mac は Metal、CPU の順。どれも動かなければ、分けずに文字起こしだけ残す |
 | 議事録 | 利用者の PC にある Claude Code、Codex、Antigravity、Grok Build、OpenCode のどれか | 設定で選んだもの。会議ごとに変えられる |
 
+録音が始まると、アプリは文字起こしのプログラムを止めます。終わった分は会議のフォルダの `transcribing/` に残り、次はその続きから始めます。文字起こしは、途中だった会議を先に、残りは録音した順に進めます。
+
 モデルの取得元とチェックサムは `app/src-tauri/src/model.rs` にあります。
 
 ## 手元で動かす

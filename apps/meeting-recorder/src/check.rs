@@ -252,9 +252,12 @@ fn measure_macos_speech(options: &Options, audio: &Path, mic: &[f32], remote: &[
         let mut transcription_seconds = 0.0;
         for track in ["mic", "system"] {
             let started = Instant::now();
-            let phrases = macos_speech::transcribe(&audio.join(format!("{track}.wav")), |_| Ok(()))?;
+            let mut text = String::new();
+            macos_speech::transcribe(&audio.join(format!("{track}.wav")), |phrase| {
+                text.push_str(&phrase.text);
+                Ok(())
+            })?;
             transcription_seconds += started.elapsed().as_secs_f64();
-            let text: String = phrases.into_iter().map(|phrase| phrase.text).collect();
             std::fs::write(options.out.join("text").join(format!("{track}.macos.txt")), text)?;
         }
         Ok(MacosSpeech::Measured {

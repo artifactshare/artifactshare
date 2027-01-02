@@ -23,6 +23,7 @@ export type Meeting = {
   failure: string | null
   english: English | null
   has_previous: boolean
+  has_begun: boolean
   follows: number | null
   minutes_by: Assistant | null
   has_minutes: boolean

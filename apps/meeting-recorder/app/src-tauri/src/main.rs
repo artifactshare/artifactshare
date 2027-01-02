@@ -352,6 +352,8 @@ struct MeetingView {
     english: Option<English>,
     /// The transcript is being made anew, and the previous one can be taken back.
     has_previous: bool,
+    /// A part of the transcript is done, and it goes on from there.
+    has_begun: bool,
     /// What becomes of the minutes.
     work: Work,
     /// Not there when the files could not be read.
@@ -404,6 +406,7 @@ fn meetings(app: State<Arc<App>>) -> Answer<Vec<MeetingView>> {
         english: app.english(&meeting),
         work: app.desk.work(meeting.id),
         has_previous: app.library.recording(meeting.id).has_previous_transcript(),
+        has_begun: app.library.recording(meeting.id).has_begun_transcript(),
         upload: app.upload(meeting.id, &companies).inspect_err(|error| eprintln!("{error:#}")).ok(),
         meeting,
     };

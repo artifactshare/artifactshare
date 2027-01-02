@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail, ensure};
 
+use crate::folder::keep;
 use crate::transcript::Running;
 
 /// In seconds.
@@ -24,7 +25,8 @@ pub struct Turn {
     pub speaker: usize,
 }
 
-/// Who speaks when. `runtime` holds a release of NeMo-Speech.cpp, and `work` is a folder for files.
+/// Who speaks when. `runtime` holds a release of NeMo-Speech.cpp, and `work` is a folder for files,
+/// where the answer stays for the next call.
 /// `waiting` hears again and again how long this has taken so far.
 pub fn find(
     audio: &Path,
@@ -34,7 +36,11 @@ pub fn find(
     work: &Path,
     waiting: impl Fn(Duration) -> Result<()>,
 ) -> Result<Vec<Turn>> {
-    let (turns, log) = (work.join("turns.rttm"), work.join("speakers.txt"));
+    let (turns, log) = (work.join("voices.rttm"), work.join("speakers.txt"));
+    if turns.exists() {
+        return parse(&std::fs::read_to_string(&turns)?);
+    }
+    let partial = turns.with_extension("partial");
     let mut command = program(runtime);
     command
         .arg("diarize")
@@ -44,8 +50,9 @@ pub fn find(
         // The default is made for live audio and takes ten times as long.
         .args(["--device", device, "--preset", "v3-offline", "--format", "rttm", "--force"])
         .arg("--output")
-        .arg(&turns);
+        .arg(&partial);
     run(command, &log, waiting)?;
+    keep(&partial, &turns)?;
     parse(&std::fs::read_to_string(&turns)?)
 }
 

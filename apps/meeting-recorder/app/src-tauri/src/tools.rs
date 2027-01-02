@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use meeting_recorder::folder::Status;
+use meeting_recorder::job;
 
 use meeting_recorder::library::{Library, MeetingId, Notes};
 
@@ -86,7 +87,7 @@ pub fn transcribe(folder: &Path, speech: &Speech) -> Result<Child> {
             command.arg("--speakers").arg(on(device, &speech.speakers.join(device)));
         }
     }
-    command.stderr(Stdio::piped()).spawn().context("cannot start the transcriber")
+    job::spawn(command.stderr(Stdio::piped())).context("cannot start the transcriber")
 }
 
 /// The program next to the app.

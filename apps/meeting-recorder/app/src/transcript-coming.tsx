@@ -94,7 +94,9 @@ export function TranscriptComing({
               text.kept,
               meeting.status.state === 'transcribing'
                 ? text.goesOn
-                : text.startsAfter[after],
+                : (meeting.has_begun ? text.resumesAfter : text.startsAfter)[
+                    after
+                  ],
             ])}
           </Lead>
           {back}
