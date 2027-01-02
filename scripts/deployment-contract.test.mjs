@@ -1634,3 +1634,13 @@ test('attempt admission respects the minimum budget and smaller request caps', a
     assert.equal(time.timers.size, 0)
   }
 })
+
+test('the production sandbox reaches everything its preview reaches', () => {
+  const missing = Object.keys(previewSandbox.env).filter(
+    (name) => name !== 'DEV_APP_PORT' && !(name in sandbox.env),
+  )
+  assert.deepEqual(missing, [])
+  const { worker, exportName } = sandbox.env.WORKSPACE_ACCESS_LOG
+  assert.equal(worker, app.name)
+  assert.ok(exportName in app.exports)
+})
