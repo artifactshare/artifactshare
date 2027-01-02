@@ -1,5 +1,6 @@
 import type { Kysely } from 'kysely'
 import type { DB } from '~/types/db'
+import { AUDIT_ACTIVITY_TYPES } from '~/lib/activity-kinds'
 import {
   type AuditEventsPageResult,
   AUDIT_EVENTS_PAGE_SIZE,
@@ -20,7 +21,7 @@ export async function loadAuditEventsPage(
     )
     .where('activities.workspace_id', '=', workspaceId)
     .where('activities.subject_type', 'is not', null)
-    .where('activities.client_type', 'is', null)
+    .where('activities.type', 'in', AUDIT_ACTIVITY_TYPES)
   const totalRow = await base
     .select(({ fn }) => fn.countAll<number>().as('count'))
     .executeTakeFirstOrThrow()

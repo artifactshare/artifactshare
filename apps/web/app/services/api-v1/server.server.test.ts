@@ -20,6 +20,7 @@ vi.mock('cloudflare:workers', async () => ({
     BETTER_AUTH_SECRET: 'test-secret-with-enough-entropy-for-api-tests',
     BETTER_AUTH_URL: 'https://example.com',
   },
+  waitUntil: () => {},
 }))
 
 import { env } from 'cloudflare:workers'

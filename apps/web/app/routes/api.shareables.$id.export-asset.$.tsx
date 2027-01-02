@@ -1,3 +1,4 @@
+import { recordFileAccess } from '~/services/audit/access-log.server'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { errorResponse } from '~/lib/api-errors'
@@ -30,6 +31,7 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
         400,
       )
     }
+    recordFileAccess('artifact.download', params.id)
     if (isCssContent(result.contentType)) {
       const css = rewriteRootRelativeCssAssetUrls(
         await result.object.text(),

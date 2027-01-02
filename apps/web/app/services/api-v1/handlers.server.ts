@@ -1,3 +1,4 @@
+import { recordFileAccess } from '~/services/audit/access-log.server'
 import type {
   ANY_BODY_ERRORS,
   ANY_OPERATION_ERRORS,
@@ -272,9 +273,9 @@ export const handlers: Handlers = {
     )
     if (!row?.current_version_id || !row.r2_key) return { refused: 'not-found' }
     const source = await fetchArtifactSource(row.r2_key)
-    return source.kind === 'ok'
-      ? { ok: { version_id: row.current_version_id, content: source.body } }
-      : { refused: 'service-unavailable' }
+    if (source.kind !== 'ok') return { refused: 'service-unavailable' }
+    recordFileAccess('artifact.view', params.id)
+    return { ok: { version_id: row.current_version_id, content: source.body } }
   },
 
   async deleteArtifact({ db, caller, params }) {

@@ -1,3 +1,7 @@
+import {
+  WRITTEN_ACTIVITY_SQL,
+  writtenActivities,
+} from '~/test/activity-fixtures'
 import { inventory, type Source } from '../search-index/inventory.server'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { createHash } from 'node:crypto'
@@ -1759,7 +1763,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     expect(versionRow.size_bytes).toBe(body.length)
     expect(versionRow.r2_key).toMatch(/^artifacts\/.+\/.+\/index\.html$/)
 
-    const events = await db.selectFrom('activities').selectAll().execute()
+    const events = await writtenActivities(db).selectAll().execute()
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({
       type: 'artifact_created',
@@ -3583,7 +3587,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     expect(shareable.artifact_kind).toBe('static_site')
     expect(shareable.visibility).toBe('private')
 
-    const events = await db.selectFrom('activities').selectAll().execute()
+    const events = await writtenActivities(db).selectAll().execute()
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({
       type: 'artifact_created',
@@ -5618,8 +5622,7 @@ describe('StaticSiteBundleVersionUploadSession', () => {
     expect(artifactLiveMock.notifyVersionChanged).toHaveBeenCalledWith(
       begun.session.versionId,
     )
-    const versionEvents = await db
-      .selectFrom('activities')
+    const versionEvents = await writtenActivities(db)
       .selectAll()
       .where('type', '=', 'version_published')
       .execute()
@@ -6823,7 +6826,7 @@ describe('createVersion', () => {
       0xff, 0xfe, 0x41,
     ])
 
-    const events = await db.selectFrom('activities').selectAll().execute()
+    const events = await writtenActivities(db).selectAll().execute()
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({
       type: 'version_published',
@@ -6894,7 +6897,7 @@ describe('createVersion', () => {
       .executeTakeFirstOrThrow()
     expect(after.storage_used_bytes).toBe(before.storage_used_bytes)
     expect(storageMock.deleteArtifact).toHaveBeenCalledTimes(1)
-    expect(await db.selectFrom('activities').selectAll().execute()).toEqual([])
+    expect(await writtenActivities(db).selectAll().execute()).toEqual([])
   })
 
   test('rejects replacing a static_site shareable with a single file', async () => {
@@ -8346,7 +8349,7 @@ describe('deleteShareable', () => {
       storage_used_bytes: 3500,
       storage_updated_at: '2026-05-22T00:00:00.000Z',
     })
-    expect(await db.selectFrom('activities').selectAll().execute()).toEqual([])
+    expect(await writtenActivities(db).selectAll().execute()).toEqual([])
     expect(storageMock.deleteArtifacts).not.toHaveBeenCalled()
   })
 
@@ -8593,7 +8596,7 @@ describe('deleteShareable', () => {
       .executeTakeFirstOrThrow()
     expect(posterWs.storage_used_bytes).toBe(3500)
 
-    const events = await db.selectFrom('activities').selectAll().execute()
+    const events = await writtenActivities(db).selectAll().execute()
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({
       workspace_id: EXT_WS,
@@ -8613,7 +8616,7 @@ describe('deleteShareable', () => {
     const result = await deleteShareable(db, OWNER, 'share1')
 
     expect(result).toEqual({ kind: 'ok' })
-    const events = await db.selectFrom('activities').select('id').execute()
+    const events = await writtenActivities(db).select('id').execute()
     expect(events).toHaveLength(0)
   })
 
@@ -8655,7 +8658,7 @@ describe('deleteShareable', () => {
       .executeTakeFirstOrThrow()
     expect(projectWs.storage_used_bytes).toBe(0)
 
-    const events = await db.selectFrom('activities').selectAll().execute()
+    const events = await writtenActivities(db).selectAll().execute()
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({
       actor_user_id: EXT_MANAGER.id,
@@ -8772,7 +8775,7 @@ describe('deleteShareable', () => {
       .where('id', '=', EXT_WS)
       .executeTakeFirstOrThrow()
     expect(workspace.storage_used_bytes).toBe(1200)
-    expect(await db.selectFrom('activities').selectAll().execute()).toEqual([])
+    expect(await writtenActivities(db).selectAll().execute()).toEqual([])
     expect(storageMock.deleteArtifacts).not.toHaveBeenCalled()
   })
 
@@ -8888,7 +8891,7 @@ describe('deleteShareable', () => {
       .where('id', '=', 'private-poster')
       .executeTakeFirst()
     expect(remaining?.id).toBe('private-poster')
-    const events = await db.selectFrom('activities').select('id').execute()
+    const events = await writtenActivities(db).select('id').execute()
     expect(events).toHaveLength(0)
     const projectWs = await db
       .selectFrom('workspaces')
@@ -8979,7 +8982,7 @@ describe('deleteShareable', () => {
     expect(result).toEqual({ kind: 'not-found' })
     expect(storageMock.deleteArtifacts).not.toHaveBeenCalled()
 
-    const events = await db.selectFrom('activities').select('id').execute()
+    const events = await writtenActivities(db).select('id').execute()
     expect(events).toHaveLength(0)
 
     const storageAfter = await db
@@ -9028,7 +9031,7 @@ describe('deleteShareable', () => {
       .executeTakeFirst()
     expect(remaining).toBeUndefined()
 
-    const events = await db.selectFrom('activities').selectAll().execute()
+    const events = await writtenActivities(db).selectAll().execute()
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({
       actor_user_id: EXT_MANAGER.id,
@@ -9064,7 +9067,7 @@ describe('deleteShareable', () => {
       .executeTakeFirst()
     expect(remaining?.id).toBe('opt-in-required')
     expect(storageMock.deleteArtifacts).not.toHaveBeenCalled()
-    const events = await db.selectFrom('activities').select('id').execute()
+    const events = await writtenActivities(db).select('id').execute()
     expect(events).toHaveLength(0)
   })
 })
@@ -10258,7 +10261,11 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       'link_publication_attempts',
       'link_publications',
     ].map((table) =>
-      sqliteRef.current!.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all(),
+      sqliteRef
+        .current!.prepare(
+          `SELECT * FROM ${table} WHERE ${table === 'activities' ? WRITTEN_ACTIVITY_SQL : 'true'} ORDER BY rowid`,
+        )
+        .all(),
     )
   }
 
@@ -10577,7 +10584,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
         .selectFrom('link_publications')
         .selectAll()
         .execute()
-      const events = await db.selectFrom('activities').selectAll().execute()
+      const events = await writtenActivities(db).selectAll().execute()
       await db
         .updateTable('workspaces')
         .set({ link_sharing_enabled: 0 })
@@ -10619,9 +10626,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       expect(
         await db.selectFrom('link_publications').selectAll().execute(),
       ).toEqual(publications)
-      expect(await db.selectFrom('activities').selectAll().execute()).toEqual(
-        events,
-      )
+      expect(await writtenActivities(db).selectAll().execute()).toEqual(events)
       expect(
         await db.selectFrom('shareable_grants').selectAll().execute(),
       ).toEqual([])

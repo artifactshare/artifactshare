@@ -1,3 +1,4 @@
+import { recordFileAccess } from '~/services/audit/access-log.server'
 import { rawFileResponse } from '~/lib/raw-file-response'
 import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import {
@@ -44,10 +45,12 @@ export async function loader({
           baseUrl: url.origin,
           publisherAuthority: resolved,
         })
-        if (manifest.kind === 'ok')
+        if (manifest.kind === 'ok') {
+          recordFileAccess('artifact.download', id)
           return Response.json(
             DownloadManifestResponseSchema.parse(manifest.data),
           )
+        }
         return cliArtifactErrorResponse(manifest, 'Source unavailable.')
       }
 
@@ -59,6 +62,7 @@ export async function loader({
         )
       if (!result.object.body)
         return new Response('Source unavailable', { status: 409 })
+      recordFileAccess('artifact.download', id)
       return rawFileResponse(result.object.body, result.object.size)
     }
     const authority = cliAgentAuthority(resolved)
@@ -81,6 +85,7 @@ export async function loader({
     })
     if (result.kind === 'ok') {
       recordBotRead(db, context, 'artifact.read', { type: 'shareable', id })
+      recordFileAccess('artifact.download', id)
       return Response.json(DownloadManifestResponseSchema.parse(result.data))
     }
     return cliArtifactErrorResponse(

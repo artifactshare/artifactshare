@@ -1,3 +1,4 @@
+import { runWithAuditSource } from '~/lib/audit-source.server'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { env } from 'cloudflare:workers'
 import type { Kysely } from 'kysely'
@@ -94,12 +95,16 @@ export const action = async ({ request }: Route.ActionArgs) => {
     }
 
     try {
-      const result = await syncWorkspaceSubscription(
-        db,
-        stripe,
-        env as BillingEnv,
-        subscriptionId,
-        { stripeEventId: event.id },
+      const result = await runWithAuditSource(
+        { via: 'system', actorUserId: null },
+        () =>
+          syncWorkspaceSubscription(
+            db,
+            stripe,
+            env as BillingEnv,
+            subscriptionId,
+            { stripeEventId: event.id },
+          ),
       )
 
       if (

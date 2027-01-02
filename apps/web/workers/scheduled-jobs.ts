@@ -1,3 +1,4 @@
+import { runWithAuditSource } from '../app/lib/audit-source.server'
 import { logErrorDiagnostic } from '../app/lib/error-diagnostics.server'
 import { nanoid } from 'nanoid'
 import type { Kysely } from 'kysely'
@@ -89,7 +90,17 @@ const SCHEDULED_JOBS: Record<
   reconciliation: runDailyReconciliation,
 }
 
-export async function runScheduled(
+export function runScheduled(
+  cron: string,
+  env: ScheduledWorkerEnv,
+  scheduledTime: number,
+): Promise<void> {
+  return runWithAuditSource({ via: 'system', actorUserId: null }, () =>
+    runScheduledJobs(cron, env, scheduledTime),
+  )
+}
+
+async function runScheduledJobs(
   cron: string,
   env: ScheduledWorkerEnv,
   scheduledTime: number,

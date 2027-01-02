@@ -1,3 +1,4 @@
+import { writtenActivities } from '~/test/activity-fixtures'
 import { inventory, type Source } from '../search-index/inventory.server'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { DatabaseSync } from 'node:sqlite'
@@ -2195,8 +2196,7 @@ async function expectShareable(
 }
 
 async function countAudits(db: Kysely<DB>) {
-  const row = await db
-    .selectFrom('activities')
+  const row = await writtenActivities(db)
     .select(({ fn }) => fn.countAll<number>().as('count'))
     .where('subject_type', 'is not', null)
     .executeTakeFirst()

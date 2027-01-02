@@ -15,10 +15,13 @@ const envMock = vi.hoisted(() => ({
   BUCKET: undefined as R2Bucket | undefined,
   DB: undefined as D1Database | undefined,
   DEV_APP_PORT: undefined as string | undefined,
+  DEV_FLAGS: 'business-audit-log',
 }))
+const auditWrites = vi.hoisted(() => [] as Promise<unknown>[])
 
 vi.mock('cloudflare:workers', () => ({
   env: envMock,
+  waitUntil: (promise: Promise<unknown>) => auditWrites.push(promise),
 }))
 
 let db: Kysely<DB>
@@ -5262,6 +5265,14 @@ describe('PDF virtual bundle', () => {
     expect(download.headers.get('Content-Disposition')).toBe(
       `attachment; filename="Quarterly Deck.pdf"; filename*=UTF-8''Quarterly%20Deck.pdf`,
     )
+    await Promise.all(auditWrites.splice(0))
+    expect(
+      await db
+        .selectFrom('activities')
+        .select(['type', 'via', 'subject_id'])
+        .where('type', 'in', ['artifact.view', 'artifact.download'])
+        .execute(),
+    ).toEqual([{ type: 'artifact.download', via: 'web', subject_id: pdfId }])
     expect(new Uint8Array(await download.arrayBuffer())).toEqual(pdfBytes)
   })
 

@@ -24,6 +24,7 @@ export type FlagSource = {
 }
 
 const FEATURE_FLAGS = {
+  'business-audit-log': { target: 'workspace' },
   'business-bot-limit': { target: 'workspace' },
   'github-app': { target: 'workspace' },
   maintenance: { target: 'host' },

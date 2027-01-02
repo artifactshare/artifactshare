@@ -1,3 +1,4 @@
+import { recordFileAccess } from '~/services/audit/access-log.server'
 import { rawFileResponse } from '~/lib/raw-file-response'
 import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import { DownloadFileParamsSchema } from '@artifactshare/contract'
@@ -52,6 +53,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
         )
       }
       recordBotRead(db, context, 'artifact.read', { type: 'shareable', id })
+      recordFileAccess('artifact.download', id)
       return rawFileResponse(result.object.body, result.object.size)
     }
     return cliArtifactErrorResponse(

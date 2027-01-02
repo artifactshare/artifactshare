@@ -1,3 +1,4 @@
+import { recordFileAccess } from '~/services/audit/access-log.server'
 import {
   ProtocolError,
   ProtocolErrorCode,
@@ -321,6 +322,7 @@ export function registerArtifactResource(
               ARTIFACT_RESOURCE_TOO_LARGE,
             )
           }
+          recordFileAccess('artifact.view', id)
           return {
             contents: [
               {

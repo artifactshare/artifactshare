@@ -1,6 +1,7 @@
 import { displayTitle } from '~/lib/display-title'
 import { readArtifactText } from '~/services/artifact/artifact-text.server'
 import { authorizeSandboxDelivery } from '~/services/sandbox/sandbox-delivery.server'
+import { recordFileAccess } from '~/services/audit/access-log.server'
 import { withDb } from '~/services/db.server'
 import type { Route } from './+types/a.$id.text'
 
@@ -30,6 +31,7 @@ export async function loader(args: Route.LoaderArgs) {
       : respond('Not found', 404)
   const text = await readArtifactText(authorized.version)
   if (!text) return respond('Not found', 404)
+  if (method === 'GET') recordFileAccess('artifact.view', args.params.id)
   if (text.format === 'markdown')
     return respond(text.text, 200, 'text/markdown')
   const { shareable } = authorized

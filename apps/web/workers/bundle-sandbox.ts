@@ -37,6 +37,8 @@ import { type ArtifactKind } from '../app/lib/shareable-types'
 import { staticSitePathCandidates } from '@artifactshare/viewer-kit/reporter/static-site-paths'
 import { renderMarkdownDocument } from '../app/lib/markdown-render'
 import * as access from '../app/modules/access'
+import { runWithAuditSource } from '../app/lib/audit-source.server'
+import { recordFileAccess } from '../app/services/audit/access-log.server'
 import { createDb } from '../app/services/db.server'
 import { consumeJti } from '../app/services/sandbox/sandbox-jti.server'
 import { getArtifact } from '../app/services/storage.server'
@@ -1002,12 +1004,14 @@ async function serveViewerResource(
   }
   const rangeHeader = range?.get('Range') ?? null
   const headers = rangeResponseHeaders(object.size, rangeHeader)
+  const isDownload = new URL(request.url).searchParams.get('download') === '1'
+  if (isDownload)
+    runWithAuditSource({ via: 'web', actorUserId: bundle.uid ?? null }, () =>
+      recordFileAccess('artifact.download', bundle.aid),
+    )
   headers.set(
     'Content-Disposition',
-    viewer.contentDisposition(
-      version.entrypoint_path,
-      new URL(request.url).searchParams.get('download') === '1',
-    ),
+    viewer.contentDisposition(version.entrypoint_path, isDownload),
   )
   return staticSiteAssetResponse(
     object.body,

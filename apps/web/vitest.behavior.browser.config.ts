@@ -43,6 +43,13 @@ import { defineConfig } from 'vitest/config'
 import { resolveAlias } from './resolve-alias.js'
 import BrowserDurationSequencer from './app/test/browser-shard-sequencer'
 
+const WORKER_MODULES: Record<string, string> = {
+  'cloudflare:workers':
+    'export const env = {}; export const waitUntil = () => {}',
+  'node:async_hooks':
+    'export class AsyncLocalStorage { run(_store, callback) { return callback() } getStore() {} }',
+}
+
 export default defineConfig({
   cacheDir: 'node_modules/.vite-browser-behavior',
   optimizeDeps: {
@@ -78,12 +85,13 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     {
-      name: 'browser-behavior-cloudflare-workers',
+      name: 'browser-behavior-worker-modules',
+      enforce: 'pre',
       resolveId(id) {
-        return id === 'cloudflare:workers' ? `\0${id}` : null
+        return Object.hasOwn(WORKER_MODULES, id) ? `\0${id}` : null
       },
       load(id) {
-        return id === '\0cloudflare:workers' ? 'export const env = {}' : null
+        return WORKER_MODULES[id.slice(1)] ?? null
       },
     },
     {

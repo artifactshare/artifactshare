@@ -250,14 +250,14 @@ export async function updateShareableMetadata(
       throw err
     }
   } else {
-    const result = await db
+    const update = db
       .updateTable('shareables')
       .set(set)
       .where('id', '=', shareableId)
       .where('owner_user_id', '=', shareable.owner_user_id)
       .$if(guardedByWriteRule, (q) => q.where(writableShareableSql(user, null)))
-      .executeTakeFirst()
-    if (Number(result.numUpdatedRows) === 0) return { kind: 'not-found' }
+    const [result] = await runD1BatchWithResults(db, update)
+    if (batchMutationCount(result) === 0) return { kind: 'not-found' }
   }
   scheduleWorkspaceSearch(shareable.workspace_id)
   return { kind: 'ok', linkExpiresAt: linkWrite.linkExpiresAt }

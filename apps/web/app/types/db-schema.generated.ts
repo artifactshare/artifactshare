@@ -32,6 +32,8 @@ export interface SchemaColumns {
     user_id: 'notnull'
   }
   activities: {
+    actor_email: 'nullable'
+    actor_name: 'nullable'
     actor_user_id: 'nullable'
     client_id: 'nullable'
     client_type: 'nullable'
@@ -39,9 +41,12 @@ export interface SchemaColumns {
     id: 'notnull'
     payload: 'nullable'
     shareable_id: 'nullable'
+    subject_email: 'nullable'
     subject_id: 'nullable'
+    subject_name: 'nullable'
     subject_type: 'nullable'
     type: 'notnull'
+    via: 'nullable'
     workspace_id: 'notnull'
   }
   agent_profiles: {
@@ -98,6 +103,13 @@ export interface SchemaColumns {
     stable_key: 'notnull'
     updated_at: 'notnull'
     workspace_id: 'notnull'
+  }
+  audit_context: {
+    actor_user_id: 'nullable'
+    client_id: 'nullable'
+    client_type: 'nullable'
+    id: 'notnull'
+    via: 'notnull'
   }
   billing_overage_charges: {
     created_at: 'notnull'

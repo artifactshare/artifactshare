@@ -17,6 +17,7 @@ const getPublisherArtifactReadbackMock = vi.hoisted(() => vi.fn())
 const deleteShareableMock = vi.hoisted(() => vi.fn())
 const authorizeAgentArtifactReadMock = vi.hoisted(() => vi.fn())
 
+vi.mock('cloudflare:workers', () => ({ env: {}, waitUntil: () => {} }))
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: requireUserApiWithBearerMiddlewareMock,
 }))

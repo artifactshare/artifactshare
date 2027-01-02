@@ -43,8 +43,7 @@ export async function ensureActiveWorkspaceMembership(
           })
         : oc.columns(['workspace_id', 'user_id']).doNothing(),
     )
-  if (options.personalWorkspaceOwner) await runD1Batch(db, query)
-  else await query.execute()
+  await runD1Batch(db, query)
 }
 
 export async function ensureWorkspaceAdmin(

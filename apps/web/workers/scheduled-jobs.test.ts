@@ -1,3 +1,4 @@
+import { WRITTEN_ACTIVITY_SQL } from '../app/test/activity-fixtures'
 import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { workerEnv } from '../app/test/typed-fakes/worker-env'
@@ -248,12 +249,16 @@ describe('daily reconciliation cron', () => {
     expect(rows('SELECT id FROM anonymous_view_signals')).toEqual([
       { id: 'old-signal' },
     ])
-    expect(rows('SELECT id FROM activities')).toEqual([{ id: 'old-view' }])
+    expect(
+      rows(`SELECT id FROM activities WHERE ${WRITTEN_ACTIVITY_SQL}`),
+    ).toEqual([{ id: 'old-view' }])
 
     await runScheduled(DAILY_CRON, scheduledEnv(), SCHEDULED_AT)
 
     expect(rows('SELECT * FROM anonymous_view_signals')).toEqual([])
-    expect(rows('SELECT * FROM activities')).toEqual([])
+    expect(
+      rows(`SELECT * FROM activities WHERE ${WRITTEN_ACTIVITY_SQL}`),
+    ).toEqual([])
   })
 
   test('the daily cron deletes every sandbox token use a day past its expiry and keeps the rest', async () => {
@@ -399,7 +404,9 @@ describe('daily reconciliation cron', () => {
     expect(error).toHaveBeenCalledWith('scheduled_cron_unmapped', {
       cron: '7 3 * * 1',
     })
-    expect(rows('SELECT * FROM activities')).toEqual([])
+    expect(
+      rows(`SELECT * FROM activities WHERE ${WRITTEN_ACTIVITY_SQL}`),
+    ).toEqual([])
     // The frequent branch did not run in its place.
     expect(rows('SELECT id FROM slack_notification_outbox')).toEqual([
       { id: 'outbox1' },

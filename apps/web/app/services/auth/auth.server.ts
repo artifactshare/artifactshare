@@ -5,6 +5,7 @@ import {
   resolveOAuthWorkspaceAfterAccountCreate,
 } from './auth-workspace-provisioning.server'
 
+import { runWithAuditSource } from '~/lib/audit-source.server'
 import { getMicrosoftUserInfo } from './oauth-identity.server'
 import { createDb } from '../db.server'
 import { createSessionDb } from './auth-session-db.server'
@@ -662,7 +663,13 @@ function withDefaultMcpResource(request: Request): Request {
   return new Request(url, request)
 }
 
-export async function handleAuthRequest(request: Request): Promise<Response> {
+export function handleAuthRequest(request: Request): Promise<Response> {
+  return runWithAuditSource({ via: 'web', actorUserId: null }, () =>
+    answerAuthRequest(request),
+  )
+}
+
+async function answerAuthRequest(request: Request): Promise<Response> {
   const prepared = await prepareAppSignIn(
     createDb(),
     request,
