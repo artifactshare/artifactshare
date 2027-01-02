@@ -342,6 +342,24 @@ impl Library {
         })
     }
 
+    /// The address of the page with the minutes on Artifact Share, unless the user deleted it there.
+    pub fn page(&self, id: MeetingId) -> Result<Option<String>> {
+        #[derive(Deserialize)]
+        struct Page {
+            url: String,
+            #[serde(default)]
+            gone: bool,
+        }
+        match std::fs::read(self.shared_path(id, SharedText::Minutes)) {
+            Ok(json) => {
+                let page: Page = serde_json::from_slice(&json)?;
+                Ok((!page.gone).then_some(page.url))
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
     /// Changes with every text that the page on Artifact Share is made from, and with what the app sends
     /// of them, which the number at the start counts.
     pub fn stamp(&self, id: MeetingId) -> Result<String> {
@@ -424,6 +442,18 @@ mod tests {
         let written = library.stamp(id).unwrap();
         assert!(empty != noted && noted != written, "{empty} {noted} {written}");
         assert_eq!(library.stamp(id).unwrap(), written);
+    }
+
+    #[test]
+    fn a_page_is_known_until_it_is_deleted_there() {
+        let Temp(library) = &Temp::new("page");
+        let id = library.create().unwrap();
+        assert_eq!(library.page(id).unwrap(), None);
+        let path = library.shared_path(id, SharedText::Minutes);
+        std::fs::write(&path, r#"{"id":"a1","url":"https://example.com/p/1"}"#).unwrap();
+        assert_eq!(library.page(id).unwrap().as_deref(), Some("https://example.com/p/1"));
+        std::fs::write(&path, r#"{"id":"a1","url":"https://example.com/p/1","gone":true}"#).unwrap();
+        assert_eq!(library.page(id).unwrap(), None);
     }
 
     #[test]

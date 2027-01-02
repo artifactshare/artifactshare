@@ -4,7 +4,7 @@ description: Share, publish, upload, host, update, open, or read back existing f
 ---
 
 <!-- artifactshare-skill
-version: 87
+version: 88
 managed: true
 -->
 
@@ -210,6 +210,12 @@ it reports the current version and uses `recovery.kind: ask_human` with
 - People outside the artifact's workspace can view an artifact shared with
   their email but cannot update it. Link access alone does not grant update
   access.
+
+- Do not `update` or `append` to the page of a recorded meeting that the
+  Artifact Share Meetings app saved: later changes to the minutes in the app
+  then no longer reach the page. Ask the user to change the minutes in the app.
+  To read a meeting recorded on this computer, follow the
+  `artifactshare-meetings` skill when it is installed.
 
 - To keep an existing share URL, do not run `share --artifact-id`; use `update`.
 - Pass the same kind of input (single file vs directory) it was created with.
