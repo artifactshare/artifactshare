@@ -20,6 +20,8 @@ pub struct Document {
     pub title: String,
     /// The one that the meeting belongs to on Artifact Share, if that is known.
     pub company: Option<String>,
+    /// The address of its page on Artifact Share, if it has one.
+    pub page: Option<String>,
     pub memo: String,
     /// Written by an assistant, if the user asked for it.
     pub minutes: Option<Minutes>,
@@ -74,6 +76,7 @@ impl Document {
             seconds,
             title,
             company: company(library, id)?,
+            page: library.page(id)?,
             memo,
             minutes: library.minutes(id)?,
             transcript,
@@ -94,6 +97,9 @@ impl Document {
             length(self.seconds),
             named(&self.company)
         )];
+        if let Some(page) = &self.page {
+            blocks[0] += &format!("\nArtifact Share のページ: {page}");
+        }
         if !matches!(part, Part::Span(..)) {
             blocks.push(match &self.minutes {
                 Some(minutes) => format!("## 議事録\n{minutes}"),
@@ -287,6 +293,7 @@ mod tests {
             seconds: Some(3760.0),
             title: "定例".into(),
             company: Some("example.com".into()),
+            page: None,
             memo: "議題\n".into(),
             minutes: None,
             transcript: lines(&segments, &[]),
@@ -322,6 +329,13 @@ mod tests {
                 "{head}{memo}\n## 文字起こし\n[00:00] 自分: はい\n[12:31] 相手 1: はい\n[1:02:31] 相手 2: はい\n"
             )
         );
+    }
+
+    #[test]
+    fn a_meeting_with_a_page_tells_its_address() {
+        let page = Some("https://example.com/p/1".into());
+        let text = Document { page, ..document() }.text(&Part::Minutes);
+        assert!(text.contains("\nArtifact Share のページ: https://example.com/p/1\n\n## 議事録"));
     }
 
     #[test]
