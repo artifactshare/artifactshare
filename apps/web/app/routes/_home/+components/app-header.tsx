@@ -65,7 +65,7 @@ export function AppHeader({
   const menu = { joinedProjects, skills, meetings }
 
   return (
-    <AppTopbar className="tablet:h-(--height-app-nav) tablet:w-app-nav tablet:shrink-0 tablet:flex-col tablet:items-stretch tablet:gap-3 tablet:self-start tablet:border-r tablet:border-b-0 tablet:bg-surface-warm tablet:p-2">
+    <AppTopbar className="tablet:h-(--height-app-nav) tablet:w-app-nav tablet:shrink-0 tablet:flex-col tablet:items-stretch tablet:gap-3 tablet:self-start tablet:border-r tablet:border-b-0 tablet:bg-surface-warm tablet:p-2 max-tablet:[view-transition-name:app-topbar]">
       <NavDrawer
         side="left"
         workspaceName={workspaceName}

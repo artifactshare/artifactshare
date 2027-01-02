@@ -238,4 +238,37 @@ describe('App menu', () => {
     await userEvent.keyboard('{Enter}')
     expect(document.activeElement?.id).toBe('app-content')
   })
+
+  test('a tapped tab is selected before its page arrives', async () => {
+    await page.viewport(390, 800)
+    let arrive = () => {}
+    const arrived = new Promise<null>((resolve) => {
+      arrive = () => resolve(null)
+    })
+    const element = (
+      <TooltipProvider>
+        <AppShell data={data}>
+          <Page />
+        </AppShell>
+      </TooltipProvider>
+    )
+    const Slow = createRoutesStub([
+      { path: '/', Component: () => element },
+      { path: '/files', Component: () => element, loader: () => arrived },
+    ])
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    root = createRoot(host)
+    root.render(<Slow initialEntries={['/']} />)
+    const tab = (name: string) =>
+      page.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name })
+    await tab('My files').click()
+    await expect.element(tab('My files')).toHaveAttribute('data-current')
+    await expect.element(tab('Home')).not.toHaveAttribute('data-current')
+    await expect.element(tab('Home')).toHaveAttribute('aria-current', 'page')
+    arrive()
+    await expect
+      .element(tab('My files'))
+      .toHaveAttribute('aria-current', 'page')
+  })
 })

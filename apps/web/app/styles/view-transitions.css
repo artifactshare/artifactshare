@@ -6,12 +6,48 @@
   animation-duration: var(--duration-base);
   animation-timing-function: var(--ease-out);
 }
+/* A changing page is drawn above everything outside it. What sits over the page
+ * names itself, so it is drawn on its own and keeps its place on top. */
+::view-transition-group(app-topbar),
+::view-transition-group(app-tab-bar) {
+  z-index: var(--z-topbar);
+}
+/* A bar that stays is swapped, not cross-faded: two half-faded bars let the
+ * page show through. */
+:root:has([data-left-nav])::view-transition-old(app-topbar),
+:root:has([data-left-nav])::view-transition-old(app-tab-bar) {
+  display: none;
+}
+::view-transition-new(app-topbar),
+::view-transition-new(app-tab-bar) {
+  animation: none;
+}
+::view-transition-new(app-topbar):only-child,
+::view-transition-new(app-tab-bar):only-child {
+  animation: app-bar-enter var(--duration-base) var(--ease-out);
+}
+@keyframes app-bar-enter {
+  from {
+    opacity: 0;
+  }
+}
+::view-transition-group(consent-banner) {
+  z-index: var(--z-consent-banner);
+}
+::view-transition-group(toaster) {
+  z-index: var(--z-toast);
+}
 /* Opening a file: the row grows into the whole screen, so --ease-out would
  * cover the list within two frames. Going back leaves the viewer and keeps the
  * timing above. */
 :root:has([data-sandbox-state])::view-transition-group(*) {
   animation-duration: var(--duration-open);
   animation-timing-function: var(--ease-in-out);
+}
+/* The file covers the bars it leaves behind. */
+:root:has([data-sandbox-state])::view-transition-group(app-topbar),
+:root:has([data-sandbox-state])::view-transition-group(app-tab-bar) {
+  z-index: auto;
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),

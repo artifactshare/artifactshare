@@ -103,7 +103,7 @@ const APP_SHELL_PAGES = [
  * Puts Home's lists, Settings and the project pages under one shell, so the
  * header and its joined projects are read once for all of them and stay put
  * while moving between them. The signed-in `/` sits in the public locale tree
- * and renders the same shell from its own layout. Every module keeps its
+ * and names the same shell in its `handle`. Every module keeps its
  * source path, route ID and URL.
  */
 export function arrangeAppShellRoutes(routes: RouteConfigEntry[]) {

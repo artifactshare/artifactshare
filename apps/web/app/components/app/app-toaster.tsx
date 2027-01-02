@@ -13,7 +13,7 @@ export function AppToaster({
   return (
     <Toaster
       closeLabel={t('toast.close')}
-      className="max-sheet:[--comment-panel-toast-bottom:calc(var(--height-comment-panel-sheet)+var(--spacing-3))] [--comment-panel-toast-bottom:var(--spacing-6)]"
+      className="max-sheet:[--comment-panel-toast-bottom:calc(var(--height-comment-panel-sheet)+var(--spacing-3))] [--comment-panel-toast-bottom:var(--spacing-6)] [view-transition-name:toaster]"
       {...(commentPanelOpen
         ? {
             offset: { bottom: 'var(--comment-panel-toast-bottom)' },

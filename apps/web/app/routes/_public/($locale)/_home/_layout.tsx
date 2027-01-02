@@ -1,5 +1,6 @@
 import { Outlet } from 'react-router'
 import type { Route } from './+types/_layout'
+import type { PageFrameHandle } from '~/components/app/page-transition'
 import { Landing } from '~/routes/_home/+components/landing'
 import {
   HomeMain,
@@ -30,13 +31,16 @@ export async function loader({
 
 export const shouldRevalidate = appShellShouldRevalidate
 
+export const handle: PageFrameHandle = {
+  pageFrame: (loaderData, page) => {
+    const data = loaderData as HomeLayoutData
+    return data.signedIn ? <AppShell data={data}>{page}</AppShell> : null
+  },
+}
+
 export default function HomeLayout({ loaderData }: Route.ComponentProps) {
   if (!loaderData.signedIn) {
     return loaderData.linkDomain ? <Outlet /> : <Landing />
   }
-  return (
-    <AppShell data={loaderData}>
-      <HomeMain data={loaderData} />
-    </AppShell>
-  )
+  return <HomeMain data={loaderData} />
 }

@@ -234,7 +234,8 @@ shadcn/ui の new-york style を**ベースに採用**しつつ、color/spacing/
 
 - **Easing**: ease-out (`--ease-out`) に統一する。例外はファイルを開く遷移だけで、行が画面全体に広がる動きが見えるように `--ease-in-out` を使う。
 - **Duration**: `--duration-fast` (hover / focus 反応) / `--duration-base` (enter / exit: toast slide, ページ間の遷移) / `--duration-open` (ファイルを開く遷移) / `--duration-slow` (data viz: bar chart / line draw)。値は `tokens.css`。
-- **ページ間の遷移**: React の `<ViewTransition>` を `PageTransition`（`components/app/page-transition.tsx`）で使う。リンクには何も指定しない。React Router の `viewTransition` と `useViewTransitionState` は非推奨なので使わない。ファイルを開くリンクは `ArtifactLink` で戻り先を持たせる。一覧の行は `ArtifactRowSurface` と `useReturnFocus` も使い、行から文書への動きとフォーカスの復帰をそろえる。遷移中は閲覧ページが文書より手前に描かれるため、文書を囲む要素の背景は透明にする。
+- **ページ間の遷移**: React の `<ViewTransition>` を `PageTransition`（`components/app/page-transition.tsx`）で使う。リンクには何も指定しない。React Router の `viewTransition` と `useViewTransitionState` は非推奨なので使わない。ファイルを開くリンクは `ArtifactLink` で戻り先を持たせる。一覧の行は `ArtifactRowSurface` と `useReturnFocus` も使い、行から文書への動きとフォーカスの復帰をそろえる。遷移中は閲覧ページが文書より手前に描かれるため、文書を囲む要素の背景は透明にする。遷移中のページは、その外側にあるものより手前に描かれる。ヘッダーや下のタブバーのようにページの上に残すものには `styles/view-transitions.css` で名前を付け、重なり順を決める。
+- **ページの枠**: サインイン後のヘッダーとタブバー（`AppShell`）は、ルートの `handle.pageFrame` で指定し、`root.tsx` の `FramedOutlet` が描く。ルートの木が違うページ（`/` と `/files` など）の間でも同じ枠が残る。レイアウトルートの中では描かない。
 - **Reduced motion**: `@media (prefers-reduced-motion: reduce)` で全 transition / animation を実質無効化する (アクセシビリティ上の必須要件)。共通のルールは `packages/ui/src/styles/theme.css` にあり、部品ごとの指定は要らない。
 
 ---

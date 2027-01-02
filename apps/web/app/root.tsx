@@ -4,7 +4,6 @@ import {
   isRouteErrorResponse,
   Links,
   Meta,
-  Outlet,
   Scripts,
   ScrollRestoration,
   useLocation,
@@ -18,7 +17,7 @@ import { useEffect } from 'react'
 import './app.css'
 import { useErrorDocument } from '~/lib/error-document'
 import { PreviousPathProvider } from '~/hooks/use-return-focus'
-import { PageTransition } from '~/components/app/page-transition'
+import { FramedOutlet } from '~/components/app/page-transition'
 import { BrandMark } from '@artifactshare/ui/brand-mark'
 import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
 import { Button } from '@artifactshare/ui/button'
@@ -229,9 +228,7 @@ export default function App() {
   const matches = useMatches()
   return (
     <PreviousPathProvider>
-      <PageTransition page={matches[1]?.id ?? 'root'}>
-        <Outlet />
-      </PageTransition>
+      <FramedOutlet />
       {isProjectTimezoneRoute(matches) ? <ViewerTimezone /> : null}
     </PreviousPathProvider>
   )
