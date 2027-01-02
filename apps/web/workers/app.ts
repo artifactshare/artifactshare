@@ -51,6 +51,8 @@ import {
 import { ANON_VIEWER_COOKIE } from '../app/services/viewer/views.server'
 import { ANALYTICS_CONSENT_COOKIE } from '../app/lib/analytics-consent.server'
 
+import { LIVE_AUTHORIZATION_MS } from './artifact-live-room'
+
 export type { ScheduledWorkerEnv } from './scheduled-jobs'
 export { WorkspaceSearchIndex } from './workspace-search-index'
 export { ArtifactLiveRoom } from './artifact-live-room'
@@ -474,14 +476,14 @@ async function handleArtifactLiveRequest(
   )
   if (sessionContext instanceof Response) return sessionContext
   if (!sessionContext) return new Response('Not Found', { status: 404 })
-  const { user, sessionExpiresAtMs } = sessionContext
+  const { sessionId, user, sessionExpiresAtMs } = sessionContext
 
   const access = await loadCommentAccess(createDb(), user, shareableId)
   if (!access) return new Response('Not Found', { status: 404 })
 
   const authorizedAtMs = Date.now()
   const authorizationDeadlineMs = Math.min(
-    authorizedAtMs + 60_000,
+    authorizedAtMs + LIVE_AUTHORIZATION_MS,
     sessionExpiresAtMs ?? Number.POSITIVE_INFINITY,
   )
   if (authorizationDeadlineMs - authorizedAtMs < 5_000) {
@@ -493,6 +495,8 @@ async function handleArtifactLiveRequest(
 
   const liveUrl = new URL(request.url)
   liveUrl.search = ''
+  liveUrl.searchParams.set('shareable_id', shareableId)
+  liveUrl.searchParams.set('session_id', sessionId)
   liveUrl.searchParams.set('user_id', presence.id)
   liveUrl.searchParams.set('name', presence.name)
   liveUrl.searchParams.set('initial', presence.initial)

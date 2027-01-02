@@ -286,6 +286,12 @@ test('proxies an authorized upgrade with server-derived presence only', async ()
   const proxied = roomFetch.mock.calls[0]?.[0]
   if (!proxied) throw new Error('expected proxied request')
   const url = new URL(proxied.url)
+  expect(url.searchParams.get('shareable_id')).toBe(owner.shareableId)
+  expect(
+    sqlite
+      .prepare('SELECT user_id FROM sessions WHERE id = ?')
+      .get(url.searchParams.get('session_id')),
+  ).toEqual({ user_id: owner.userId })
   expect(url.searchParams.get('user_id')).toBe(owner.userId)
   expect(url.searchParams.get('name')).toBe('Owner')
   expect(url.searchParams.get('initial')).toBe('O')
@@ -475,7 +481,9 @@ test('a room at capacity refuses live attempts without spending the HTTP viewer 
   const retained = Array.from({ length: 8 }, () => ({
     readyState: 1,
     deserializeAttachment: () => ({
-      version: 1,
+      version: 2,
+      shareableId: owner.shareableId,
+      sessionId: 'session',
       presence: { id: owner.userId, name: 'Owner', initial: 'O', image: null },
       authorizationDeadlineMs: now + 60_000,
     }),

@@ -731,6 +731,7 @@ function normalizeBearerSessionToken(token: string): string {
 }
 
 export type BrowserSessionContext = {
+  sessionId: string
   user: SessionUser
   sessionExpiresAtMs: number | null
 }
@@ -830,6 +831,7 @@ async function resolveBrowserSessionContext(
         ? await readUserImage(getDb(), sessionUser.id)
         : null)
     return {
+      sessionId: session.session.id,
       user: { ...sessionUser, ...context, emailVerified, image },
       sessionExpiresAtMs,
     }
