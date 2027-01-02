@@ -11,6 +11,7 @@ import {
 import type { Visibility } from '~/lib/shareable-types'
 import { isOrgWorkspace, type SessionUser } from '~/lib/user'
 import {
+  isSkillSql,
   openShareable,
   projectActionAllowedSql,
   visibleShareables,
@@ -199,7 +200,7 @@ export async function projectDefaultSkills(
       'shareables.id',
       'skill_versions.name',
     ])
-    .where('shareables.artifact_kind', '=', 'skill')
+    .where(isSkillSql)
     .$if(projectId !== undefined, (query) =>
       query.where(
         'project_default_skills.project_container_id',
@@ -249,7 +250,7 @@ export async function projectSkillChoices(
       'skill_versions.description',
       'skill_versions.source_url',
     ])
-    .where('shareables.artifact_kind', '=', 'skill')
+    .where(isSkillSql)
     .orderBy('skill_versions.name')
     .orderBy('shareables.id')
     .execute()

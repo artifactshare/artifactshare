@@ -6,7 +6,7 @@ import {
   type McpServer,
   type RegisteredResourceTemplate,
 } from '@modelcontextprotocol/server'
-import { sql } from 'kysely'
+import { sql, type Kysely } from 'kysely'
 import { env } from 'cloudflare:workers'
 import { displayTitle } from '~/lib/display-title'
 import { lowerEmail } from '~/lib/grant-emails.server'
@@ -15,7 +15,10 @@ import {
   visibleFiles,
   workspaceAccessRevokedSql,
   isHomeWorkspaceAdmin,
+  type ShareableScope,
 } from '~/modules/access'
+import type { SessionUser } from '~/lib/user'
+import type { DB } from '~/types/db'
 import { nowIso } from '~/lib/datetime'
 import { MAX_ARTIFACT_SOURCE_CHARS } from '~/services/artifact/artifact-readback.server'
 import { getArtifactReadback } from '~/services/artifact/artifact-readback-service.server'
@@ -66,6 +69,120 @@ async function enforcePerUserLimit(ctx: McpRequestContext): Promise<void> {
   }
 }
 
+type SourceCursor = { updatedAt: string; id: string }
+
+type SourcePage = {
+  isWorkspaceAdmin: boolean
+  cursor: SourceCursor | null
+  limit: number
+}
+
+async function listedSources(
+  db: Kysely<DB>,
+  viewer: SessionUser,
+  page: SourcePage,
+) {
+  const reach = { viewerUserId: viewer.id, workspaceId: viewer.workspaceId }
+  const [inWorkspace, outside] = await Promise.all([
+    newestSources(db, viewer, { kind: 'workspace', ...reach }, page),
+    newestSources(db, viewer, { kind: 'outsideWorkspace', ...reach }, page),
+  ])
+  return [...inWorkspace, ...outside]
+    .sort(
+      (a, b) =>
+        compareText(b.activity_at, a.activity_at) || compareText(b.id, a.id),
+    )
+    .slice(0, page.limit)
+}
+
+function compareText(a: string, b: string) {
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
+function newestSources(
+  db: Kysely<DB>,
+  viewer: SessionUser,
+  scope: ShareableScope,
+  { isWorkspaceAdmin, cursor, limit }: SourcePage,
+) {
+  return visibleFiles(db, scope, nowIso())
+    .innerJoin('versions', (join) =>
+      join
+        .onRef('versions.id', '=', 'shareables.current_version_id')
+        .onRef('versions.shareable_id', '=', 'shareables.id'),
+    )
+    .select([
+      'shareables.id',
+      'shareables.name',
+      'shareables.derived_title',
+      'shareables.title_override',
+      'shareables.updated_at',
+      'shareables.activity_at',
+      'shareables.visibility',
+      'versions.artifact_kind',
+      'versions.size_bytes',
+    ])
+    .where('versions.status', '=', 'published')
+    .where('versions.artifact_kind', 'in', ['markdown_page', 'html_page'])
+    .where('versions.size_bytes', '<=', MAX_UTF8_BYTES_FOR_ARTIFACT_SOURCE)
+    .where((eb) =>
+      eb.or([
+        eb.and([
+          eb('shareables.owner_user_id', '=', viewer.id),
+          sql<boolean>`NOT ${workspaceAccessRevokedSql(
+            sql.ref('shareables.workspace_id'),
+            viewer.id,
+          )}`,
+        ]),
+        eb.exists(
+          eb
+            .selectFrom('shareable_grants')
+            .select('shareable_grants.shareable_id')
+            .whereRef('shareable_grants.shareable_id', '=', 'shareables.id')
+            .where(
+              lowerEmail('shareable_grants.granted_email'),
+              '=',
+              grantMatchEmail(viewer),
+            ),
+        ),
+        eb.and([
+          eb('shareables.visibility', '!=', 'link'),
+          eb.or([
+            eb('shareables.workspace_id', '=', viewer.workspaceId),
+            eb.exists(
+              eb
+                .selectFrom('project_members')
+                .select('project_members.user_id')
+                .whereRef(
+                  'project_members.container_id',
+                  '=',
+                  'shareables.container_id',
+                )
+                .where('project_members.user_id', '=', viewer.id),
+            ),
+          ]),
+        ]),
+        ...(isWorkspaceAdmin
+          ? [
+              eb.and([
+                eb('shareables.workspace_id', '=', viewer.workspaceId),
+                eb('shareables.visibility', '=', 'link'),
+              ]),
+            ]
+          : []),
+      ]),
+    )
+    .$if(cursor !== null, (query) =>
+      query.where(
+        sql<boolean>`(shareables.activity_at, shareables.id) < (${cursor!.updatedAt}, ${cursor!.id})`,
+      ),
+    )
+    .orderBy('shareables.activity_at', 'desc')
+    .orderBy('shareables.id', 'desc')
+    .limit(limit)
+    .execute()
+}
+
 export function registerArtifactResource(
   server: McpServer,
   ctx: McpRequestContext,
@@ -99,7 +216,7 @@ export function registerArtifactResource(
           description: string
           mimeType: string
         }> = []
-        let cursor: { updatedAt: string; id: string } | null = null
+        let cursor: SourceCursor | null = null
         let scannedCount = 0
         let validationCount = 0
 
@@ -107,112 +224,15 @@ export function registerArtifactResource(
           resources.length < ARTIFACT_RESOURCE_LIST_LIMIT &&
           scannedCount < ARTIFACT_RESOURCE_SCAN_LIMIT
         ) {
-          let query = visibleFiles(
-            ctx.db,
-            { kind: 'everywhere', viewerUserId: viewer.id },
-            nowIso(),
+          const pageSize = Math.min(
+            ARTIFACT_RESOURCE_LIST_LIMIT,
+            ARTIFACT_RESOURCE_SCAN_LIMIT - scannedCount,
           )
-            .innerJoin('versions', (join) =>
-              join
-                .onRef('versions.id', '=', 'shareables.current_version_id')
-                .onRef('versions.shareable_id', '=', 'shareables.id'),
-            )
-            .select([
-              'shareables.id',
-              'shareables.name',
-              'shareables.derived_title',
-              'shareables.title_override',
-              'shareables.updated_at',
-              'shareables.activity_at',
-              'shareables.visibility',
-              'versions.artifact_kind',
-              'versions.size_bytes',
-            ])
-            .where('versions.status', '=', 'published')
-            .where('versions.artifact_kind', 'in', [
-              'markdown_page',
-              'html_page',
-            ])
-            .where(
-              'versions.size_bytes',
-              '<=',
-              MAX_UTF8_BYTES_FOR_ARTIFACT_SOURCE,
-            )
-            .where((eb) =>
-              eb.or([
-                eb.and([
-                  eb('shareables.owner_user_id', '=', viewer.id),
-                  sql<boolean>`NOT ${workspaceAccessRevokedSql(
-                    sql.ref('shareables.workspace_id'),
-                    viewer.id,
-                  )}`,
-                ]),
-                eb.exists(
-                  eb
-                    .selectFrom('shareable_grants')
-                    .select('shareable_grants.shareable_id')
-                    .whereRef(
-                      'shareable_grants.shareable_id',
-                      '=',
-                      'shareables.id',
-                    )
-                    .where(
-                      lowerEmail('shareable_grants.granted_email'),
-                      '=',
-                      grantMatchEmail(viewer),
-                    ),
-                ),
-                eb.and([
-                  eb('shareables.visibility', '!=', 'link'),
-                  eb.or([
-                    eb('shareables.workspace_id', '=', viewer.workspaceId),
-                    eb.exists(
-                      eb
-                        .selectFrom('project_members')
-                        .select('project_members.user_id')
-                        .whereRef(
-                          'project_members.container_id',
-                          '=',
-                          'shareables.container_id',
-                        )
-                        .where('project_members.user_id', '=', viewer.id),
-                    ),
-                  ]),
-                ]),
-                ...(isWorkspaceAdmin
-                  ? [
-                      eb.and([
-                        eb('shareables.workspace_id', '=', viewer.workspaceId),
-                        eb('shareables.visibility', '=', 'link'),
-                      ]),
-                    ]
-                  : []),
-              ]),
-            )
-
-          if (cursor) {
-            const currentCursor = cursor
-            query = query.where((eb) =>
-              eb.or([
-                eb('shareables.activity_at', '<', currentCursor.updatedAt),
-                eb.and([
-                  eb('shareables.activity_at', '=', currentCursor.updatedAt),
-                  eb('shareables.id', '<', currentCursor.id),
-                ]),
-              ]),
-            )
-          }
-
-          const rows = await query
-            .orderBy('shareables.activity_at', 'desc')
-            .orderBy('shareables.id', 'desc')
-            .limit(
-              Math.min(
-                ARTIFACT_RESOURCE_LIST_LIMIT,
-                ARTIFACT_RESOURCE_SCAN_LIMIT - scannedCount,
-              ),
-            )
-            .execute()
+          const rows = await listedSources(ctx.db, viewer, {
+            isWorkspaceAdmin,
+            cursor,
+            limit: pageSize,
+          })
           if (rows.length === 0) break
           scannedCount += rows.length
 

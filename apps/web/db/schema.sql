@@ -580,6 +580,7 @@ CREATE INDEX shareables_workspace_updated
   ON shareables(workspace_id, updated_at DESC, id DESC);
 CREATE INDEX shareables_workspace_visibility
   ON shareables(workspace_id, visibility);
+CREATE INDEX shareables_workspace_skills ON shareables(workspace_id) WHERE artifact_kind = 'skill';
 CREATE INDEX shareables_created_by_agent_profile_id ON shareables(created_by_agent_profile_id);
 
 CREATE TABLE anonymous_view_signals (

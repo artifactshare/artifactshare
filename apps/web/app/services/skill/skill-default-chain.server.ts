@@ -5,6 +5,7 @@ import { displayTitleSql } from '~/lib/display-title-sql.server'
 import type { SkillStarterId } from '~/lib/skill-starters'
 import type { SessionUser } from '~/lib/user'
 import {
+  isSkillSql,
   projectActionAllowedSql,
   visibleShareableSql,
   visibleShareables,
@@ -79,7 +80,7 @@ export function visibleSkills(
       'skill_versions.version_id',
       'shareables.current_version_id',
     )
-    .where('shareables.artifact_kind', '=', 'skill')
+    .where(isSkillSql)
 }
 
 export function chainOf(
