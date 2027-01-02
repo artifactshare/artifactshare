@@ -40,6 +40,10 @@ export default defineConfig((ctx) =>
             FLAGS: bindings.flagship({
               id: 'b3bce395-ac9b-48d9-9f53-8a30e76dd505',
             }),
+            WORKSPACE_ACCESS_LOG: bindings.durableObject({
+              worker: 'artifactshare',
+              exportName: 'WorkspaceAccessLog',
+            }),
             PDFJS_ASSETS: bindings.assets(),
           },
         },
