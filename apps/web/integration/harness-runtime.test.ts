@@ -866,7 +866,7 @@ describe('Worker integration harness: runtime', () => {
     const room = env.ARTIFACT_LIVE.get(id)
     const deadline = Date.now() + 60_000
     const first = await room.fetch(
-      `https://artifactshare.com/live?user_id=u1&name=Alice&initial=A&authorization_deadline_ms=${deadline}`,
+      `https://artifactshare.com/live?shareable_id=unused&session_id=u1&user_id=u1&name=Alice&initial=A&authorization_deadline_ms=${deadline}`,
       { headers: { Upgrade: 'websocket' } },
     )
     expect(first.status).toBe(101)
@@ -874,7 +874,7 @@ describe('Worker integration harness: runtime', () => {
     firstSocket.accept()
     const joined = waitForPresence(firstSocket, ['u1', 'u2'])
     const second = await room.fetch(
-      `https://artifactshare.com/live?user_id=u2&name=Bob&initial=B&authorization_deadline_ms=${deadline}`,
+      `https://artifactshare.com/live?shareable_id=unused&session_id=u2&user_id=u2&name=Bob&initial=B&authorization_deadline_ms=${deadline}`,
       { headers: { Upgrade: 'websocket' } },
     )
     expect(second.status).toBe(101)
@@ -914,20 +914,44 @@ describe('Worker integration harness: runtime', () => {
     secondSocket.close(1000, 'integration test')
   })
 
-  test('evicts an expired hibernated socket at its original deadline with a valid control still receiving', async () => {
+  test('renews a hibernated socket in place, and evicts one whose session has ended', async () => {
     const env = await worker.getEnv()
-    const roomName = 'integration-expiry-room'
-    const room = env.ARTIFACT_LIVE.getByName(roomName)
+    const shareableId = 'share-live-renewal'
+    for (const userId of ['control', 'expiring'])
+      await seedRuntimeUser({
+        workspaceId: `ws-${userId}`,
+        userId,
+        email: `${userId}@example.test`,
+        name: userId,
+        sessionToken: `token-${userId}`,
+      })
+    const now = new Date().toISOString()
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO artifact_containers (id, workspace_id, kind, owner_user_id, created_by_id, name, created_at, updated_at)
+         VALUES ('inbox-live-renewal', 'ws-control', 'inbox', 'control', 'control', 'Inbox', ?, ?)`,
+      ).bind(now, now),
+      env.DB.prepare(
+        `INSERT INTO shareables (id, workspace_id, owner_user_id, name, artifact_kind, visibility, container_id, created_at, updated_at)
+         VALUES (?, 'ws-control', 'control', 'live.html', 'html_page', 'workspace', 'inbox-live-renewal', ?, ?)`,
+      ).bind(shareableId, now, now),
+      env.DB.prepare(
+        `INSERT INTO shareable_grants (shareable_id, granted_email, granted_at, granted_by)
+         VALUES (?, 'expiring@example.test', ?, 'control')`,
+      ).bind(shareableId, now),
+    ])
+    const room = env.ARTIFACT_LIVE.getByName(shareableId)
     const expiringDeadline = Date.now() + 8_000
-    const controlDeadline = Date.now() + 30_000
-    const expiringResponse = await room.fetch(
-      `https://artifactshare.com/live?user_id=expiring&name=Expiring&initial=E&authorization_deadline_ms=${expiringDeadline}`,
-      { headers: { Upgrade: 'websocket' } },
-    )
-    const controlResponse = await room.fetch(
-      `https://artifactshare.com/live?user_id=control&name=Control&initial=C&authorization_deadline_ms=${controlDeadline}`,
-      { headers: { Upgrade: 'websocket' } },
-    )
+    await env.DB.prepare('UPDATE sessions SET expires_at = ? WHERE id = ?')
+      .bind(new Date(expiringDeadline).toISOString(), 'session-expiring')
+      .run()
+    const join = (userId: string, name: string) =>
+      room.fetch(
+        `https://artifactshare.com/live?shareable_id=${shareableId}&session_id=session-${userId}&user_id=${userId}&name=${name}&initial=${name[0]}&authorization_deadline_ms=${expiringDeadline}`,
+        { headers: { Upgrade: 'websocket' } },
+      )
+    const expiringResponse = await join('expiring', 'Expiring')
+    const controlResponse = await join('control', 'Control')
     expect(expiringResponse.status).toBe(101)
     expect(controlResponse.status).toBe(101)
     const expiring = expiringResponse.webSocket!
@@ -935,7 +959,7 @@ describe('Worker integration harness: runtime', () => {
     expiring.accept()
     control.accept()
     await worker.evictDurableObject('ArtifactLiveRoom', {
-      name: roomName,
+      name: shareableId,
       webSockets: 'hibernate',
     })
 
@@ -1197,7 +1221,7 @@ describe('Worker integration harness: runtime', () => {
       env.ARTIFACT_LIVE.idFromName('isolation-room'),
     )
     const socketResponse = await isolationRoom.fetch(
-      `https://artifactshare.com/live?user_id=u1&name=Alice&initial=A&authorization_deadline_ms=${Date.now() + 60_000}`,
+      `https://artifactshare.com/live?shareable_id=unused&session_id=u1&user_id=u1&name=Alice&initial=A&authorization_deadline_ms=${Date.now() + 60_000}`,
       { headers: { Upgrade: 'websocket' } },
     )
     expect(socketResponse.status).toBe(101)

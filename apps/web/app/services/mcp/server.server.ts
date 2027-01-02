@@ -77,6 +77,8 @@ export function createMcpServer(ctx: McpRequestContext): McpServer {
   return server
 }
 
+const withoutJsonModeNotice = { debug: console.debug }
+
 export async function serveMcpRequest(
   request: Request,
   ctx: McpRequestContext,
@@ -92,6 +94,7 @@ export async function serveMcpRequest(
   const response = await createMcpHandler(() => createMcpServer(ctx), {
     legacy: 'reject',
     responseMode: 'json',
+    logger: withoutJsonModeNotice,
   }).fetch(request)
   if (response.headers.get('content-type')?.startsWith('text/event-stream'))
     return response

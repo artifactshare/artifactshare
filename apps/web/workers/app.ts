@@ -13,6 +13,7 @@ import {
   finishSandboxBlockReport,
 } from '../app/services/sandbox/sandbox-block-report.server'
 import { createRequestHandler } from 'react-router'
+import * as serverBuild from 'virtual:react-router/server-build'
 import {
   APEX_HOST,
   SANDBOX_DEV_SUFFIX,
@@ -51,6 +52,8 @@ import {
 import { ANON_VIEWER_COOKIE } from '../app/services/viewer/views.server'
 import { ANALYTICS_CONSENT_COOKIE } from '../app/lib/analytics-consent.server'
 
+import { LIVE_AUTHORIZATION_MS } from './artifact-live-room'
+
 export type { ScheduledWorkerEnv } from './scheduled-jobs'
 export { WorkspaceSearchIndex } from './workspace-search-index'
 export { ArtifactLiveRoom } from './artifact-live-room'
@@ -58,10 +61,7 @@ export { FileBackupWorkflow } from './file-backup-workflow'
 export { LinkAbuseJudgmentWorkflow } from './link-abuse-judgment-workflow'
 export { SkillEarlyAccessOps } from './skill-early-access-ops'
 
-const requestHandler = createRequestHandler(
-  () => import('virtual:react-router/server-build'),
-  import.meta.env.MODE,
-)
+const requestHandler = createRequestHandler(serverBuild, import.meta.env.MODE)
 
 const MAINTENANCE_RETRY_AFTER_SECONDS = 300
 
@@ -187,10 +187,6 @@ export default {
       )
     }
 
-    // The React Router server build is loaded by whichever request touches it
-    // first. Anchor it to waitUntil once per isolate so a client abort cannot
-    // leave a pending promise that hangs every later request in the isolate.
-    anchorServerBuild(ctx)
     const url = new URL(routedRequest.url)
     const sanitizedRequest = requestWithoutMaintenanceHeader(routedRequest)
     let handlerRequest: Request = sanitizedRequest
@@ -432,21 +428,6 @@ function linkDomainNotFound(method: string): Response {
   })
 }
 
-let serverBuildAnchored = false
-
-function anchorServerBuild(ctx: ExecutionContext): void {
-  if (serverBuildAnchored) return
-  serverBuildAnchored = true
-  ctx.waitUntil(
-    import('virtual:react-router/server-build').then(
-      () => {},
-      () => {
-        serverBuildAnchored = false
-      },
-    ),
-  )
-}
-
 function liveShareableIdFromPath(pathname: string): string | null {
   const match = /^\/api\/shareables\/([^/]+)\/live$/.exec(pathname)
   if (!match) return null
@@ -474,14 +455,14 @@ async function handleArtifactLiveRequest(
   )
   if (sessionContext instanceof Response) return sessionContext
   if (!sessionContext) return new Response('Not Found', { status: 404 })
-  const { user, sessionExpiresAtMs } = sessionContext
+  const { sessionId, user, sessionExpiresAtMs } = sessionContext
 
   const access = await loadCommentAccess(createDb(), user, shareableId)
   if (!access) return new Response('Not Found', { status: 404 })
 
   const authorizedAtMs = Date.now()
   const authorizationDeadlineMs = Math.min(
-    authorizedAtMs + 60_000,
+    authorizedAtMs + LIVE_AUTHORIZATION_MS,
     sessionExpiresAtMs ?? Number.POSITIVE_INFINITY,
   )
   if (authorizationDeadlineMs - authorizedAtMs < 5_000) {
@@ -493,6 +474,8 @@ async function handleArtifactLiveRequest(
 
   const liveUrl = new URL(request.url)
   liveUrl.search = ''
+  liveUrl.searchParams.set('shareable_id', shareableId)
+  liveUrl.searchParams.set('session_id', sessionId)
   liveUrl.searchParams.set('user_id', presence.id)
   liveUrl.searchParams.set('name', presence.name)
   liveUrl.searchParams.set('initial', presence.initial)

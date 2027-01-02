@@ -66,6 +66,16 @@ assert.equal(
   `Development-only routes leaked into the production build:\n${violations.join('\n')}`,
 )
 
+const worker = await readFile(
+  path.join(BUILD_ROOT, 'v1/workers/default/bundle/index.js'),
+  'utf8',
+)
+assert.doesNotMatch(
+  worker,
+  /import\("[^"]*server-build/,
+  'The Worker compiles the application inside its first request instead of at startup',
+)
+
 console.log(
   `production route build: ${files.length} text artifacts checked; no development routes found`,
 )

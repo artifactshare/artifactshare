@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto'
 import { DurableObject } from 'cloudflare:workers'
+import { logErrorDiagnostic } from '../app/lib/error-diagnostics.server'
+import { loadLiveAuthorizations } from '../app/services/artifact/live-authorization.server'
+import { withDb } from '../app/services/db.server'
 
 interface ArtifactLivePresence {
   id: string
@@ -8,8 +11,10 @@ interface ArtifactLivePresence {
   initial: string
 }
 
-export type ArtifactLiveAttachmentV1 = {
-  version: 1
+export type ArtifactLiveAttachment = {
+  version: 2
+  shareableId: string
+  sessionId: string
   presence: ArtifactLivePresence
   authorizationDeadlineMs: number
 }
@@ -25,6 +30,8 @@ type ArtifactLiveMessage =
   | { type: 'view-count-changed'; viewCount: number }
   | { type: 'version-changed'; currentVersionId: string }
 
+export const LIVE_AUTHORIZATION_MS = 60_000
+const RENEW_BEFORE_EXPIRY_MS = 10_000
 const AUTHORIZATION_EXPIRED_CODE = 4401
 const AUTHORIZATION_EXPIRED_REASON = 'live-authorization-expired'
 const MIN_ADMISSION_REMAINING_MS = 5_000
@@ -40,7 +47,7 @@ const PRESENCE_KEY = 'presence-schedule'
 
 type RetainedSocket = {
   socket: WebSocket
-  attachment: ArtifactLiveAttachmentV1 | null
+  attachment: ArtifactLiveAttachment | null
   eligible: boolean
   closeReason?: { code: number; reason: string }
 }
@@ -62,6 +69,7 @@ export class ArtifactLiveRoom extends DurableObject<Cloudflare.Env> {
   private readonly occupancy = new Map<string, number>()
   private nextExpiry: number | null = null
   private expiryDirty = false
+  private renewalTriedFor: number | null = null
   private readonly expirations = new Map<number, Set<RetainedSocket>>()
   private readonly cleanup = new Set<RetainedSocket>()
   private reservations = 0
@@ -252,6 +260,7 @@ export class ArtifactLiveRoom extends DurableObject<Cloudflare.Env> {
 
   async alarm(): Promise<void> {
     this.expire()
+    this.ctx.waitUntil(this.renewAuthorizations())
     if (this.presence.due !== null && this.presence.due <= Date.now()) {
       for (const record of this.records.values()) this.valid(record)
       const body = this.presenceBody()
@@ -289,7 +298,11 @@ export class ArtifactLiveRoom extends DurableObject<Cloudflare.Env> {
       if (changed) this.markPresenceDirty()
     }
     tabs.add(record)
-    const deadline = attachment.authorizationDeadlineMs
+    this.scheduleExpiry(record)
+  }
+
+  private scheduleExpiry(record: RetainedSocket): void {
+    const deadline = record.attachment!.authorizationDeadlineMs
     let expiring = this.expirations.get(deadline)
     if (!expiring) {
       expiring = new Set()
@@ -297,6 +310,75 @@ export class ArtifactLiveRoom extends DurableObject<Cloudflare.Env> {
     }
     expiring.add(record)
     this.nextExpiry = Math.min(this.nextExpiry ?? deadline, deadline)
+  }
+
+  private unscheduleExpiry(record: RetainedSocket): void {
+    const deadline = record.attachment!.authorizationDeadlineMs
+    const expiring = this.expirations.get(deadline)!
+    expiring.delete(record)
+    if (!expiring.size) {
+      this.expirations.delete(deadline)
+      if (deadline === this.nextExpiry) this.expiryDirty = true
+    }
+  }
+
+  private renewalDue(): number | null {
+    return this.nextExpiry === null || this.nextExpiry === this.renewalTriedFor
+      ? this.nextExpiry
+      : this.nextExpiry - RENEW_BEFORE_EXPIRY_MS
+  }
+
+  // invariant: one query renews the whole room, and when it fails or never
+  // answers the sockets still close at their deadline, so no alarm waits for it
+  // (test: apps/web/workers/artifact-live-room.test.ts).
+  private async renewAuthorizations(): Promise<void> {
+    const now = Date.now()
+    const due = this.renewalDue()
+    if (due === null || due > now) return
+    this.renewalTriedFor = this.nextExpiry
+    const watching = [...this.records.values()].filter(
+      ({ eligible }) => eligible,
+    )
+    const shareableId = watching[0]!.attachment!.shareableId
+    const sessionIds = [
+      ...new Set(watching.map(({ attachment }) => attachment!.sessionId)),
+    ]
+    let authorized: Map<string, number>
+    try {
+      authorized = await withDb(
+        (db) => loadLiveAuthorizations(db, { shareableId, sessionIds, now }),
+        this.env.DB,
+      )
+    } catch (error) {
+      logErrorDiagnostic('artifact_live_renewal_failed', error, {
+        shareable_id: shareableId,
+      })
+      return
+    }
+    for (const record of watching) {
+      if (!this.valid(record)) continue
+      const sessionExpiresAt = authorized.get(record.attachment!.sessionId)
+      if (sessionExpiresAt === undefined) this.invalidate(record)
+      else
+        this.renew(
+          record,
+          Math.min(now + LIVE_AUTHORIZATION_MS, sessionExpiresAt),
+        )
+    }
+    await this.queueAlarmUpdate()
+  }
+
+  private renew(record: RetainedSocket, authorizationDeadlineMs: number): void {
+    const attachment = { ...record.attachment!, authorizationDeadlineMs }
+    try {
+      record.socket.serializeAttachment(attachment)
+    } catch {
+      this.invalidate(record)
+      return
+    }
+    this.unscheduleExpiry(record)
+    record.attachment = attachment
+    this.scheduleExpiry(record)
   }
 
   private markPresenceDirty(): void {
@@ -325,13 +407,7 @@ export class ArtifactLiveRoom extends DurableObject<Cloudflare.Env> {
             JSON.stringify(tabs.values().next().value?.attachment?.presence))
       )
         this.markPresenceDirty()
-      const deadline = record.attachment!.authorizationDeadlineMs
-      const expiring = this.expirations.get(deadline)!
-      expiring.delete(record)
-      if (!expiring.size) {
-        this.expirations.delete(deadline)
-        if (deadline === this.nextExpiry) this.expiryDirty = true
-      }
+      this.unscheduleExpiry(record)
     }
     record.closeReason ??= { code, reason }
     invalidateSocket(
@@ -435,7 +511,7 @@ export class ArtifactLiveRoom extends DurableObject<Cloudflare.Env> {
       this.persistedPresence = serialized
     }
     // State can change while the write is pending; the queued successor persists it.
-    const obligations = [this.nextExpiry, this.presence.due].filter(
+    const obligations = [this.renewalDue(), this.presence.due].filter(
       (value): value is number => value != null,
     )
     const earliest = obligations.length ? Math.min(...obligations) : null
@@ -463,7 +539,7 @@ function isValidOriginValue(value: unknown): value is string {
 
 function invalidateAttachment(
   ws: WebSocket,
-  attachment: ArtifactLiveAttachmentV1 | null,
+  attachment: ArtifactLiveAttachment | null,
 ): void {
   try {
     ws.serializeAttachment(
@@ -476,7 +552,7 @@ function invalidateSocket(
   ws: WebSocket,
   code = AUTHORIZATION_EXPIRED_CODE,
   reason = AUTHORIZATION_EXPIRED_REASON,
-  attachment: ArtifactLiveAttachmentV1 | null = null,
+  attachment: ArtifactLiveAttachment | null = null,
 ): void {
   invalidateAttachment(ws, attachment)
   try {
@@ -487,7 +563,7 @@ function invalidateSocket(
 export function parseArtifactLiveAdmission(
   url: URL,
   now: number,
-): ArtifactLiveAttachmentV1 | null {
+): ArtifactLiveAttachment | null {
   const deadlineValue = url.searchParams.get('authorization_deadline_ms')
   if (!deadlineValue || !/^\d+$/.test(deadlineValue)) return null
   const authorizationDeadlineMs = Number(deadlineValue)
@@ -500,9 +576,17 @@ export function parseArtifactLiveAdmission(
   ) {
     return null
   }
+  const shareableId = url.searchParams.get('shareable_id')
+  const sessionId = url.searchParams.get('session_id')
   const presence = parsePresence(url.searchParams)
-  if (!presence) return null
-  return { version: 1, presence, authorizationDeadlineMs }
+  if (!shareableId || !sessionId || !presence) return null
+  return {
+    version: 2,
+    shareableId,
+    sessionId,
+    presence,
+    authorizationDeadlineMs,
+  }
 }
 
 function parsePresence(params: URLSearchParams): ArtifactLivePresence | null {
@@ -518,14 +602,14 @@ function parsePresence(params: URLSearchParams): ArtifactLivePresence | null {
 function readValidAttachment(
   socket: WebSocket,
   now: number,
-): ArtifactLiveAttachmentV1 | null {
+): ArtifactLiveAttachment | null {
   const attachment = readAttachment(socket)
   return attachment && attachment.authorizationDeadlineMs > now
     ? attachment
     : null
 }
 
-function readAttachment(socket: WebSocket): ArtifactLiveAttachmentV1 | null {
+function readAttachment(socket: WebSocket): ArtifactLiveAttachment | null {
   let value: unknown
   try {
     value = socket.deserializeAttachment()
@@ -533,9 +617,11 @@ function readAttachment(socket: WebSocket): ArtifactLiveAttachmentV1 | null {
     return null
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  const attachment = value as Partial<ArtifactLiveAttachmentV1>
+  const attachment = value as Partial<ArtifactLiveAttachment>
   if (
-    attachment.version !== 1 ||
+    attachment.version !== 2 ||
+    !boundedNonblankString(attachment.shareableId, 320) ||
+    !boundedNonblankString(attachment.sessionId, 320) ||
     !isValidPresence(attachment.presence) ||
     !Number.isSafeInteger(attachment.authorizationDeadlineMs) ||
     !Number.isFinite(attachment.authorizationDeadlineMs) ||
@@ -543,7 +629,7 @@ function readAttachment(socket: WebSocket): ArtifactLiveAttachmentV1 | null {
   ) {
     return null
   }
-  return attachment as ArtifactLiveAttachmentV1
+  return attachment as ArtifactLiveAttachment
 }
 
 function isValidPresence(value: unknown): value is ArtifactLivePresence {

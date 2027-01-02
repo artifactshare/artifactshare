@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import type { ArtifactLiveAttachmentV1 } from './artifact-live-room'
+import { d1OnSqlite } from '../app/test/d1-on-sqlite'
+import { createMigratedInMemoryDb } from '../app/test/sqlite-fixture'
+import type { ArtifactLiveAttachment } from './artifact-live-room'
 import { parseArtifactLiveAdmission } from './artifact-live-room'
 
 vi.mock('cloudflare:workers', () => ({
@@ -33,9 +35,11 @@ type TestSocket = WebSocket & {
 function attachment(
   id: string,
   authorizationDeadlineMs: number,
-): ArtifactLiveAttachmentV1 {
+): ArtifactLiveAttachment {
   return {
-    version: 1,
+    version: 2,
+    shareableId: 'file1',
+    sessionId: `session-${id}`,
     presence: {
       id,
       name: `Viewer ${id}`,
@@ -88,7 +92,9 @@ function context(sockets: TestSocket[] = []) {
       installedAlarm = null
     }),
   }
+  const background: Promise<unknown>[] = []
   const ctx = {
+    waitUntil: vi.fn((work: Promise<unknown>) => void background.push(work)),
     setWebSocketAutoResponse: vi.fn(),
     getWebSockets: vi.fn(() => sockets),
     storage,
@@ -106,6 +112,7 @@ function context(sockets: TestSocket[] = []) {
     data,
     sockets,
     initialized: () => initialization,
+    settled: () => Promise.all(background),
   }
 }
 
@@ -124,6 +131,8 @@ function admission(id = 'viewer', deadline = Date.now() + 60_000) {
   const url = new URL('https://example.test/live')
   const value = attachment(id, deadline)
   url.search = new URLSearchParams({
+    shareable_id: value.shareableId,
+    session_id: value.sessionId,
     user_id: id,
     name: value.presence.name,
     initial: value.presence.initial,
@@ -132,10 +141,10 @@ function admission(id = 'viewer', deadline = Date.now() + 60_000) {
   return new Request(url, { headers: { upgrade: 'websocket' } })
 }
 
-async function setup(sockets: TestSocket[] = []) {
+async function setup(sockets: TestSocket[] = [], env = {}) {
   const { ArtifactLiveRoom } = await import('./artifact-live-room')
   const fixture = context(sockets)
-  const room = new ArtifactLiveRoom(fixture.ctx, {} as Cloudflare.Env)
+  const room = new ArtifactLiveRoom(fixture.ctx, env as Cloudflare.Env)
   await fixture.initialized()
   return { ...fixture, room }
 }
@@ -1054,12 +1063,12 @@ describe('ArtifactLiveRoom bounded admission and delivery', () => {
     expect(
       legacy.slice(0, 143).every((ws) => ws.close.mock.calls.length === 0),
     ).toBe(true)
-    expect(await fixture.storage.getAlarm()).toBe(epoch + 60_000)
+    expect(await fixture.storage.getAlarm()).toBe(epoch + 50_000)
   })
 
   test('serializes alarm updates and recomputes expiry after a delayed read', async () => {
     const expiring = socket(attachment('expiring', epoch + 10_000))
-    const remaining = socket(attachment('remaining', epoch + 20_000))
+    const remaining = socket(attachment('remaining', epoch + 30_000))
     const fixture = await setup([expiring, remaining])
     clock.mockReturnValue(epoch + 1_000)
     await fixture.room.alarm()
@@ -1087,7 +1096,7 @@ describe('ArtifactLiveRoom bounded admission and delivery', () => {
     clock.mockReturnValue(epoch + 11_000)
     await fixture.room.alarm()
     expect(presenceMessages(remaining).at(-1)?.users).toEqual([
-      attachment('remaining', epoch + 20_000).presence,
+      attachment('remaining', epoch + 30_000).presence,
     ])
   })
 
@@ -1126,5 +1135,192 @@ describe('ArtifactLiveRoom bounded admission and delivery', () => {
     await expect(fixture.room.alarm()).rejects.toThrow('storage failed')
     await fixture.room.alarm()
     expect(fixture.storage.setAlarm).toHaveBeenCalledTimes(2)
+  })
+
+  describe('renewing authorization without reconnecting', () => {
+    const iso = (ms: number) => new Date(ms).toISOString()
+
+    function watchedFile(viewers: string[]) {
+      const { sqlite } = createMigratedInMemoryDb()
+      const at = iso(epoch)
+      sqlite.exec(`
+        INSERT INTO workspaces (id, name, created_at, plan) VALUES ('ws', 'Example', '${at}', 'free');
+        ${['owner', ...viewers]
+          .map(
+            (id) => `
+        INSERT INTO users (id, email, email_verified, name, workspace_id, created_at, updated_at)
+          VALUES ('${id}', '${id}@example.com', 1, '${id}', 'ws', '${at}', '${at}');
+        INSERT INTO workspace_members (workspace_id, user_id, role, status, created_at, updated_at)
+          VALUES ('ws', '${id}', 'member', 'active', '${at}', '${at}');
+        INSERT INTO sessions (id, user_id, token, expires_at, created_at, updated_at)
+          VALUES ('session-${id}', '${id}', 'token-${id}', '${iso(epoch + 86_400_000)}', '${at}', '${at}');`,
+          )
+          .join('')}
+        INSERT INTO artifact_containers (id, workspace_id, kind, owner_user_id, created_by_id, name, created_at, updated_at)
+          VALUES ('inbox', 'ws', 'inbox', 'owner', 'owner', 'Inbox', '${at}', '${at}');
+        INSERT INTO shareables (id, workspace_id, owner_user_id, container_id, name, artifact_kind, visibility, created_at, updated_at)
+          VALUES ('file1', 'ws', 'owner', 'inbox', 'File', 'markdown_page', 'workspace', '${at}', '${at}');
+      `)
+      const d1 = d1OnSqlite(sqlite)
+      const prepare = vi.spyOn(d1, 'prepare')
+      return { sqlite, prepare, env: { DB: d1 } }
+    }
+
+    async function runAlarmsUntil(
+      fixture: Awaited<ReturnType<typeof setup>>,
+      end: number,
+    ) {
+      let alarms = 0
+      for (;;) {
+        const due = await fixture.storage.getAlarm()
+        if (due === null || due > end) break
+        clock.mockReturnValue(Math.max(due, Date.now()))
+        await fixture.room.alarm()
+        await fixture.settled()
+        alarms += 1
+      }
+      clock.mockReturnValue(end)
+      return alarms
+    }
+
+    test('keeps every tab connected for an hour with one query a minute', async () => {
+      const file = watchedFile(['ana', 'ben'])
+      const tabs = [
+        socket(attachment('ana', epoch + 60_000)),
+        socket(attachment('ana', epoch + 45_000)),
+        socket(attachment('ben', epoch + 30_000)),
+      ]
+      const fixture = await setup(tabs, file.env)
+      const alarms = await runAlarmsUntil(fixture, epoch + 3_600_000)
+
+      expect(tabs.every((tab) => tab.close.mock.calls.length === 0)).toBe(true)
+      expect(file.prepare.mock.calls.length).toBeLessThanOrEqual(73)
+      expect(alarms).toBeLessThanOrEqual(74)
+      await fixture.room.notifyCommentsChanged()
+      for (const tab of tabs)
+        expect(messages(tab).at(-1)).toEqual({ type: 'comments-changed' })
+    })
+
+    test.each([
+      [
+        'removed from the workspace',
+        "UPDATE workspace_members SET status = 'removed' WHERE user_id = 'ben'",
+      ],
+      ['signed out', "DELETE FROM sessions WHERE user_id = 'ben'"],
+    ])('closes only the viewer who was %s', async (_, sql) => {
+      const file = watchedFile(['ana', 'ben'])
+      const ana = socket(attachment('ana', epoch + 60_000))
+      const ben = socket(attachment('ben', epoch + 60_000))
+      const fixture = await setup([ana, ben], file.env)
+      file.sqlite.exec(sql)
+      await runAlarmsUntil(fixture, epoch + 59_000)
+
+      expect(ben.close).toHaveBeenCalledWith(4401, 'live-authorization-expired')
+      expect(ana.close).not.toHaveBeenCalled()
+      expect(presenceMessages(ana).at(-1)?.users).toEqual([
+        attachment('ana', 0).presence,
+      ])
+    })
+
+    test('never outlives the session itself', async () => {
+      const file = watchedFile(['ana'])
+      file.sqlite.exec(
+        `UPDATE sessions SET expires_at = '${iso(epoch + 75_000)}' WHERE user_id = 'ana'`,
+      )
+      const ana = socket(attachment('ana', epoch + 60_000))
+      const fixture = await setup([ana], file.env)
+      await runAlarmsUntil(fixture, epoch + 74_999)
+      expect(ana.close).not.toHaveBeenCalled()
+      await runAlarmsUntil(fixture, epoch + 75_000)
+      expect(ana.close).toHaveBeenCalledWith(4401, 'live-authorization-expired')
+      expect(await fixture.storage.getAlarm()).toBe(epoch + 76_000)
+    })
+
+    test('lets sockets expire at their deadline when access cannot be read', async () => {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const file = watchedFile(['ana'])
+      file.sqlite.exec('ALTER TABLE sessions RENAME TO sessions_away')
+      const ana = socket(attachment('ana', epoch + 60_000))
+      const fixture = await setup([ana], file.env)
+      await runAlarmsUntil(fixture, epoch + 59_999)
+      expect(ana.close).not.toHaveBeenCalled()
+      expect(logged).toHaveBeenCalledTimes(1)
+      await runAlarmsUntil(fixture, epoch + 60_000)
+      expect(ana.close).toHaveBeenCalledWith(4401, 'live-authorization-expired')
+    })
+
+    function answerLater(db: D1Database) {
+      let answer = () => {}
+      const promise = new Promise<void>((resolve) => {
+        answer = resolve
+      })
+      const DB = {
+        prepare: (query: string) => ({
+          bind: (...values: unknown[]) => ({
+            all: async () => {
+              await promise
+              return await db
+                .prepare(query)
+                .bind(...values)
+                .all()
+            },
+          }),
+        }),
+      }
+      return { answer: () => answer(), env: { DB } }
+    }
+
+    test('keeps presence and deadlines running while access is not answered', async () => {
+      const file = watchedFile(['ana', 'ben'])
+      const { answer, env } = answerLater(file.env.DB)
+      const ana = socket(attachment('ana', epoch + 60_000))
+      const ben = socket(attachment('ben', epoch + 90_000))
+      const fixture = await setup([ana, ben], env)
+      const alarmAt = async (at: number) => {
+        expect(await fixture.storage.getAlarm()).toBe(at)
+        clock.mockReturnValue(at)
+        await fixture.room.alarm()
+      }
+      await alarmAt(epoch + 1_000)
+      await alarmAt(epoch + 50_000)
+      await alarmAt(epoch + 60_000)
+      expect(ana.close).toHaveBeenCalledWith(4401, 'live-authorization-expired')
+      await alarmAt(epoch + 61_000)
+      expect(presenceMessages(ben).at(-1)?.users).toEqual([
+        attachment('ben', 0).presence,
+      ])
+
+      answer()
+      await fixture.settled()
+      expect(ana.close).toHaveBeenCalledOnce()
+      expect(ana.deserializeAttachment()).toMatchObject({
+        authorizationDeadlineMs: 0,
+      })
+      expect(ben.close).not.toHaveBeenCalled()
+      expect(await fixture.storage.getAlarm()).toBe(epoch + 100_000)
+    })
+
+    test('leaves a tab that closed during the query closed', async () => {
+      const file = watchedFile(['ana', 'ben'])
+      const { answer, env } = answerLater(file.env.DB)
+      const ana = socket(attachment('ana', epoch + 60_000))
+      const ben = socket(attachment('ben', epoch + 60_000))
+      const fixture = await setup([ana, ben], env)
+      clock.mockReturnValue(epoch + 50_000)
+      await fixture.room.alarm()
+      await fixture.room.webSocketClose(
+        ana as unknown as WebSocket,
+        1000,
+        '',
+        true,
+      )
+      answer()
+      await fixture.settled()
+      expect(ana.deserializeAttachment()).toMatchObject({
+        authorizationDeadlineMs: 0,
+      })
+      expect(ben.close).not.toHaveBeenCalled()
+      expect(await fixture.storage.getAlarm()).toBe(epoch + 51_000)
+    })
   })
 })
