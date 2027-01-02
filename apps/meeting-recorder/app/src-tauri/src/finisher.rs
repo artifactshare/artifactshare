@@ -1,4 +1,5 @@
-//! Brings every recording to its transcript, one at a time and never during a meeting.
+//! Brings every recording to its transcript, one at a time and never during a meeting. What a meeting
+//! interrupts goes on afterwards, before anything else.
 
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
@@ -8,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use meeting_recorder::folder::Status;
+use meeting_recorder::job;
 use meeting_recorder::language::Spoken;
 
 use crate::model::{ModelState, Models};
@@ -37,18 +39,27 @@ struct Running {
     id: MeetingId,
     transcriber: Child,
     since: Instant,
+    /// The share that an earlier try had finished, which is the lowest seen in this one.
+    begun: f64,
 }
 
 impl State {
     /// Stops the work on a meeting, if there is any.
     fn interrupt(&mut self, id: MeetingId) -> Result<()> {
         if let Some(running) = self.running.as_mut().filter(|running| running.id == id) {
-            running.transcriber.kill()?;
-            running.transcriber.wait()?;
+            job::kill(&mut running.transcriber)?;
             self.running = None;
         }
         Ok(())
     }
+}
+
+/// What was interrupted comes first, then the meetings in the order they were held.
+fn in_turn(library: &Library) -> Result<Vec<Meeting>> {
+    let mut meetings = library.meetings()?;
+    meetings
+        .sort_by_cached_key(|meeting| (!library.recording(meeting.id).has_begun_transcript(), meeting.id));
+    Ok(meetings)
 }
 
 impl Finisher {
@@ -67,14 +78,13 @@ impl Finisher {
         if state.paused {
             return Ok(());
         }
-        let meetings = library.meetings()?;
+        let meetings = in_turn(library)?;
         let model_ready = model.state() == ModelState::Ready;
         let recording = meetings.iter().any(|m| matches!(m.status, Status::Recording { .. }));
         if let Some(running) = &mut state.running {
             if recording {
-                // The meeting needs the PC more. The transcript starts over afterwards.
-                running.transcriber.kill()?;
-                running.transcriber.wait()?;
+                // The meeting needs the PC more. The work done so far stays in the folder.
+                job::kill(&mut running.transcriber)?;
                 state.running = None;
             } else if let Some(status) = running.transcriber.try_wait()? {
                 let id = running.id;
@@ -94,6 +104,11 @@ impl Finisher {
             }
         }
         for Meeting { id, status, .. } in meetings {
+            if let Status::Transcribing { progress } = status
+                && let Some(running) = state.running.as_mut().filter(|running| running.id == id)
+            {
+                running.begun = running.begun.min(progress);
+            }
             if state.failures.contains_key(&id) {
                 continue;
             }
@@ -109,7 +124,7 @@ impl Finisher {
                 Status::Interrupted => library.recording(id).recover().map(drop),
                 _ if waits && !recording && state.running.is_none() => {
                     tools::transcribe(&library.path(id), speech).map(|transcriber| {
-                        state.running = Some(Running { id, transcriber, since: Instant::now() });
+                        state.running = Some(Running { id, transcriber, since: Instant::now(), begun: 1.0 });
                     })
                 }
                 _ => Ok(()),
@@ -125,7 +140,8 @@ impl Finisher {
     pub fn remaining(&self, id: MeetingId, progress: f64) -> Option<f64> {
         let state = self.state.lock().unwrap();
         let running = state.running.as_ref().filter(|running| running.id == id)?;
-        (progress >= MIN_PROGRESS).then(|| running.since.elapsed().as_secs_f64() * (1.0 / progress - 1.0))
+        let gained = (progress - running.begun) / (1.0 - running.begun);
+        (gained >= MIN_PROGRESS).then(|| running.since.elapsed().as_secs_f64() * (1.0 / gained - 1.0))
     }
 
     pub fn failure(&self, id: MeetingId) -> Option<String> {
@@ -184,8 +200,50 @@ impl Finisher {
 
     pub fn stop(&self) {
         if let Some(mut running) = self.state.lock().unwrap().running.take() {
-            let _ = running.transcriber.kill();
-            let _ = running.transcriber.wait();
+            let _ = job::kill(&mut running.transcriber);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_a_meeting_interrupted_comes_first_and_then_the_oldest() {
+        let root = std::env::temp_dir().join(format!("meeting-finisher-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let library = Library::new(root.clone());
+        for id in [1, 2, 3] {
+            let folder = library.recording(id);
+            drop(folder.start().unwrap());
+            folder.recover().unwrap();
+        }
+        let turns = || in_turn(&library).unwrap().iter().map(|meeting| meeting.id).collect::<Vec<_>>();
+        let before = turns();
+        std::fs::create_dir(library.recording(2).scratch_path()).unwrap();
+        let after = turns();
+        std::fs::remove_dir_all(root).unwrap();
+        assert_eq!((before, after), (vec![1, 2, 3], vec![2, 1, 3]));
+    }
+
+    #[test]
+    fn the_time_left_is_judged_by_the_speed_of_this_try() {
+        let running = Running {
+            id: 1,
+            transcriber: std::process::Command::new(std::env::current_exe().unwrap())
+                .arg("--list")
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .unwrap(),
+            since: Instant::now() - Duration::from_secs(60),
+            begun: 0.8,
+        };
+        let finisher = Finisher { state: Mutex::new(State { running: Some(running), ..State::default() }) };
+        // An earlier try did 80%. This one did half of the rest in a minute, and needs another.
+        let left = finisher.remaining(1, 0.9).unwrap();
+        assert!((left - 60.0).abs() < 1.0, "{left}");
+        assert_eq!(finisher.remaining(1, 0.81), None);
+        finisher.stop();
     }
 }

@@ -8,7 +8,7 @@
 //! | `stop` | someone asked the recorder to stop |
 //! | `record.json` | the recording is complete, and what happened during it |
 //! | `transcript.lock` | locked by the transcriber for as long as it runs |
-//! | `transcribing/` | its unfinished work |
+//! | `transcribing/` | its unfinished work, with which the next one goes on |
 //! | `transcript.json` | the transcript is complete |
 //! | `language.json` | the language that the user gave for the meeting, if any |
 //! | `previous.json` | the transcript to go back to while a new one is made |
@@ -188,6 +188,8 @@ impl RecordingFolder {
     pub fn redo_transcript(&self, spoken: Spoken) -> Result<()> {
         let _lock = self.lock_transcript()?;
         write_whole(&self.spoken_path(), &serde_json::to_vec(&spoken)?)?;
+        // The user wants everything anew.
+        self.discard_work()?;
         Ok(std::fs::rename(self.transcript_path(), self.previous_path())?)
     }
 
@@ -204,7 +206,7 @@ impl RecordingFolder {
     pub fn restore_transcript(&self) -> Result<()> {
         let _lock = self.lock_transcript()?;
         // The one who made the new one may have been stopped in the middle.
-        let _ = std::fs::remove_dir_all(self.scratch_path());
+        self.discard_work()?;
         if self.has_previous_transcript() {
             std::fs::rename(self.previous_path(), self.transcript_path())?;
         }
@@ -220,9 +222,26 @@ impl RecordingFolder {
         read_json(&self.previous_path())
     }
 
-    /// Where the transcriber keeps work that is worthless once it stops.
+    /// Where the transcriber keeps its work until the transcript is complete.
     pub fn scratch_path(&self) -> PathBuf {
         self.path.join("transcribing")
+    }
+
+    /// Whether a transcriber has work to go on with, or is at it.
+    pub fn has_begun_transcript(&self) -> bool {
+        self.scratch_path().exists()
+    }
+
+    fn discard_work(&self) -> Result<()> {
+        let mut tries = 0..10;
+        // The programs of a transcriber that was just killed take a moment to end and let go of their files.
+        while self.has_begun_transcript() {
+            match std::fs::remove_dir_all(self.scratch_path()) {
+                Err(_) if tries.next().is_some() => std::thread::sleep(Duration::from_millis(50)),
+                removed => removed?,
+            }
+        }
+        Ok(())
     }
 
     /// Notes the finished share of the transcript, 0 to 1.
@@ -316,6 +335,12 @@ pub fn write_whole(path: &Path, bytes: &[u8]) -> Result<()> {
     file.sync_all()?;
     std::fs::rename(&partial, path)?;
     Ok(())
+}
+
+/// Gives a file that another program wrote as `partial` its final name, with the same promise.
+pub fn keep(partial: &Path, path: &Path) -> Result<()> {
+    File::options().write(true).open(partial)?.sync_all()?;
+    Ok(std::fs::rename(partial, path)?)
 }
 
 #[cfg(test)]
@@ -414,7 +439,9 @@ mod tests {
         assert_eq!(engine().as_deref(), Some("old"));
         assert!(!folder.scratch_path().exists());
 
+        std::fs::create_dir(folder.scratch_path()).unwrap();
         folder.redo_transcript(Spoken::Auto).unwrap();
+        assert!(!folder.scratch_path().exists(), "a new transcript does not go on with old work");
         save("new");
         assert!(!folder.has_previous_transcript());
         folder.restore_transcript().unwrap();

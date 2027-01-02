@@ -55,9 +55,9 @@ fn spoken_lags(lags: &[f64], samples: &[f32]) -> Vec<f64> {
     lags.iter().zip(spoken.cycle()).filter(|(_, spoken)| *spoken).map(|(lag, _)| *lag).collect()
 }
 
-/// Transcribes a whole file, as fast as possible. `reached` hears after each phrase how many
-/// seconds of the file are done.
-pub fn transcribe(audio: &Path, mut reached: impl FnMut(f64) -> Result<()>) -> Result<Vec<Phrase>> {
+/// Transcribes a whole file, as fast as possible. `heard` gets each phrase as soon as
+/// it is final.
+pub fn transcribe(audio: &Path, mut heard: impl FnMut(Phrase) -> Result<()>) -> Result<()> {
     let mut child = helper()?
         .arg("file")
         .arg(audio)
@@ -65,15 +65,12 @@ pub fn transcribe(audio: &Path, mut reached: impl FnMut(f64) -> Result<()>) -> R
         .stderr(Stdio::piped())
         .spawn()
         .context(NO_HELPER)?;
-    let mut phrases = Vec::new();
     for line in BufReader::new(child.stdout.take().context("macos-speech has no output")?).lines() {
-        let phrase: Phrase = serde_json::from_str(&line?)?;
-        reached(phrase.end)?;
-        phrases.push(phrase);
+        heard(serde_json::from_str(&line?)?)?;
     }
     let error = read_to_string(child.stderr.take().context("macos-speech has no output")?)?;
     ensure!(child.wait()?.success(), "{}", error.trim());
-    Ok(phrases)
+    Ok(())
 }
 
 const NO_HELPER: &str = "cannot start macos-speech";

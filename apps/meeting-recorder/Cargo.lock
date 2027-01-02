@@ -2629,6 +2629,7 @@ dependencies = [
  "clap",
  "cpal",
  "jiff",
+ "libc",
  "libloading",
  "objc2-core-audio",
  "objc2-core-foundation",

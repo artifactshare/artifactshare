@@ -556,11 +556,19 @@ export const en: Text = {
     details: 'Details',
     kept: 'The recording of this meeting is saved.',
     goesOn:
-      'Transcription continues while you use other screens. If you quit the app, it starts over the next time you open it.',
+      'Transcription continues while you use other screens. If you quit the app, it picks up where it left off the next time you open it.',
     startsAfter: {
       recording: 'Transcription starts when the current recording ends.',
       meeting: 'Transcription starts when the meeting before it is finished.',
       setup: 'Transcription starts when its setup is finished.',
+    },
+    resumesAfter: {
+      recording:
+        'When the current recording ends, transcription picks up where it left off.',
+      meeting:
+        'When the meeting before it is finished, transcription picks up where it left off.',
+      setup:
+        'When its setup is finished, transcription picks up where it left off.',
     },
     thenMinutes: (assistant) => `Then write minutes with ${assistant}`,
     thenMinutesHint: 'Sends the transcript and notes. Audio is never sent.',
