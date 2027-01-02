@@ -6,6 +6,7 @@ import { useT } from '~/hooks/use-t'
 import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
 import { AppHeader } from '~/routes/_home/+components/app-header'
 import { MenuTabBar } from '~/routes/_home/+components/menu-tab-bar'
+import { TabLoading } from '~/routes/_home/+components/tab-loading'
 import type { JoinedProjectNav } from '~/components/app/menu-items'
 
 export const APP_SHELL_ROUTE_ID = 'routes/_protected/_shell'
@@ -73,6 +74,7 @@ export function AppShell({
           {children}
         </div>
       </div>
+      <TabLoading />
       <MenuTabBar workspaceName={workspaceName} {...menu} />
     </>
   )

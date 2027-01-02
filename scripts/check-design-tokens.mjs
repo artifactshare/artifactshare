@@ -886,11 +886,20 @@ export function findForbiddenGlobalSelectors(css) {
     else if (
       node.type === 'rule' &&
       !isKeyframeSelector(node) &&
-      CLASS_OR_ID_SELECTOR_RE.test(stripQuotedRanges(node.selector))
+      CLASS_OR_ID_SELECTOR_RE.test(
+        stripViewTransitionNames(stripQuotedRanges(node.selector)),
+      )
     )
       violations.push(normalizeSelector(node.selector))
   })
   return violations
+}
+
+function stripViewTransitionNames(selector) {
+  return selector.replace(
+    /(::view-transition-(?:group|image-pair|old|new))\([^)]*\)/gi,
+    '$1',
+  )
 }
 
 function isKeyframeSelector(rule) {

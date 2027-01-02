@@ -880,6 +880,19 @@ test('check 4: flags class and id selectors in global CSS preludes', () => {
   assert.deepEqual(findForbiddenGlobalSelectors('.-- { color: red }'), ['.--'])
 })
 
+test('check 4: a view transition class is not a class selector', () => {
+  assert.deepEqual(
+    findForbiddenGlobalSelectors(
+      '::view-transition-group(.page-swap) { animation-duration: 1s }',
+    ),
+    [],
+  )
+  const styled = '.card::view-transition-group(.page-swap)'
+  assert.deepEqual(findForbiddenGlobalSelectors(`${styled} { color: red }`), [
+    styled,
+  ])
+})
+
 test('check 4: does not flag fractional keyframe percentage selectors', () => {
   assert.deepEqual(
     findForbiddenGlobalSelectors(

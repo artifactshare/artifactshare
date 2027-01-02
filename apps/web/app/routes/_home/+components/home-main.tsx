@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
-import { PageTransition } from '~/components/app/page-transition'
+import { PageSwap } from '~/components/app/page-transition'
 import { listMainClassName } from '~/components/app/page-shell-styles'
 import { hasUploadQuery, uploadReturnTo } from '~/lib/home-upload-query'
 import type { AppShellData } from '~/routes/_protected/+components/app-shell'
@@ -42,9 +42,9 @@ export function HomeMain({ data }: { data: SignedInHomeData }) {
   return (
     <>
       <main className={listMainClassName} tabIndex={-1}>
-        <PageTransition page={location.pathname}>
+        <PageSwap page={location.pathname}>
           <Outlet context={context} />
-        </PageTransition>
+        </PageSwap>
       </main>
       <UploadArtifactDialog
         open={(uploadOpen || uploadRequested) && data.selfUploadEnabled}
