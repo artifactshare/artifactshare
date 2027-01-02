@@ -31,18 +31,29 @@ export function useQuestions({
   const minutes = isLocked ? undefined : (view?.minutes ?? undefined)
   const [isLater, setIsLater] = useState(false)
   const [given, setGiven] = useState<Answer[]>([])
+  const [draft, setDraft] = useState<{ for: string; text: string }>()
   const hasActed = useRef(false)
   if (isLocked && given.length > 0) setGiven([])
   const open = minutes ? openQuestions(minutes) : []
   const last = given.at(-1)
+  const current = isLater ? undefined : open[0]
+  const key = current && keyOf(current)
   return {
     open,
-    current: isLater ? undefined : open[0],
+    current,
+    draft: draft && draft.for === key ? draft.text : undefined,
+    write: (text: string | undefined) =>
+      setDraft(
+        key === undefined || text === undefined
+          ? undefined
+          : { for: key, text },
+      ),
     previewOf: (question: Question, answer: string) =>
       minutes && preview(minutes, question, answer),
     answer: (question: Question, answer: string) => {
       if (!minutes) return
       hasActed.current = true
+      setDraft(undefined)
       change((m) => answered(m, question, answer))
       setGiven([...given, { question, answer, before: minutes }])
     },
@@ -70,6 +81,8 @@ export function useQuestions({
   }
 }
 
+const keyOf = ({ ask, was }: Question) => `${ask}${was}`
+
 type Questions = ReturnType<typeof useQuestions>
 
 export function QuestionBar(props: {
@@ -88,11 +101,7 @@ export function QuestionBar(props: {
         {open.length > 0 && count}
       </p>
       {current ? (
-        <Asking
-          key={`${current.ask}${current.was}`}
-          {...props}
-          current={current}
-        />
+        <Asking key={keyOf(current)} {...props} current={current} />
       ) : open.length > 0 ? (
         <Bar key="later">
           <Line text={count} details={text.laterHint}>
@@ -132,7 +141,16 @@ function TakeBack({ onClick }: { onClick: (() => void) | undefined }) {
 }
 
 function Asking({
-  questions: { open, arriveAt, previewOf, answer, takeBack, putOff },
+  questions: {
+    open,
+    arriveAt,
+    previewOf,
+    answer,
+    takeBack,
+    putOff,
+    draft,
+    write,
+  },
   current,
   segments,
   nameOf,
@@ -180,6 +198,8 @@ function Asking({
         question={current}
         previewOf={(text) => previewOf(current, text)}
         onAnswer={(text) => answer(current, text)}
+        draft={draft}
+        onWrite={write}
         onLater={putOff}
         onTakeBack={takeBack}
       />
@@ -266,15 +286,20 @@ function Said({
 function OwnAnswer({
   question: { was, todo },
   previewOf,
+  text,
+  isOpened,
+  onWrite,
   onAnswer,
   onBack,
 }: {
   question: Question
   previewOf: (answer: string) => string | undefined
+  text: string
+  isOpened: boolean
+  onWrite: (text: string) => void
   onAnswer: (answer: string) => void
   onBack: () => void
 }) {
-  const [text, setText] = useState('')
   const answer = text.trim()
   const result = answer && previewOf(answer)
   return (
@@ -294,11 +319,11 @@ function OwnAnswer({
       <div className="flex flex-wrap items-center gap-2">
         <Input
           id="own-answer"
-          ref={focusField}
+          ref={isOpened ? focusField : undefined}
           className="min-w-0 flex-1 basis-48"
           placeholder={todo ? t().questions.examples[todo.part] : undefined}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => onWrite(e.target.value)}
         />
         <Button type="submit" disabled={!answer}>
           {t().questions.answer}{' '}
@@ -320,24 +345,34 @@ function OwnAnswer({
 function Answers({
   question,
   previewOf,
+  draft,
+  onWrite,
   onAnswer,
   onLater,
   onTakeBack,
 }: {
   question: Question
   previewOf: (answer: string) => string | undefined
+  draft: string | undefined
+  onWrite: (text: string | undefined) => void
   onAnswer: (answer: string) => void
   onLater: () => void
   onTakeBack: (() => void) | undefined
 }) {
-  const [own, setOwn] = useState<'writing' | 'left'>()
-  if (own === 'writing')
+  const [own, setOwn] = useState<'opened' | 'left'>()
+  if (draft !== undefined)
     return (
       <OwnAnswer
         question={question}
         previewOf={previewOf}
+        text={draft}
+        isOpened={own === 'opened'}
+        onWrite={onWrite}
         onAnswer={onAnswer}
-        onBack={() => setOwn('left')}
+        onBack={() => {
+          setOwn('left')
+          onWrite(undefined)
+        }}
       />
     )
   const { was, answers } = question
@@ -364,7 +399,10 @@ function Answers({
       <Button
         variant="ghost"
         ref={own === 'left' ? focusField : undefined}
-        onClick={() => setOwn('writing')}
+        onClick={() => {
+          setOwn('opened')
+          onWrite('')
+        }}
       >
         {t().questions.own}
       </Button>
