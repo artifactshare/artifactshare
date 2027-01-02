@@ -8,6 +8,7 @@ import {
 } from '~/lib/analytics/track.client'
 import { clearFirstTouch } from '~/lib/analytics/first-touch.client'
 import { clearAllAuthAttempts } from '~/lib/analytics/auth-attempt.client'
+import { isBlogPath } from '~/lib/blog'
 import { isGuidePath } from '~/lib/guides'
 
 const useClientLayoutEffect =
@@ -165,6 +166,7 @@ function sanitizedPageTitle(pathname: string): string {
   }
   label ??= publicLabels[publicPath]
   if (isGuidePath(publicPath)) label = 'Guide'
+  if (isBlogPath(pathname)) label = 'Blog'
   if (/^\/updates\/[^/]+$/.test(publicPath)) label = 'Updates'
   return label ? `${label} · Artifact Share` : 'Artifact Share'
 }

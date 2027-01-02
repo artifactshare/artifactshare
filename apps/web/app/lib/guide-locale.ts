@@ -1,3 +1,4 @@
+import { isBlogPath } from '~/lib/blog'
 import { DEFAULT_LOCALE, type Locale } from '~/i18n/messages'
 import {
   isMasterPublicPagePath,
@@ -21,16 +22,14 @@ export function isPublicPagePath(pathname: string): boolean {
   const normalized = normalizeGuidePathname(pathname)
   return (
     isMasterPublicPagePath(normalized) ||
+    isBlogPath(normalized) ||
     getUpdatesDetailSlug(normalized) !== null
   )
 }
 
 export function pathGuideLocale(pathname: string): Locale | null {
-  const normalized = normalizeGuidePathname(pathname)
-  if (
-    isMasterPublicPagePath(normalized) ||
-    getUpdatesDetailSlug(normalized) !== null
-  ) {
+  if (isPublicPagePath(pathname)) {
+    const normalized = normalizeGuidePathname(pathname)
     return (
       publicPagePathLocale(normalized) ??
       (normalized.startsWith(JA_PREFIX) ? 'ja' : DEFAULT_LOCALE)

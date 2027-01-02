@@ -50,6 +50,7 @@ export function PublicFooter({
     ['/connect', t('footer.connect')],
     ['/share-with-ai', t('footer.shareWithAi')],
     ['/guides', t('lp.nav.guides')],
+    ...(locale === 'ja' ? [['/blog', t('blog.title')] as const] : []),
     ['/pricing', t('lp.pricing')],
     ['/updates', t('updates.pageTitle')],
   ] as const

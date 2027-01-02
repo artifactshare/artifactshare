@@ -50,6 +50,8 @@ Options:
                      with --flags skills
   --samples <dir>    Take the skill cards (carbon, dads, fluent) from the samples
                      folder of a checkout of artifactshare/skills, with no stack
+  --blog <v1,v2>     Take the sharing and update images of the first blog post
+                     from two versions of its sample HTML, on a new stack
   -h, --help         Show this help`
 
 const { values: options } = parseArgs({
@@ -59,6 +61,7 @@ const { values: options } = parseArgs({
     lang: { type: 'string', default: 'ja' },
     shots: { type: 'string' },
     samples: { type: 'string' },
+    blog: { type: 'string' },
   },
 })
 if (options.help) {
@@ -277,9 +280,7 @@ async function signInReadUpdates(run, persona) {
   return { browser, state: await context.storageState() }
 }
 
-async function seedProject(run) {
-  await (await signIn(run, { persona: 'Team member' })).browser.close()
-  const owner = await signIn(run, { persona: 'Team owner' })
+function nameSampleWorkspace(run) {
   const db = database(run)
   const rename = db.prepare('UPDATE users SET name = ? WHERE name = ?')
   rename.run(sample.owner, 'Team owner')
@@ -288,6 +289,12 @@ async function seedProject(run) {
     'UPDATE workspaces SET name = ? WHERE id = (SELECT workspace_id FROM users WHERE name = ?)',
   ).run(sample.workspace, sample.owner)
   db.close()
+}
+
+async function seedProject(run) {
+  await (await signIn(run, { persona: 'Team member' })).browser.close()
+  const owner = await signIn(run, { persona: 'Team owner' })
+  nameSampleWorkspace(run)
   const token = await createApiToken(owner.page, run, 'screenshots')
   const work = join(run.runDir, 'screenshot-work')
   mkdirSync(work, { recursive: true })
@@ -298,7 +305,10 @@ async function seedProject(run) {
       'screenshots',
       String((calls += 1)),
       [...args, '--json'],
-      { token, cwd: work },
+      {
+        token,
+        cwd: work,
+      },
     )
     if (result.exitCode !== 0)
       throw new Error(`${args[0]}: ${result.stdout}${result.stderr}`)
@@ -639,6 +649,77 @@ async function skillsShot(run) {
   }
 }
 
+async function blogShots(run, versions) {
+  const owner = await signIn(run, { persona: 'Team owner' })
+  nameSampleWorkspace(run)
+  const token = await createApiToken(owner.page, run, 'screenshots')
+  await owner.browser.close()
+  const cli = (...args) => {
+    const result = runCli(run, 'screenshots', args[0], [...args, '--json'], {
+      token,
+    })
+    if (result.exitCode !== 0)
+      throw new Error(`${args[0]}: ${result.stdout}${result.stderr}`)
+    return result.json.data
+  }
+  const { url } = cli(
+    'share',
+    resolve(versions[0]),
+    '--visibility',
+    'private',
+  ).artifact
+  const { browser, state } = await signInReadUpdates(run, 'Team owner')
+  const db = database(run)
+  db.prepare(
+    "UPDATE workspaces SET name = 'みなと文具', hd = 'example.com' WHERE name = ?",
+  ).run(sample.workspace)
+  db.prepare("UPDATE users SET email = 'aoi@example.com' WHERE name = ?").run(
+    sample.owner,
+  )
+  db.close()
+  const image = (name) => `blog/readable-documents-with-ai/${name}.webp`
+  try {
+    const page = await openPage(browser, state, { width: 1000, height: 640 })
+    await openFile(page, url, '1Password')
+    const dialog = page.getByRole('dialog', {
+      name: t('visibilityDialog.title'),
+    })
+    await actUntil(
+      page,
+      () =>
+        page
+          .getByRole('button', { name: new RegExp(t('vw.changeVisibility')) })
+          .first()
+          .click(),
+      dialog,
+    )
+    const everyone = page.getByRole('menuitemradio', {
+      name: t('table.visibilityWorkspace'),
+    })
+    await dialog.getByRole('button').first().click()
+    await everyone.click()
+    await dialog
+      .getByRole('button', { name: t('visibilityDialog.save'), exact: true })
+      .click()
+    await dialog.waitFor({ state: 'detached' })
+    cli('update', url, resolve(versions[1]))
+    await page.setViewportSize({ width: 680, height: 560 })
+    await openFile(page, url, '1Password')
+    const added = page.frameLocator('iframe').first().locator('details').last()
+    await added.locator('summary').click()
+    await added.evaluate((element) =>
+      element.closest('section').scrollIntoView(),
+    )
+    await save(page, image('update'))
+  } catch (error) {
+    const page = browser.contexts().at(-1).pages()[0]
+    await page.screenshot({ path: join(run.evidenceDir, 'failed-blog.png') })
+    throw error
+  } finally {
+    await browser.close()
+  }
+}
+
 async function sampleShots(names) {
   const { chromium } = createRequire(join(ROOT, 'apps/web/package.json'))(
     'playwright',
@@ -675,6 +756,7 @@ if (options.samples) {
   await sampleShots(names ?? ['carbon', 'dads', 'fluent'])
 } else {
   const run = openRun(options.run)
-  if (names?.includes('skills')) await skillsShot(run)
+  if (options.blog) await blogShots(run, options.blog.split(','))
+  else if (names?.includes('skills')) await skillsShot(run)
   else await guideShots(run, (name) => names?.includes(name) ?? true)
 }
