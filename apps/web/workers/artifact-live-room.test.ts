@@ -92,7 +92,9 @@ function context(sockets: TestSocket[] = []) {
       installedAlarm = null
     }),
   }
+  const background: Promise<unknown>[] = []
   const ctx = {
+    waitUntil: vi.fn((work: Promise<unknown>) => void background.push(work)),
     setWebSocketAutoResponse: vi.fn(),
     getWebSockets: vi.fn(() => sockets),
     storage,
@@ -110,6 +112,7 @@ function context(sockets: TestSocket[] = []) {
     data,
     sockets,
     initialized: () => initialization,
+    settled: () => Promise.all(background),
   }
 }
 
@@ -1173,6 +1176,7 @@ describe('ArtifactLiveRoom bounded admission and delivery', () => {
         if (due === null || due > end) break
         clock.mockReturnValue(Math.max(due, Date.now()))
         await fixture.room.alarm()
+        await fixture.settled()
         alarms += 1
       }
       clock.mockReturnValue(end)
@@ -1243,6 +1247,77 @@ describe('ArtifactLiveRoom bounded admission and delivery', () => {
       expect(logged).toHaveBeenCalledTimes(1)
       await runAlarmsUntil(fixture, epoch + 60_000)
       expect(ana.close).toHaveBeenCalledWith(4401, 'live-authorization-expired')
+    })
+
+    function answerLater(db: D1Database) {
+      const { promise, resolve: answer } = Promise.withResolvers<void>()
+      const DB = {
+        prepare: (query: string) => ({
+          bind: (...values: unknown[]) => ({
+            all: async () => {
+              await promise
+              return await db
+                .prepare(query)
+                .bind(...values)
+                .all()
+            },
+          }),
+        }),
+      }
+      return { answer, env: { DB } }
+    }
+
+    test('keeps presence and deadlines running while access is not answered', async () => {
+      const file = watchedFile(['ana', 'ben'])
+      const { answer, env } = answerLater(file.env.DB)
+      const ana = socket(attachment('ana', epoch + 60_000))
+      const ben = socket(attachment('ben', epoch + 90_000))
+      const fixture = await setup([ana, ben], env)
+      const alarmAt = async (at: number) => {
+        expect(await fixture.storage.getAlarm()).toBe(at)
+        clock.mockReturnValue(at)
+        await fixture.room.alarm()
+      }
+      await alarmAt(epoch + 1_000)
+      await alarmAt(epoch + 50_000)
+      await alarmAt(epoch + 60_000)
+      expect(ana.close).toHaveBeenCalledWith(4401, 'live-authorization-expired')
+      await alarmAt(epoch + 61_000)
+      expect(presenceMessages(ben).at(-1)?.users).toEqual([
+        attachment('ben', 0).presence,
+      ])
+
+      answer()
+      await fixture.settled()
+      expect(ana.close).toHaveBeenCalledOnce()
+      expect(ana.deserializeAttachment()).toMatchObject({
+        authorizationDeadlineMs: 0,
+      })
+      expect(ben.close).not.toHaveBeenCalled()
+      expect(await fixture.storage.getAlarm()).toBe(epoch + 100_000)
+    })
+
+    test('leaves a tab that closed during the query closed', async () => {
+      const file = watchedFile(['ana', 'ben'])
+      const { answer, env } = answerLater(file.env.DB)
+      const ana = socket(attachment('ana', epoch + 60_000))
+      const ben = socket(attachment('ben', epoch + 60_000))
+      const fixture = await setup([ana, ben], env)
+      clock.mockReturnValue(epoch + 50_000)
+      await fixture.room.alarm()
+      await fixture.room.webSocketClose(
+        ana as unknown as WebSocket,
+        1000,
+        '',
+        true,
+      )
+      answer()
+      await fixture.settled()
+      expect(ana.deserializeAttachment()).toMatchObject({
+        authorizationDeadlineMs: 0,
+      })
+      expect(ben.close).not.toHaveBeenCalled()
+      expect(await fixture.storage.getAlarm()).toBe(epoch + 51_000)
     })
   })
 })

@@ -260,7 +260,7 @@ export class ArtifactLiveRoom extends DurableObject<Cloudflare.Env> {
 
   async alarm(): Promise<void> {
     this.expire()
-    await this.renewAuthorizations()
+    this.ctx.waitUntil(this.renewAuthorizations())
     if (this.presence.due !== null && this.presence.due <= Date.now()) {
       for (const record of this.records.values()) this.valid(record)
       const body = this.presenceBody()
@@ -328,8 +328,9 @@ export class ArtifactLiveRoom extends DurableObject<Cloudflare.Env> {
       : this.nextExpiry - RENEW_BEFORE_EXPIRY_MS
   }
 
-  // invariant: one query renews the whole room, and when it fails the sockets
-  // still close at their deadline (test: apps/web/workers/artifact-live-room.test.ts).
+  // invariant: one query renews the whole room, and when it fails or never
+  // answers the sockets still close at their deadline, so no alarm waits for it
+  // (test: apps/web/workers/artifact-live-room.test.ts).
   private async renewAuthorizations(): Promise<void> {
     const now = Date.now()
     const due = this.renewalDue()
@@ -364,7 +365,7 @@ export class ArtifactLiveRoom extends DurableObject<Cloudflare.Env> {
           Math.min(now + LIVE_AUTHORIZATION_MS, sessionExpiresAt),
         )
     }
-    this.expire()
+    await this.queueAlarmUpdate()
   }
 
   private renew(record: RetainedSocket, authorizationDeadlineMs: number): void {
