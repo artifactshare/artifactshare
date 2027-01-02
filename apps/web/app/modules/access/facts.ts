@@ -1,5 +1,4 @@
 import { sql, type Kysely, type RawBuilder } from 'kysely'
-import { displayTitleSql } from '~/lib/display-title-sql.server'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import type { PlanTier } from '~/lib/plan-tier'
 import { planInTierSql } from '~/lib/plan-tier-sql.server'
@@ -43,31 +42,16 @@ export async function isWorkspaceAccessRevoked(
   return row !== undefined
 }
 
-export function shareableNamed(
+export async function shareableWorkspaceId(
   db: Kysely<DB>,
   shareableId: string,
-): Promise<{ workspaceId: string; name: string } | undefined> {
-  return db
+): Promise<string | null> {
+  const row = await db
     .selectFrom('shareables')
-    .select([
-      'workspace_id as workspaceId',
-      displayTitleSql('shareables').as('name'),
-    ])
+    .select('workspace_id')
     .where('id', '=', shareableId)
     .executeTakeFirst()
-}
-
-export function shareableTitleSql(id: RawBuilder<unknown>): RawBuilder<string> {
-  return sql`(SELECT ${displayTitleSql('shareables')} FROM shareables WHERE id = ${id})`
-}
-
-export function workspaceFilesNamedSql(
-  workspaceId: string,
-  text: string,
-): RawBuilder<unknown> {
-  return sql`SELECT id FROM shareables
-    WHERE workspace_id = ${workspaceId}
-      AND instr(lower(${displayTitleSql('shareables')}), lower(${text})) > 0`
+  return row?.workspace_id ?? null
 }
 
 export async function isActiveShareableOwner(

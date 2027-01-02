@@ -26,7 +26,6 @@ const d1 = vi.hoisted(() => ({
 const commentLiveMock = vi.hoisted(() => ({ getByName: vi.fn() }))
 const bucketRef = vi.hoisted(() => ({ current: null as R2Bucket | null }))
 
-const recordAccess = vi.hoisted(() => vi.fn(async () => {}))
 const accessRecords = vi.hoisted(() => [] as Promise<unknown>[])
 
 vi.mock('cloudflare:workers', async () => {
@@ -58,7 +57,6 @@ vi.mock('cloudflare:workers', async () => {
       BETTER_AUTH_URL: 'https://artifactshare.com',
       VIEW_DEDUP: {},
       ARTIFACT_LIVE: commentLiveMock,
-      WORKSPACE_ACCESS_LOG: { getByName: () => ({ record: recordAccess }) },
       get BUCKET() {
         return bucketRef.current
       },
@@ -1070,21 +1068,17 @@ describe('/a/:id loader', () => {
       )
       expect(result.kind).toBe('ok')
       await Promise.all(accessRecords.splice(0))
+      return sqlite
+        .prepare(
+          "SELECT via, actor_user_id, subject_id FROM activities WHERE type = 'artifact.view'",
+        )
+        .all()
     }
 
-    await open('', { 'Sec-Purpose': 'prefetch' })
-    expect(recordAccess).not.toHaveBeenCalled()
-    await open('?version=v1')
-    expect(recordAccess).toHaveBeenCalledOnce()
-    expect(recordAccess).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({
-        type: 'artifact.view',
-        via: 'web',
-        file: expect.objectContaining({ id: ARTIFACT }),
-        actor: expect.objectContaining({ id: 'u1' }),
-      }),
-    )
+    expect(await open('', { 'Sec-Purpose': 'prefetch' })).toEqual([])
+    expect(await open('?version=v1')).toEqual([
+      { via: 'web', actor_user_id: 'u1', subject_id: ARTIFACT },
+    ])
   })
 
   test('does not record a view for prefetch requests', async () => {

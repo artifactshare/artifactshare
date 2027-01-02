@@ -130,3 +130,48 @@ test('a batch names the actor of its changes and forgets them', async () => {
   expect(context.results).toEqual([])
   await db.destroy()
 })
+
+test('a year of access rows costs the feed and the next access nothing', async () => {
+  const db = createDb()
+  const feed = (slice: 'all' | 'mine') =>
+    measure(() =>
+      listFeedEvents(db, {
+        user: viewer,
+        slice,
+        timeZone: 'UTC',
+        targetRows: 20,
+        maxRawEvents: 300,
+      }),
+    )
+  const access = (file: string) =>
+    measure(async () => {
+      runWithAuditSource({ via: 'web', actorUserId: 'viewer' }, () =>
+        recordFileAccess('artifact.view', file),
+      )
+      await Promise.all(pending.splice(0))
+    })
+  const before = {
+    all: await feed('all'),
+    mine: await feed('mine'),
+    access: await access('file1'),
+  }
+  await database
+    .prepare(
+      `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ${ACCESS_ROWS - 1})
+        INSERT INTO activities (id, workspace_id, type, actor_user_id, via, subject_type, subject_id, subject_name, created_at)
+        SELECT 'access' || i, 'ws', 'artifact.view', 'viewer', 'web', 'shareable', 'file' || (i % 100), 'x',
+          strftime('%Y-%m-%dT%H:%M:%fZ', '2026-12-31', '-' || (i * 10) || ' minutes') FROM n`,
+    )
+    .run()
+  const after = {
+    all: await feed('all'),
+    mine: await feed('mine'),
+    access: await access('file2'),
+  }
+  console.info('audit_rows_read', JSON.stringify({ before, after }))
+  for (const key of ['all', 'mine', 'access'] as const)
+    expect(after[key].rowsRead, key).toBeLessThanOrEqual(
+      before[key].rowsRead + 10,
+    )
+  await db.destroy()
+})

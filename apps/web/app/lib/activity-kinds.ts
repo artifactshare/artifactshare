@@ -214,13 +214,13 @@ const ACTIVITY_KINDS = {
     feed: false,
     retentionDays: null,
   },
-  'artifact.move': { audit: 'business-only', feed: false, retentionDays: null },
-  'audit_log.export': {
+  'artifact.download': {
     audit: 'business-only',
     feed: false,
     retentionDays: AUDIT_ACCESS_RETENTION_DAYS,
   },
-  'audit_log.view': {
+  'artifact.move': { audit: 'business-only', feed: false, retentionDays: null },
+  'artifact.view': {
     audit: 'business-only',
     feed: false,
     retentionDays: AUDIT_ACCESS_RETENTION_DAYS,
@@ -274,10 +274,6 @@ type Kinds = typeof ACTIVITY_KINDS
 
 export type FeedActivityType = {
   [Type in ActivityType]: Kinds[Type]['feed'] extends true ? Type : never
-}[ActivityType]
-
-export type AuditLogType = {
-  [Type in ActivityType]: Kinds[Type]['audit'] extends null ? never : Type
 }[ActivityType]
 
 const TYPES = Object.keys(ACTIVITY_KINDS) as ActivityType[]

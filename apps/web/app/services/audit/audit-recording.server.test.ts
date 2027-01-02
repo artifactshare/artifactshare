@@ -1,16 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { accessLogNamespace } from '~/test/access-log-namespace'
 import { d1OnSqlite } from '~/test/d1-on-sqlite'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 
 const runtime = vi.hoisted(() => ({
-  env: {
-    APP_ENV: 'development',
-    DEV_FLAGS: '',
-    DB: undefined as unknown,
-    WORKSPACE_ACCESS_LOG: undefined as unknown,
-  },
+  env: { APP_ENV: 'development', DEV_FLAGS: '', DB: undefined as unknown },
   pending: [] as Promise<unknown>[],
 }))
 
@@ -43,7 +37,6 @@ const OWNER = {
 const WEB: AuditSource = { via: 'web', actorUserId: 'owner' }
 
 let sqlite: DatabaseSync
-let accessLog: ReturnType<typeof accessLogNamespace>
 let db: Db
 
 function history(...types: string[]) {
@@ -81,8 +74,6 @@ beforeEach(() => {
       VALUES ('v1', 'file1', 'html_page', 'index.html', 'artifacts/file1/v1/index.html', 'hash', 1, 'published', 'owner', '${AT}', '${AT}');
   `)
   runtime.env.DB = d1OnSqlite(sqlite)
-  accessLog = accessLogNamespace()
-  runtime.env.WORKSPACE_ACCESS_LOG = accessLog
   runtime.env.DEV_FLAGS = 'business-audit-log'
   db = createDb()
 })
@@ -312,39 +303,46 @@ describe('file access', () => {
     await Promise.all(runtime.pending.splice(0))
   }
 
-  const accesses = () =>
-    accessLog.getByName('ws1').search({
-      from: null,
-      until: null,
-      before: null,
-      person: '',
-      file: null,
-      type: null,
-      limit: 50,
-    })
-
-  test('goes to the log of the workspace, with the names of the time', async () => {
-    sqlite.exec(
-      `INSERT INTO oauthClient (id, clientId, name, redirectUris) VALUES ('c1', 'client-1', 'Assistant', '[]')`,
-    )
-    await access({
-      via: 'mcp',
-      actorUserId: 'mate',
-      client: { type: 'oauth_client', id: 'client-1' },
-    })
-    await access({ via: 'web', actorUserId: null }, 'artifact.download')
-    expect(await accesses()).toMatchObject([
-      { type: 'artifact.download', via: 'web', actor_email: null },
+  test('keeps views and downloads apart from the 90-day feed', async () => {
+    await access(WEB)
+    await access({ via: 'cli', actorUserId: 'mate' }, 'artifact.download')
+    await access({ via: 'web', actorUserId: null })
+    expect(history('artifact.view', 'artifact.download')).toMatchObject([
       {
         type: 'artifact.view',
-        via: 'mcp',
-        client_name: 'Assistant',
-        actor_email: 'mate@example.com',
-        target_id: 'file1',
+        via: 'web',
+        actor_email: 'owner@example.com',
+        subject_id: 'file1',
         subject_name: 'Weekly report',
       },
+      {
+        type: 'artifact.download',
+        via: 'cli',
+        actor_email: 'mate@example.com',
+      },
+      { type: 'artifact.view', via: 'web', actor_email: null },
     ])
-    expect(sqlite.prepare('SELECT * FROM activities').all()).toEqual([])
+    expect(history('artifact_viewed')).toEqual([])
+  })
+
+  test('the same access within a minute is one row', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(AT) })
+    await access(WEB)
+    vi.setSystemTime(Date.parse(AT) + 59_000)
+    await access(WEB)
+    expect(history('artifact.view')).toHaveLength(1)
+    await access({ via: 'mcp', actorUserId: 'owner' })
+    await access(WEB, 'artifact.download')
+    expect(history('artifact.view', 'artifact.download')).toHaveLength(3)
+    vi.setSystemTime(Date.parse(AT) + 61_000)
+    await access(WEB)
+    expect(history('artifact.view')).toHaveLength(3)
+  })
+
+  test('visitors without an account are never merged', async () => {
+    await access({ via: 'web', actorUserId: null })
+    await access({ via: 'web', actorUserId: null })
+    expect(history('artifact.view')).toHaveLength(2)
   })
 
   test('a workspace without the full audit log records no access or sign-in', async () => {
@@ -357,8 +355,7 @@ describe('file access', () => {
       reason: null,
       at: AT,
     })
-    expect(await accesses()).toEqual([])
-    expect(history('auth.sign_in')).toEqual([])
+    expect(history('artifact.view', 'auth.sign_in')).toEqual([])
   })
 })
 

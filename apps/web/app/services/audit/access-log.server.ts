@@ -2,22 +2,24 @@ import { waitUntil } from 'cloudflare:workers'
 import { type Kysely, sql } from 'kysely'
 import { nanoid } from 'nanoid'
 import { type AuditSource, currentAuditSource } from '~/lib/audit-source.server'
-import type { AuditLogFilters, FileAccessType } from '~/lib/audit-log'
+import { nowIso } from '~/lib/datetime'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { isFlagOn } from '~/lib/feature-flags.server'
-import { shareableNamed } from '~/modules/access'
+import { shareableWorkspaceId } from '~/modules/access'
 import { createDb } from '~/services/db.server'
 import type { DB } from '~/types/db'
-import { workspaceAccessLog } from './access-log-name.server'
 
-const SAME_SEARCH_WINDOW_MS = 60_000
+const SAME_ACCESS_WINDOW_MS = 60_000
 
-export function auditLogEnabled(workspaceId: string): Promise<boolean> {
+function auditLogEnabled(workspaceId: string): Promise<boolean> {
   return isFlagOn('business-audit-log', { workspaceId })
 }
 
+// invariant: a page that reloads its data, or a read split into parts, is one
+// row; visitors without an account cannot be told apart, so each view is one
+// (test: apps/web/app/services/audit/audit-recording.server.test.ts).
 export function recordFileAccess(
-  type: FileAccessType,
+  type: 'artifact.view' | 'artifact.download',
   shareableId: string,
 ): void {
   const source = currentAuditSource()
@@ -25,75 +27,46 @@ export function recordFileAccess(
     console.error('audit_source_missing', { type })
     return
   }
-  waitUntil(storeFileAccess(createDb(), source, type, shareableId, Date.now()))
+  waitUntil(insertFileAccess(createDb(), source, type, shareableId, nowIso()))
 }
 
-async function storeFileAccess(
+async function insertFileAccess(
   db: Kysely<DB>,
   { actorUserId, via, client }: AuditSource,
-  type: FileAccessType,
+  type: 'artifact.view' | 'artifact.download',
   shareableId: string,
-  at: number,
+  at: string,
 ): Promise<void> {
   try {
-    const file = await shareableNamed(db, shareableId)
-    if (!file || !(await auditLogEnabled(file.workspaceId))) return
-    const [actor, app] = await Promise.all([
-      actorUserId === null
-        ? null
-        : db
-            .selectFrom('users')
-            .select(['id', 'email', 'name', 'kind'])
-            .where('id', '=', actorUserId)
-            .executeTakeFirst(),
-      client?.type === 'oauth_client' && client.id
-        ? db
-            .selectFrom('oauthClient')
-            .select('name')
-            .where('clientId', '=', client.id)
-            .executeTakeFirst()
-        : null,
-    ])
-    await workspaceAccessLog(file.workspaceId).record(file.workspaceId, {
-      type,
-      at,
-      file: { id: shareableId, name: file.name },
-      actor: actor ?? null,
-      via,
-      clientName: app?.name ?? null,
-    })
+    const workspaceId = await shareableWorkspaceId(db, shareableId)
+    if (!workspaceId || !(await auditLogEnabled(workspaceId))) return
+    const windowStart = new Date(
+      Date.parse(at) - SAME_ACCESS_WINDOW_MS,
+    ).toISOString()
+    const repeated = db
+      .selectFrom('activities as recent')
+      .select('recent.id')
+      .where('recent.workspace_id', '=', workspaceId)
+      .where('recent.subject_type', 'is not', null)
+      .where('recent.subject_id', '=', shareableId)
+      .where('recent.created_at', '>', windowStart)
+      .where('recent.type', '=', type)
+      .where('recent.actor_user_id', '=', actorUserId)
+      .where('recent.via', '=', via)
+    await sql`
+      INSERT INTO activities (
+        id, workspace_id, type, actor_user_id, via, client_type, client_id,
+        subject_type, subject_id, created_at
+      )
+      SELECT
+        ${nanoid()}, ${workspaceId}, ${type}, ${actorUserId}, ${via},
+        ${client?.type ?? null}, ${client?.id ?? null},
+        'shareable', ${shareableId}, ${at}
+      WHERE NOT EXISTS ${repeated}
+    `.execute(db)
   } catch (error) {
     logErrorDiagnostic('audit_file_access_failed', error, { type })
   }
-}
-
-export async function recordAuditLogRead(
-  db: Kysely<DB>,
-  type: 'audit_log.view' | 'audit_log.export',
-  input: { workspaceId: string; userId: string; filters: AuditLogFilters },
-): Promise<void> {
-  const { workspaceId, userId } = input
-  const used = Object.entries(input.filters).filter(([, value]) => value !== '')
-  const payload = used.length
-    ? JSON.stringify({ filters: Object.fromEntries(used) })
-    : null
-  const at = Date.now()
-  await sql`
-    INSERT INTO activities (
-      id, workspace_id, type, actor_user_id, via, subject_type, subject_id,
-      payload, created_at
-    )
-    SELECT ${nanoid()}, ${workspaceId}, ${type}, ${userId}, 'web', 'workspace',
-      ${workspaceId}, ${payload}, ${new Date(at).toISOString()}
-    WHERE ${type === 'audit_log.export' ? 1 : 0} OR NOT EXISTS (
-      SELECT 1 FROM activities
-      WHERE workspace_id = ${workspaceId}
-        AND actor_user_id = ${userId}
-        AND type = ${type}
-        AND created_at > ${new Date(at - SAME_SEARCH_WINDOW_MS).toISOString()}
-        AND payload IS ${payload}
-    )
-  `.execute(db)
 }
 
 type SignInAuditEvent = {

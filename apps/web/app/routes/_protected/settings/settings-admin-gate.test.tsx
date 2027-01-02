@@ -32,7 +32,6 @@ import * as content from './_content/_layout'
 import * as admin from './_content/+admin/_layout'
 import * as bots from './_content/bots'
 import * as activity from './_content/activity'
-import * as activityExport from './_content/activity.export'
 import * as inventory from './_content/inventory/_layout'
 import * as inventoryIndex from './_content/inventory/index'
 import * as inventoryProjects from './_content/inventory/projects'
@@ -40,11 +39,7 @@ import * as inventoryArtifacts from './_content/inventory/artifacts'
 import { SettingsNavigation } from './+components/settings-nav'
 
 vi.mock('cloudflare:workers', () => ({
-  env: {
-    BETTER_AUTH_URL: 'https://example.com',
-    WORKSPACE_ACCESS_LOG: { getByName: () => ({ search: async () => [] }) },
-  },
-  waitUntil: () => {},
+  env: { BETTER_AUTH_URL: 'https://example.com' },
 }))
 vi.mock('~/services/db.server', () => ({ createDb: () => fixture.db }))
 vi.mock('~/lib/feature-flags.server', () => ({
@@ -120,11 +115,6 @@ const modules: Record<string, RouteModule> = {
   [`${SETTINGS}/_content/activity`]: {
     loader: (args) => activity.loader(at('/settings/activity', args)),
     default: asPage(activity.default),
-  },
-  [`${SETTINGS}/_content/activity.export`]: {
-    loader: (args) =>
-      activityExport.loader(at('/settings/activity/export', args)),
-    default: undefined as never,
   },
   [`${SETTINGS}/_content/inventory/_layout`]: {
     default: asPage(inventory.default),
@@ -313,8 +303,6 @@ const protectedValues = ['Nightly', 'Audit Beacon', 'Ledger Alpha']
 /** Keys only a guarded page's loader data carries. */
 const withheldKeys = [
   'bots',
-  'entries',
-  'people',
   'events',
   'total',
   'page',
@@ -400,23 +388,6 @@ describe('a viewer who is not an active admin', () => {
     },
   )
 
-  test('the audit log file is refused, and an admin gets it', async () => {
-    const serve = settingsServer()
-    const download = (viewer: string) =>
-      serve(
-        new Request('https://example.test/settings/activity/export'),
-        viewer,
-      )
-    for (const viewer of ['member', 'former']) {
-      const refused = await download(viewer)
-      expect(refused.status).toBe(403)
-      expect(await refused.text()).not.toContain('@example.com')
-    }
-    const allowed = await download('admin')
-    expect(allowed.headers.get('Content-Type')).toBe('text/csv; charset=utf-8')
-    expect(await allowed.text()).toContain('audit_log.export,admin@example.com')
-  })
-
   test('a selective data request for a guarded page gets the 403 without its data', async () => {
     const serve = settingsServer()
     for (const [url, routeId] of [
@@ -498,7 +469,7 @@ describe('an eligible Team admin', () => {
         // The healthy control hands the browser the keys refusals withhold.
         const expectedKeys = {
           '/settings/bots': ['bots'],
-          '/settings/activity': ['entries', 'people', 'filters'],
+          '/settings/activity': ['events', 'total', 'page'],
           '/settings/inventory/projects': ['projects', 'total', 'page'],
           '/settings/inventory/artifacts': ['artifacts', 'filters'],
         }[url]

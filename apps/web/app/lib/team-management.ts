@@ -96,12 +96,6 @@ export interface AuditEventEntry {
     restoredFrom?: number | null
     copiedFromName?: string | null
     fromName?: string | null
-    fromProjectName?: string | null
-    toProjectName?: string | null
-    reason?: string | null
-    method?: string | null
-    filters?: Record<string, string> | null
-    targetEmail?: string | null
   }
 }
 

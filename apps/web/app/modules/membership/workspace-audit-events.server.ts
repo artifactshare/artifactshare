@@ -1,7 +1,6 @@
 import type { Kysely } from 'kysely'
 import type { DB } from '~/types/db'
 import { AUDIT_ACTIVITY_TYPES } from '~/lib/activity-kinds'
-import { auditEventDetail } from '~/lib/audit-event-detail'
 import {
   type AuditEventsPageResult,
   AUDIT_EVENTS_PAGE_SIZE,
@@ -60,23 +59,31 @@ export async function loadAuditEventsPage(
     total,
     page,
     events: rows.map((row) => {
-      const detail = auditEventDetail({
-        type: row.type,
-        subjectId: row.audit_subject_id,
-        payload: row.payload,
-      })
+      const raw = row.payload
+        ? (() => {
+            try {
+              return JSON.parse(row.payload) as Record<string, unknown>
+            } catch {
+              return null
+            }
+          })()
+        : null
+      const stringValue = (key: string) =>
+        typeof raw?.[key] === 'string' ? (raw[key] as string) : null
+      const count =
+        typeof raw?.artifact_count === 'number' ? raw.artifact_count : null
       const accessRequestActorAction = [
         'access_request.created',
         'access_request.approved',
         'access_request.rejected',
       ].includes(row.type)
-      const snapshotActorEmail = detail.actorEmail
+      const snapshotActorEmail = stringValue('actor_email')
       const snapshotActor =
         accessRequestActorAction && snapshotActorEmail
           ? {
-              id: detail.actorId ?? `audit-actor:${row.id}`,
+              id: stringValue('actor_id') ?? `audit-actor:${row.id}`,
               email: snapshotActorEmail,
-              name: detail.actorName ?? null,
+              name: stringValue('actor_name'),
               image: null,
               kind: 'human' as const,
             }
@@ -105,7 +112,55 @@ export async function loadAuditEventsPage(
               kind: row.subject_kind ?? undefined,
             }
           : null,
-        detail,
+        detail: {
+          name: stringValue('name'),
+          email: stringValue('email'),
+          from: stringValue('from'),
+          fromName: stringValue('from_name'),
+          to: stringValue('to'),
+          fromRole: stringValue('from_role'),
+          toRole: stringValue('to_role'),
+          recipientEmail: stringValue('recipient_email'),
+          artifactCount: count,
+          accessRequestId: stringValue('access_request_id'),
+          artifactId:
+            row.type === 'artifact.publisher_adopted'
+              ? row.audit_subject_id
+              : stringValue('artifact_id'),
+          publisherClientId: stringValue('publisher_client_id'),
+          publisherClientName: stringValue('publisher_client_name'),
+          previousPublisherClientName: stringValue(
+            'previous_publisher_client_name',
+          ),
+          previousPublisherClientId: stringValue(
+            'previous_publisher_client_id',
+          ),
+          artifactTitle: stringValue('artifact_title'),
+          projectId: stringValue('project_id'),
+          projectName: stringValue('project_name'),
+          requesterId: stringValue('requester_id'),
+          requesterName: stringValue('requester_name'),
+          requesterEmail: stringValue('requester_email'),
+          handlerId: stringValue('handler_id'),
+          handlerName: stringValue('handler_name'),
+          handlerEmail: stringValue('handler_email'),
+          actorId: stringValue('actor_id'),
+          actorName: stringValue('actor_name'),
+          actorEmail: snapshotActorEmail,
+          notificationChannel: stringValue('notification_channel'),
+          deliveryOutcome: stringValue('delivery_outcome'),
+          resolutionScope: stringValue('resolution_scope'),
+          decisionStatus: stringValue('decision_status'),
+          stopReason: row.type === 'bot.stop' ? stringValue('reason') : null,
+          skillVersion: typeof raw?.number === 'number' ? raw.number : null,
+          skillSource: stringValue('source'),
+          defaultLevel: stringValue('level'),
+          keptPrevious:
+            typeof raw?.kept_previous === 'boolean' ? raw.kept_previous : null,
+          restoredFrom:
+            typeof raw?.restored_from === 'number' ? raw.restored_from : null,
+          copiedFromName: stringValue('copied_from_name'),
+        },
       }
     }),
   }

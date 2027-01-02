@@ -12,7 +12,6 @@ export function settingsAdminPageAccess(
 const ADMIN_PAGES: Record<string, SettingsAdminPage> = {
   'settings/bots': 'bots',
   'settings/activity': 'activity',
-  'settings/activity/export': 'activity',
   'settings/inventory': 'inventory',
   'settings/inventory/projects': 'inventory',
   'settings/inventory/artifacts': 'inventory',

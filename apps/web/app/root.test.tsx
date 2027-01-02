@@ -21,7 +21,7 @@ vi.mock('cloudflare:workers', () => ({
 import {
   Layout,
   ErrorBoundary,
-  isTimezoneRoute,
+  isProjectTimezoneRoute,
   links,
   loader,
   shouldRevalidate,
@@ -57,7 +57,7 @@ describe('root links', () => {
   })
 })
 
-describe('routes that show times of the viewer', () => {
+describe('project timezone routes', () => {
   test.each([
     [['routes/_protected/projects.$id'], true],
     [['routes/_protected/projects.$id.activity'], true],
@@ -70,10 +70,12 @@ describe('routes that show times of the viewer', () => {
     ],
     [['routes/_protected/projects.archived'], false],
     [['routes/_protected/projects.$id.files'], false],
-    [['routes/_protected/settings/_content/activity'], true],
+    [['routes/_protected/settings/_content/activity'], false],
     [[], false],
   ] as const)('%s', (routeIds, expected) => {
-    expect(isTimezoneRoute(routeIds.map((id) => ({ id })))).toBe(expected)
+    expect(isProjectTimezoneRoute(routeIds.map((id) => ({ id })))).toBe(
+      expected,
+    )
   })
 })
 
