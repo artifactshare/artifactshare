@@ -72,57 +72,69 @@ struct Call {
     keeps_recording: bool,
 }
 
+impl Call {
+    fn new(app: MeetingApp, now: Instant) -> Self {
+        Self { app, started: now, last_heard: now, offered: false, keeps_recording: false }
+    }
+
+    fn is_established(&self) -> bool {
+        self.last_heard - self.started >= STARTED
+    }
+
+    fn is_heard(&self, uses: &[AudioUse]) -> bool {
+        uses.iter().any(|u| {
+            MeetingApp::of(&u.program) == Some(self.app) && (u.listens || u.plays && self.is_established())
+        })
+    }
+}
+
 #[derive(Default)]
 pub struct Calls(Mutex<State>);
 
 #[derive(Default)]
 struct State {
-    call: Option<Call>,
+    /// At most one for each app, in the order they began. The next meeting can begin in another app
+    /// before the one before it is over.
+    calls: Vec<Call>,
     notice: Option<Notice>,
 }
 
 impl Calls {
-    /// Takes in who uses audio at `now`. Answers whether to stop the recording.
+    /// Takes in who uses audio at `now`. Answers whether to stop the recording, which goes on until all
+    /// calls are over.
     pub fn observe(&self, now: Instant, uses: &[AudioUse], is_recording: bool) -> bool {
-        let mut state = self.0.lock().unwrap();
-        let mut stop = false;
-        let listening = uses.iter().filter(|u| u.listens).find_map(|u| MeetingApp::of(&u.program));
-        if let Some(call) = &mut state.call {
-            let is_established = call.last_heard - call.started >= STARTED;
-            let uses_audio = |u: &AudioUse| {
-                MeetingApp::of(&u.program) == Some(call.app) && (u.listens || u.plays && is_established)
-            };
-            if uses.iter().any(uses_audio) {
+        let State { calls, notice } = &mut *self.0.lock().unwrap();
+        for app in uses.iter().filter(|u| u.listens).filter_map(|u| MeetingApp::of(&u.program)) {
+            if !calls.iter().any(|call| call.app == app) {
+                calls.push(Call::new(app, now));
+            }
+        }
+        for call in calls.iter_mut() {
+            if call.is_heard(uses) {
                 call.last_heard = now;
             }
             call.offered |= is_recording;
-            let quiet = now - call.last_heard;
-            let is_over = match () {
-                _ if !is_established => quiet > Duration::ZERO,
-                _ if is_recording => quiet >= OVER,
-                _ => quiet >= SEEMS_OVER,
-            };
-            stop = is_over && is_established && is_recording && !call.keeps_recording;
-            if is_over {
-                state.call = None;
-            }
         }
-        if state.call.is_none()
-            && !stop
-            && let Some(app) = listening
-        {
-            let (started, last_heard) = (now, now);
-            state.call = Some(Call { app, started, last_heard, offered: false, keeps_recording: false });
+        calls.retain(|call| call.is_established() || call.last_heard == now);
+
+        let over_after = if is_recording { OVER } else { SEEMS_OVER };
+        let is_over = |call: &Call| now - call.last_heard >= over_after;
+        let all_over = calls.iter().all(is_over);
+        let stop = is_recording && all_over && calls.iter().any(|call| !call.keeps_recording);
+        // What just began may be no meeting. Until that is clear, the last meeting can still stop the
+        // recording.
+        let is_next_unclear = !all_over && calls.iter().all(|call| is_over(call) || !call.is_established());
+        if !(is_recording && is_next_unclear) {
+            calls.retain(|call| !is_over(call));
         }
-        state.notice = state.call.as_ref().and_then(|call| {
-            let is_established = call.last_heard - call.started >= STARTED;
-            if is_recording {
-                let seems_over = is_established && now - call.last_heard >= SEEMS_OVER;
-                (seems_over && !call.keeps_recording).then_some(Notice::Ending)
-            } else {
-                (is_established && !call.offered).then_some(Notice::Started { app: call.app })
-            }
-        });
+
+        *notice = if is_recording {
+            let all_seem_over = calls.iter().all(|call| now - call.last_heard >= SEEMS_OVER);
+            (all_seem_over && calls.iter().any(|call| !call.keeps_recording)).then_some(Notice::Ending)
+        } else {
+            let first = calls.iter().find(|call| call.is_established());
+            first.filter(|call| !call.offered).map(|call| Notice::Started { app: call.app })
+        };
         stop
     }
 
@@ -133,13 +145,12 @@ impl Calls {
     /// The user does not want what the notice offers.
     pub fn decline(&self) {
         let mut state = self.0.lock().unwrap();
-        let notice = state.notice.take();
-        if let Some(call) = &mut state.call {
-            match notice {
-                Some(Notice::Started { .. }) => call.offered = true,
-                Some(Notice::Ending) => call.keeps_recording = true,
-                None => {}
+        match state.notice.take() {
+            Some(Notice::Started { app }) => {
+                state.calls.iter_mut().filter(|call| call.app == app).for_each(|call| call.offered = true);
             }
+            Some(Notice::Ending) => state.calls.iter_mut().for_each(|call| call.keeps_recording = true),
+            None => {}
         }
     }
 }
@@ -244,6 +255,47 @@ mod tests {
         pc.calls.decline();
         assert_eq!(pc.pass(600, &[]), None);
         assert!(pc.is_recording);
+    }
+
+    #[test]
+    fn the_next_meeting_in_another_app_is_recorded_to_its_end() {
+        let teams = || program("com.microsoft.teams2", true, true);
+        let mut pc = Pc::new();
+        pc.pass(10, &[zoom()]);
+        pc.is_recording = true;
+        pc.pass(600, &[zoom()]);
+        pc.pass(20, &[]);
+        assert_eq!(pc.pass(600, &[teams()]), None);
+        assert!(pc.is_recording);
+        assert_eq!(pc.pass(30, &[]), Some(Notice::Ending));
+        pc.pass(30, &[]);
+        assert!(!pc.is_recording);
+    }
+
+    #[test]
+    fn a_meeting_that_overlaps_the_one_before_is_recorded_to_its_end() {
+        let teams = || program("ms-teams.exe", true, true);
+        let mut pc = Pc::new();
+        pc.is_recording = true;
+        pc.pass(600, &[zoom()]);
+        pc.pass(60, &[zoom(), teams()]);
+        assert_eq!(pc.pass(600, &[teams()]), None);
+        assert!(pc.is_recording);
+        pc.pass(60, &[]);
+        assert!(!pc.is_recording);
+    }
+
+    #[test]
+    fn a_voice_search_after_the_meeting_does_not_keep_the_recording_going() {
+        let chrome = |listens| program("chrome.exe", listens, true);
+        let mut pc = Pc::new();
+        pc.is_recording = true;
+        pc.pass(600, &[zoom()]);
+        pc.pass(48, &[]);
+        pc.pass(4, &[chrome(true)]);
+        assert!(pc.is_recording);
+        pc.pass(2, &[chrome(false)]);
+        assert!(!pc.is_recording);
     }
 
     #[test]
