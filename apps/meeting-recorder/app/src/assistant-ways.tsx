@@ -6,10 +6,17 @@ import {
   TabsList,
   TabsTrigger,
 } from '@artifactshare/ui/tabs'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
-import { type Assistant, type AssistantWay, loadAssistantWays } from './api'
-import { focusOnce, useLoad } from './hooks'
+import {
+  type Assistant,
+  type AssistantWay,
+  type AssistantWays as Ways,
+  type MissingAssistant,
+  loadAssistantWays,
+  openAssistantGuide,
+} from './api'
+import { focusOnce, useOnReturn } from './hooks'
 import { records } from './i18n/records.ts'
 import { t } from './i18n/text.ts'
 import { CopyButton, DetailTop, Heading } from './parts'
@@ -25,8 +32,10 @@ const TOOLS: Record<Assistant, string> = {
 }
 
 export function useAssistantWays() {
-  const [ways, setWays] = useState<AssistantWay[]>()
-  useLoad('ways', loadAssistantWays, setWays, console.error)
+  const [ways, setWays] = useState<Ways>()
+  useOnReturn('ways', () =>
+    loadAssistantWays().then(setWays).catch(console.error),
+  )
   return ways
 }
 
@@ -35,78 +44,127 @@ export function AssistantWays({
   takesFocus,
   onOpen,
 }: {
-  ways: AssistantWay[] | undefined
+  ways: Ways | undefined
   takesFocus: boolean
   onOpen: () => void
 }) {
   const text = t().ways
   const [chosen, setChosen] = useState<Assistant>()
-  if (!ways?.length)
+  if (!ways)
     return (
       <section className="flex flex-col gap-3 text-sm">
         <Heading>{text.title}</Heading>
         <p role="status" className="text-muted-foreground text-pretty">
-          {ways ? text.none : text.checking}
+          {text.checking}
         </p>
       </section>
     )
-  const usual = chosen ?? usualFirst(ways.map((way) => way.assistant))[0]
+  const { ready, missing } = ways
+  const unready = missing.filter(({ need }) => need !== 'install')
+  const absent = missing.filter(({ need }) => need === 'install')
+  const usual = chosen ?? usualFirst(ready.map((way) => way.assistant))[0]
   const choose = (assistant: Assistant) => {
     keepUsual(assistant)
     setChosen(assistant)
   }
-  const hasChoice = ways.length > 1
+  const hasChoice = ready.length > 1
+  const about = hasChoice
+    ? text.choose
+    : usual
+      ? text.only(NAMES[usual])
+      : text.none
   return (
     <section className="flex flex-col gap-3 text-sm">
       <div>
         <Heading>{text.title}</Heading>
-        <p className="text-muted-foreground mt-3 text-pretty">
-          {hasChoice ? text.choose : text.only}
+        <p
+          role={ready.length ? undefined : 'status'}
+          className="text-muted-foreground mt-3 text-pretty"
+        >
+          {about}
         </p>
       </div>
-      {hasChoice ? (
-        <RadioGroup
-          aria-label={text.usual}
-          value={usual}
-          onValueChange={(value) => choose(value as Assistant)}
-          className="border-divider gap-0 border-t"
-        >
-          {ways.map((way) => (
-            <label key={way.assistant} className={ROW}>
-              <RadioGroupItem
-                value={way.assistant}
-                aria-label={NAMES[way.assistant]}
-                aria-describedby={modelId(way)}
-              />
-              <Facets way={way} />
-            </label>
-          ))}
-        </RadioGroup>
-      ) : (
-        ways.map((way) => (
-          <div key={way.assistant} className={`${ROW} border-t`}>
-            <Facets way={way} />
+      <div className="border-divider border-t empty:hidden">
+        {hasChoice ? (
+          <RadioGroup
+            aria-label={text.usual}
+            value={usual}
+            onValueChange={(value) => choose(value as Assistant)}
+            className="gap-0"
+          >
+            {ready.map((way) => (
+              <label key={way.assistant} className={ROW}>
+                <RadioGroupItem
+                  value={way.assistant}
+                  aria-label={NAMES[way.assistant]}
+                  aria-describedby={modelId(way)}
+                />
+                <Line assistant={way.assistant}>
+                  <span id={modelId(way)} className="min-w-0">
+                    <Model way={way} />
+                  </span>
+                </Line>
+              </label>
+            ))}
+          </RadioGroup>
+        ) : (
+          ready.map((way) => (
+            <div key={way.assistant} className={ROW}>
+              <Line assistant={way.assistant}>
+                <Model way={way} />
+              </Line>
+            </div>
+          ))
+        )}
+        {unready.map((way) => (
+          <div key={way.assistant} className={ROW}>
+            {hasChoice && <span className="size-4 shrink-0" />}
+            <Line assistant={way.assistant}>
+              <Remedy way={way} />
+            </Line>
           </div>
-        ))
-      )}
-      <div>
-        <Button
-          ref={takesFocus ? focusOnce : undefined}
-          variant="outline"
-          onClick={onOpen}
-        >
-          {text.open}
-        </Button>
+        ))}
       </div>
+      {absent.length > 0 && (
+        <p className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1">
+          <span>{text.absent}</span>
+          {absent.map(({ assistant }) => (
+            <GuideLink key={assistant} assistant={assistant}>
+              {fullName(assistant)}
+            </GuideLink>
+          ))}
+        </p>
+      )}
+      {ready.length > 0 && (
+        <div>
+          <Button
+            ref={takesFocus ? focusOnce : undefined}
+            variant="outline"
+            onClick={onOpen}
+          >
+            {text.open}
+          </Button>
+        </div>
+      )}
     </section>
   )
 }
 
 const ROW = 'border-divider flex items-center gap-3 border-b py-3'
+const fullName = (assistant: Assistant) =>
+  NAMES[assistant] === TOOLS[assistant]
+    ? NAMES[assistant]
+    : t().common.withNote(NAMES[assistant], TOOLS[assistant])
 const modelId = ({ assistant }: AssistantWay) => `model-of-${assistant}`
 
-function Facets({ way }: { way: AssistantWay }) {
-  const [name, tool] = [NAMES[way.assistant], TOOLS[way.assistant]]
+function Line({
+  assistant,
+  children,
+}: {
+  assistant: Assistant
+  children: ReactNode
+}) {
+  const [name, tool] = [NAMES[assistant], TOOLS[assistant]]
   return (
     <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1">
       <span>
@@ -115,10 +173,49 @@ function Facets({ way }: { way: AssistantWay }) {
           <span className="text-muted-foreground block text-xs">{tool}</span>
         )}
       </span>
-      <span id={modelId(way)} className="min-w-0">
-        <Model way={way} />
-      </span>
+      {children}
     </span>
+  )
+}
+
+function Remedy({ way }: { way: MissingAssistant }) {
+  const text = t().ways
+  const { assistant, need, command } = way
+  if (need === 'install') return null
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <span className="text-right">
+        <span className="block">{text.needs[need]}</span>
+        <span className="text-muted-foreground block text-xs">
+          {command ? (
+            text.inTerminal(<code className="font-mono">{command}</code>)
+          ) : (
+            <GuideLink assistant={assistant}>{text.guide}</GuideLink>
+          )}
+        </span>
+      </span>
+      {command && (
+        <CopyButton icon label={text.copyCommand} text={() => command} />
+      )}
+    </span>
+  )
+}
+
+function GuideLink({
+  assistant,
+  children,
+}: {
+  assistant: Assistant
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      className="text-link hover:text-link-hover cursor-pointer underline underline-offset-3"
+      onClick={() => openAssistantGuide(assistant).catch(console.error)}
+    >
+      {children}
+    </button>
   )
 }
 

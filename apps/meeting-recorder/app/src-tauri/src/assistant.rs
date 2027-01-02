@@ -12,7 +12,7 @@ use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -73,6 +73,30 @@ pub struct Way {
     last: Option<Run>,
 }
 
+/// What the user has to do before an assistant can write.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Need {
+    Install,
+    Update,
+    SignIn,
+    Model,
+}
+
+#[derive(Serialize)]
+pub struct Missing {
+    assistant: Assistant,
+    need: Need,
+    /// What does it in a terminal.
+    command: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct Ways {
+    ready: Vec<Way>,
+    missing: Vec<Missing>,
+}
+
 /// The minutes that are being written, at most one for each meeting.
 pub struct Desk {
     works: Mutex<HashMap<MeetingId, (u64, Work)>>,
@@ -85,16 +109,24 @@ impl Desk {
         Self { works: Mutex::default(), runs }
     }
 
-    pub fn ways(&self) -> Vec<Way> {
-        let way = |(assistant, call): (Assistant, Call)| Way {
-            assistant,
-            command: call.shown(name(assistant)),
-            model: call.model,
-            last: std::fs::read(self.run_path(assistant))
-                .ok()
-                .and_then(|run| serde_json::from_slice(&run).ok()),
-        };
-        calls().into_iter().map(way).collect()
+    pub fn ways(&self) -> Ways {
+        let mut ways = Ways { ready: Vec::new(), missing: Vec::new() };
+        for (assistant, call) in calls() {
+            match call {
+                Ok(call) => ways.ready.push(Way {
+                    assistant,
+                    command: call.shown(name(assistant)),
+                    model: call.model,
+                    last: std::fs::read(self.run_path(assistant))
+                        .ok()
+                        .and_then(|run| serde_json::from_slice(&run).ok()),
+                }),
+                Err(need) => {
+                    ways.missing.push(Missing { assistant, need, command: remedy(assistant, need) });
+                }
+            }
+        }
+        ways
     }
 
     fn run_path(&self, assistant: Assistant) -> PathBuf {
@@ -103,7 +135,8 @@ impl Desk {
 
     fn ask(&self, assistant: Assistant, request: &str, given_up: impl Fn() -> bool) -> Result<String> {
         let program = program(assistant).context("the assistant is not installed")?;
-        let call = call(assistant, &program)?;
+        let call =
+            call(assistant, &program).map_err(|need| anyhow!("the assistant is not ready: {need:?}"))?;
         let Reply { text, run } = write(assistant, &program, &call, request, given_up)?;
         // The answer is good without it.
         if let Err(error) = self.keep(assistant, &run) {
@@ -201,27 +234,53 @@ impl Desk {
 
 /// The assistants that can write on this PC.
 pub fn ready() -> Vec<Assistant> {
-    calls().into_iter().map(|(assistant, _)| assistant).collect()
+    calls().into_iter().filter(|(_, call)| call.is_ok()).map(|(assistant, _)| assistant).collect()
 }
 
 /// Asks all of them at once, and only what they answer without the internet.
-fn calls() -> Vec<(Assistant, Call)> {
+fn calls() -> Vec<(Assistant, Result<Call, Need>)> {
     let all =
         [Assistant::Claude, Assistant::ChatGpt, Assistant::Antigravity, Assistant::Grok, Assistant::OpenCode];
-    let ready = |assistant: Assistant| {
-        let program = program(assistant)?;
-        let is_ready = match assistant {
-            Assistant::Claude => brief_answer(&program, &["auth", "status"]).is_some(),
-            Assistant::ChatGpt => brief_answer(&program, &["login", "status"]).is_some(),
+    let look = |assistant: Assistant| {
+        let program = program(assistant).ok_or(Need::Install)?;
+        let status: &[&str] = match assistant {
+            Assistant::Claude => &["auth", "status"],
+            Assistant::ChatGpt => &["login", "status"],
             // `call` looks at what they need.
-            Assistant::Antigravity | Assistant::Grok | Assistant::OpenCode => true,
+            Assistant::Antigravity | Assistant::Grok | Assistant::OpenCode => &[],
         };
-        is_ready.then(|| call(assistant, &program).ok()).flatten().map(|call| (assistant, call))
+        if !status.is_empty() && brief_answer(&program, status).is_none() {
+            // A terminal does not find the program inside the desktop app.
+            return Err(if installed(name(assistant)).is_some() { Need::SignIn } else { Need::Install });
+        }
+        call(assistant, &program)
     };
     std::thread::scope(|scope| {
-        let asked = all.map(|assistant| scope.spawn(move || ready(assistant)));
-        asked.into_iter().filter_map(|asked| asked.join().unwrap()).collect()
+        let asked = all.map(|assistant| (assistant, scope.spawn(move || look(assistant))));
+        asked.into_iter().map(|(assistant, asked)| (assistant, asked.join().unwrap())).collect()
     })
+}
+
+fn remedy(assistant: Assistant, need: Need) -> Option<String> {
+    let arguments = match (need, assistant) {
+        (Need::Install | Need::Model, _) => return None,
+        (Need::SignIn, Assistant::Claude) => "auth login",
+        (Need::SignIn, _) => "login",
+        (Need::Update, Assistant::OpenCode) => "upgrade",
+        (Need::Update, _) => "update",
+    };
+    Some(format!("{} {arguments}", name(assistant)))
+}
+
+/// The page of its maker that tells how to get it ready.
+pub fn guide(assistant: Assistant) -> &'static str {
+    match assistant {
+        Assistant::Claude => "https://code.claude.com/docs/",
+        Assistant::ChatGpt => "https://developers.openai.com/codex/cli",
+        Assistant::Antigravity => "https://antigravity.google/docs/cli/overview",
+        Assistant::Grok => "https://docs.grok.com/build/overview",
+        Assistant::OpenCode => "https://opencode.ai/docs/config",
+    }
 }
 
 /// What a program says at once, or `None` if it fails.
@@ -264,7 +323,7 @@ impl Call {
     }
 }
 
-fn call(assistant: Assistant, program: &Path) -> Result<Call> {
+fn call(assistant: Assistant, program: &Path) -> Result<Call, Need> {
     let arguments: &[&str] = match assistant {
         Assistant::Claude => &[
             "-p",
@@ -296,18 +355,20 @@ fn call(assistant: Assistant, program: &Path) -> Result<Call> {
             "-",
         ],
         Assistant::Antigravity => {
-            let version = brief_answer(program, &["--version"]).context("Antigravity does not start")?;
-            return antigravity::call(&version);
+            let version = brief_answer(program, &["--version"]).ok_or(Need::Install)?;
+            return antigravity::call(&version).ok_or(Need::Update);
         }
         Assistant::Grok => {
-            let sign_in = grok::sign_in().context("nobody is signed in to Grok")?;
-            let version = brief_answer(program, &["--version"]).context("Grok does not start")?;
-            return grok::call(&version, &sign_in);
+            let version = brief_answer(program, &["--version"]).ok_or(Need::Install)?;
+            if !grok::is_known(&version) {
+                return Err(Need::Update);
+            }
+            return Ok(grok::call(&grok::sign_in().ok_or(Need::SignIn)?));
         }
         Assistant::OpenCode => {
-            let model = opencode::model().context("no model is set in OpenCode")?;
-            let version = brief_answer(program, &["--version"]).context("OpenCode does not start")?;
-            return opencode::call(model, &version);
+            let model = opencode::model().ok_or(Need::Model)?;
+            let version = brief_answer(program, &["--version"]).ok_or(Need::Install)?;
+            return opencode::call(model, &version).ok_or(Need::Update);
         }
     };
     Ok(Call { arguments: arguments.iter().map(|&argument| argument.into()).collect(), ..Call::default() })
@@ -825,6 +886,21 @@ not JSON
         assert_eq!(run, Run { model: Some("gpt-x".into()), effort: Some("medium".into()) });
         assert_eq!(codex_run(&log.replace("medium", "none")).effort, None);
         assert_eq!(codex_run("something else"), Run::default());
+    }
+
+    #[test]
+    fn a_missing_assistant_tells_what_to_run() {
+        for (assistant, need, command) in [
+            (Assistant::Claude, Need::SignIn, Some("claude auth login")),
+            (Assistant::ChatGpt, Need::SignIn, Some("codex login")),
+            (Assistant::Grok, Need::SignIn, Some("grok login")),
+            (Assistant::Antigravity, Need::Update, Some("agy update")),
+            (Assistant::OpenCode, Need::Update, Some("opencode upgrade")),
+            (Assistant::OpenCode, Need::Model, None),
+            (Assistant::Grok, Need::Install, None),
+        ] {
+            assert_eq!(remedy(assistant, need).as_deref(), command);
+        }
     }
 
     #[test]

@@ -41,7 +41,7 @@ use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_opener::open_url;
 
 use crate::artifact_share::{ArtifactShare, Company, Moved, PageContent, Places, Shared, Written};
-use crate::assistant::{Assistant, Desk, Revision, Way, Work};
+use crate::assistant::{Assistant, Desk, Revision, Ways, Work};
 use crate::calendar::{Calendar, Event, Google, Identity};
 use crate::calls::{Calls, Notice};
 use crate::finisher::Finisher;
@@ -803,8 +803,13 @@ fn assistants() -> Vec<Assistant> {
 
 /// How the app asks them, for the user who wants to know.
 #[tauri::command(async)]
-fn assistant_ways(app: State<Arc<App>>) -> Vec<Way> {
+fn assistant_ways(app: State<Arc<App>>) -> Ways {
     app.desk.ways()
+}
+
+#[tauri::command(async)]
+fn open_assistant_guide(assistant: Assistant) -> Answer<()> {
+    open(assistant::guide(assistant))
 }
 
 #[tauri::command(async)]
@@ -974,6 +979,7 @@ fn main() {
             open_shared,
             assistants,
             assistant_ways,
+            open_assistant_guide,
             minutes,
             write_minutes,
             revise_minutes,

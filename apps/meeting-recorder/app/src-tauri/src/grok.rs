@@ -2,7 +2,7 @@
 //! delete a conversation, and it starts the hooks and MCP servers it finds on the PC. So it gets a
 //! folder of its own, which goes away with the one it runs in, and only the sign-in of the user.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
@@ -53,9 +53,13 @@ skills = false
 deny = ["Bash", "Read", "Edit", "Write", "Grep", "WebFetch", "MCPTool"]
 "#;
 
-pub fn call(version: &str, sign_in: &Path) -> Result<Call> {
-    let number = version.split_whitespace().nth(1).context("Grok does not tell its version")?;
-    ensure!(is_at_least(number, OLDEST), "Grok {number} is too old");
+/// Grok answers "grok 1.0.122 (6601fc1d2a9d)".
+pub fn is_known(version: &str) -> bool {
+    version.split_whitespace().nth(1).is_some_and(|number| is_at_least(number, OLDEST))
+}
+
+/// `sign_in` is the file with the sign-in of the user.
+pub fn call(sign_in: &str) -> Call {
     let arguments = [
         "--prompt-file",
         REQUEST,
@@ -78,26 +82,23 @@ pub fn call(version: &str, sign_in: &Path) -> Result<Call> {
         "--output-format",
         "streaming-messages-json",
     ];
-    Ok(Call {
+    Call {
         arguments: arguments.map(String::from).into(),
-        variables: vec![
-            ("GROK_HOME", FOLDER.into()),
-            ("GROK_AUTH_PATH", sign_in.to_str().context("the folder of Grok has an odd name")?.into()),
-        ],
+        variables: vec![("GROK_HOME", FOLDER.into()), ("GROK_AUTH_PATH", sign_in.into())],
         file: Some((CONFIG_PATH, CONFIG)),
         request: Some(REQUEST),
         ..Call::default()
-    })
+    }
 }
 
 /// The file with the sign-in of the user, if there is one.
-pub fn sign_in() -> Option<PathBuf> {
+pub fn sign_in() -> Option<String> {
     let set = |name| std::env::var_os(name).filter(|path| !path.is_empty()).map(PathBuf::from);
     let path = set("GROK_AUTH_PATH").or_else(|| {
         let folder = set("GROK_HOME").or_else(|| Some(std::env::home_dir()?.join(".grok")))?;
         Some(folder.join("auth.json"))
     })?;
-    is_signed_in(&std::fs::read_to_string(&path).ok()?).then_some(path)
+    is_signed_in(&std::fs::read_to_string(&path).ok()?).then(|| path.to_str().map(String::from))?
 }
 
 /// Grok keeps an entry for each account.
@@ -125,8 +126,7 @@ mod tests {
 
     #[test]
     fn grok_gets_no_tools_and_its_own_folder() {
-        let Call { arguments, variables, file, request, .. } =
-            call("grok 1.0.122 (6601fc1d2a9d)\n", Path::new("/home/a/.grok/auth.json")).unwrap();
+        let Call { arguments, variables, file, request, .. } = call("/home/a/.grok/auth.json");
         for pair in [
             ["--tools", "read_file"],
             ["--disallowed-tools", "read_file,search_tool,use_tool"],
@@ -144,9 +144,9 @@ mod tests {
     #[test]
     fn only_versions_that_keep_the_tools_away_are_used() {
         for (version, is_used) in
-            [("grok 1.0.122 (a)", true), ("grok 1.1.0", true), ("grok 1.0.121 (a)", false), ("grok", false)]
+            [("grok 1.0.122 (a)\n", true), ("grok 1.1.0", true), ("grok 1.0.121 (a)", false), ("grok", false)]
         {
-            assert_eq!(call(version, Path::new("auth.json")).is_ok(), is_used, "{version}");
+            assert_eq!(is_known(version), is_used, "{version}");
         }
     }
 
