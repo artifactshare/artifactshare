@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fs::File;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Write};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -11,7 +11,7 @@ use std::str::FromStr;
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 
-use crate::folder::{RecordingFolder, Source};
+use crate::folder::{RecordingFolder, Source, keep, write_whole};
 use crate::language::{self, Detector, LANGUAGE_MODEL, Spoken};
 use crate::speakers::{self, Turn};
 use crate::track::{SAMPLE_RATE, read_wav, write_wav};
@@ -114,7 +114,8 @@ impl NemoSpeech {
         })
     }
 
-    /// Writes the text of each of the `count` WAV files in `pieces` into a file of its own in `texts`.
+    /// Writes the text of each WAV file in `pieces` into a file of its own in `texts`. Once `texts` holds
+    /// `count` files, the work is done.
     fn read_english(
         &self,
         pieces: &Path,
@@ -239,11 +240,22 @@ struct Sound {
 }
 
 impl Sound {
-    fn read(folder: &RecordingFolder, removed: impl FnMut(f64) -> Result<()>) -> Result<Self> {
+    fn read(
+        folder: &RecordingFolder,
+        work: &Scratch,
+        removed: impl FnMut(f64) -> Result<()>,
+    ) -> Result<Self> {
         let system = read_wav(&folder.audio(Source::System))?;
-        let mut mic = read_wav(&folder.audio(Source::Mic))?;
-        echo::remove(&mut mic, &system, removed)?;
-        Ok(Self { mic, system })
+        let clean = work.clean_mic();
+        if !clean.exists() {
+            let mut mic = read_wav(&folder.audio(Source::Mic))?;
+            echo::remove(&mut mic, &system, removed)?;
+            let partial = clean.with_extension("partial");
+            write_wav(&partial, &mic)?;
+            keep(&partial, &clean)?;
+        }
+        // Always from the file, so that the utterances are cut at the same samples after an interruption.
+        Ok(Self { mic: read_wav(&clean)?, system })
     }
 
     fn of(&self, source: Source) -> &[f32] {
@@ -260,9 +272,10 @@ impl Sound {
     }
 }
 
-/// Transcribes the recording unless that is already done. Uses the first of `engines` that works, and the
-/// first of `runtimes` for the voices and for English. Without the model for English, the utterances in it
-/// stay unread, and the next call reads them once the model is there.
+/// Transcribes the recording unless that is already done, and goes on where an earlier call was killed.
+/// Uses the first of `engines` that works, and the first of `runtimes` for the voices and for English.
+/// Without the model for English, the utterances in it stay unread, and the next call reads them once the
+/// model is there.
 pub fn transcribe(
     folder: &RecordingFolder,
     engines: &[Engine],
@@ -276,16 +289,14 @@ pub fn transcribe(
         if !transcript.has_unread() || !has_english {
             return Ok(transcript);
         }
-        // An earlier run may have died here.
-        let work = Scratch::new(folder.scratch_path())?;
-        let sound = Sound::read(folder, |_| Ok(()))?;
+        let work = Scratch::open(folder.scratch_path())?;
+        let sound = Sound::read(folder, &work, |_| Ok(()))?;
         let segments = read_english(&work, models, runtimes, &sound, transcript.segments, |_| Ok(()))?;
         let transcript = Transcript { engine: transcript.engine, segments };
         folder.save_transcript(&transcript)?;
         return Ok(transcript);
     }
-    let work = Scratch::new(folder.scratch_path())?;
-    folder.save_progress(0.0)?;
+    let work = Scratch::open(folder.scratch_path())?;
     let previous = folder.previous_transcript()?.map(turns_of).unwrap_or_default();
     let (mut turns, begun) = voices(folder, &work, runtimes, models);
     if turns.is_empty() {
@@ -300,19 +311,26 @@ pub fn transcribe(
         // Most meetings are in Japanese, and then the rest takes no time.
         read_share: if has_english && spoken != Spoken::Japanese { 0.6 } else { 0.95 },
     };
-    let sound = Sound::read(folder, |share| progress.echo_removed(share))?;
-    let (name, mut segments) = if spoken == Spoken::English {
+    let sound = Sound::read(folder, &work, |share| progress.echo_removed(share))?;
+    if spoken == Spoken::English {
         progress.read_share = 0.0;
-        ("english".to_owned(), unread_utterances(&sound, &turns))
-    } else {
-        let (name, mut segments) = read_japanese(engines, &progress, &work, models, &sound, &turns)?;
-        if spoken == Spoken::Auto
-            && let Err(error) = find_english(models, &sound, &mut segments)
-        {
-            eprintln!("cannot tell the languages apart: {error:#}");
-        }
-        (name, segments)
-    };
+    }
+    let heard = work.0.join("heard.json");
+    if !heard.exists() {
+        let (engine, segments) = if spoken == Spoken::English {
+            ("english".to_owned(), unread_utterances(&sound, &turns))
+        } else {
+            let (name, mut segments) = read_japanese(engines, &progress, &work, models, &sound, &turns)?;
+            if spoken == Spoken::Auto
+                && let Err(error) = find_english(models, &sound, &mut segments)
+            {
+                eprintln!("cannot tell the languages apart: {error:#}");
+            }
+            (name, segments)
+        };
+        write_whole(&heard, &serde_json::to_vec(&Transcript { engine, segments })?)?;
+    }
+    let Transcript { engine, mut segments } = serde_json::from_slice(&std::fs::read(&heard)?)?;
     if has_english && segments.iter().any(|segment| segment.unread) {
         let read = |share| progress.english_read(share);
         match read_english(&work, models, runtimes, &sound, segments.clone(), read) {
@@ -324,7 +342,7 @@ pub fn transcribe(
     segments.retain(|segment| segment.unread || says_something(&segment.text));
     segments.sort_by(|a, b| a.start.total_cmp(&b.start));
     renumber(&mut segments, &previous);
-    let transcript = Transcript { engine: name, segments };
+    let transcript = Transcript { engine, segments };
     folder.save_transcript(&transcript)?;
     Ok(transcript)
 }
@@ -370,7 +388,8 @@ fn unread_utterances(sound: &Sound, turns: &[Turn]) -> Vec<Segment> {
     utterances(sound, turns).into_iter().map(segment).collect()
 }
 
-/// Reads the unread segments with the model for English, on the first of `runtimes` that works.
+/// Reads the unread segments with the model for English, on the first of `runtimes` that works. What an
+/// earlier run has read is not read again.
 fn read_english(
     work: &Scratch,
     models: &Path,
@@ -381,18 +400,25 @@ fn read_english(
 ) -> Result<Vec<Segment>> {
     join_fragments(&mut segments);
     let unread: Vec<usize> = (0..segments.len()).filter(|i| segments[*i].unread).collect();
-    let pieces = work.0.join("english");
-    std::fs::create_dir_all(&pieces)?;
-    for i in &unread {
-        write_wav(&pieces.join(piece(*i)), sound.around(&segments[*i]))?;
-    }
+    // By its place in the recording, so that a text never lands on another utterance.
+    let name = |segment: &Segment| {
+        format!("{:?}-{:010}-{:010}.wav", segment.source, at(segment.start), at(segment.end))
+    };
     let mut failures = Vec::new();
     for runtime in runtimes {
         let texts = work.0.join(format!("english-{}", runtime.device));
+        let text_of = |segment: &Segment| texts.join(name(segment)).with_extension("txt");
+        // A program that was killed may leave an empty file behind.
+        let is_read =
+            |segment: &Segment| std::fs::metadata(text_of(segment)).is_ok_and(|text| text.len() > 0);
+        let pieces = work.empty("english")?;
+        for segment in unread.iter().map(|i| &segments[*i]).filter(|segment| !is_read(segment)) {
+            write_wav(&pieces.join(name(segment)), sound.around(segment))?;
+        }
         match runtime.read_english(&pieces, &texts, &work.0, models, unread.len(), &progress) {
             Ok(()) => {
                 for i in &unread {
-                    let text = std::fs::read_to_string(texts.join(piece(*i)).with_extension("txt"))?;
+                    let text = std::fs::read_to_string(text_of(&segments[*i]))?;
                     let segment = &mut segments[*i];
                     segment.unread = false;
                     // A cough sounds English, too. The model for Japanese knows more of those.
@@ -444,64 +470,131 @@ fn utterances(sound: &Sound, turns: &[Turn]) -> Vec<(Source, Range<usize>)> {
 /// Lets the runtime read the utterances.
 fn with_haas(
     progress: &Progress,
-    Scratch(work): &Scratch,
+    scratch @ Scratch(work): &Scratch,
     runtime: &Path,
     device: &str,
     models: &Path,
     sound: &Sound,
     turns: &[Turn],
 ) -> Result<Vec<Segment>> {
-    let mut utterances = utterances(sound, turns);
-    for (i, (source, range)) in utterances.iter_mut().enumerate() {
-        let utterance = &sound.of(*source)[range.clone()];
-        write_wav(&work.join(piece(i)), utterance)?;
-        let talk = speech::talk(utterance);
-        *range = range.start + talk.start..range.start + talk.end;
-    }
-    let total: usize = utterances.iter().map(|(_, range)| range.len()).sum();
-    let (mut segments, mut done) = (Vec::new(), 0);
-    let mut say = |text: &str| -> Result<()> {
-        let (source, range) = utterances.get(segments.len()).context("haas-gguf wrote too much")?;
-        segments.push(Segment {
-            source: *source,
-            start: seconds(range.start),
-            end: seconds(range.end),
-            speaker: voice(*source, range, turns),
-            text: text.trim().into(),
-            unread: false,
-        });
-        done += range.len();
-        progress.recognized(done as f64 / total as f64)
-    };
+    let utterances: Vec<Utterance> = utterances(sound, turns)
+        .into_iter()
+        .map(|(source, range)| {
+            let talk = speech::talk(&sound.of(source)[range.clone()]);
+            Utterance { source, talk: range.start + talk.start..range.start + talk.end, range }
+        })
+        .collect();
+    let total: usize = utterances.iter().map(|utterance| utterance.talk.len()).sum();
+    let mut read = ReadSoFar::open(work.join(format!("{device}.jsonl")), |i, piece| {
+        utterances
+            .get(i)
+            .is_some_and(|utterance| utterance.source == piece.source && utterance.talk == piece.range)
+    })?;
+    let mut done: usize = read.pieces.iter().map(|piece| piece.range.len()).sum();
+    progress.recognized(done as f64 / total.max(1) as f64)?;
 
+    let folder = scratch.empty("japanese")?;
+    let left = &utterances[read.pieces.len()..];
+    for (i, Utterance { source, range, .. }) in left.iter().enumerate() {
+        write_wav(&folder.join(piece(i)), &sound.of(*source)[range.clone()])?;
+    }
     let log = work.join("log.txt");
-    let pieces: Vec<String> = (0..utterances.len()).map(piece).collect();
-    for pieces in pieces.chunks(UTTERANCES_PER_RUN) {
+    for (run, utterances) in left.chunks(UTTERANCES_PER_RUN).enumerate() {
+        let first = run * UTTERANCES_PER_RUN;
         let mut runtime = Running(
             Command::new(std::path::absolute(runtime)?.join("haas-gguf"))
-                .current_dir(work)
+                .current_dir(&folder)
                 .arg("--model")
                 .arg(std::path::absolute(models)?.join(FINAL_MODEL))
                 // `intended` leaves out fillers and restarts.
                 .args(["--backend", device, "--threads", "4", "--mode", "intended"])
-                .args(pieces)
+                .args((first..first + utterances.len()).map(piece))
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
                 .stderr(File::create(&log)?)
                 .spawn()
                 .context("cannot start haas-gguf")?,
         );
-        let mut read = 0;
+        let mut waiting = utterances.iter();
         for line in BufReader::new(runtime.0.stdout.take().context("haas-gguf has no output")?).lines() {
             let line = line?;
+            let Utterance { source, talk, .. } = waiting.next().context("haas-gguf wrote too much")?;
             // With several files, each text follows the name of its file.
-            say(line.split_once('\t').map_or(line.as_str(), |(_, text)| text))?;
-            read += 1;
+            let text = line.split_once('\t').map_or(line.as_str(), |(_, text)| text);
+            read.add(Piece { source: *source, range: talk.clone(), text: text.trim().into() })?;
+            done += talk.len();
+            progress.recognized(done as f64 / total as f64)?;
         }
         ensure!(runtime.0.wait()?.success(), "haas-gguf stopped: {}", last_line(&std::fs::read(&log)?));
-        ensure!(read == pieces.len(), "haas-gguf read {read} of {} utterances", pieces.len());
+        ensure!(
+            waiting.len() == 0,
+            "haas-gguf left out {} of {} utterances",
+            waiting.len(),
+            utterances.len()
+        );
     }
-    Ok(segments)
+    Ok(read.segments(turns))
+}
+
+struct Utterance {
+    source: Source,
+    range: Range<usize>,
+    /// The part of it in which someone talks.
+    talk: Range<usize>,
+}
+
+/// What an engine made of a stretch of one side, given in samples.
+#[derive(Serialize, Deserialize)]
+struct Piece {
+    source: Source,
+    range: Range<usize>,
+    text: String,
+}
+
+/// The work of an engine, kept as it goes. Each piece is a line of JSON.
+struct ReadSoFar {
+    file: File,
+    pieces: Vec<Piece>,
+}
+
+impl ReadSoFar {
+    /// Takes up what an earlier run left in the file, as far as each piece `fits` at its place.
+    fn open(path: PathBuf, fits: impl Fn(usize, &Piece) -> bool) -> Result<Self> {
+        let left = if path.exists() { std::fs::read(&path)? } else { Vec::new() };
+        let mut whole = Vec::new();
+        let mut pieces = Vec::new();
+        for line in left.split_inclusive(|byte| *byte == b'\n') {
+            // A run that was killed may leave half a line at the end.
+            let Ok(piece) = serde_json::from_slice(line) else { break };
+            if !line.ends_with(b"\n") || !fits(pieces.len(), &piece) {
+                break;
+            }
+            whole.extend_from_slice(line);
+            pieces.push(piece);
+        }
+        write_whole(&path, &whole)?;
+        Ok(Self { file: File::options().append(true).open(path)?, pieces })
+    }
+
+    fn add(&mut self, piece: Piece) -> Result<()> {
+        let mut line = serde_json::to_vec(&piece)?;
+        line.push(b'\n');
+        self.file.write_all(&line)?;
+        self.pieces.push(piece);
+        Ok(())
+    }
+
+    fn segments(self, turns: &[Turn]) -> Vec<Segment> {
+        let segment = |Piece { source, range, text }| Segment {
+            source,
+            start: seconds(range.start),
+            end: seconds(range.end),
+            speaker: voice(source, &range, turns),
+            text,
+            unread: false,
+        };
+        self.pieces.into_iter().map(segment).collect()
+    }
 }
 
 /// Joins the progress of the three steps. Each hears its own finished share, 0 to 1.
@@ -582,34 +675,32 @@ fn with_macos(
     sound: &Sound,
     turns: &[Turn],
 ) -> Result<Vec<Segment>> {
-    let clean_mic = work.join("mic.wav");
-    write_wav(&clean_mic, &sound.mic)?;
-    let mut segments = Vec::new();
-    let total = seconds(sound.mic.len() + sound.system.len());
-    let mut done = 0.0;
-    for (source, audio) in [(Source::Mic, clean_mic), (Source::System, progress.folder.audio(Source::System))]
-    {
+    let mut read = ReadSoFar::open(work.join("macos.jsonl"), |_, _| true)?;
+    let rest = work.join("rest.wav");
+    let total = sound.mic.len() + sound.system.len();
+    let mut before = 0;
+    for source in [Source::Mic, Source::System] {
         let samples = sound.of(source);
-        let phrases =
-            macos_speech::transcribe(&audio, |position| progress.recognized((done + position) / total))?;
-        done += seconds(samples.len());
-        progress.recognized(done / total)?;
-        for phrase in phrases {
+        // An earlier run got to the end of its last phrase.
+        let last = read.pieces.iter().rfind(|piece| piece.source == source);
+        let begin = last.map_or(0, |piece| piece.range.end.min(samples.len()));
+        let reached = |sample: usize| progress.recognized((before + sample) as f64 / total as f64);
+        reached(begin)?;
+        write_wav(&rest, &samples[begin..])?;
+        macos_speech::transcribe(&rest, |phrase| {
+            let range = begin + at(phrase.start)..begin + at(phrase.end);
+            reached(range.end)?;
             // It makes up a word now and then for complete silence.
-            if speech::is_silent(within(samples, phrase.start, phrase.end)) {
-                continue;
+            let sound = &samples[range.start.min(samples.len())..range.end.min(samples.len())];
+            if speech::is_silent(sound) {
+                return Ok(());
             }
-            segments.push(Segment {
-                source,
-                start: phrase.start,
-                end: phrase.end,
-                speaker: voice(source, &(at(phrase.start)..at(phrase.end)), turns),
-                text: phrase.text.trim().into(),
-                unread: false,
-            });
-        }
+            read.add(Piece { source, range, text: phrase.text.trim().into() })
+        })?;
+        before += samples.len();
+        progress.recognized(before as f64 / total as f64)?;
     }
-    Ok(segments)
+    Ok(read.segments(turns))
 }
 
 /// The samples between two times in seconds, as far as there are any.
@@ -628,16 +719,29 @@ impl Drop for Running {
     }
 }
 
-/// A folder that starts empty and goes away at the end.
+/// A folder for the work on a transcript. It goes away at the end, with success or an error, but stays when
+/// the process is killed. Then the next one goes on with what is there, so a file with a final name is whole.
 struct Scratch(PathBuf);
 
 impl Scratch {
-    fn new(path: PathBuf) -> Result<Self> {
+    fn open(path: PathBuf) -> Result<Self> {
+        std::fs::create_dir_all(&path)?;
+        Ok(Self(path))
+    }
+
+    /// The microphone without the other side's voice.
+    fn clean_mic(&self) -> PathBuf {
+        self.0.join("clean-mic.wav")
+    }
+
+    /// A folder in it that holds nothing yet.
+    fn empty(&self, name: &str) -> Result<PathBuf> {
+        let path = self.0.join(name);
         if path.exists() {
             std::fs::remove_dir_all(&path)?;
         }
         std::fs::create_dir(&path)?;
-        Ok(Self(path))
+        Ok(path)
     }
 }
 
