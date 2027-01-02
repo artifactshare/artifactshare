@@ -12,10 +12,10 @@ export interface FileBackupStores {
   backupBucket: R2Bucket
 }
 
-export interface FileCopyCounts {
+export interface FileCopyResult {
   copied: number
   skipped: number
-  failed: number
+  failedKeys: string[]
 }
 
 export interface FileSlice {
@@ -204,10 +204,10 @@ export async function copyFiles(
   mode: FileBackupMode,
   keys: string[],
   now: Date,
-): Promise<FileCopyCounts> {
+): Promise<FileCopyResult> {
   const copied: string[] = []
   let skipped = 0
-  let failed = 0
+  const failedKeys: string[] = []
   const copy = mode === 'backup' ? backUpFile : restoreFile
   const queue = keys.values()
   await Promise.all(
@@ -218,7 +218,7 @@ export async function copyFiles(
           if (await copy(stores, key)) copied.push(key)
           else skipped += 1
         } catch (error) {
-          failed += 1
+          failedKeys.push(key)
           console.error('file_backup_copy_failed', {
             mode,
             key,
@@ -235,7 +235,7 @@ export async function copyFiles(
       .where('r2_key', 'in', keysIn(copied))
       .execute()
   }
-  return { copied: copied.length, skipped, failed }
+  return { copied: copied.length, skipped, failedKeys }
 }
 
 async function backUpFile(

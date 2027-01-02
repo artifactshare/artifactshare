@@ -14,7 +14,11 @@ export default defineConfig((ctx) =>
         worker: {
           ...worker,
           name: 'artifactshare-alerts',
-          observability: { enabled: true, redactQueryString: true },
+          observability: {
+            enabled: true,
+            redactQueryString: true,
+            logs: { enabled: true, invocationLogs: false },
+          },
           triggers: [triggers.scheduled({ schedule: '0 0 * * *' })],
           env: {
             SLACK_ALERT_WEBHOOK_URL: bindings.secret(),

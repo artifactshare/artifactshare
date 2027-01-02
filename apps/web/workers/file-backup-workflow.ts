@@ -37,6 +37,8 @@ const copyConfig = {
   timeout: '15 minutes',
 } as const
 
+const RETRY_DELAYS = ['1 minute', '10 minutes', '30 minutes'] as const
+
 export interface FileBackupSummary {
   mode: 'backup' | 'restore'
   copied: number
@@ -63,8 +65,9 @@ export class FileBackupWorkflow extends WorkflowEntrypoint<
     } catch (error) {
       await step.do('notify file backup failure', async () => {
         await notifyWorkflowFailure(this.env.SLACK_ALERT_WEBHOOK_URL, {
-          title: 'ファイルのバックアップが失敗しました',
-          summary: 'コピーできなかったファイルがあります。',
+          title: 'ファイルのバックアップに失敗しました',
+          summary:
+            '時間をおいてやり直しましたが、終わらなかった処理があります。',
           next: `Cloudflare のログで file_backup を検索し、実行 ID ${event.instanceId} のエラーを調べてください。`,
           event,
           error,
@@ -98,12 +101,15 @@ async function runFileBackup(
     instances_started: 0,
   }
   let stepFailed = false
-  const continueAfterFailure = (error: unknown) => {
-    stepFailed = true
+  const logStepFailure = (error: unknown) => {
     console.error('file_backup_step_failed', {
       instance: event.instanceId,
       error: error instanceof Error ? error.message : String(error),
     })
+  }
+  const continueAfterFailure = (error: unknown) => {
+    stepFailed = true
+    logStepFailure(error)
   }
 
   if (mode === 'backup' && assigned === undefined) {
@@ -154,6 +160,21 @@ async function runFileBackup(
     }
   }
 
+  let failedKeys: string[] = []
+  const copyBatch = async (name: string, keys: string[]) => {
+    try {
+      const result = await step.do(name, copyConfig, () =>
+        copyFiles(stores, mode, keys, now),
+      )
+      summary.copied += result.copied
+      summary.skipped += result.skipped
+      failedKeys.push(...result.failedKeys)
+    } catch (error) {
+      failedKeys.push(...keys)
+      logStepFailure(error)
+    }
+  }
+
   let cursor = slice.after
   const { through } = slice
   for (let batch = 1, more = true; more; batch += 1) {
@@ -163,18 +184,25 @@ async function runFileBackup(
     more = keys.length === FILE_COPY_BATCH
     cursor = keys.at(-1) ?? cursor
     if (keys.length === 0) break
-    try {
-      const counts = await step.do(`copy files ${batch}`, copyConfig, () =>
-        copyFiles(stores, mode, keys, now),
+    await copyBatch(`copy files ${batch}`, keys)
+  }
+
+  for (const [index, delay] of RETRY_DELAYS.entries()) {
+    if (failedKeys.length === 0) break
+    const retry = index + 1
+    const keys = failedKeys
+    failedKeys = []
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop -- each retry waits for the one before it.
+    await step.sleep(`wait before retry ${retry}`, delay)
+    for (let start = 0; start < keys.length; start += FILE_COPY_BATCH) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- workflow steps run in a fixed order.
+      await copyBatch(
+        `retry ${retry} from ${start + 1}`,
+        keys.slice(start, start + FILE_COPY_BATCH),
       )
-      summary.copied += counts.copied
-      summary.skipped += counts.skipped
-      summary.failed += counts.failed
-    } catch (error) {
-      summary.failed += keys.length
-      continueAfterFailure(error)
     }
   }
+  summary.failed = failedKeys.length
 
   await step.do('log summary', () => {
     console.log(

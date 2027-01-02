@@ -51,7 +51,13 @@ async function runInstances({
   day = 0,
   params,
   stepAttempts = 1,
-}: { day?: number; params?: unknown; stepAttempts?: number } = {}) {
+  onSleep = () => {},
+}: {
+  day?: number
+  params?: unknown
+  stepAttempts?: number
+  onSleep?: () => void
+} = {}) {
   const queue: { id: string; params: unknown }[] = [
     { id: `day-${day}`, params },
   ]
@@ -86,6 +92,7 @@ async function runInstances({
       }
       return result
     },
+    sleep: async () => onSleep(),
   }
   const outcomes: PromiseSettledResult<FileBackupSummary>[] = []
   for (const instance of queue) {
@@ -369,6 +376,23 @@ describe('file backup', () => {
     recover()
     await expect(run({ day: 1 })).resolves.toMatchObject({ copied: 1 })
     expect(await textOf(backupBucket, 'files/v-b')).toBe('body of v-b')
+  })
+
+  test('copies a file that fails for a while without an alert', async () => {
+    seedWorkspace('team', 'team')
+    await seedFile('team', 'a')
+    await seedFile('team', 'b')
+    const recover = failReadsOf(bucket, 'v-b')
+    const onSleep = vi.fn(() => {
+      if (onSleep.mock.calls.length === 2) recover()
+    })
+
+    await expect(run({ onSleep })).resolves.toMatchObject({
+      copied: 2,
+      failed: 0,
+    })
+    expect(await keysOf(backupBucket)).toEqual(['files/v-a', 'files/v-b'])
+    expect(slack).toEqual([])
   })
 
   test('does not alert about a file whose object is already gone', async () => {
