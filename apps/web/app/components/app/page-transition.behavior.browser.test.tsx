@@ -16,7 +16,9 @@ import { ArtifactLink } from './artifact-link'
 import {
   ArtifactRowSurface,
   ArtifactSurface,
+  FramedOutlet,
   PageTransition,
+  type PageFrameHandle,
 } from './page-transition'
 
 const loadList = () =>
@@ -145,4 +147,70 @@ test('moving between pages animates and returns focus, filtering a list does not
   }
   await act(async () => root.unmount())
   expect(focused).not.toHaveBeenCalled()
+})
+
+test('pages from different route trees keep one frame, drawn above the moving page', async () => {
+  const start = vi.spyOn(document, 'startViewTransition')
+  const handle: PageFrameHandle = {
+    pageFrame: (_, page) => (
+      <>
+        <div data-left-nav>{page}</div>
+        <nav data-bottom-tab-bar style={{ viewTransitionName: 'app-tab-bar' }}>
+          <Link to="/">home</Link>
+          <Link to="/files">files</Link>
+        </nav>
+      </>
+    ),
+  }
+  const loader = () => ({ signedIn: true })
+  const router = createMemoryRouter(
+    [
+      {
+        element: <FramedOutlet />,
+        children: [
+          {
+            id: 'home',
+            handle,
+            loader,
+            children: [{ path: '/', element: <main>Home page</main> }],
+          },
+          {
+            id: 'lists',
+            handle,
+            loader,
+            children: [{ path: '/files', element: <main>Files page</main> }],
+          },
+        ],
+      },
+    ],
+    { initialEntries: ['/'] },
+  )
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  root.render(<RouterProvider router={router} />)
+  const bar = await vi.waitFor(() => {
+    const found = container.querySelector('[data-bottom-tab-bar]')
+    if (!found) throw new Error('no bar')
+    return found
+  })
+  const files = bar.querySelector<HTMLAnchorElement>('a[href="/files"]')
+  if (!files) throw new Error('no link to files')
+  files.focus()
+  files.click()
+  await vi.waitFor(() =>
+    expect(container.querySelector('main')?.textContent).toBe('Files page'),
+  )
+  expect(container.querySelector('[data-bottom-tab-bar]')).toBe(bar)
+  expect(document.activeElement).toBe(files)
+  expect(start).toHaveBeenCalledTimes(1)
+  const transition: ViewTransition | undefined = start.mock.results[0]?.value
+  await transition?.ready
+  const style = (pseudo: string) =>
+    getComputedStyle(document.documentElement, pseudo)
+  expect(
+    Number(style('::view-transition-group(app-tab-bar)').zIndex),
+  ).toBeGreaterThan(0)
+  expect(style('::view-transition-old(app-tab-bar)').display).toBe('none')
+  await act(async () => root.unmount())
 })

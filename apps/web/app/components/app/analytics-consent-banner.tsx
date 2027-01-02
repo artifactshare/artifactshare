@@ -60,7 +60,7 @@ export function AnalyticsConsentBanner() {
     <div
       ref={bannerRef}
       className={cn(
-        'pointer-events-none fixed inset-x-0 bottom-0 z-[var(--z-consent-banner)] p-3',
+        'pointer-events-none fixed inset-x-0 bottom-0 z-[var(--z-consent-banner)] p-3 [view-transition-name:consent-banner]',
         commentPanelOpen && 'max-sheet:hidden',
       )}
     >

@@ -1,5 +1,5 @@
 import { ViewTransition, type ReactNode } from 'react'
-import { useNavigation } from 'react-router'
+import { Outlet, useMatches, useNavigation } from 'react-router'
 import { useReturnedFrom } from '~/hooks/use-return-focus'
 
 export function PageTransition({
@@ -13,6 +13,44 @@ export function PageTransition({
     <ViewTransition key={page} default="none" enter="auto" exit="auto">
       {children}
     </ViewTransition>
+  )
+}
+
+export type PageFrameHandle = {
+  pageFrame: (loaderData: unknown, page: ReactNode) => ReactNode
+}
+
+const FRAMED = 'framed'
+
+type Match = ReturnType<typeof useMatches>[number]
+
+const frameHandle = ({ handle }: Match) =>
+  handle as Partial<PageFrameHandle> | undefined
+
+const frameIndex = (matches: Match[]) =>
+  matches.findIndex(
+    (match) => match.loaderData && frameHandle(match)?.pageFrame,
+  )
+
+function pageUnderFrame(matches: Match[]) {
+  const page = matches[frameIndex(matches) + 1]
+  return `${page?.id}:${page?.pathname}`
+}
+
+export function FramedOutlet() {
+  const matches = useMatches()
+  const page = (
+    <PageTransition page={pageUnderFrame(matches)}>
+      <Outlet />
+    </PageTransition>
+  )
+  const framed = matches[frameIndex(matches)]
+  const frame =
+    framed && frameHandle(framed)?.pageFrame?.(framed.loaderData, page)
+  return (
+    <PageTransition page={frame ? FRAMED : (matches[1]?.id ?? 'root')}>
+      {frame || <Outlet />}
+    </PageTransition>
   )
 }
 
