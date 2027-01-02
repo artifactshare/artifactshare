@@ -77,28 +77,26 @@ type SourcePage = {
   limit: number
 }
 
-function listedSources(db: Kysely<DB>, viewer: SessionUser, page: SourcePage) {
+async function listedSources(
+  db: Kysely<DB>,
+  viewer: SessionUser,
+  page: SourcePage,
+) {
   const reach = { viewerUserId: viewer.id, workspaceId: viewer.workspaceId }
-  const inWorkspace = newestSources(
-    db,
-    viewer,
-    { kind: 'workspace', ...reach },
-    page,
-  )
-  const outside = newestSources(
-    db,
-    viewer,
-    { kind: 'outsideWorkspace', ...reach },
-    page,
-  )
-  return db
-    .selectFrom(inWorkspace.as('in_workspace'))
-    .selectAll()
-    .unionAll(db.selectFrom(outside.as('outside')).selectAll())
-    .orderBy('activity_at', 'desc')
-    .orderBy('id', 'desc')
-    .limit(page.limit)
-    .execute()
+  const [inWorkspace, outside] = await Promise.all([
+    newestSources(db, viewer, { kind: 'workspace', ...reach }, page),
+    newestSources(db, viewer, { kind: 'outsideWorkspace', ...reach }, page),
+  ])
+  return [...inWorkspace, ...outside]
+    .sort(
+      (a, b) =>
+        compareText(b.activity_at, a.activity_at) || compareText(b.id, a.id),
+    )
+    .slice(0, page.limit)
+}
+
+function compareText(a: string, b: string) {
+  return a < b ? -1 : a > b ? 1 : 0
 }
 
 function newestSources(
@@ -182,6 +180,7 @@ function newestSources(
     .orderBy('shareables.activity_at', 'desc')
     .orderBy('shareables.id', 'desc')
     .limit(limit)
+    .execute()
 }
 
 export function registerArtifactResource(
