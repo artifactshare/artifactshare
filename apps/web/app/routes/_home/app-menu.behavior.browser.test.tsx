@@ -266,9 +266,16 @@ describe('App menu', () => {
     await expect.element(tab('My files')).toHaveAttribute('data-current')
     await expect.element(tab('Home')).not.toHaveAttribute('data-current')
     await expect.element(tab('Home')).toHaveAttribute('aria-current', 'page')
+    const loading = () => document.querySelector('[data-tab-loading]')
+    const loadingShown = () =>
+      loading()?.checkVisibility({ visibilityProperty: true })
+    expect(loadingShown()).toBe(false)
+    await vi.waitFor(() => expect(loadingShown()).toBe(true))
+    expect(loading()?.textContent).toContain('My files')
     arrive()
     await expect
       .element(tab('My files'))
       .toHaveAttribute('aria-current', 'page')
+    expect(loading()).toBeNull()
   })
 })

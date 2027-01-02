@@ -16,6 +16,20 @@ export function PageTransition({
   )
 }
 
+export function PageSwap({
+  page,
+  children,
+}: {
+  page: string
+  children: ReactNode
+}) {
+  return (
+    <ViewTransition key={page} default="none" enter="page-swap">
+      {children}
+    </ViewTransition>
+  )
+}
+
 export type PageFrameHandle = {
   pageFrame: (loaderData: unknown, page: ReactNode) => ReactNode
 }
@@ -40,9 +54,9 @@ function pageUnderFrame(matches: Match[]) {
 export function FramedOutlet() {
   const matches = useMatches()
   const page = (
-    <PageTransition page={pageUnderFrame(matches)}>
+    <PageSwap page={pageUnderFrame(matches)}>
       <Outlet />
-    </PageTransition>
+    </PageSwap>
   )
   const framed = matches[frameIndex(matches)]
   const frame =

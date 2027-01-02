@@ -6,6 +6,33 @@
   animation-duration: var(--duration-base);
   animation-timing-function: var(--ease-out);
 }
+/* Taps during a transition reach the page under the snapshots. */
+::view-transition {
+  pointer-events: none;
+}
+/* Inside the shell the old page goes at once and the new one fades in, so
+ * their text never overlaps. */
+:root:has([data-left-nav])::view-transition-group(root),
+:root:has([data-left-nav])::view-transition-group(app-topbar),
+:root:has([data-left-nav])::view-transition-group(app-tab-bar),
+::view-transition-group(tab-loading-heading),
+::view-transition-group(.page-swap) {
+  animation-duration: var(--duration-page);
+}
+:root:has([data-left-nav])::view-transition-old(root) {
+  display: none;
+}
+:root:has([data-left-nav])::view-transition-new(root) {
+  animation: none;
+}
+/* The heading shown while a tab loads covers the same heading of the arriving
+ * page, so it is drawn once and stays solid. */
+::view-transition-group(tab-loading-heading) {
+  z-index: 1;
+}
+::view-transition-old(tab-loading-heading) {
+  animation: none;
+}
 /* A changing page is drawn above everything outside it. What sits over the page
  * names itself, so it is drawn on its own and keeps its place on top. */
 ::view-transition-group(app-topbar),

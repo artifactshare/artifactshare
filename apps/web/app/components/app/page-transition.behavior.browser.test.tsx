@@ -208,6 +208,7 @@ test('pages from different route trees keep one frame, drawn above the moving pa
   await transition?.ready
   const style = (pseudo: string) =>
     getComputedStyle(document.documentElement, pseudo)
+  expect(style('::view-transition-old(root)').display).toBe('none')
   expect(
     Number(style('::view-transition-group(app-tab-bar)').zIndex),
   ).toBeGreaterThan(0)
