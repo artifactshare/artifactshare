@@ -38,6 +38,7 @@ export function Timeline({
   length,
   speaking,
   disabled,
+  onPick,
   onSeek,
 }: {
   lanes: Lane[]
@@ -47,6 +48,7 @@ export function Timeline({
   length: number
   speaking: string | undefined
   disabled: boolean
+  onPick: (seconds: number) => void
   onSeek: (seconds: number) => void
 }) {
   const [aim, setAim] = useState<Aim & { isHeld: boolean }>()
@@ -75,12 +77,10 @@ export function Timeline({
       onPointerMove={(e) => {
         if (!disabled) setAim({ ...aimOf(e), isHeld: aim?.isHeld ?? false })
       }}
-      onPointerUp={(e) => {
+      onPointerUp={() => {
         if (!aim?.isHeld) return
-        onSeek(aim.at)
-        setAim(
-          e.pointerType === 'mouse' ? { ...aim, isHeld: false } : undefined,
-        )
+        onPick(aim.at)
+        setAim(undefined)
       }}
       onPointerCancel={() => setAim(undefined)}
       onPointerLeave={() => !aim?.isHeld && setAim(undefined)}

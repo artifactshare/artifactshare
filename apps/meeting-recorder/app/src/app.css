@@ -21,6 +21,9 @@
   :root:has([data-ask]) {
     --above-bars: 202px;
   }
+  :root:has([data-ask='back']) {
+    --above-bars: 153px;
+  }
   :root:has([data-ask='tall']) {
     --above-bars: 302px;
   }

@@ -148,11 +148,13 @@ export function PlayerBar({
   length,
   segments,
   nameOf,
+  onPick,
 }: {
   player: ReturnType<typeof usePlayer>
   length: number
   segments: Segment[]
   nameOf: (segment: Segment) => string
+  onPick: (seconds: number) => void
 }) {
   const text = t().player
   const lanes = lanesOf(segments, nameOf)
@@ -206,6 +208,7 @@ export function PlayerBar({
         length={length}
         speaking={speaking}
         disabled={!player.ready}
+        onPick={onPick}
         onSeek={player.seek}
       />
       <div className="flex items-center gap-3">

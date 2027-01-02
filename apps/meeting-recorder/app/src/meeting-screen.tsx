@@ -91,12 +91,11 @@ import { ShareField } from './share-field'
 import { SaveButton, SharingNotice } from './sharing'
 import { MeetingBar } from './sidebar'
 import { Transcript, VoiceNames } from './transcript'
+import { BackBar } from './back-bar'
 import { useSharing } from './use-sharing'
+import { TABS, type Tab, useView } from './view'
 import { records } from './i18n/records.ts'
 import { t } from './i18n/text.ts'
-
-const TABS = ['minutes', 'transcript', 'memo'] as const
-type Tab = (typeof TABS)[number]
 
 function useReview(meeting: Meeting, access: Access) {
   const { notes, change, flush, reload, error } = useNotes(meeting.id)
@@ -353,13 +352,13 @@ export function MeetingScreen({
     upload,
   } = review
   const isOnAir = recording?.id === meeting.id
-  const [chosen, setTab] = useState<Tab>()
-  const tab = isOnAir ? 'memo' : (chosen ?? 'minutes')
+  const view = useView()
+  const tab = isOnAir ? 'memo' : view.tab
   const sharing = useSharing(meeting.id, access)
   const player = usePlayer(recording ? undefined : detail?.audio)
 
   const asking = useAsk(meeting, review, access.signedIn, () =>
-    setTab('minutes'),
+    view.open('minutes'),
   )
   const dock = (
     <Dock
@@ -369,6 +368,10 @@ export function MeetingScreen({
       review={review}
       player={player}
       isExplained={tab !== 'memo'}
+      onPick={(seconds) => {
+        player.seek(seconds)
+        if (segments.length > 0) view.visitTranscript()
+      }}
       onOpen={onOpen}
       onChanged={onChanged}
     />
@@ -437,7 +440,7 @@ export function MeetingScreen({
         />
         <Tabs
           value={tab}
-          onValueChange={(name) => setTab(name as Tab)}
+          onValueChange={(name) => view.choose(name as Tab)}
           className="mt-6 gap-6"
         >
           {!isOnAir && <TabNames />}
@@ -491,8 +494,8 @@ export function MeetingScreen({
               tabIndex: -1,
             })}
             className="flex flex-col gap-3"
-            onFocus={() => setTab('memo')}
-            onBlur={() => isOnAir && setTab(undefined)}
+            onFocus={() => view.open('memo')}
+            onBlur={() => isOnAir && view.open()}
           >
             <Memo review={review} isOnAir={isOnAir} />
           </TabsContent>
@@ -504,6 +507,7 @@ export function MeetingScreen({
           play={recording ? undefined : player.playFrom}
         />
       )}
+      <BackBar left={view.left} onBack={view.goBack} />
       {dock}
     </>
   )
@@ -570,6 +574,7 @@ function Dock({
   review: { isReady, beforeStop, segments, notes },
   player,
   isExplained,
+  onPick,
   onOpen,
   onChanged,
 }: {
@@ -579,6 +584,7 @@ function Dock({
   review: ReturnType<typeof useReview>
   player: ReturnType<typeof usePlayer>
   isExplained: boolean
+  onPick: (seconds: number) => void
   onOpen: (id: number) => void
   onChanged: () => Promise<void>
 }) {
@@ -600,6 +606,7 @@ function Dock({
         length={meeting.seconds ?? 0}
         segments={segments}
         nameOf={namer(segments, notes?.speakers ?? [])}
+        onPick={onPick}
       />
     )
   if (meeting.failure && isExplained) return null

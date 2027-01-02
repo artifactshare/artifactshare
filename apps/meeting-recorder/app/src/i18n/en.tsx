@@ -440,6 +440,8 @@ export const en: Text = {
 
   meeting: {
     tabs: { minutes: 'Minutes', transcript: 'Transcript', memo: 'Notes' },
+    transcriptShown: 'Showing the transcript',
+    backTo: { minutes: 'Back to minutes', memo: 'Back to notes' },
     name: 'Meeting name',
     memoPlaceholder: 'Decisions, or things to check later',
     memoFailed:

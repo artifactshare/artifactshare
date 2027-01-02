@@ -438,6 +438,8 @@ export const ja = {
 
   meeting: {
     tabs: { minutes: '議事録', transcript: '文字起こし', memo: 'メモ' },
+    transcriptShown: '文字起こしを表示しています',
+    backTo: { minutes: '議事録に戻る', memo: 'メモに戻る' },
     name: '会議の名前',
     memoPlaceholder: '決まったことや、あとで確認したいこと',
     memoFailed: 'メモを保存できませんでした。PC の空き容量を確認してください',
