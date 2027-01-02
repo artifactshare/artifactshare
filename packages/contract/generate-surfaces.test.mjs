@@ -39,12 +39,12 @@ import {
 
 const HELP = `Artifact Share CLI
 USAGE:
-  artifactshare comments <OPTIONS>
+  artifactshare comments [OPTIONS]
 
 COMMANDS:
-  [comments] <OPTIONS>       Comment commands
-  list <OPTIONS>              List comments
-  post <OPTIONS>              Post a comment
+  [comments] [OPTIONS]       Comment commands
+  list [OPTIONS]              List comments
+  post [OPTIONS]              Post a comment
 
 OPTIONS:
   -h, --help                 Display this help message
@@ -54,7 +54,7 @@ OPTIONS:
 
 test('parseHelp extracts deterministic usage and long option names', () => {
   assert.deepEqual(parseHelp(HELP), {
-    usage: 'artifactshare comments <OPTIONS>',
+    usage: 'artifactshare comments [OPTIONS]',
     options: ['--help', '--json', '--thread-id'],
   })
 })
@@ -67,16 +67,16 @@ test('generateSurface discovers nested commands from help', async () => {
   const helps = new Map([
     [
       '',
-      `USAGE:\n  artifactshare <OPTIONS>\n\nCOMMANDS:\n  comments <OPTIONS>\n`,
+      `USAGE:\n  artifactshare [OPTIONS]\n\nCOMMANDS:\n  comments [OPTIONS]\n`,
     ],
     ['comments', HELP],
     [
       'comments list',
-      'USAGE:\n  artifactshare comments list <OPTIONS>\n\nOPTIONS:\n  --json x\n',
+      'USAGE:\n  artifactshare comments list [OPTIONS]\n\nOPTIONS:\n  --json x\n',
     ],
     [
       'comments post',
-      'USAGE:\n  artifactshare comments post <OPTIONS>\n\nOPTIONS:\n  --json x\n',
+      'USAGE:\n  artifactshare comments post [OPTIONS]\n\nOPTIONS:\n  --json x\n',
     ],
   ])
   assert.deepEqual(
@@ -85,20 +85,20 @@ test('generateSurface discovers nested commands from help', async () => {
       schema_version: CLI_SURFACE_SCHEMA_VERSION,
       package_version: CLI_REFERENCE_PACKAGE_VERSION,
       commands: [
-        { path: '', usage: 'artifactshare <OPTIONS>', options: [] },
+        { path: '', usage: 'artifactshare [OPTIONS]', options: [] },
         {
           path: 'comments',
-          usage: 'artifactshare comments <OPTIONS>',
+          usage: 'artifactshare comments [OPTIONS]',
           options: ['--help', '--json', '--thread-id'],
         },
         {
           path: 'comments list',
-          usage: 'artifactshare comments list <OPTIONS>',
+          usage: 'artifactshare comments list [OPTIONS]',
           options: ['--json'],
         },
         {
           path: 'comments post',
-          usage: 'artifactshare comments post <OPTIONS>',
+          usage: 'artifactshare comments post [OPTIONS]',
           options: ['--json'],
         },
       ],
@@ -118,13 +118,13 @@ test('generateSurface caches raw help for downstream capability checks', async (
     run: (args) => {
       runs += 1
       return args.length
-        ? `USAGE:\n  artifactshare share <OPTIONS>\n\nOPTIONS:\n  --json x\n  ${expectedVersionHelp}\n  ${visibilityHelp}\n`
-        : 'USAGE:\n  artifactshare <OPTIONS>\n\nCOMMANDS:\n  share <OPTIONS>\n'
+        ? `USAGE:\n  artifactshare share [OPTIONS]\n\nOPTIONS:\n  --json x\n  ${expectedVersionHelp}\n  ${visibilityHelp}\n`
+        : 'USAGE:\n  artifactshare [OPTIONS]\n\nCOMMANDS:\n  share [OPTIONS]\n'
     },
   })
 
   assert.equal(runs, 2)
-  assert.match(helpCache.get(''), /artifactshare <OPTIONS>/)
+  assert.match(helpCache.get(''), /artifactshare \[OPTIONS\]/)
   assert.match(helpCache.get('share'), /--json/)
   assert.ok(helpCache.get('share').includes(expectedVersionHelp))
   assert.deepEqual(
@@ -147,7 +147,7 @@ test('generated metadata uses the UTC date supplied at write time', async () => 
   assert.deepEqual(
     await generateSurface({
       run: (args) =>
-        new Map([['', 'USAGE:\n  artifactshare <OPTIONS>\n']]).get(
+        new Map([['', 'USAGE:\n  artifactshare [OPTIONS]\n']]).get(
           args.join(' '),
         ),
       generatedDate: '2026-07-18',
@@ -156,7 +156,7 @@ test('generated metadata uses the UTC date supplied at write time', async () => 
       schema_version: CLI_SURFACE_SCHEMA_VERSION,
       package_version: CLI_REFERENCE_PACKAGE_VERSION,
       generated_date: '2026-07-18',
-      commands: [{ path: '', usage: 'artifactshare <OPTIONS>', options: [] }],
+      commands: [{ path: '', usage: 'artifactshare [OPTIONS]', options: [] }],
     },
   )
 })
@@ -172,7 +172,7 @@ test('surface comparison accepts a valid past generated date', () => {
   const generated = {
     schema_version: CLI_SURFACE_SCHEMA_VERSION,
     package_version: CLI_REFERENCE_PACKAGE_VERSION,
-    commands: [{ path: '', usage: 'artifactshare <OPTIONS>', options: [] }],
+    commands: [{ path: '', usage: 'artifactshare [OPTIONS]', options: [] }],
   }
   const committed = { ...generated, generated_date: '2026-07-18' }
 
@@ -186,7 +186,7 @@ test('surface comparison rejects invalid dates and deterministic field changes',
   const generated = {
     schema_version: CLI_SURFACE_SCHEMA_VERSION,
     package_version: CLI_REFERENCE_PACKAGE_VERSION,
-    commands: [{ path: '', usage: 'artifactshare <OPTIONS>', options: [] }],
+    commands: [{ path: '', usage: 'artifactshare [OPTIONS]', options: [] }],
   }
   const committed = { ...generated, generated_date: '2026-07-18' }
 
@@ -201,7 +201,7 @@ test('surface comparison rejects invalid dates and deterministic field changes',
     compareSurfaceSnapshots(generated, {
       ...committed,
       commands: [
-        { path: '', usage: 'artifactshare --changed <OPTIONS>', options: [] },
+        { path: '', usage: 'artifactshare --changed [OPTIONS]', options: [] },
       ],
     }),
     { generatedDateIsValid: true, deterministicFieldsMatch: false },
@@ -214,7 +214,7 @@ test('document examples are checked against the committed surface', () => {
     commands: [
       {
         path: 'share',
-        usage: 'artifactshare share <OPTIONS>',
+        usage: 'artifactshare share [OPTIONS]',
         options: ['--json', '--home'],
       },
     ],
@@ -1013,8 +1013,8 @@ test('edit reference includes visibility and retention help from the built comma
   const surface = await generateSurface({
     run: (args) =>
       args.length
-        ? `USAGE:\n  artifactshare edit <OPTIONS>\n\nOPTIONS:\n  ${visibilityHelp}\n  ${retentionHelp}\n`
-        : 'USAGE:\n  artifactshare <OPTIONS>\n\nCOMMANDS:\n  edit <OPTIONS>\n',
+        ? `USAGE:\n  artifactshare edit [OPTIONS]\n\nOPTIONS:\n  ${visibilityHelp}\n  ${retentionHelp}\n`
+        : 'USAGE:\n  artifactshare [OPTIONS]\n\nCOMMANDS:\n  edit [OPTIONS]\n',
   })
   assert.deepEqual(
     surface.commands.find(({ path }) => path === 'edit').option_help,

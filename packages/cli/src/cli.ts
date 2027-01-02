@@ -213,6 +213,7 @@ async function cliOptions(version = loadCliVersion()) {
     version: await version,
     subCommands: commandDefinitions(),
     usageSilent: true,
+    strict: false,
   } as const
 }
 
@@ -2661,7 +2662,7 @@ export function commandOptionCatalog() {
     for (const [name, child] of definition.subCommands instanceof Map
       ? definition.subCommands
       : Object.entries(definition.subCommands ?? {})) {
-      visit(path ? `${path} ${name}` : name, child)
+      visit(path ? `${path} ${name}` : name, child as OptionDefinition)
     }
   }
   visit('', { ...entryCommand, subCommands: commandDefinitions() })

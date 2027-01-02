@@ -625,9 +625,7 @@ export function parseHelp(help) {
 
 export function commandPathsFromHelp(help) {
   return sectionLines(help, 'COMMANDS')
-    .map(
-      (line) => line.match(/^\s{2}([^\s].*?)\s+<OPTIONS>(?:\s{2,}.*)?$/)?.[1],
-    )
+    .map((line) => line.match(/^\s{2}([^\s].*?)\s+\[OPTIONS\](?:\s.*)?$/)?.[1])
     .filter((path) => path && !path.startsWith('['))
     .map((path) => path.replace(/\s+$/, ''))
 }

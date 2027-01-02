@@ -180,13 +180,9 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
         const content = cliReferenceContent(locale)
         const commands = groupedCommands(locale)
         const usages = [
-          cliReferenceUsage(
-            CLI_REFERENCE_ENTRY_POINT.path,
-            CLI_REFERENCE_ENTRY_POINT.usage,
-          ),
+          cliReferenceUsage(CLI_REFERENCE_ENTRY_POINT.usage),
           ...commands.map(({ path }) =>
             cliReferenceUsage(
-              path,
               surface.commands.find((command) => command.path === path)!.usage,
             ),
           ),
@@ -256,7 +252,7 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
               ).size,
             ).toBeGreaterThan(1)
             // Ordinary tokens stay intact when they fit the available line.
-            expect(optionRects(nodes[index]!, '<OPTIONS>')).toHaveLength(1)
+            expect(optionRects(nodes[index]!, '[OPTIONS]')).toHaveLength(1)
           }
         }
       },

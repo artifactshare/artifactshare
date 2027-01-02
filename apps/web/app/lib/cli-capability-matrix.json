@@ -119,7 +119,7 @@
       },
       "contracts": [],
       "cli_options": {
-        "changelog": ["--help", "--version", "--json"]
+        "changelog": ["--json", "--help", "--version"]
       }
     },
     {
@@ -220,7 +220,6 @@
       "contracts": ["pagination"],
       "cli_options": {
         "artifacts get": [
-          "--help",
           "--version",
           "--json",
           "--base-url",
@@ -229,7 +228,8 @@
           "--allow-plaintext-token-store",
           "--insecure-localhost",
           "--offset",
-          "--include"
+          "--include",
+          "--help"
         ]
       }
     },
@@ -312,8 +312,6 @@
       "contracts": [],
       "cli_options": {
         "artifacts list": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -329,7 +327,9 @@
           "--days",
           "--from",
           "--to",
-          "--cursor"
+          "--cursor",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -403,8 +403,6 @@
       "contracts": [],
       "cli_options": {
         "comments delete": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -412,7 +410,9 @@
           "--allow-plaintext-token-store",
           "--insecure-localhost",
           "--thread-id",
-          "--message-id"
+          "--message-id",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -484,8 +484,6 @@
       "contracts": [],
       "cli_options": {
         "comments edit": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -493,7 +491,9 @@
           "--allow-plaintext-token-store",
           "--insecure-localhost",
           "--message-id",
-          "--body"
+          "--body",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -581,8 +581,6 @@
       "contracts": [],
       "cli_options": {
         "comments list": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -592,7 +590,9 @@
           "--thread-id",
           "--before",
           "--limit",
-          "--around-message-id"
+          "--around-message-id",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -676,8 +676,6 @@
       "contracts": [],
       "cli_options": {
         "comments post": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -689,7 +687,9 @@
           "--quote",
           "--quote-before",
           "--quote-after",
-          "--agent"
+          "--agent",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -763,15 +763,15 @@
       "contracts": [],
       "cli_options": {
         "comments reopen": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
           "--insecure-localhost",
-          "--thread-id"
+          "--thread-id",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -845,15 +845,15 @@
       "contracts": [],
       "cli_options": {
         "comments resolve": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
           "--insecure-localhost",
-          "--thread-id"
+          "--thread-id",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -899,15 +899,15 @@
       "contracts": [],
       "cli_options": {
         "config get": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
           "--insecure-localhost",
-          "--scope"
+          "--scope",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -953,15 +953,15 @@
       "contracts": [],
       "cli_options": {
         "config set": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
           "--insecure-localhost",
-          "--scope"
+          "--scope",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -1006,15 +1006,15 @@
       "contracts": [],
       "cli_options": {
         "config unset": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
           "--insecure-localhost",
-          "--scope"
+          "--scope",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -1081,24 +1081,24 @@
       "contracts": [],
       "cli_options": {
         "delete": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
-          "--insecure-localhost"
+          "--insecure-localhost",
+          "--help",
+          "--version"
         ],
         "artifacts delete": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
-          "--insecure-localhost"
+          "--insecure-localhost",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -1144,14 +1144,14 @@
       "contracts": ["bot-destination-authority"],
       "cli_options": {
         "doctor": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
-          "--insecure-localhost"
+          "--insecure-localhost",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -1197,8 +1197,6 @@
       "contracts": [],
       "cli_options": {
         "download": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -1207,7 +1205,9 @@
           "--insecure-localhost",
           "--project-id",
           "--output",
-          "--force"
+          "--force",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -1292,8 +1292,6 @@
       "contracts": [],
       "cli_options": {
         "edit": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -1308,7 +1306,9 @@
           "--grant-email",
           "--revoke-email",
           "--project-id",
-          "--home"
+          "--home",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -1360,8 +1360,6 @@
       "contracts": [],
       "cli_options": {
         "init": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -1369,7 +1367,9 @@
           "--allow-plaintext-token-store",
           "--insecure-localhost",
           "--project-id",
-          "--dry-run"
+          "--dry-run",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -1415,8 +1415,6 @@
       "contracts": ["publisher-device-identity", "publisher-artifact-api"],
       "cli_options": {
         "login": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -1424,7 +1422,9 @@
           "--allow-plaintext-token-store",
           "--insecure-localhost",
           "--preset",
-          "--project"
+          "--project",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -1470,14 +1470,14 @@
       "contracts": [],
       "cli_options": {
         "logout": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
-          "--insecure-localhost"
+          "--insecure-localhost",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -1523,8 +1523,6 @@
       "contracts": [],
       "cli_options": {
         "move": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -1533,7 +1531,9 @@
           "--insecure-localhost",
           "--project-id",
           "--home",
-          "--keep-visibility"
+          "--keep-visibility",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -1579,14 +1579,14 @@
       "contracts": [],
       "cli_options": {
         "open": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
-          "--insecure-localhost"
+          "--insecure-localhost",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -1639,19 +1639,17 @@
       "contracts": [],
       "cli_options": {
         "preview start": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
           "--insecure-localhost",
-          "--no-open"
+          "--no-open",
+          "--help",
+          "--version"
         ],
         "preview next": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -1659,11 +1657,11 @@
           "--allow-plaintext-token-store",
           "--insecure-localhost",
           "--wait",
-          "--session"
+          "--session",
+          "--help",
+          "--version"
         ],
         "preview done": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -1671,11 +1669,11 @@
           "--allow-plaintext-token-store",
           "--insecure-localhost",
           "--stdin",
-          "--session"
+          "--session",
+          "--help",
+          "--version"
         ],
         "preview reply": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -1684,11 +1682,11 @@
           "--insecure-localhost",
           "--thread",
           "--body",
-          "--session"
+          "--session",
+          "--help",
+          "--version"
         ],
         "preview history": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -1696,11 +1694,11 @@
           "--allow-plaintext-token-store",
           "--insecure-localhost",
           "--session",
-          "--batch"
+          "--batch",
+          "--help",
+          "--version"
         ],
         "preview stop": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -1708,7 +1706,9 @@
           "--allow-plaintext-token-store",
           "--insecure-localhost",
           "--session",
-          "--force"
+          "--force",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -1754,14 +1754,14 @@
       "contracts": [],
       "cli_options": {
         "profiles delete": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
-          "--insecure-localhost"
+          "--insecure-localhost",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -1813,14 +1813,14 @@
       "contracts": [],
       "cli_options": {
         "profiles import-token": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--profile",
           "--allow-plaintext-token-store",
           "--insecure-localhost",
-          "--force"
+          "--force",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -1866,14 +1866,14 @@
       "contracts": [],
       "cli_options": {
         "profiles list": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
-          "--insecure-localhost"
+          "--insecure-localhost",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -1919,14 +1919,14 @@
       "contracts": [],
       "cli_options": {
         "profiles use": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
-          "--insecure-localhost"
+          "--insecure-localhost",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -2000,8 +2000,6 @@
       "contracts": [],
       "cli_options": {
         "projects create": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -2009,7 +2007,9 @@
           "--allow-plaintext-token-store",
           "--insecure-localhost",
           "--description",
-          "--visibility"
+          "--visibility",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -2095,8 +2095,6 @@
       "contracts": [],
       "cli_options": {
         "projects edit": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -2110,7 +2108,9 @@
           "--add-email",
           "--remove-email",
           "--archive",
-          "--unarchive"
+          "--unarchive",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -2178,14 +2178,14 @@
       "contracts": [],
       "cli_options": {
         "projects list": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
-          "--insecure-localhost"
+          "--insecure-localhost",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -2231,14 +2231,14 @@
       "contracts": [],
       "cli_options": {
         "resolve": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
-          "--insecure-localhost"
+          "--insecure-localhost",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -2330,8 +2330,6 @@
       "contracts": ["success-envelope", "failure-envelope"],
       "cli_options": {
         "share": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -2349,7 +2347,9 @@
           "--key",
           "--expected-version",
           "--skill",
-          "--without-skill"
+          "--without-skill",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -2395,8 +2395,6 @@
       "contracts": [],
       "cli_options": {
         "ai-tools ensure": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -2405,7 +2403,9 @@
           "--insecure-localhost",
           "--tool",
           "--scope",
-          "--dry-run"
+          "--dry-run",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -2451,8 +2451,6 @@
       "contracts": [],
       "cli_options": {
         "ai-tools install": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -2462,7 +2460,9 @@
           "--tool",
           "--scope",
           "--dry-run",
-          "--force"
+          "--force",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -2508,14 +2508,14 @@
       "contracts": ["skill-folder-aliases"],
       "cli_options": {
         "ai-tools list": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
-          "--insecure-localhost"
+          "--insecure-localhost",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -2560,8 +2560,6 @@
       "contracts": [],
       "cli_options": {
         "ai-tools remove": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -2570,7 +2568,9 @@
           "--insecure-localhost",
           "--tool",
           "--scope",
-          "--dry-run"
+          "--dry-run",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -2615,8 +2615,6 @@
       "contracts": [],
       "cli_options": {
         "skill publish": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -2626,7 +2624,9 @@
           "--project",
           "--to",
           "--follow",
-          "--pin"
+          "--pin",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -2692,8 +2692,6 @@
       "contracts": [],
       "cli_options": {
         "skill default": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -2701,7 +2699,9 @@
           "--allow-plaintext-token-store",
           "--insecure-localhost",
           "--project",
-          "--workspace"
+          "--workspace",
+          "--help",
+          "--version"
         ]
       },
       "input_parity": {
@@ -2754,14 +2754,14 @@
       "contracts": [],
       "cli_options": {
         "skill maintainers": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
-          "--insecure-localhost"
+          "--insecure-localhost",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -2807,8 +2807,6 @@
       "contracts": [],
       "cli_options": {
         "skill transfer": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -2816,7 +2814,9 @@
           "--allow-plaintext-token-store",
           "--insecure-localhost",
           "--to",
-          "--no-keep"
+          "--no-keep",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -2862,15 +2862,15 @@
       "contracts": [],
       "cli_options": {
         "skill restore": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
           "--insecure-localhost",
-          "--skill-version"
+          "--skill-version",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -2916,15 +2916,15 @@
       "contracts": [],
       "cli_options": {
         "skill copy": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
           "--insecure-localhost",
-          "--project"
+          "--project",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -3000,24 +3000,24 @@
       "contracts": [],
       "cli_options": {
         "skill list": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
-          "--insecure-localhost"
+          "--insecure-localhost",
+          "--help",
+          "--version"
         ],
         "skill show": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
-          "--insecure-localhost"
+          "--insecure-localhost",
+          "--help",
+          "--version"
         ]
       },
       "input_parity": {
@@ -3068,7 +3068,7 @@
       },
       "contracts": [],
       "cli_options": {
-        "skill init": ["--help", "--version", "--json", "--dir"]
+        "skill init": ["--json", "--dir", "--help", "--version"]
       }
     },
     {
@@ -3113,8 +3113,6 @@
       "contracts": [],
       "cli_options": {
         "skill path": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -3124,7 +3122,9 @@
           "--project",
           "--name",
           "--artifact",
-          "--skill-version"
+          "--skill-version",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -3170,8 +3170,6 @@
       "contracts": [],
       "cli_options": {
         "ai-tools update": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -3181,7 +3179,9 @@
           "--tool",
           "--scope",
           "--dry-run",
-          "--force"
+          "--force",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -3260,8 +3260,6 @@
       "contracts": [],
       "cli_options": {
         "update": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -3271,7 +3269,9 @@
           "--label",
           "--expected-version",
           "--skill",
-          "--without-skill"
+          "--without-skill",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -3347,8 +3347,6 @@
       "contracts": [],
       "cli_options": {
         "append": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -3356,7 +3354,9 @@
           "--allow-plaintext-token-store",
           "--insecure-localhost",
           "--skill",
-          "--without-skill"
+          "--without-skill",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -3433,14 +3433,14 @@
       "contracts": ["workspace-visibility-capability"],
       "cli_options": {
         "whoami": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
-          "--insecure-localhost"
+          "--insecure-localhost",
+          "--help",
+          "--version"
         ]
       }
     },
@@ -3582,8 +3582,6 @@
       "contracts": [],
       "cli_options": {
         "skill get": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -3594,7 +3592,9 @@
           "--name",
           "--artifact",
           "--skill-version",
-          "--none"
+          "--none",
+          "--help",
+          "--version"
         ]
       },
       "input_parity": {
@@ -3676,8 +3676,6 @@
       "contracts": [],
       "cli_options": {
         "skill file": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
@@ -3688,7 +3686,9 @@
           "--project",
           "--name",
           "--artifact",
-          "--skill-version"
+          "--skill-version",
+          "--help",
+          "--version"
         ]
       },
       "input_parity": {
@@ -4471,15 +4471,15 @@
       "contracts": [],
       "cli_options": {
         "artifacts versions": [
-          "--help",
-          "--version",
           "--json",
           "--base-url",
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
           "--insecure-localhost",
-          "--cursor"
+          "--cursor",
+          "--help",
+          "--version"
         ]
       }
     }

@@ -93,7 +93,7 @@ test('the old skills name still runs ai-tools commands', async () => {
 
 test('help lists ai-tools apart from skill and hides the old skills name', () => {
   const help = cli(['--help']).stdout
-  const commands = [...help.matchAll(/^ {2}([a-z-]+) <OPTIONS>/gm)].map(
+  const commands = [...help.matchAll(/^ {2}([a-z-]+) \[OPTIONS\]/gm)].map(
     (match) => match[1],
   )
   assert.ok(commands.includes('ai-tools'))
@@ -101,11 +101,11 @@ test('help lists ai-tools apart from skill and hides the old skills name', () =>
   assert.ok(!commands.includes('skills'))
   assert.match(
     help,
-    /ai-tools <OPTIONS> +Install the Artifact Share skill into AI tools/,
+    /ai-tools \[OPTIONS\] +Install the Artifact Share skill into AI tools/,
   )
   assert.match(
     help,
-    /skill <OPTIONS> +Read, publish, and set defaults for your workspace's skills/,
+    /skill \[OPTIONS\] +Read, publish, and set defaults for your workspace's skills/,
   )
 })
 

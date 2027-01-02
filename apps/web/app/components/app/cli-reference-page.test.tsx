@@ -81,13 +81,9 @@ describe.each(['en', 'ja'] as const)('CliReferencePage (%s)', (locale) => {
         .toSorted(),
     )
     const usages = [
-      cliReferenceUsage(
-        CLI_REFERENCE_ENTRY_POINT.path,
-        CLI_REFERENCE_ENTRY_POINT.usage,
-      ),
+      cliReferenceUsage(CLI_REFERENCE_ENTRY_POINT.usage),
       ...commands.map(({ path }) =>
         cliReferenceUsage(
-          path,
           surface.commands.find((command) => command.path === path)!.usage,
         ),
       ),
