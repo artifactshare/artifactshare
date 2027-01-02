@@ -1,6 +1,7 @@
 import { sql, type Kysely, type RawBuilder } from 'kysely'
 import {
   projectAccessAllowedSql,
+  projectInReachSql,
   projectActionAllowedSql,
   visibleFiles,
 } from '~/modules/access'
@@ -122,6 +123,7 @@ export async function listProjectsForIndex(
       ),
     ])
     .where('c.kind', '=', 'project')
+    .where(projectInReachSql('c', user.id))
     .where(projectAccessAllowedSql('c', 'access_viewer'))
     .orderBy('c.updated_at', 'desc')
     .execute()
@@ -146,6 +148,7 @@ export function suggestProjects(
       join.on('access_viewer.id', '=', userId),
     )
     .select(['c.id', 'c.name'])
+    .where(projectInReachSql('c', userId))
     .where(projectAccessAllowedSql('c', 'access_viewer'))
     .$if(!includeArchived, (q) => q.where('c.archived_at', 'is', null))
     .where(sql<boolean>`instr(lower(c.name),lower(${query}))>0`)

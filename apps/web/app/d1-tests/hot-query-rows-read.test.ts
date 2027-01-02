@@ -9,13 +9,19 @@ vi.mock('cloudflare:workers', () => ({
 }))
 
 import { nowIso } from '~/lib/datetime'
-import { findProjectPage } from '~/modules/organize'
+import {
+  findProjectPage,
+  listProjectsForIndex,
+  listSharedProjects,
+  suggestProjects,
+} from '~/modules/organize'
 import { sessionUser } from '~/test/auth-fixtures'
 import { createDb, type Db } from '../services/db.server'
 import {
   listFeedEvents,
   listProjectViewRanking,
 } from '../services/events.server'
+import { suggestRecipients } from '../services/recipient-suggestions.server'
 import { registerArtifactResource } from '../services/mcp/artifact-resource.server'
 import { skillCatalog } from '../services/skill/skill-catalog.server'
 import { applyD1MigrationsWithBaselineColumns } from '../test/d1-baseline-columns'
@@ -94,6 +100,27 @@ async function seedFiles(
   ])
 }
 
+async function seedShares(workspace: string, count: number, guest: string) {
+  const now = ago(1)
+  await database.batch([
+    database.prepare(
+      `${numbers(count)}
+       INSERT INTO artifact_containers (id, workspace_id, kind, name, base_visibility, created_by_id, created_at, updated_at)
+       SELECT '${workspace}-shared-' || i, '${workspace}', 'project', 'Project ' || i, 'private', '${workspace}-owner', '${now}', '${now}' FROM n`,
+    ),
+    database.prepare(
+      `${numbers(count)}
+       INSERT INTO project_share_defaults (id, project_container_id, email, created_by_id, created_at, updated_at)
+       SELECT '${workspace}-share-' || i, '${workspace}-shared-' || i, '${guest}', '${workspace}-owner', '${now}', '${now}' FROM n`,
+    ),
+    database.prepare(
+      `INSERT INTO shareable_grants (shareable_id, granted_email, granted_at, granted_by)
+       SELECT id, 'guest-' || id || '@example.test', '${now}', '${workspace}-owner'
+       FROM shareables WHERE workspace_id = '${workspace}' ORDER BY id LIMIT ${count}`,
+    ),
+  ])
+}
+
 async function measured<T>(read: (db: Db) => Promise<T>) {
   const { db: source, counter } = measuring(database)
   const db = createDb(source)
@@ -144,6 +171,14 @@ const reads = {
         maxRawEvents: 200,
       })
     ).rows,
+  'project index': async (db: Db) =>
+    (await listProjectsForIndex(db, viewer)).map((project) => project.id),
+  'project suggestions': async (db: Db) =>
+    await suggestProjects(db, viewer.id, 'proj'),
+  'shared projects': async (db: Db) =>
+    (await listSharedProjects(db, viewer)).map((project) => project.id),
+  'recipient suggestions': async (db: Db) =>
+    await suggestRecipients(db, viewer, { kind: 'upload' }, 'guest', []),
 } satisfies Record<string, (db: Db) => Promise<unknown>>
 
 beforeAll(async () => {
@@ -151,6 +186,9 @@ beforeAll(async () => {
   database = await applyD1MigrationsWithBaselineColumns(worker)
   await seedWorkspace('ws')
   await seedFiles('ws', 'project', 'p', 60, 10, 2)
+  await seedShares('ws', 3, 'guest@example.test')
+  await seedWorkspace('partner')
+  await seedShares('partner', 3, viewer.email)
   await database.batch([
     database.prepare(
       `INSERT INTO shareables (id, workspace_id, owner_user_id, name, artifact_kind, visibility, created_at, updated_at, activity_at, container_id, current_version_id)
@@ -187,6 +225,7 @@ test('a hot read costs the same however many files and views others add', async 
   const before = await measureAll()
   await seedWorkspace('elsewhere')
   await seedFiles('elsewhere', 'project', 'e', 1500, 10, 2)
+  await seedShares('elsewhere', 300, 'stranger@example.test')
   const elsewhere = await measureAll()
   await seedFiles('ws', 'other-project', 'o', 1500, 10, 2)
   const nextDoor = await measureAll()

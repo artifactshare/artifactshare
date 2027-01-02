@@ -195,7 +195,7 @@ async function loadCatalog(
       .execute(),
     skillDefaultsByProject(db, viewer),
     madeCounts(db, viewer, now, onlySkillId),
-    recentUserCounts(db, now, onlySkillId),
+    recentUserCounts(db, viewer, now, onlySkillId),
   ])
 
   const scripts = new Set(
@@ -341,6 +341,7 @@ async function madeCounts(
 
 async function recentUserCounts(
   db: Kysely<DB>,
+  viewer: SkillCatalogViewer,
   now: string,
   onlySkillId: string | null,
 ): Promise<Map<string, number>> {
@@ -352,6 +353,11 @@ async function recentUserCounts(
       'skill_reads.skill_shareable_id',
       sql<number>`COUNT(DISTINCT skill_reads.user_id)`.as('users'),
     ])
+    .where(
+      'skill_reads.skill_shareable_id',
+      'in',
+      visibleSkills(db, viewer, now).select('shareables.id'),
+    )
     .where(
       'skill_reads.read_at',
       '>=',
