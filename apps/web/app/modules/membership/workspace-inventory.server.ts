@@ -42,23 +42,31 @@ export async function loadWorkspaceInventoryProjectsPage(
     Number.isFinite(requestedPage) && requestedPage >= 1 ? requestedPage : 1,
     pageCount,
   )
-  const rows = await base
-    .select([
+  // invariant: unary + keeps SQLite on the container index (test: apps/web/app/d1-tests/workspace-inventory-rows-read.test.ts)
+  const measured = base
+    .leftJoin('shareables as s', (join) =>
+      join
+        .onRef('s.container_id', '=', 'c.id')
+        .on(sql<boolean>`+s.workspace_id = c.workspace_id`),
+    )
+    .select(({ fn }) => [
       'c.id',
       'c.name',
       'c.archived_at',
       'c.base_visibility',
       'c.updated_at',
-      sql<number>`(SELECT COUNT(DISTINCT s.id) FROM shareables s WHERE s.container_id = c.id AND s.workspace_id = c.workspace_id)`.as(
-        'artifact_count',
-      ),
+      fn.count<number>('s.id').as('artifact_count'),
       sql<
         number | null
-      >`(SELECT SUM(${versionLogicalBytesSql('v')}) FROM shareables s JOIN versions v ON v.shareable_id = s.id AND v.status = 'published' WHERE s.container_id = c.id AND s.workspace_id = c.workspace_id)`.as(
+      >`SUM((SELECT SUM(${versionLogicalBytesSql('v')}) FROM versions v WHERE v.shareable_id = s.id AND v.status = 'published'))`.as(
         'size_bytes',
       ),
     ])
-    .orderBy(sql`COALESCE(size_bytes, 0)`, 'desc')
+    .groupBy('c.id')
+  const rows = await db
+    .selectFrom(measured.as('c'))
+    .selectAll()
+    .orderBy(sql`COALESCE(c.size_bytes, 0)`, 'desc')
     .orderBy('c.id', 'asc')
     .limit(INVENTORY_PAGE_SIZE)
     .offset((page - 1) * INVENTORY_PAGE_SIZE)
