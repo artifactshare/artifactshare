@@ -9,6 +9,11 @@ import {
 import { isProduction } from './hosts'
 
 type FlagshipFlagsBinding = {
+  getBooleanDetails(
+    flagKey: string,
+    defaultValue: boolean,
+    context?: Record<string, string>,
+  ): Promise<{ value: boolean; errorCode?: string | undefined }>
   getBooleanValue(
     flagKey: string,
     defaultValue: boolean,
@@ -59,6 +64,25 @@ function isDevFlagEnabled(devFlags: string | undefined, flagKey: string) {
   return (devFlags ?? '').split(',').some((key) => key.trim() === flagKey)
 }
 
+async function readFlagKey(
+  source: FlagSource,
+  flagKey: string,
+  context: Record<string, string>,
+): Promise<boolean> {
+  if (!source.FLAGS?.getBooleanDetails) {
+    if (isProduction({ APP_ENV: source.APP_ENV ?? '' }))
+      throw new Error('The FLAGS binding is missing in production')
+    return isDevFlagEnabled(source.DEV_FLAGS, flagKey)
+  }
+  const { value, errorCode } = await source.FLAGS.getBooleanDetails(
+    flagKey,
+    false,
+    context,
+  )
+  if (errorCode) throw new Error(`Flagship could not evaluate: ${errorCode}`)
+  return value
+}
+
 export async function isFlagKeyOn(
   source: FlagSource,
   flagKey: string,
@@ -79,6 +103,24 @@ export async function isFlagKeyOn(
   }
 }
 
+async function readWorkspaceGrant(
+  database: D1Database,
+  flag: FeatureFlag,
+  workspaceId: string,
+): Promise<boolean> {
+  const db = new Kysely<DB>({
+    dialect: new ConcurrentD1Dialect({ database }),
+    plugins: [d1CompatibilityPlugin],
+  })
+  const row = await db
+    .selectFrom('workspace_feature_grants')
+    .select('flag')
+    .where('workspace_id', '=', workspaceId)
+    .where('flag', '=', flag)
+    .executeTakeFirst()
+  return row !== undefined
+}
+
 async function hasWorkspaceGrant(
   database: D1Database | undefined,
   flag: FeatureFlag,
@@ -86,23 +128,27 @@ async function hasWorkspaceGrant(
 ): Promise<boolean> {
   if (!database) return false
   try {
-    const db = new Kysely<DB>({
-      dialect: new ConcurrentD1Dialect({ database }),
-      plugins: [d1CompatibilityPlugin],
-    })
-    const row = await db
-      .selectFrom('workspace_feature_grants')
-      .select('flag')
-      .where('workspace_id', '=', workspaceId)
-      .where('flag', '=', flag)
-      .executeTakeFirst()
-    return row !== undefined
+    return await readWorkspaceGrant(database, flag, workspaceId)
   } catch (error) {
     logErrorDiagnostic('feature_flag_grant_lookup_failed', error, {
       flagKey: flag,
     })
     return false
   }
+}
+
+// invariant: throws when the answer is unknown, so a caller that deletes data
+// on "off" never acts on a failed lookup (test: apps/web/workers/workspace-access-log.test.ts).
+export async function readWorkspaceFlag(
+  flag: FeatureFlag,
+  workspaceId: string,
+  source: FlagSource & { DB: D1Database } = env,
+): Promise<boolean> {
+  const context = flagshipContext('workspace', { workspaceId })
+  return (
+    (await readFlagKey(source, flag, context)) ||
+    (await readWorkspaceGrant(source.DB, flag, workspaceId))
+  )
 }
 
 export async function isFlagOn<F extends FeatureFlag>(

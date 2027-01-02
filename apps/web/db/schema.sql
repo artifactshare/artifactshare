@@ -2284,9 +2284,25 @@ END;
 -- Workspace audit log. audit_context holds the actor and channel of the batch
 -- in progress: runD1Batch writes it first and deletes it last in the same
 -- transaction, so the triggers below can name who made a change.
-CREATE INDEX activities_audit_subject_created
-  ON activities(workspace_id, subject_id, created_at DESC, id DESC)
-  WHERE subject_type IS NOT NULL;
+CREATE INDEX activities_log_created
+  ON activities(workspace_id, created_at DESC, id DESC)
+  WHERE subject_type IS NOT NULL
+    OR type IN ('artifact_created', 'version_published', 'visibility_changed');
+
+CREATE INDEX activities_log_file
+  ON activities(workspace_id, coalesce(shareable_id, subject_id), created_at DESC, id DESC, subject_name)
+  WHERE subject_type IS NOT NULL
+    OR type IN ('artifact_created', 'version_published', 'visibility_changed');
+
+CREATE INDEX activities_log_actor
+  ON activities(workspace_id, coalesce(actor_email, actor_user_id), created_at DESC, id DESC)
+  WHERE subject_type IS NOT NULL
+    OR type IN ('artifact_created', 'version_published', 'visibility_changed');
+
+CREATE INDEX activities_log_subject
+  ON activities(workspace_id, coalesce(subject_email, subject_id), created_at DESC, id DESC)
+  WHERE subject_type IS NOT NULL
+    OR type IN ('artifact_created', 'version_published', 'visibility_changed');
 
 CREATE TABLE audit_context (
   id            INTEGER PRIMARY KEY CHECK (id = 1),

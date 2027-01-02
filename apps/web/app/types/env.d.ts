@@ -31,6 +31,9 @@ declare namespace Cloudflare {
     ARTIFACT_LIVE: DurableObjectNamespace<
       import('../../workers/artifact-live-room').ArtifactLiveRoom
     >
+    WORKSPACE_ACCESS_LOG: DurableObjectNamespace<
+      import('../../workers/workspace-access-log').WorkspaceAccessLog
+    >
     WORKSPACE_SEARCH_INDEX: DurableObjectNamespace<
       import('../../workers/workspace-search-index').WorkspaceSearchIndex
     >

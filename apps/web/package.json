@@ -71,6 +71,8 @@
     "class-variance-authority": "0.7.1",
     "dompurify": "3.5.2",
     "fflate": "0.8.4",
+    "hyparquet": "1.35.4",
+    "hyparquet-writer": "0.18.13",
     "isbot": "5.2.11",
     "kysely": "0.29.10",
     "kysely-d1": "0.4.0",

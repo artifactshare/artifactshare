@@ -55,6 +55,7 @@ import { ANALYTICS_CONSENT_COOKIE } from '../app/lib/analytics-consent.server'
 import { LIVE_AUTHORIZATION_MS } from './artifact-live-room'
 
 export type { ScheduledWorkerEnv } from './scheduled-jobs'
+export { WorkspaceAccessLog } from './workspace-access-log'
 export { WorkspaceSearchIndex } from './workspace-search-index'
 export { ArtifactLiveRoom } from './artifact-live-room'
 export { FileBackupWorkflow } from './file-backup-workflow'
