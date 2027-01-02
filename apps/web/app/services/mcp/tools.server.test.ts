@@ -1994,6 +1994,12 @@ describe('headless publish wiring', () => {
     expect(all).toHaveLength(3)
   })
 
+  test('an ordinary call writes nothing to the log', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await callMcp(db, 'tools/list', {}, undefined, 'modern')
+    expect(warned).not.toHaveBeenCalled()
+  })
+
   test('a 2026-07-28 client discovers the server and gets the same tool result as a 2025 client', async () => {
     const discover = await callMcp(
       db,
