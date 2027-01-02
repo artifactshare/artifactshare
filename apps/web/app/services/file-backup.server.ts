@@ -27,7 +27,6 @@ export const FILE_COPY_BATCH = 100
 const FILES_PER_SLICE = 2_500
 const FILE_COPY_CONCURRENCY = 5
 const EXPIRE_BATCH = 500
-const STANDARD_STORAGE_SINCE = '2027-01-01T12:00:00.000Z'
 const UNREFERENCED_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
 function liveKeys(db: Kysely<DB>) {
@@ -129,12 +128,7 @@ function filesToCopy(db: Kysely<DB>, mode: FileBackupMode) {
   const files = db.selectFrom('file_backups').select('file_backups.r2_key')
   if (mode === 'backup') {
     return files
-      .where((eb) =>
-        eb.or([
-          eb('file_backups.copied_at', 'is', null),
-          eb('file_backups.copied_at', '<', STANDARD_STORAGE_SINCE),
-        ]),
-      )
+      .where('file_backups.copied_at', 'is', null)
       .where('file_backups.unreferenced_since', 'is', null)
   }
   const { entrypoints, bundleFiles, meetings } = liveKeys(db)
