@@ -3,6 +3,11 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.39.2 - 2027-01-02
+
+- `--help` shows which arguments each command takes in the command list, and the help of a parent command such as `comments` names that command in its usage line.
+- Updated dependencies, including `gunshi` 1.0.1. Commands, options, and JSON output behave as before.
+
 ## 0.39.1 - 2026-12-30
 
 - The bundled skill's REST notes describe the simpler approval of an app: the approval screen continues the app with exactly the same name, and any other name starts a new one. The bundled skill is now version 87.

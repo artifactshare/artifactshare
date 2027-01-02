@@ -1,58 +1,39 @@
 {
   "schema_version": 2,
-  "package_version": "0.39.1",
+  "package_version": "0.39.2",
   "commands": [
     {
       "path": "",
-      "usage": "artifactshare [COMMANDS] <OPTIONS>",
+      "usage": "artifactshare [COMMANDS] [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
-        "--json",
-        "--base-url",
-        "--token",
-        "--profile",
-        "--allow-plaintext-token-store",
-        "--insecure-localhost"
-      ]
-    },
-    {
-      "path": "ai-tools",
-      "usage": "artifactshare [COMMANDS] <OPTIONS>",
-      "options": [
-        "--help",
-        "--version",
-        "--json",
-        "--base-url",
-        "--token",
-        "--profile",
-        "--allow-plaintext-token-store",
-        "--insecure-localhost"
-      ]
-    },
-    {
-      "path": "ai-tools ensure",
-      "usage": "artifactshare ai-tools ensure <OPTIONS>",
-      "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
         "--insecure-localhost",
-        "--tool",
-        "--scope",
-        "--dry-run"
+        "--help",
+        "--version"
       ]
     },
     {
-      "path": "ai-tools install",
-      "usage": "artifactshare ai-tools install <OPTIONS>",
+      "path": "ai-tools",
+      "usage": "artifactshare ai-tools [COMMANDS] [OPTIONS]",
       "options": [
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost",
         "--help",
-        "--version",
+        "--version"
+      ]
+    },
+    {
+      "path": "ai-tools ensure",
+      "usage": "artifactshare ai-tools ensure [OPTIONS]",
+      "options": [
         "--json",
         "--base-url",
         "--token",
@@ -62,7 +43,26 @@
         "--tool",
         "--scope",
         "--dry-run",
-        "--force"
+        "--help",
+        "--version"
+      ]
+    },
+    {
+      "path": "ai-tools install",
+      "usage": "artifactshare ai-tools install [OPTIONS]",
+      "options": [
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost",
+        "--tool",
+        "--scope",
+        "--dry-run",
+        "--force",
+        "--help",
+        "--version"
       ],
       "option_help": [
         "--force Take over bundled paths or intentionally downgrade; preserve user additions"
@@ -70,41 +70,22 @@
     },
     {
       "path": "ai-tools list",
-      "usage": "artifactshare ai-tools list <OPTIONS>",
+      "usage": "artifactshare ai-tools list [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
-        "--json",
-        "--base-url",
-        "--token",
-        "--profile",
-        "--allow-plaintext-token-store",
-        "--insecure-localhost"
-      ]
-    },
-    {
-      "path": "ai-tools remove",
-      "usage": "artifactshare ai-tools remove <OPTIONS>",
-      "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
         "--insecure-localhost",
-        "--tool",
-        "--scope",
-        "--dry-run"
+        "--help",
+        "--version"
       ]
     },
     {
-      "path": "ai-tools update",
-      "usage": "artifactshare ai-tools update <OPTIONS>",
+      "path": "ai-tools remove",
+      "usage": "artifactshare ai-tools remove [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -114,7 +95,26 @@
         "--tool",
         "--scope",
         "--dry-run",
-        "--force"
+        "--help",
+        "--version"
+      ]
+    },
+    {
+      "path": "ai-tools update",
+      "usage": "artifactshare ai-tools update [OPTIONS]",
+      "options": [
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost",
+        "--tool",
+        "--scope",
+        "--dry-run",
+        "--force",
+        "--help",
+        "--version"
       ],
       "option_help": [
         "--force Rewrite managed folder files, allowing an explicit downgrade; never take over an unmanaged entry"
@@ -122,10 +122,8 @@
     },
     {
       "path": "append",
-      "usage": "artifactshare append <OPTIONS> <artifactIdOrUrl> <path>",
+      "usage": "artifactshare append [OPTIONS] <artifactIdOrUrl> <path>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -133,42 +131,43 @@
         "--allow-plaintext-token-store",
         "--insecure-localhost",
         "--skill",
-        "--without-skill"
+        "--without-skill",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "artifacts",
-      "usage": "artifactshare [COMMANDS] <OPTIONS>",
+      "usage": "artifactshare artifacts [COMMANDS] [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "artifacts delete",
-      "usage": "artifactshare artifacts delete <OPTIONS> <artifactIdOrUrl>",
+      "usage": "artifactshare artifacts delete [OPTIONS] <artifactIdOrUrl>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "artifacts get",
-      "usage": "artifactshare artifacts get <OPTIONS> <artifactIdOrUrl>",
+      "usage": "artifactshare artifacts get [OPTIONS] <artifactIdOrUrl>",
       "options": [
-        "--help",
         "--version",
         "--json",
         "--base-url",
@@ -177,7 +176,8 @@
         "--allow-plaintext-token-store",
         "--insecure-localhost",
         "--offset",
-        "--include"
+        "--include",
+        "--help"
       ],
       "option_help": [
         "--version <version> Published version id to read; omit for current source"
@@ -185,10 +185,8 @@
     },
     {
       "path": "artifacts list",
-      "usage": "artifactshare artifacts list <OPTIONS>",
+      "usage": "artifactshare artifacts list [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -204,22 +202,24 @@
         "--days",
         "--from",
         "--to",
-        "--cursor"
+        "--cursor",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "artifacts versions",
-      "usage": "artifactshare artifacts versions <OPTIONS> <artifactIdOrUrl>",
+      "usage": "artifactshare artifacts versions [OPTIONS] <artifactIdOrUrl>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
         "--insecure-localhost",
-        "--cursor"
+        "--cursor",
+        "--help",
+        "--version"
       ],
       "option_help": [
         "--cursor <cursor> Continue history with next_cursor from the previous page"
@@ -227,29 +227,27 @@
     },
     {
       "path": "changelog",
-      "usage": "artifactshare changelog <OPTIONS>",
-      "options": ["--help", "--version", "--json"]
+      "usage": "artifactshare changelog [OPTIONS]",
+      "options": ["--json", "--help", "--version"]
     },
     {
       "path": "comments",
-      "usage": "artifactshare [COMMANDS] <OPTIONS>",
+      "usage": "artifactshare comments [COMMANDS] [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "comments delete",
-      "usage": "artifactshare comments delete <OPTIONS> <artifactIdOrUrl>",
+      "usage": "artifactshare comments delete [OPTIONS] <artifactIdOrUrl>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -257,15 +255,15 @@
         "--allow-plaintext-token-store",
         "--insecure-localhost",
         "--thread-id",
-        "--message-id"
+        "--message-id",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "comments edit",
-      "usage": "artifactshare comments edit <OPTIONS> <artifactIdOrUrl>",
+      "usage": "artifactshare comments edit [OPTIONS] <artifactIdOrUrl>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -273,15 +271,15 @@
         "--allow-plaintext-token-store",
         "--insecure-localhost",
         "--message-id",
-        "--body"
+        "--body",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "comments list",
-      "usage": "artifactshare comments list <OPTIONS> <artifactIdOrUrl>",
+      "usage": "artifactshare comments list [OPTIONS] <artifactIdOrUrl>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -291,15 +289,15 @@
         "--thread-id",
         "--before",
         "--limit",
-        "--around-message-id"
+        "--around-message-id",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "comments post",
-      "usage": "artifactshare comments post <OPTIONS> <artifactIdOrUrl>",
+      "usage": "artifactshare comments post [OPTIONS] <artifactIdOrUrl>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -311,132 +309,132 @@
         "--quote",
         "--quote-before",
         "--quote-after",
-        "--agent"
+        "--agent",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "comments reopen",
-      "usage": "artifactshare comments reopen <OPTIONS> <artifactIdOrUrl>",
+      "usage": "artifactshare comments reopen [OPTIONS] <artifactIdOrUrl>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
         "--insecure-localhost",
-        "--thread-id"
+        "--thread-id",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "comments resolve",
-      "usage": "artifactshare comments resolve <OPTIONS> <artifactIdOrUrl>",
+      "usage": "artifactshare comments resolve [OPTIONS] <artifactIdOrUrl>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
         "--insecure-localhost",
-        "--thread-id"
+        "--thread-id",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "config",
-      "usage": "artifactshare [COMMANDS] <OPTIONS>",
+      "usage": "artifactshare config [COMMANDS] [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "config get",
-      "usage": "artifactshare config get <OPTIONS> [<key>]",
+      "usage": "artifactshare config get [OPTIONS] [<key>]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
         "--insecure-localhost",
-        "--scope"
+        "--scope",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "config set",
-      "usage": "artifactshare config set <OPTIONS> <key> <value>",
+      "usage": "artifactshare config set [OPTIONS] <key> <value>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
         "--insecure-localhost",
-        "--scope"
+        "--scope",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "config unset",
-      "usage": "artifactshare config unset <OPTIONS> <key>",
+      "usage": "artifactshare config unset [OPTIONS] <key>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
         "--insecure-localhost",
-        "--scope"
+        "--scope",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "delete",
-      "usage": "artifactshare delete <OPTIONS> <artifactIdOrUrl>",
+      "usage": "artifactshare delete [OPTIONS] <artifactIdOrUrl>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "doctor",
-      "usage": "artifactshare doctor <OPTIONS>",
+      "usage": "artifactshare doctor [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "download",
-      "usage": "artifactshare download <OPTIONS> [<artifactIdOrUrl>]",
+      "usage": "artifactshare download [OPTIONS] [<artifactIdOrUrl>]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -445,7 +443,9 @@
         "--insecure-localhost",
         "--project-id",
         "--output",
-        "--force"
+        "--force",
+        "--help",
+        "--version"
       ],
       "option_help": [
         "--force Replace existing output; retain backups for recovery"
@@ -453,10 +453,8 @@
     },
     {
       "path": "edit",
-      "usage": "artifactshare edit <OPTIONS> <artifactIdOrUrl>",
+      "usage": "artifactshare edit [OPTIONS] <artifactIdOrUrl>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -471,7 +469,9 @@
         "--grant-email",
         "--revoke-email",
         "--project-id",
-        "--home"
+        "--home",
+        "--help",
+        "--version"
       ],
       "option_help": [
         "--visibility <visibility> private, workspace, project, or link (project requires placement in a project)",
@@ -480,10 +480,8 @@
     },
     {
       "path": "init",
-      "usage": "artifactshare init <OPTIONS>",
+      "usage": "artifactshare init [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -491,15 +489,15 @@
         "--allow-plaintext-token-store",
         "--insecure-localhost",
         "--project-id",
-        "--dry-run"
+        "--dry-run",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "login",
-      "usage": "artifactshare login <OPTIONS>",
+      "usage": "artifactshare login [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -507,29 +505,29 @@
         "--allow-plaintext-token-store",
         "--insecure-localhost",
         "--preset",
-        "--project"
+        "--project",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "logout",
-      "usage": "artifactshare logout <OPTIONS>",
+      "usage": "artifactshare logout [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "move",
-      "usage": "artifactshare move <OPTIONS> <artifactIdOrUrl>",
+      "usage": "artifactshare move [OPTIONS] <artifactIdOrUrl>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -538,43 +536,43 @@
         "--insecure-localhost",
         "--project-id",
         "--home",
-        "--keep-visibility"
+        "--keep-visibility",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "open",
-      "usage": "artifactshare open <OPTIONS> <artifactIdOrUrl>",
+      "usage": "artifactshare open [OPTIONS] <artifactIdOrUrl>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "preview",
-      "usage": "artifactshare [COMMANDS] <OPTIONS>",
+      "usage": "artifactshare preview [COMMANDS] [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "preview done",
-      "usage": "artifactshare preview done <OPTIONS> [<file>]",
+      "usage": "artifactshare preview done [OPTIONS] [<file>]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -582,15 +580,15 @@
         "--allow-plaintext-token-store",
         "--insecure-localhost",
         "--stdin",
-        "--session"
+        "--session",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "preview history",
-      "usage": "artifactshare preview history <OPTIONS> [<file>]",
+      "usage": "artifactshare preview history [OPTIONS] [<file>]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -598,15 +596,15 @@
         "--allow-plaintext-token-store",
         "--insecure-localhost",
         "--session",
-        "--batch"
+        "--batch",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "preview next",
-      "usage": "artifactshare preview next <OPTIONS> [<file>]",
+      "usage": "artifactshare preview next [OPTIONS] [<file>]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -614,15 +612,15 @@
         "--allow-plaintext-token-store",
         "--insecure-localhost",
         "--wait",
-        "--session"
+        "--session",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "preview reply",
-      "usage": "artifactshare preview reply <OPTIONS> [<file>]",
+      "usage": "artifactshare preview reply [OPTIONS] [<file>]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -631,30 +629,30 @@
         "--insecure-localhost",
         "--thread",
         "--body",
-        "--session"
+        "--session",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "preview start",
-      "usage": "artifactshare preview start <OPTIONS> [<file>]",
+      "usage": "artifactshare preview start [OPTIONS] [<file>]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
         "--insecure-localhost",
-        "--no-open"
+        "--no-open",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "preview stop",
-      "usage": "artifactshare preview stop <OPTIONS> [<file>]",
+      "usage": "artifactshare preview stop [OPTIONS] [<file>]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -662,99 +660,99 @@
         "--allow-plaintext-token-store",
         "--insecure-localhost",
         "--session",
-        "--force"
+        "--force",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "profiles",
-      "usage": "artifactshare [COMMANDS] <OPTIONS>",
+      "usage": "artifactshare profiles [COMMANDS] [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "profiles delete",
-      "usage": "artifactshare profiles delete <OPTIONS>",
+      "usage": "artifactshare profiles delete [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "profiles import-token",
-      "usage": "artifactshare profiles import-token <OPTIONS>",
+      "usage": "artifactshare profiles import-token [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--profile",
         "--allow-plaintext-token-store",
         "--insecure-localhost",
-        "--force"
+        "--force",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "profiles list",
-      "usage": "artifactshare profiles list <OPTIONS>",
+      "usage": "artifactshare profiles list [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "profiles use",
-      "usage": "artifactshare profiles use <OPTIONS> <name>",
+      "usage": "artifactshare profiles use [OPTIONS] <name>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "projects",
-      "usage": "artifactshare [COMMANDS] <OPTIONS>",
+      "usage": "artifactshare projects [COMMANDS] [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "projects create",
-      "usage": "artifactshare projects create <OPTIONS> <name>",
+      "usage": "artifactshare projects create [OPTIONS] <name>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -762,15 +760,15 @@
         "--allow-plaintext-token-store",
         "--insecure-localhost",
         "--description",
-        "--visibility"
+        "--visibility",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "projects edit",
-      "usage": "artifactshare projects edit <OPTIONS> <id>",
+      "usage": "artifactshare projects edit [OPTIONS] <id>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -784,43 +782,43 @@
         "--add-email",
         "--remove-email",
         "--archive",
-        "--unarchive"
+        "--unarchive",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "projects list",
-      "usage": "artifactshare projects list <OPTIONS>",
+      "usage": "artifactshare projects list [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "resolve",
-      "usage": "artifactshare resolve <OPTIONS> <value>",
+      "usage": "artifactshare resolve [OPTIONS] <value>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "share",
-      "usage": "artifactshare share <OPTIONS> <path>",
+      "usage": "artifactshare share [OPTIONS] <path>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -838,7 +836,9 @@
         "--key",
         "--expected-version",
         "--skill",
-        "--without-skill"
+        "--without-skill",
+        "--help",
+        "--version"
       ],
       "option_help": [
         "--expected-version <expected-version> Require this current version id when --key updates an existing artifact; use data.version.id, not a number (artifacts get returns data.version_id)",
@@ -847,39 +847,22 @@
     },
     {
       "path": "skill",
-      "usage": "artifactshare [COMMANDS] <OPTIONS>",
+      "usage": "artifactshare skill [COMMANDS] [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
-        "--json",
-        "--base-url",
-        "--token",
-        "--profile",
-        "--allow-plaintext-token-store",
-        "--insecure-localhost"
-      ]
-    },
-    {
-      "path": "skill copy",
-      "usage": "artifactshare skill copy <OPTIONS> [<skill>]",
-      "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
         "--insecure-localhost",
-        "--project"
+        "--help",
+        "--version"
       ]
     },
     {
-      "path": "skill default",
-      "usage": "artifactshare skill default <OPTIONS> <action> [<skill>]",
+      "path": "skill copy",
+      "usage": "artifactshare skill copy [OPTIONS] [<skill>]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -887,15 +870,30 @@
         "--allow-plaintext-token-store",
         "--insecure-localhost",
         "--project",
-        "--workspace"
+        "--help",
+        "--version"
+      ]
+    },
+    {
+      "path": "skill default",
+      "usage": "artifactshare skill default [OPTIONS] <action> [<skill>]",
+      "options": [
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost",
+        "--project",
+        "--workspace",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "skill file",
-      "usage": "artifactshare skill file <OPTIONS> <path>",
+      "usage": "artifactshare skill file [OPTIONS] <path>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -906,15 +904,15 @@
         "--project",
         "--name",
         "--artifact",
-        "--skill-version"
+        "--skill-version",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "skill get",
-      "usage": "artifactshare skill get <OPTIONS> [<skill>]",
+      "usage": "artifactshare skill get [OPTIONS] [<skill>]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -925,48 +923,48 @@
         "--name",
         "--artifact",
         "--skill-version",
-        "--none"
+        "--none",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "skill init",
-      "usage": "artifactshare skill init <OPTIONS> <name>",
-      "options": ["--help", "--version", "--json", "--dir"]
+      "usage": "artifactshare skill init [OPTIONS] <name>",
+      "options": ["--json", "--dir", "--help", "--version"]
     },
     {
       "path": "skill list",
-      "usage": "artifactshare skill list <OPTIONS>",
+      "usage": "artifactshare skill list [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "skill maintainers",
-      "usage": "artifactshare skill maintainers <OPTIONS> <action> [<skill>] [<person>]",
+      "usage": "artifactshare skill maintainers [OPTIONS] <action> [<skill>] [<person>]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "skill path",
-      "usage": "artifactshare skill path <OPTIONS> [<skill>]",
+      "usage": "artifactshare skill path [OPTIONS] [<skill>]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -976,15 +974,15 @@
         "--project",
         "--name",
         "--artifact",
-        "--skill-version"
+        "--skill-version",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "skill publish",
-      "usage": "artifactshare skill publish <OPTIONS> <folder>",
+      "usage": "artifactshare skill publish [OPTIONS] <folder>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -994,44 +992,44 @@
         "--project",
         "--to",
         "--follow",
-        "--pin"
+        "--pin",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "skill restore",
-      "usage": "artifactshare skill restore <OPTIONS> [<skill>]",
+      "usage": "artifactshare skill restore [OPTIONS] [<skill>]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
         "--insecure-localhost",
-        "--skill-version"
+        "--skill-version",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "skill show",
-      "usage": "artifactshare skill show <OPTIONS> [<skill>]",
+      "usage": "artifactshare skill show [OPTIONS] [<skill>]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "skill transfer",
-      "usage": "artifactshare skill transfer <OPTIONS> [<skill>]",
+      "usage": "artifactshare skill transfer [OPTIONS] [<skill>]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -1039,15 +1037,15 @@
         "--allow-plaintext-token-store",
         "--insecure-localhost",
         "--to",
-        "--no-keep"
+        "--no-keep",
+        "--help",
+        "--version"
       ]
     },
     {
       "path": "update",
-      "usage": "artifactshare update <OPTIONS> <artifactIdOrUrl> <path>",
+      "usage": "artifactshare update [OPTIONS] <artifactIdOrUrl> <path>",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
@@ -1057,7 +1055,9 @@
         "--label",
         "--expected-version",
         "--skill",
-        "--without-skill"
+        "--without-skill",
+        "--help",
+        "--version"
       ],
       "option_help": [
         "--expected-version <expected-version> Only update this current version id; use data.version.id, not a number (artifacts get returns data.version_id); required for agent-preset logins"
@@ -1065,18 +1065,18 @@
     },
     {
       "path": "whoami",
-      "usage": "artifactshare whoami <OPTIONS>",
+      "usage": "artifactshare whoami [OPTIONS]",
       "options": [
-        "--help",
-        "--version",
         "--json",
         "--base-url",
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--help",
+        "--version"
       ]
     }
   ],
-  "generated_date": "2026-12-30"
+  "generated_date": "2027-01-02"
 }

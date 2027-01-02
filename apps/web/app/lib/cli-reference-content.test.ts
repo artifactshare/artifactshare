@@ -157,26 +157,16 @@ describe('CLI reference content', () => {
     }
   })
 
-  test('adds parent command context when help repeats the root usage', () => {
-    expect(cliReferenceUsage('', CLI_REFERENCE_ENTRY_POINT.usage)).toBe(
-      'npx --yes @artifactshare/cli [COMMANDS] <OPTIONS>',
-    )
-    expect(
-      cliReferenceUsage('artifacts', CLI_REFERENCE_ENTRY_POINT.usage),
-    ).toBe('npx --yes @artifactshare/cli artifacts [COMMANDS] <OPTIONS>')
-    expect(
-      cliReferenceUsage(
-        'artifacts get',
-        'artifactshare artifacts get <OPTIONS> <artifactIdOrUrl>',
-      ),
-    ).toBe(
-      'npx --yes @artifactshare/cli artifacts get <OPTIONS> <artifactIdOrUrl>',
+  test('names the command in the usage of a parent command', () => {
+    const artifacts = surface.commands.find(({ path }) => path === 'artifacts')!
+    expect(cliReferenceUsage(artifacts.usage)).toBe(
+      'npx --yes @artifactshare/cli artifacts [COMMANDS] [OPTIONS]',
     )
   })
 
   test('renders every public usage with npx package invocation', () => {
     for (const command of surface.commands) {
-      expect(cliReferenceUsage(command.path, command.usage)).toMatch(
+      expect(cliReferenceUsage(command.usage)).toMatch(
         /^npx --yes @artifactshare\/cli\b/,
       )
     }

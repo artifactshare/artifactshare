@@ -174,7 +174,6 @@ export function CliReferencePage({ locale }: { locale: Locale }) {
                     >
                       <WrappableCodeText
                         text={cliReferenceUsage(
-                          CLI_REFERENCE_ENTRY_POINT.path,
                           CLI_REFERENCE_ENTRY_POINT.usage,
                         )}
                       />
@@ -262,10 +261,7 @@ export function CliReferencePage({ locale }: { locale: Locale }) {
                             </CommandLabel>
                             <code className={usageClassName}>
                               <WrappableCodeText
-                                text={cliReferenceUsage(
-                                  command.path,
-                                  surfaceCommand.usage,
-                                )}
+                                text={cliReferenceUsage(surfaceCommand.usage)}
                               />
                             </code>
                             <CommandLabel>

@@ -573,8 +573,8 @@ importers:
   packages/cli:
     dependencies:
       gunshi:
-        specifier: 0.37.3
-        version: 0.37.3
+        specifier: 1.0.1
+        version: 1.0.1
       undici:
         specifier: 8.14.1
         version: 8.14.1
@@ -5566,8 +5566,8 @@ packages:
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
 
-  gunshi@0.37.3:
-    resolution: {integrity: sha512-uwm23bguqDcleEetknuQnF5okLcgmQPM3iv4aWVHTPDbiSs9shh02F079NCY0mWkrIRjHqNhgmzW6k0FCXhy1g==}
+  gunshi@1.0.1:
+    resolution: {integrity: sha512-6T4IJIERkkuSDcvNsIAKOzj1KMBzHnFrc1AINUd3dgWb4PP/QbfAIsI12Gcj9WX4SV6QKtBzFy7e6ybE6P+rLQ==}
     engines: {node: '>= 22'}
 
   hachure-fill@0.5.2:
@@ -11645,7 +11645,7 @@ snapshots:
 
   graceful-fs@4.2.12: {}
 
-  gunshi@0.37.3: {}
+  gunshi@1.0.1: {}
 
   hachure-fill@0.5.2: {}
 

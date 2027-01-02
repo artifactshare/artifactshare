@@ -1,6 +1,6 @@
 {
   "name": "@artifactshare/cli",
-  "version": "0.39.1",
+  "version": "0.39.2",
   "description": "Upload and share HTML, Markdown, PDF, folders, and static sites from terminals, AI agents, automation, and CI.",
   "homepage": "https://artifactshare.com/connect",
   "repository": {
@@ -49,7 +49,7 @@
     "access": "public"
   },
   "dependencies": {
-    "gunshi": "0.37.3",
+    "gunshi": "1.0.1",
     "undici": "8.14.1",
     "zod": "4.6.7"
   },

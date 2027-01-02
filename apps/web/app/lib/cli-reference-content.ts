@@ -198,12 +198,8 @@ export const CLI_REFERENCE_EXAMPLES = {
     'printf \'%s\' "$ARTIFACTSHARE_TOKEN" | npx --yes @artifactshare/cli profiles import-token --profile ci --json',
 }
 
-export function cliReferenceUsage(path: string, usage: string): string {
-  const contextualUsage =
-    path && usage === CLI_REFERENCE_ENTRY_POINT.usage
-      ? usage.replace('artifactshare', `artifactshare ${path}`)
-      : usage
-  return contextualUsage.replace(/^artifactshare\b/, CLI_INVOCATION)
+export function cliReferenceUsage(usage: string): string {
+  return usage.replace(/^artifactshare\b/, CLI_INVOCATION)
 }
 
 const exampleByPath: Record<string, string> = CLI_REFERENCE_EXAMPLES
