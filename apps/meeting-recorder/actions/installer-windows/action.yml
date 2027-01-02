@@ -98,7 +98,7 @@ runs:
         ./scripts/press.ps1 'Turn on' -Press
         # Takes its place once the skill is there.
         ./scripts/press.ps1 'Turn off'
-        $skill = Get-Content -Raw -Encoding UTF8 "$HOME/.claude/skills/meeting-recorder/SKILL.md"
+        $skill = Get-Content -Raw -Encoding UTF8 "$HOME/.claude/skills/artifactshare-meetings/SKILL.md"
         $lines = Invoke-Expression ([regex]::Match($skill, 'PowerShell: `(.+?)`').Groups[1].Value + ' meetings --json')
         if ($LASTEXITCODE -ne 0) { throw 'the command in the skill for AI agents does not work' }
         $lines

@@ -10,10 +10,14 @@ use serde::Serialize;
 use crate::assistant::installed;
 use crate::tools;
 
-const NAME: &str = "meeting-recorder";
+/// Next to `artifactshare`, the skill that the CLI of Artifact Share installs in the same folders.
+const NAME: &str = "artifactshare-meetings";
 const TEXT: &str = include_str!("skill.md");
 /// Only files with this line are the app's to replace or delete.
-const MARK: &str = "<!-- Meeting Recorder が書いたファイル。";
+const MARK: &str = "<!-- Artifact Share Meetings が書いたファイル。";
+/// The same from when the app was called Meeting Recorder.
+const OLD_NAME: &str = "meeting-recorder";
+const OLD_MARK: &str = "<!-- Meeting Recorder が書いたファイル。";
 
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Skill {
@@ -58,7 +62,7 @@ fn of(places: Vec<Place>) -> Skill {
     let ours = || places.iter().filter(|place| place.holds == Holds::Ours);
     let written = ours().find_map(|place| std::fs::read_to_string(&place.file).ok());
     // Shown even where the app cannot install it yet, so a command that will move is fine.
-    let planned = || text(&tools::recorder().unwrap_or_else(|_| NAME.into()));
+    let planned = || text(&tools::recorder().unwrap_or_else(|_| "meeting-recorder".into()));
     Skill {
         agents: open().flat_map(|place| place.agents.clone()).collect(),
         installed: ours().next().is_some() && ours().count() == open().count(),
@@ -80,10 +84,7 @@ pub fn remove() -> Result<()> {
 /// Brings the installed skills up to date, because the app was updated or moved.
 pub fn refresh() -> Result<()> {
     let text = text(&command()?);
-    let outdated = |shelf: &Shelf| {
-        is_ours(&shelf.file()) && std::fs::read_to_string(shelf.file()).is_ok_and(|now| now != text)
-    };
-    shelves().iter().filter(|shelf| outdated(shelf)).try_for_each(|shelf| shelf.put(&text))
+    shelves().iter().try_for_each(|shelf| shelf.refresh(&text))
 }
 
 impl Shelf {
@@ -95,7 +96,7 @@ impl Shelf {
         let file = self.file();
         let holds = match file.exists() {
             false => Holds::Nothing,
-            true if is_ours(&file) => Holds::Ours,
+            true if has_mark(&file, MARK) => Holds::Ours,
             true => Holds::Other,
         };
         Place { agents: self.agents.clone(), file, holds }
@@ -103,24 +104,42 @@ impl Shelf {
 
     fn put(&self, text: &str) -> Result<()> {
         let file = self.file();
-        ensure!(!file.exists() || is_ours(&file), "{} belongs to someone else", file.display());
+        ensure!(self.place().holds != Holds::Other, "{} belongs to someone else", file.display());
         std::fs::create_dir_all(file.parent().context("a skill has a folder")?)?;
-        write_whole(&file, text.as_bytes())
+        write_whole(&file, text.as_bytes())?;
+        // Only now, so that the agents have one of them if the app stops halfway.
+        self.delete(OLD_NAME, OLD_MARK)
+    }
+
+    fn refresh(&self, text: &str) -> Result<()> {
+        let is_outdated = match self.place().holds {
+            Holds::Nothing => has_mark(&self.folder.join(OLD_NAME).join("SKILL.md"), OLD_MARK),
+            Holds::Ours => std::fs::read_to_string(self.file())? != text,
+            Holds::Other => false,
+        };
+        if is_outdated { self.put(text) } else { Ok(()) }
     }
 
     fn clear(&self) -> Result<()> {
-        let file = self.file();
-        if is_ours(&file) {
-            std::fs::remove_file(&file)?;
+        self.delete(NAME, MARK)?;
+        self.delete(OLD_NAME, OLD_MARK)
+    }
+
+    /// Deletes the skill `name` if the app wrote it.
+    fn delete(&self, name: &str, mark: &str) -> Result<()> {
+        let folder = self.folder.join(name);
+        let file = folder.join("SKILL.md");
+        if has_mark(&file, mark) {
+            std::fs::remove_file(file)?;
             // Stays if the user put something else there.
-            let _ = std::fs::remove_dir(self.folder.join(NAME));
+            let _ = std::fs::remove_dir(folder);
         }
         Ok(())
     }
 }
 
-fn is_ours(file: &Path) -> bool {
-    std::fs::read_to_string(file).is_ok_and(|text| text.contains(MARK))
+fn has_mark(file: &Path, mark: &str) -> bool {
+    std::fs::read_to_string(file).is_ok_and(|text| text.contains(mark))
 }
 
 fn shelves() -> Vec<Shelf> {
@@ -172,7 +191,7 @@ mod tests {
         assert_eq!(shelf.place().holds, Holds::Ours);
         shelf.put(&text(Path::new("/new place/meeting-recorder"))).unwrap();
         let written = std::fs::read_to_string(shelf.file()).unwrap();
-        assert!(written.starts_with("---\nname: meeting-recorder\ndescription: "));
+        assert!(written.starts_with("---\nname: artifactshare-meetings\ndescription: "));
         assert!(written.contains("\"/new place/meeting-recorder\"`"));
         assert!(!written.contains("{command}"));
         shelf.clear().unwrap();
@@ -190,6 +209,28 @@ mod tests {
         assert!(!skill.installed);
         let skill = of(vec![place("Codex", Holds::Other)]);
         assert!(!skill.installed && skill.agents.is_empty());
+    }
+
+    #[test]
+    fn a_skill_with_the_old_name_gives_way_to_the_new_one() {
+        let folder = std::env::temp_dir().join(format!("skills-{}", uuid::Uuid::new_v4()));
+        let shelf = Shelf { folder: folder.clone(), agents: vec![] };
+        let text = text(Path::new("/x"));
+        shelf.refresh(&text).unwrap();
+        assert_eq!(shelf.place().holds, Holds::Nothing, "nobody asked for it");
+
+        let old = folder.join("meeting-recorder/SKILL.md");
+        std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+        std::fs::write(&old, "mine").unwrap();
+        shelf.refresh(&text).unwrap();
+        assert!(old.exists() && !shelf.file().exists());
+
+        let written = "---\nname: meeting-recorder\n---\n\n<!-- Meeting Recorder が書いたファイル。アプリが";
+        std::fs::write(&old, written).unwrap();
+        shelf.refresh(&text).unwrap();
+        assert_eq!(std::fs::read_to_string(shelf.file()).unwrap(), text);
+        assert!(!old.parent().unwrap().exists());
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

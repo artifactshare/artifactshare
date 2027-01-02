@@ -3,6 +3,10 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.39.3 - 2027-01-02
+
+- The bundled skill tells agents to leave the page of a recorded meeting to the Artifact Share Meetings app, and names `artifactshare-meetings`, the skill of that app, for reading a meeting. It is now version 88.
+
 ## 0.39.2 - 2027-01-02
 
 - `--help` shows which arguments each command takes in the command list, and the help of a parent command such as `comments` names that command in its usage line.

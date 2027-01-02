@@ -73,8 +73,10 @@ PC で動く AI エージェント（Claude Code、Codex、Antigravity）に、�
 
 スキルは次の場所に置きます。「使えないようにする」を押すと消えます。中身と保存先は「スキルの中身を見る」で確かめられます。
 
-- Claude Code: `~/.claude/skills/meeting-recorder`
-- Codex、Antigravity: `~/.agents/skills/meeting-recorder`
+- Claude Code: `~/.claude/skills/artifactshare-meetings`
+- Codex、Antigravity: `~/.agents/skills/artifactshare-meetings`
+
+以前の名前 `meeting-recorder` で入れたスキルは、アプリを更新すると、この名前に置き換わります。
 
 エージェントが読んだ文字起こしと議事録は、そのエージェントの AI サービスに送られます。音声は送られません。
 
