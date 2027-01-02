@@ -7,7 +7,11 @@ import {
 import { useState } from 'react'
 
 import { Accounts } from './accounts'
-import { AgentSkillSection } from './agent-skill'
+import {
+  AgentSkillDetails,
+  AgentSkillSection,
+  useAgentSkill,
+} from './agent-skill'
 import {
   AssistantPrompts,
   AssistantWays,
@@ -24,8 +28,9 @@ import { SpeechModels } from './speech-models'
 import { t } from './i18n/text.ts'
 
 const TABS = ['general', 'speech', 'links', 'ai'] as const
-type View = (typeof TABS)[number] | 'prompts'
-type Place = { view: View; isBack?: boolean; asks: number }
+type Detail = 'prompts' | 'skill'
+type View = (typeof TABS)[number] | Detail
+type Place = { view: View; from?: Detail; asks: number }
 const SECTIONS = 'flex flex-col gap-10'
 
 export function SettingsScreen({
@@ -46,17 +51,25 @@ export function SettingsScreen({
   onChanged: () => Promise<void>
 }) {
   const ways = useAssistantWays()
+  const [skill, setSkill] = useAgentSkill()
   const [chosen, setChosen] = useState<Place>()
-  const { view, isBack }: Omit<Place, 'asks'> =
+  const { view, from }: Omit<Place, 'asks'> =
     chosen?.asks === updateAsks ? chosen : { view: 'general' }
-  const show = (next: View, back = false) =>
-    setChosen({ view: next, isBack: back, asks: updateAsks })
-  if (view === 'prompts')
+  const show = (next: View, left?: Detail) =>
+    setChosen({ view: next, from: left, asks: updateAsks })
+  if (view === 'prompts' || view === 'skill')
     return (
       <>
         <MeetingBar />
-        <Page key="prompts" className="flex flex-col">
-          <AssistantPrompts ways={ways ?? []} onBack={() => show('ai', true)} />
+        <Page key={view} className="flex flex-col">
+          {view === 'skill' && skill ? (
+            <AgentSkillDetails skill={skill} onBack={() => show('ai', view)} />
+          ) : (
+            <AssistantPrompts
+              ways={ways ?? []}
+              onBack={() => show('ai', view)}
+            />
+          )}
         </Page>
       </>
     )
@@ -108,10 +121,15 @@ export function SettingsScreen({
           <TabsContent value="ai" className={SECTIONS}>
             <AssistantWays
               ways={ways}
-              takesFocus={isBack === true}
+              takesFocus={from === 'prompts'}
               onOpen={() => show('prompts')}
             />
-            <AgentSkillSection />
+            <AgentSkillSection
+              skill={skill}
+              onSkill={setSkill}
+              takesFocus={from === 'skill'}
+              onOpen={() => show('skill')}
+            />
           </TabsContent>
         </Tabs>
       </Page>

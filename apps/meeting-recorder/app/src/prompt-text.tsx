@@ -34,12 +34,30 @@ function Block({ block, slots }: { block: string; slots: string[] }) {
   if (block.startsWith('{')) return <CodeBlock>{block}</CodeBlock>
   if (block.startsWith('## '))
     return <h3 className="-mb-2 pt-2 font-semibold">{block.slice(3)}</h3>
+  if (block.startsWith('# '))
+    return <h3 className="text-base font-semibold">{block.slice(2)}</h3>
+  if (block.startsWith('1. '))
+    return (
+      <ol className="marker:text-muted-foreground flex list-decimal flex-col gap-3 pl-5">
+        {block.split(/\n(?=\d+\. )/).map((item) => (
+          <li key={item} className="pl-1 text-pretty">
+            {item.split('\n').map((line) => (
+              <Line
+                key={line}
+                line={line.replace(/^(\d+\.)? +/, '')}
+                slots={slots}
+              />
+            ))}
+          </li>
+        ))}
+      </ol>
+    )
   if (block.startsWith('- '))
     return (
       <ul className="marker:text-faint flex list-disc flex-col gap-1.5 pl-5">
         {block.split('\n').map((line) => (
           <li key={line} className="pl-1 text-pretty">
-            {line.slice(2)}
+            <Words text={line.slice(2)} />
           </li>
         ))}
       </ul>
@@ -55,7 +73,12 @@ function Block({ block, slots }: { block: string; slots: string[] }) {
 
 function Line({ line, slots }: { line: string; slots: string[] }) {
   const slot = slots.find((text) => line.endsWith(text))
-  if (!slot) return <span className="block">{line}</span>
+  if (!slot)
+    return (
+      <span className="block">
+        <Words text={line} />
+      </span>
+    )
   return (
     <span className="block">
       {line.slice(0, -slot.length)}
@@ -63,5 +86,21 @@ function Line({ line, slots }: { line: string; slots: string[] }) {
         {slot}
       </span>
     </span>
+  )
+}
+
+function Words({ text }: { text: string }) {
+  const parts = text.split('`')
+  return parts.map((part, at) =>
+    at % 2 === 1 ? (
+      <code
+        key={parts.slice(0, at + 1).join('`')}
+        className="bg-muted inline-block max-w-full rounded-[var(--r-sm)] px-1 font-mono text-xs leading-(--lh-prose) wrap-anywhere"
+      >
+        {part}
+      </code>
+    ) : (
+      part
+    ),
   )
 }

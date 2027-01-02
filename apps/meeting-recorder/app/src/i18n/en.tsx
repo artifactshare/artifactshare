@@ -103,9 +103,23 @@ export const en: Text = {
     installed: (agents) =>
       `You can ask ${agents} things like “What did we decide in today’s meeting?”`,
     body: (agents) =>
-      `Adds a file that lets ${agents} find and read your meetings. The transcripts and minutes they read are sent to the service of that AI. Audio is never sent.`,
+      `Adds a skill that lets ${agents} find and read your meetings. The transcripts and minutes they read are sent to the service of that AI. Audio is never sent.`,
     failed:
       'The setting could not be changed. On a Mac, move the app to the Applications folder, then try again.',
+    open: 'View the skill',
+    details: 'Skill for AI agents',
+    about:
+      'A file that teaches AI agents how to find and read your meetings. It is written in Japanese. The transcripts and minutes they read are sent to the service of that AI. Audio is never sent. The app keeps the file up to date, so your edits to it are undone.',
+    places: 'Location',
+    holds: {
+      nothing: 'Not added',
+      ours: 'Added',
+      other:
+        'Another skill with the same name is here, so this one can’t be added',
+    },
+    contents: 'SKILL.md',
+    copy: 'Copy skill',
+    when: 'When to use it',
   },
 
   models: {
