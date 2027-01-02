@@ -58,8 +58,8 @@ impl Work {
 /// How an assistant answered, as far as its program tells. The app leaves the choice to the program.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Run {
-    model: Option<String>,
-    effort: Option<String>,
+    pub model: Option<String>,
+    pub effort: Option<String>,
 }
 
 /// How the app asks an assistant.
@@ -93,7 +93,7 @@ impl Desk {
                 .ok()
                 .and_then(|run| serde_json::from_slice(&run).ok()),
         };
-        calls().map(way).collect()
+        calls().into_iter().map(way).collect()
     }
 
     fn run_path(&self, assistant: Assistant) -> PathBuf {
@@ -198,14 +198,15 @@ impl Desk {
     }
 }
 
-/// The assistants that can write on this PC. Takes a moment, because it asks them.
+/// The assistants that can write on this PC.
 pub fn ready() -> Vec<Assistant> {
-    calls().map(|(assistant, _)| assistant).collect()
+    calls().into_iter().map(|(assistant, _)| assistant).collect()
 }
 
-fn calls() -> impl Iterator<Item = (Assistant, Call)> {
+/// Asks all of them at once, and only what they answer without the internet.
+fn calls() -> Vec<(Assistant, Call)> {
     let all = [Assistant::Claude, Assistant::ChatGpt, Assistant::Antigravity, Assistant::OpenCode];
-    all.into_iter().filter_map(|assistant| {
+    let ready = |assistant: Assistant| {
         let program = program(assistant)?;
         let is_ready = match assistant {
             Assistant::Claude => brief_answer(&program, &["auth", "status"]).is_some(),
@@ -214,6 +215,10 @@ fn calls() -> impl Iterator<Item = (Assistant, Call)> {
             Assistant::Antigravity | Assistant::OpenCode => true,
         };
         is_ready.then(|| call(assistant, &program).ok()).flatten().map(|call| (assistant, call))
+    };
+    std::thread::scope(|scope| {
+        let asked = all.map(|assistant| scope.spawn(move || ready(assistant)));
+        asked.into_iter().filter_map(|asked| asked.join().unwrap()).collect()
     })
 }
 
@@ -288,9 +293,7 @@ fn call(assistant: Assistant, program: &Path) -> Result<Call> {
         ],
         Assistant::Antigravity => {
             let version = brief_answer(program, &["--version"]).context("Antigravity does not start")?;
-            let model = brief_answer(program, &antigravity::MODEL_QUESTION)
-                .context("Antigravity is not signed in")?;
-            return antigravity::call(&version, &model);
+            return antigravity::call(&version);
         }
         Assistant::OpenCode => {
             let model = opencode::model().context("no model is set in OpenCode")?;
@@ -308,12 +311,14 @@ struct Reply {
 }
 
 fn reply(assistant: Assistant, call: &Call, answer: String, log: &str) -> Result<Reply> {
-    let run = Run { model: call.model.clone(), effort: None };
     match assistant {
         Assistant::Claude => claude_reply(&answer),
         Assistant::ChatGpt => Ok(Reply { text: answer, run: codex_run(log) }),
-        Assistant::Antigravity => Ok(Reply { text: antigravity::text(&answer)?, run }),
-        Assistant::OpenCode => Ok(Reply { text: opencode::text(&answer)?, run }),
+        Assistant::Antigravity => Ok(Reply { text: antigravity::text(&answer)?, run: antigravity::run(log) }),
+        Assistant::OpenCode => {
+            let run = Run { model: call.model.clone(), effort: None };
+            Ok(Reply { text: opencode::text(&answer)?, run })
+        }
     }
 }
 
@@ -420,7 +425,13 @@ fn write(
     if !status.success() {
         bail!("the assistant failed with {status}: {} {}", complaint.trim(), answer.trim());
     }
-    reply(assistant, call, answer, &complaint)
+    let log = match assistant {
+        Assistant::Antigravity => {
+            std::fs::read_to_string(folder.0.join(antigravity::LOG)).unwrap_or_default()
+        }
+        _ => complaint,
+    };
+    reply(assistant, call, answer, &log)
 }
 
 /// Deletes the transcript from the history of a program that cannot do without one.

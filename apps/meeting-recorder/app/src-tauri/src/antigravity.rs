@@ -8,7 +8,7 @@ use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::assistant::Call;
+use crate::assistant::{Call, Run};
 
 const AGENT: &str = "artifact-share-minutes";
 
@@ -35,22 +35,33 @@ const OLDEST: [u32; 3] = [1, 6, 7];
 /// Antigravity cuts a longer message off at 192,000 bytes.
 const LONGEST: usize = 180_000;
 
-/// Answered from the settings, and only after a sign-in.
-pub const MODEL_QUESTION: [&str; 5] = ["--no-server", "--output-format", "json", "-p", "/model"];
+/// In the folder it runs in, so it goes away with it.
+pub const LOG: &str = "antigravity.log";
 
-pub fn call(version: &str, model_answer: &str) -> Result<Call> {
+/// Does not find out whether the user is signed in. Every command that tells asks Google first, which
+/// takes more than ten seconds on a bad connection. Without a sign-in, the answer is an error.
+pub fn call(version: &str) -> Result<Call> {
     ensure!(is_known(version), "Antigravity {} is too old", version.trim());
-    let answer: Value = serde_json::from_str(model_answer)?;
-    let model = answer["command"]["data"]["id"].as_str().context("Antigravity does not tell its model")?;
     // The server in the background could have read the agents before this one was there.
-    let arguments = ["--no-server", "--agent", AGENT, "--model", model];
+    let arguments = ["--no-server", "--agent", AGENT, "--log-file", LOG];
     let formats = ["--input-format", "stream-json", "--output-format", "stream-json"];
     Ok(Call {
         arguments: arguments.into_iter().chain(formats).map(String::from).collect(),
         file: Some((AGENT_PATH, AGENT_FILE)),
-        model: Some(model.into()),
         ..Call::default()
     })
+}
+
+/// Only the log names the model, as in `label="Gemini Neon (High)"`.
+pub fn run(log: &str) -> Run {
+    let label = log.lines().rev().find_map(|line| {
+        line.split_once("selected model override")?.1.split_once("label=\"")?.1.split_once('"')
+    });
+    let Some((label, _)) = label else { return Run::default() };
+    match label.strip_suffix(')').and_then(|label| label.rsplit_once(" (")) {
+        Some((model, effort)) => Run { model: Some(model.into()), effort: Some(effort.to_lowercase()) },
+        None => Run { model: Some(label.into()), effort: None },
+    }
 }
 
 fn is_known(version: &str) -> bool {
@@ -126,14 +137,10 @@ pub fn traces(answer: &str) -> Option<(Vec<String>, PathBuf)> {
 mod tests {
     use super::*;
 
-    const MODEL: &str = r#"{"status":"SUCCESS","command":{"name":"model","data":{"id":"gemini-x"}}}"#;
-
     #[test]
     fn the_agent_has_no_tools() {
-        let Call { arguments, file, model, .. } = call("1.6.7\n", MODEL).unwrap();
+        let Call { arguments, file, .. } = call("1.6.7\n").unwrap();
         assert!(arguments.windows(2).any(|pair| pair == ["--agent", AGENT]));
-        assert!(arguments.windows(2).any(|pair| pair == ["--model", "gemini-x"]));
-        assert_eq!(model.as_deref(), Some("gemini-x"));
         let (path, text) = file.unwrap();
         assert!(path.ends_with(&format!("/{AGENT}.md")));
         for line in
@@ -153,9 +160,21 @@ mod tests {
             ("1.5.30", false),
             ("dev", false),
         ] {
-            assert_eq!(call(version, MODEL).is_ok(), is_used, "{version}");
+            assert_eq!(call(version).is_ok(), is_used, "{version}");
         }
-        assert!(call("1.6.7", r#"{"status":"ERROR"}"#).is_err());
+    }
+
+    #[test]
+    fn the_log_names_the_model_and_effort() {
+        let line = |label: &str| {
+            format!(
+                "I0102 04:01:42 1 x.go:568] Propagating selected model override to backend: label=\"{label}\"\n"
+            )
+        };
+        let log = format!("model=\"\"\n{}{}end", line("First (Low)"), line("Gemini Neon (High)"));
+        assert_eq!(run(&log), Run { model: Some("Gemini Neon".into()), effort: Some("high".into()) });
+        assert_eq!(run(&line("own")), Run { model: Some("own".into()), effort: None });
+        assert_eq!(run("something else"), Run::default());
     }
 
     #[test]
