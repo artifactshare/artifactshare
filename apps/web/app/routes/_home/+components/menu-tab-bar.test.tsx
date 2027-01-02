@@ -1,16 +1,21 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { MemoryRouter } from 'react-router'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, test } from 'vitest'
 import { MenuTabBar } from './menu-tab-bar'
 import { tabBarNav } from '~/components/app/menu-items'
 import { iconGlyph } from '~/test/icon-glyph'
 
 function renderAt(pathname: string) {
-  return renderToStaticMarkup(
-    <MemoryRouter initialEntries={[pathname]}>
-      <MenuTabBar workspaceName="Workspace" skills />
-    </MemoryRouter>,
+  const router = createMemoryRouter(
+    [
+      {
+        path: '*',
+        element: <MenuTabBar workspaceName="Workspace" skills />,
+      },
+    ],
+    { initialEntries: [pathname] },
   )
+  return renderToStaticMarkup(<RouterProvider router={router} />)
 }
 
 function tabs(html: string) {
