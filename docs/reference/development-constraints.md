@@ -23,6 +23,7 @@
   - Kysely プラグインは、クエリビルダーが組み立てた最終の `OperationNode` を実行・コンパイル前に検査し、変数や配列を経由した場合も含めて 6 項以上の compound SELECT と 101 個以上のバインドパラメーターを拒否します。このプラグインは本番 D1 接続とテスト用 SQLite 接続の両方に入れます。
   - `scripts/check-d1-compatibility.mjs` は、本番コードの Kysely 接続にこのプラグインが組み込まれていることを強制し、同じ式に直接書かれた生 SQL・カスタムコンパイル・D1 `prepare`・`join` を AST で検査します（データフローは追わず、クエリビルダーの組み立ては実行時プラグインが検査します）。制限内の compound SELECT は `EXISTS` や raw interpolation を含めて許可されます。
   - Wrangler Test Harness の D1 スイートは、既存の Wrangler 設定から全マイグレーションを適用し、D1 固有の SQL 境界とデータ入りテーブルの再構築を CI で検証します。
+  - ユニットテストの SQLite 接続は、アプリケーションコードの `SELECT` がテーブル全体、または特定種別の `activities` の全履歴を読む場合にテストを失敗させます（`apps/web/app/test/whole-table-reads.ts`）。全行を読む必要がある定期ジョブなどは、同じファイルの一覧に理由とともに登録します。よく使われる読み取りクエリがほかのワークスペースのデータ量に左右されないことは、`apps/web/app/d1-tests/hot-query-rows-read.test.ts` で D1 の読み取り行数をもとに検証します。
 - **人が判断する現行規則**:
   - 利用者入力による部分一致検索では、50 バイトのパターン上限がある `LIKE`/`GLOB` ではなく `instr()` を使い、入力全文の意味を保ちます。
   - TypeScript の型より先に、スキーマとマイグレーションの `CHECK`・`UNIQUE`・外部キー制約を確認します。`UNIQUE` 列へ重複インデックスを作りません。

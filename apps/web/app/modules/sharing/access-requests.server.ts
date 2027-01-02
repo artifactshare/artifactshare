@@ -437,7 +437,7 @@ function receivedBaseQuery(db: Kysely<DB>, user: SessionUser) {
       'current_version.id',
       's.current_version_id',
     )
-    .where('ar.status', '=', 'pending')
+    .where(sql<boolean>`ar.status = 'pending'`)
     .where(currentAccessRequestHandlerPredicate(user.id))
 }
 

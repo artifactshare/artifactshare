@@ -6,6 +6,7 @@ import { DatabaseSync as DatabaseSyncCtor } from 'node:sqlite'
 import { Kysely, SqliteDialect } from 'kysely'
 import { d1CompatibilityPlugin } from '~/lib/d1-compatibility.server'
 import type { DB } from '~/types/db'
+import { rejectWholeTableRead } from './whole-table-reads'
 
 const DB_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../db')
 const MIGRATIONS_DIR = join(DB_DIR, 'migrations')
@@ -79,6 +80,7 @@ export function createD1MockFromSqliteRef(sqliteRef: {
         const all = async () => {
           const sqlite = sqliteRef.current
           if (!sqlite) throw new Error('sqlite not bound in test')
+          rejectWholeTableRead(sql)
           const stmt = sqlite.prepare(sql)
           if (isSqliteReaderStatement(sql)) {
             const results = stmt.all(...(params as never[]))
@@ -125,6 +127,7 @@ function sqliteDatabaseBridge(db: DatabaseSync) {
   return {
     close: () => db.close(),
     prepare: (sql: string) => {
+      rejectWholeTableRead(sql)
       const stmt = db.prepare(sql)
       return {
         reader: isSqliteReaderStatement(sql),

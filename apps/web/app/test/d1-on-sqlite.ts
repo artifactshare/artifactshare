@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { rejectWholeTableRead } from './whole-table-reads'
 
 // A D1Database-shaped binding over node:sqlite, for service tests that need
 // real SQL and D1's batch and change-metadata semantics without starting
@@ -25,6 +26,7 @@ function scalar(sqlite: DatabaseSync, sql: string): number {
 }
 
 function execute(sqlite: DatabaseSync, { sql, params }: Bound): Result {
+  rejectWholeTableRead(sql)
   const statement = sqlite.prepare(sql)
   // node:sqlite binds numbers, not booleans.
   const values = params.map((param) =>

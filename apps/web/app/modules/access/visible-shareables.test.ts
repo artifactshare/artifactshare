@@ -5,7 +5,8 @@ import {
   seedAccessMatrix,
 } from '~/test/access-matrix-fixture'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
-import { visibleShareables } from './visible-shareables'
+import { projectAccessAllowedSql } from './facts'
+import { projectInReachSql, visibleShareables } from './visible-shareables'
 
 test('a viewer workspace and what they hold outside it add up to everything they can list, once each', async () => {
   const { db, sqlite } = createMigratedInMemoryDb()
@@ -52,5 +53,28 @@ test('a viewer workspace and what they hold outside it add up to everything they
 
   expect(mismatches.slice(0, 20)).toEqual([])
   expect(listedOutside).toBeGreaterThan(0)
+  await db.destroy()
+}, 60_000)
+
+test('every project a viewer may open is one the project lists start from', async () => {
+  const { db, sqlite } = createMigratedInMemoryDb()
+  const viewers = seedAccessMatrix(sqlite)
+  let elsewhere = 0
+  for (const { id } of viewers) {
+    const open = await db
+      .selectFrom('artifact_containers as c')
+      .innerJoin('users as viewer', (join) => join.on('viewer.id', '=', id))
+      .select([
+        'c.id',
+        'c.workspace_id',
+        'viewer.workspace_id as home',
+        projectInReachSql('c', id).as('inReach'),
+      ])
+      .where(projectAccessAllowedSql('c', 'viewer'))
+      .execute()
+    expect(open.filter((project) => !project.inReach)).toEqual([])
+    elsewhere += open.filter((c) => c.workspace_id !== c.home).length
+  }
+  expect(elsewhere).toBeGreaterThan(0)
   await db.destroy()
 }, 60_000)

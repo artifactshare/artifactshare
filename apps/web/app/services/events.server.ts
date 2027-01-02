@@ -245,6 +245,7 @@ async function readProjectShareRows(
   cursor: FeedCursor | undefined,
   limit: number,
 ) {
+  const projectId = scope.kind === 'project' ? scope.project.projectId : null
   const id = sql<string>`('share:' || arrivals.container_id || ':' || arrivals.shareable_id)`
   return await db
     .selectFrom('project_arrivals as arrivals')
@@ -275,6 +276,9 @@ async function readProjectShareRows(
       'projectContainers.owner_user_id as containerOwnerId',
     ])
     .where('arrivals.actor_user_id', 'is not', null)
+    .$if(projectId !== null, (query) =>
+      query.where('arrivals.container_id', '=', projectId),
+    )
     .$if(rules.concernsViewer, (query) =>
       query
         .where('arrivals.actor_user_id', '<>', user.id)

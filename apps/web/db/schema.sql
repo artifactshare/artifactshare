@@ -268,6 +268,7 @@ CREATE TABLE project_share_defaults (
   updated_at            TEXT NOT NULL,
   UNIQUE (project_container_id, email)
 );
+CREATE INDEX project_share_defaults_created_by ON project_share_defaults(created_by_id, updated_at DESC);
 CREATE INDEX project_share_defaults_email
   ON project_share_defaults(email);
 CREATE TRIGGER project_share_defaults_project_only_insert
@@ -642,6 +643,7 @@ CREATE TABLE shareable_grants (
   PRIMARY KEY (shareable_id, granted_email)
 );
 CREATE INDEX idx_shareable_grants_email ON shareable_grants(granted_email);
+CREATE INDEX shareable_grants_granted_by ON shareable_grants(granted_by, granted_at DESC);
 
 CREATE TABLE link_publication_attempts (
   workspace_id   TEXT NOT NULL

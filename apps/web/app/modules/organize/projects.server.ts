@@ -8,6 +8,7 @@ import type {
 import {
   canActOnUnarchivedProject,
   projectAccessAllowedSql,
+  sharedProjectIdsSql,
   projectActionAllowedSql,
   visibleFiles,
   workspaceAccessRevokedSql,
@@ -396,6 +397,7 @@ export async function listSharedProjects(
 ): Promise<SharedProjectSummary[]> {
   const rows = await sharedProjectSummaryQuery(db, viewer)
     .where('c.workspace_id', '!=', viewer.workspaceId)
+    .where(sql<boolean>`c.id IN ${sharedProjectIdsSql(viewer.id)}`)
     .orderBy('file_updated_at', 'desc')
     .orderBy('c.created_at', 'desc')
     .execute()

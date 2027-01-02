@@ -105,24 +105,44 @@ export function visibleShareableSql(
   }
 }
 
-function heldOutsideWorkspaceSql(viewerUserId: string) {
-  const viewerEmail = sql`(
-    SELECT ${lowerEmail('held_viewer.email')}
-    FROM users held_viewer
-    WHERE held_viewer.id = ${viewerUserId}
+const viewerEmailSql = (viewerUserId: string) => sql`(
+  SELECT ${lowerEmail('held_viewer.email')}
+  FROM users held_viewer
+  WHERE held_viewer.id = ${viewerUserId}
+)`
+
+export function sharedProjectIdsSql(viewerUserId: string) {
+  return sql<string>`(
+    SELECT held_project.project_container_id
+    FROM project_share_defaults held_project
+    WHERE ${lowerEmail('held_project.email')} = ${viewerEmailSql(viewerUserId)}
   )`
+}
+
+function heldOutsideWorkspaceSql(viewerUserId: string) {
   return sql<boolean>`(
     shareables.owner_user_id = ${viewerUserId}
     OR shareables.id IN (
       SELECT held_grant.shareable_id
       FROM shareable_grants held_grant
-      WHERE ${lowerEmail('held_grant.granted_email')} = ${viewerEmail}
+      WHERE ${lowerEmail('held_grant.granted_email')} = ${viewerEmailSql(viewerUserId)}
     )
-    OR shareables.container_id IN (
-      SELECT held_project.project_container_id
-      FROM project_share_defaults held_project
-      WHERE ${lowerEmail('held_project.email')} = ${viewerEmail}
+    OR shareables.container_id IN ${sharedProjectIdsSql(viewerUserId)}
+  )`
+}
+
+export function projectInReachSql(
+  containerAlias: string,
+  viewerUserId: string,
+) {
+  const container = (column: string) => sql.ref(`${containerAlias}.${column}`)
+  return sql<boolean>`(
+    ${container('workspace_id')} = (
+      SELECT home_viewer.workspace_id
+      FROM users home_viewer
+      WHERE home_viewer.id = ${viewerUserId}
     )
+    OR ${container('id')} IN ${sharedProjectIdsSql(viewerUserId)}
   )`
 }
 
