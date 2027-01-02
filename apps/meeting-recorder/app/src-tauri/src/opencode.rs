@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Result, bail};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -17,8 +17,9 @@ const AGENT: &str = "artifact-share-minutes";
 /// Keeps version 2 from starting the server that stays in the background.
 const STANDALONE: &str = "--standalone";
 
-pub fn call(model: String, version: &str) -> Result<Call> {
-    let (agent, own) = match major(version).context("OpenCode does not tell its version")? {
+/// `None` if the version is not clear.
+pub fn call(model: String, version: &str) -> Option<Call> {
+    let (agent, own) = match major(version)? {
         0 | 1 => {
             let agent = json!({ "mode": "primary", "permission": { "*": "deny" } });
             (json!({ "agent": { AGENT: agent } }), ["--pure"].as_slice())
@@ -32,7 +33,7 @@ pub fn call(model: String, version: &str) -> Result<Call> {
     };
     // Without a title, OpenCode sends the request to a second model to get one.
     let common = ["run", "--format", "json", "--title", "minutes", "--agent", AGENT, "--model", &model];
-    Ok(Call {
+    Some(Call {
         arguments: common.iter().chain(own).map(|&argument| argument.into()).collect(),
         variables: vec![("OPENCODE_CONFIG_CONTENT", agent.to_string())],
         model: Some(model),
@@ -152,7 +153,7 @@ mod tests {
             assert!(arguments.windows(2).any(|pair| pair == ["--agent", AGENT]));
             assert_eq!(model.as_deref(), Some("a/b"));
         }
-        assert!(call("a/b".into(), "dev").is_err());
+        assert!(call("a/b".into(), "dev").is_none());
     }
 
     #[test]

@@ -323,7 +323,18 @@ export type AssistantWay = {
   command: string
   last: { model: string | null; effort: string | null } | null
 }
-export const loadAssistantWays = () => invoke<AssistantWay[]>('assistant_ways')
+export type MissingAssistant = {
+  assistant: Assistant
+  need: 'install' | 'update' | 'signin' | 'model'
+  command: string | null
+}
+export type AssistantWays = {
+  ready: AssistantWay[]
+  missing: MissingAssistant[]
+}
+export const loadAssistantWays = () => invoke<AssistantWays>('assistant_ways')
+export const openAssistantGuide = (assistant: Assistant) =>
+  invoke<void>('open_assistant_guide', { assistant })
 
 export type AgentSkill = {
   agents: string[]

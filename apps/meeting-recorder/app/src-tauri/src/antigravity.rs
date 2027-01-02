@@ -40,12 +40,14 @@ pub const LOG: &str = "antigravity.log";
 
 /// Does not find out whether the user is signed in. Every command that tells asks Google first, which
 /// takes more than ten seconds on a bad connection. Without a sign-in, the answer is an error.
-pub fn call(version: &str) -> Result<Call> {
-    ensure!(is_at_least(version, OLDEST), "Antigravity {} is too old", version.trim());
+pub fn call(version: &str) -> Option<Call> {
+    if !is_at_least(version, OLDEST) {
+        return None;
+    }
     // The server in the background could have read the agents before this one was there.
     let arguments = ["--no-server", "--agent", AGENT, "--log-file", LOG];
     let formats = ["--input-format", "stream-json", "--output-format", "stream-json"];
-    Ok(Call {
+    Some(Call {
         arguments: arguments.into_iter().chain(formats).map(String::from).collect(),
         file: Some((AGENT_PATH, AGENT_FILE)),
         ..Call::default()
@@ -155,7 +157,7 @@ mod tests {
             ("1.5.30", false),
             ("dev", false),
         ] {
-            assert_eq!(call(version).is_ok(), is_used, "{version}");
+            assert_eq!(call(version).is_some(), is_used, "{version}");
         }
     }
 

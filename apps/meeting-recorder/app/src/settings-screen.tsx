@@ -66,7 +66,7 @@ export function SettingsScreen({
             <AgentSkillDetails skill={skill} onBack={() => show('ai', view)} />
           ) : (
             <AssistantPrompts
-              ways={ways ?? []}
+              ways={ways?.ready ?? []}
               onBack={() => show('ai', view)}
             />
           )}
