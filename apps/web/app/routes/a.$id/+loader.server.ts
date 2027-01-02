@@ -1,3 +1,4 @@
+import { recordFileAccess } from '~/services/audit/access-log.server'
 import { visibleVersionSql } from '~/modules/access'
 import { firstShareSlackChannel } from '~/services/slack/slack-notifications.server'
 import { loadRecordedMeeting } from '~/services/meeting/meetings.server'
@@ -711,6 +712,7 @@ export async function loader({
       await recencyWrite
       context.get(ctxContext).waitUntil(Promise.all(followUps))
     }
+    if (!isPrefetch) recordFileAccess('artifact.view', shareable.id)
 
     return {
       kind: 'static_site',
@@ -799,6 +801,7 @@ export async function loader({
     await recencyWrite
     context.get(ctxContext).waitUntil(Promise.all(followUps))
   }
+  if (!isPrefetch) recordFileAccess('artifact.view', shareable.id)
 
   return {
     kind: 'ok',
@@ -1126,6 +1129,7 @@ async function buildLinkAnonymousResponse(
       },
       env.ARTIFACT_LIVE,
     )
+    recordFileAccess('artifact.view', shareable.id)
     const signalRecord = viewRecord.then(
       (result) =>
         recordAnonymousViewSignalAndMaybeJudge(db, env, {

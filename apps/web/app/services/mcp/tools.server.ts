@@ -1,3 +1,4 @@
+import { recordFileAccess } from '~/services/audit/access-log.server'
 import { missingImagesField } from '~/lib/image-parts'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import {
@@ -1078,6 +1079,7 @@ export function registerArtifactTools(
       })
       switch (result.kind) {
         case 'ok':
+          recordFileAccess('artifact.view', args.id)
           return jsonResult(result.data)
         case 'not-found':
           return artifactNotViewableError()

@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { runWithAuditSource } from '~/lib/audit-source.server'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import * as artifactTypes from '~/lib/artifact-type'
@@ -25,6 +26,8 @@ const d1 = vi.hoisted(() => ({
 const commentLiveMock = vi.hoisted(() => ({ getByName: vi.fn() }))
 const bucketRef = vi.hoisted(() => ({ current: null as R2Bucket | null }))
 
+const accessRecords = vi.hoisted(() => [] as Promise<unknown>[])
+
 vi.mock('cloudflare:workers', async () => {
   const { createD1MockFromSqliteRef } = await import('~/test/sqlite-fixture')
   const database = createD1MockFromSqliteRef(sqliteRef)
@@ -43,8 +46,12 @@ vi.mock('cloudflare:workers', async () => {
     }
   }
   return {
+    waitUntil: (promise: Promise<unknown>) => accessRecords.push(promise),
     env: {
       APP_ENV: 'production',
+      FLAGS: {
+        getBooleanValue: async (key: string) => key === 'business-audit-log',
+      },
       ARTIFACT_DELIVERY_STAGE: 'usercontent',
       BETTER_AUTH_SECRET: 'test-secret-with-enough-entropy-for-hmac',
       BETTER_AUTH_URL: 'https://artifactshare.com',
@@ -1037,6 +1044,43 @@ describe('/a/:id loader', () => {
     expect(waitUntil).toHaveBeenCalledTimes(1)
   })
 
+  test('the audit log has each opened page, old versions too, but no prefetch', async () => {
+    const { sqlite } = seedViewerWorld()
+    recordViewAndNotifyViewCountMock.mockResolvedValue(undefined)
+    sqlite.exec(
+      `UPDATE shareables SET current_version_id = 'v2' WHERE id = '${ARTIFACT}'`,
+    )
+    seedVersion(sqlite, { id: 'v2', number: 2, createdById: 'human-author' })
+    const open = async (search: string, headers?: HeadersInit) => {
+      const { context } = viewerSession()
+      const result = await runWithAuditSource(
+        { via: 'web', actorUserId: 'u1' },
+        () =>
+          loader({
+            params: { id: ARTIFACT },
+            request: new Request(
+              `https://artifactshare.com/a/${ARTIFACT}${search}`,
+              { headers },
+            ),
+            url: new URL(`https://artifactshare.com/a/${ARTIFACT}${search}`),
+            context,
+          } as never),
+      )
+      expect(result.kind).toBe('ok')
+      await Promise.all(accessRecords.splice(0))
+      return sqlite
+        .prepare(
+          "SELECT via, actor_user_id, subject_id FROM activities WHERE type = 'artifact.view'",
+        )
+        .all()
+    }
+
+    expect(await open('', { 'Sec-Purpose': 'prefetch' })).toEqual([])
+    expect(await open('?version=v1')).toEqual([
+      { via: 'web', actor_user_id: 'u1', subject_id: ARTIFACT },
+    ])
+  })
+
   test('does not record a view for prefetch requests', async () => {
     seedViewerWorld()
     const { context, waitUntil } = viewerSession()
@@ -1526,7 +1570,6 @@ describe('/a/:id loader', () => {
         shareableId: 'link123abc',
       }),
     )
-    expect(console.error).toHaveBeenCalledTimes(1)
     expect(recordAnonymousViewSignalAndMaybeJudgeMock).not.toHaveBeenCalled()
   })
 

@@ -1,3 +1,4 @@
+import { WRITTEN_ACTIVITY_SQL } from '~/test/activity-fixtures'
 import type { BillingPlan } from '~/lib/billing-prices'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Kysely } from 'kysely'
@@ -283,7 +284,7 @@ describe('team-management service', () => {
       'plan.change',
       'artifact.delete',
       'owner.transfer',
-      'unknown.action',
+      'bot.stop',
     ]
     for (let i = 0; i < 59; i++) {
       const index = i % actions.length
@@ -2777,6 +2778,7 @@ function readAuditEvents(db: DatabaseSync, workspaceId: string) {
       `SELECT type, subject_type, subject_id, actor_user_id, payload
        FROM activities
        WHERE workspace_id = ? AND subject_type IS NOT NULL
+         AND ${WRITTEN_ACTIVITY_SQL}
        ORDER BY created_at ASC, rowid ASC`,
     )
     .all(workspaceId) as Array<{

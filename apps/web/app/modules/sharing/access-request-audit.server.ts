@@ -141,6 +141,7 @@ async function persistNotificationOutcome(
           id: reservation.eventId,
           workspace_id: reservation.workspaceId,
           actor_user_id: null,
+          via: 'system',
           type: `access_request.${input.channel}.${outcome}`,
           subject_type: 'access_request',
           subject_id: input.requestId,

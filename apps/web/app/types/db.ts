@@ -91,6 +91,7 @@ export interface DB {
   workspace_migration_waits: WorkspaceMigrationWaitsTable
   workspace_migration_wait_alert_state: WorkspaceMigrationWaitAlertStateTable
   activities: ActivitiesTable
+  audit_context: AuditContextTable
   access_request_notification_attempts: { id: string; created_at: string }
   project_pins: ProjectPinsTable
   billing_webhook_events: BillingWebhookEventsTable
@@ -328,10 +329,31 @@ type ActivitySecurityType =
   | 'artifact.update'
   | 'comment.post'
 
+type ActivityWorkspaceLogType =
+  | 'artifact.delete.personal'
+  | 'artifact.download'
+  | 'artifact.move'
+  | 'artifact.view'
+  | 'auth.sign_in'
+  | 'auth.sign_in_failed'
+  | 'auth.sign_out'
+  | 'link.expiry.change'
+  | 'member.add'
+  | 'project.audience.change'
+  | 'project.member.add'
+  | 'project.member.remove'
+  | 'project.member.role_change'
+  | 'share.grant'
+  | 'share.revoke'
+
 interface ActivitiesTable {
   id: string
   workspace_id: string
-  type: ActivityFeedType | ActivityAuditType | ActivitySecurityType
+  type:
+    | ActivityFeedType
+    | ActivityAuditType
+    | ActivitySecurityType
+    | ActivityWorkspaceLogType
   shareable_id: string | null
   actor_user_id: string | null
   subject_type: string | null
@@ -339,6 +361,19 @@ interface ActivitiesTable {
   payload: string | null
   created_at: string
   client_type: 'oauth_client' | 'development' | 'cli_family' | null
+  client_id: string | null
+  via: 'web' | 'cli' | 'mcp' | 'api' | 'bot' | 'system' | null
+  actor_email: string | null
+  actor_name: string | null
+  subject_name: string | null
+  subject_email: string | null
+}
+
+interface AuditContextTable {
+  id: number
+  actor_user_id: string | null
+  via: NonNullable<ActivitiesTable['via']>
+  client_type: string | null
   client_id: string | null
 }
 

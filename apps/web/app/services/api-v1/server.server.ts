@@ -7,6 +7,7 @@ import {
   type OperationId,
 } from '@artifactshare/contract/v1'
 import { env } from 'cloudflare:workers'
+import { runWithAuditSource } from '~/lib/audit-source.server'
 import { apiV1Error } from '~/lib/api-v1-error'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { getLocalJwks } from '~/services/auth/auth.server'
@@ -224,14 +225,22 @@ function answerOperation(
         ? key
         : 'refused' in body
           ? body
-          : await runOperation(
-              id,
-              { db, caller },
+          : await runWithAuditSource(
               {
-                params: params.data,
-                body: body.ok,
-                idempotencyKey: key.ok,
+                via: 'api',
+                actorUserId: user.id,
+                client: { type: 'oauth_client', id: appId },
               },
+              () =>
+                runOperation(
+                  id,
+                  { db, caller },
+                  {
+                    params: params.data,
+                    body: body.ok,
+                    idempotencyKey: key.ok,
+                  },
+                ),
             )
     if ('refused' in result)
       return {

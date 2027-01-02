@@ -13,6 +13,7 @@ import { normalizeBundlePath } from '~/lib/static-site-bundle-paths'
 import { extractTitleFromBytes } from '~/lib/extract-title'
 import { computeFileSha256 } from '~/lib/sha256'
 import { nanoid } from 'nanoid'
+import { runD1Batch } from '~/lib/d1-batch.server'
 import type { ArtifactKind } from '~/lib/shareable-types'
 import { artifactContentType, artifactR2Key } from '../storage.server'
 import { isWorkspaceAccessRevoked } from '~/modules/access'
@@ -213,14 +214,25 @@ export async function reserveContributorSlot(
     .where('id', '=', reservationId)
     .executeTakeFirst()
   if (reserved) {
-    await sql`
-      INSERT INTO workspace_members (
-        workspace_id, user_id, role, status, created_at, updated_at
-      )
-      VALUES (${workspaceId}, ${userId}, 'member', 'active', ${now}, ${now})
-      ON CONFLICT(workspace_id, user_id) DO UPDATE SET updated_at = ${now}
-        WHERE workspace_members.status != 'removed'
-    `.execute(db)
+    await runD1Batch(
+      db,
+      db
+        .insertInto('workspace_members')
+        .values({
+          workspace_id: workspaceId,
+          user_id: userId,
+          role: 'member',
+          status: 'active',
+          created_at: now,
+          updated_at: now,
+        })
+        .onConflict((conflict) =>
+          conflict
+            .columns(['workspace_id', 'user_id'])
+            .doUpdateSet({ updated_at: now })
+            .where('workspace_members.status', '!=', 'removed'),
+        ),
+    )
     return { kind: 'ok', slot: { workspaceId, userId, reservationId } }
   }
 

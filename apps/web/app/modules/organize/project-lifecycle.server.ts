@@ -1,4 +1,4 @@
-import { type Kysely, sql } from 'kysely'
+import { type Compilable, type InferResult, type Kysely, sql } from 'kysely'
 import type { DB } from '~/types/db'
 import type {
   ProjectBaseVisibility,
@@ -26,7 +26,11 @@ import {
   createRequestFor,
   createRequestQueries,
 } from '~/services/create-requests.server'
-import { runD1Batch } from '~/lib/d1-batch.server'
+import {
+  batchRows,
+  runD1Batch,
+  runD1BatchWithResults,
+} from '~/lib/d1-batch.server'
 import {
   projectAccessAllowedSql,
   projectActionAllowedSql,
@@ -256,7 +260,7 @@ export async function updateProjectContainer(
   const now = nowIso()
   let result
   try {
-    result = await db
+    const update = db
       .updateTable('artifact_containers')
       .set({
         name: input.name,
@@ -270,7 +274,8 @@ export async function updateProjectContainer(
       .where('kind', '=', 'project')
       .where('archived_at', 'is', null)
       .returning(['id', 'name', 'base_visibility'])
-      .executeTakeFirst()
+    const [updated] = await runD1BatchWithResults(db, update)
+    result = batchRows<InferResult<typeof update>[number]>(updated)[0]
   } catch (error) {
     if (
       isSqliteConstraintError(error) &&
@@ -582,7 +587,7 @@ async function restoreProjectContainer(
   const now = nowIso()
 
   if (limit !== null) {
-    let result
+    let restored
     const metadataAssignments = settings
       ? sql`
           name = ${settings.name},
@@ -592,7 +597,7 @@ async function restoreProjectContainer(
         `
       : sql``
     try {
-      result = await sql`
+      const restore = sql<{ id: string }>`
         UPDATE artifact_containers
       SET ${metadataAssignments}
           archived_at = NULL,
@@ -610,7 +615,13 @@ async function restoreProjectContainer(
               AND archived_at IS NULL
           ) < ${limit}
         )
-      `.execute(db)
+      RETURNING id
+      `
+      const [result] = await runD1BatchWithResults(db, {
+        compile: () => restore.compile(db),
+        execute: async () => (await restore.execute(db)).rows,
+      } as Compilable<unknown>)
+      restored = batchRows<{ id: string }>(result).length > 0
     } catch (error) {
       if (
         isSqliteConstraintError(error) &&
@@ -625,7 +636,7 @@ async function restoreProjectContainer(
       }
       throw error
     }
-    if (Number(result.numAffectedRows ?? 0n) === 0) {
+    if (!restored) {
       return {
         kind: 'project-limit-reached',
         limit,
@@ -639,27 +650,29 @@ async function restoreProjectContainer(
   }
 
   try {
-    await db
-      .updateTable('artifact_containers')
-      .set(
-        settings
-          ? {
-              name: settings.name,
-              description: settings.description,
-              base_visibility: settings.baseVisibility,
-              workspace_default_role: settings.workspaceDefaultRole,
-              archived_at: null,
-              updated_at: now,
-            }
-          : {
-              archived_at: null,
-              updated_at: now,
-            },
-      )
-      .where('id', '=', projectId)
-      .where('workspace_id', '=', workspaceId)
-      .where('kind', '=', 'project')
-      .executeTakeFirst()
+    await runD1Batch(
+      db,
+      db
+        .updateTable('artifact_containers')
+        .set(
+          settings
+            ? {
+                name: settings.name,
+                description: settings.description,
+                base_visibility: settings.baseVisibility,
+                workspace_default_role: settings.workspaceDefaultRole,
+                archived_at: null,
+                updated_at: now,
+              }
+            : {
+                archived_at: null,
+                updated_at: now,
+              },
+        )
+        .where('id', '=', projectId)
+        .where('workspace_id', '=', workspaceId)
+        .where('kind', '=', 'project'),
+    )
   } catch (error) {
     if (
       isSqliteConstraintError(error) &&

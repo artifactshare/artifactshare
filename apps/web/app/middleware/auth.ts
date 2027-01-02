@@ -22,6 +22,7 @@ import {
 import { errorResponse } from '~/lib/api-errors'
 import { BOT_TOKEN_PREFIX } from '~/lib/bot-account'
 import { authSourceContext, cliAuthorityContext, userContext } from './context'
+import { runWithAuditSource } from '~/lib/audit-source.server'
 
 const AUTH_OBSERVATION_SAMPLE_RATE = 0.05
 
@@ -45,7 +46,10 @@ export const sessionMiddleware = settingsSubmissionMiddleware(
       },
       url,
     )
-    return next()
+    return runWithAuditSource(
+      { via: 'web', actorUserId: user?.id ?? null },
+      next,
+    )
   },
 )
 
@@ -126,6 +130,13 @@ export const requireUserApiWithBearerMiddleware: MiddlewareFunction = async (
     if (limited) throw limited
     if (!allowsCliOperation(bearer.authority, request.method, url.pathname))
       throw cliScopeDeniedResponse()
+    return runWithAuditSource(
+      {
+        via: bearer.user.kind === 'bot' ? 'bot' : 'cli',
+        actorUserId: bearer.user.id,
+      },
+      next,
+    )
   }
   if (context.get(userContext)) return next()
   if (bearer.kind === 'unimported-bot-token')

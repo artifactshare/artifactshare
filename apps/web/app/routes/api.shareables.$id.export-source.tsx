@@ -1,3 +1,4 @@
+import { recordFileAccess } from '~/services/audit/access-log.server'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
@@ -17,6 +18,9 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
     id: params.id,
     path,
   })
-  if (result.kind === 'ok') return Response.json(result.data)
+  if (result.kind === 'ok') {
+    recordFileAccess('artifact.download', params.id)
+    return Response.json(result.data)
+  }
   return exportSourceErrorResponse(result)
 }

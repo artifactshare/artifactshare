@@ -3,6 +3,7 @@ import { nanoid } from 'nanoid'
 import { bodyRecoveryHtml } from '~/lib/body-recovery'
 import { signSandboxUrl } from '~/lib/sandbox-token'
 import { authorizeSandboxDelivery } from '~/services/sandbox/sandbox-delivery.server'
+import { recordFileAccess } from '~/services/audit/access-log.server'
 import { withDb } from '~/services/db.server'
 import type { Route } from './+types/a.$id.body'
 
@@ -44,6 +45,7 @@ export async function loader(args: Route.LoaderArgs) {
     env,
     version.entrypoint_path ?? undefined,
   )
+  recordFileAccess('artifact.view', shareable.id)
   return new Response(null, {
     status: 302,
     headers: { ...headers, Location: location },

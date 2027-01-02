@@ -2,8 +2,10 @@ import type { GenericEndpointContext } from '@better-auth/core'
 import { isAPIError } from 'better-auth/api'
 import { type Insertable, type Kysely, sql } from 'kysely'
 import { nanoid } from 'nanoid'
+import { waitUntil } from 'cloudflare:workers'
 import { nowIso } from '~/lib/datetime'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
+import { recordSignInAudit } from '~/services/audit/access-log.server'
 import type { DB } from '~/types/db'
 
 const SIGN_IN_EVENT_RETENTION_DAYS = 400
@@ -108,15 +110,27 @@ async function insertEvent(
   >,
 ): Promise<void> {
   try {
+    const values = await event()
+    const at = nowIso()
     await db
       .insertInto('sign_in_events')
       .values({
-        ...(await event()),
+        ...values,
         id: nanoid(),
         ip_address: ctx.headers?.get('cf-connecting-ip') ?? null,
-        created_at: nowIso(),
+        created_at: at,
       })
       .execute()
+    if (values.user_id)
+      waitUntil(
+        recordSignInAudit(db, {
+          kind: values.kind,
+          userId: values.user_id,
+          method: values.method ?? null,
+          reason: values.reason ?? null,
+          at,
+        }),
+      )
   } catch (error) {
     logErrorDiagnostic('sign_in_event_insert_failed', error)
   }

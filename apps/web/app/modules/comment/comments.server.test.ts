@@ -1,3 +1,4 @@
+import { writtenActivities } from '~/test/activity-fixtures'
 import { d1DatabaseFor } from '~/lib/d1-database-registry.server'
 import {
   artifactSupportsComments,
@@ -229,8 +230,7 @@ describe('comments server', () => {
     ])
     expect(threads[0]?.updatedAt).toBe('2026-05-29T00:05:00.000Z')
 
-    const events = await fixture.db
-      .selectFrom('activities')
+    const events = await writtenActivities(fixture.db)
       .selectAll()
       .orderBy('created_at', 'asc')
       .execute()

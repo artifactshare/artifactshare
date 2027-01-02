@@ -42,6 +42,18 @@ export async function isWorkspaceAccessRevoked(
   return row !== undefined
 }
 
+export async function shareableWorkspaceId(
+  db: Kysely<DB>,
+  shareableId: string,
+): Promise<string | null> {
+  const row = await db
+    .selectFrom('shareables')
+    .select('workspace_id')
+    .where('id', '=', shareableId)
+    .executeTakeFirst()
+  return row?.workspace_id ?? null
+}
+
 export async function isActiveShareableOwner(
   db: Kysely<DB>,
   shareable: { owner_user_id: string; workspace_id: string },

@@ -6,7 +6,11 @@ import { nowIso } from '~/lib/datetime'
 import { displayTitle } from '~/lib/display-title'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
-import { runD1Batch } from '~/lib/d1-batch.server'
+import {
+  batchRows,
+  runD1Batch,
+  runD1BatchWithResults,
+} from '~/lib/d1-batch.server'
 import {
   canActOnUnarchivedProject,
   inProjectWorkspaceSql,
@@ -164,7 +168,7 @@ export async function createAccessRequest(
   if (!handler) return { kind: 'not-available' }
 
   try {
-    const inserted = await db
+    const insert = db
       .insertInto('access_requests')
       .columns([
         'id',
@@ -195,8 +199,8 @@ export async function createAccessRequest(
           ]),
       )
       .returning('id')
-      .executeTakeFirst()
-    if (!inserted) {
+    const [inserted] = await runD1BatchWithResults(db, insert)
+    if (batchRows(inserted).length === 0) {
       const raced = await pendingRequestFor(db, shareableId, user.id)
       if (raced) return { kind: 'pending', requestId: raced.id }
       return attempt < 2

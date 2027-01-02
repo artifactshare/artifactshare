@@ -190,44 +190,45 @@ async function deleteShareableWithAuthority(
           .where(deleteGuard),
       ),
   ]
-  if (
-    shareable.container_kind === 'project' &&
-    shareable.container_id !== null
-  ) {
-    batch.push(
-      db
-        .insertInto('activities')
-        .columns([
-          'id',
-          'workspace_id',
-          'actor_user_id',
-          'type',
-          'subject_type',
-          'subject_id',
-          'payload',
-          'created_at',
-        ])
-        .expression((eb) =>
-          eb
-            .selectFrom('shareables')
-            .where(deleteGuard)
-            .select([
-              eb.val(nanoid(16)).as('id'),
-              'shareables.workspace_id',
-              eb.val(user.id).as('actor_user_id'),
-              eb.val('artifact.delete').as('type'),
-              eb.val('shareable').as('subject_type'),
-              'shareables.id as subject_id',
-              sql<string>`json_object(
+  batch.push(
+    db
+      .insertInto('activities')
+      .columns([
+        'id',
+        'workspace_id',
+        'actor_user_id',
+        'type',
+        'subject_type',
+        'subject_id',
+        'payload',
+        'created_at',
+      ])
+      .expression((eb) =>
+        eb
+          .selectFrom('shareables')
+          .where(deleteGuard)
+          .select([
+            eb.val(nanoid(16)).as('id'),
+            'shareables.workspace_id',
+            eb.val(user.id).as('actor_user_id'),
+            eb
+              .val(
+                shareable.container_kind === 'project'
+                  ? 'artifact.delete'
+                  : 'artifact.delete.personal',
+              )
+              .as('type'),
+            eb.val('shareable').as('subject_type'),
+            'shareables.id as subject_id',
+            sql<string>`json_object(
                 'name', shareables.name,
                 'project_container_id', shareables.container_id,
                 'owner_user_id', shareables.owner_user_id
               )`.as('payload'),
-              eb.val(now).as('created_at'),
-            ]),
-        ),
-    )
-  }
+            eb.val(now).as('created_at'),
+          ]),
+      ),
+  )
   const deleteIndex = batch.length
   batch.push(db.deleteFrom('shareables').where(deleteGuard).returning('id'))
   let batchResults: unknown[]

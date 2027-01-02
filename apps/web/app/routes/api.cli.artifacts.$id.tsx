@@ -1,3 +1,4 @@
+import { recordFileAccess } from '~/services/audit/access-log.server'
 import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import {
@@ -110,10 +111,12 @@ export async function loader({
         baseUrl: url.origin,
         ...(url.searchParams.has('offset') ? { offset } : {}),
       })
-      if (result.kind === 'ok')
+      if (result.kind === 'ok') {
+        recordFileAccess('artifact.view', id)
         return Response.json(
           PublisherArtifactReadResponseSchema.parse(result.data),
         )
+      }
       if (result.kind === 'invalid-offset')
         return errorResponse(
           'invalid-offset',
@@ -152,6 +155,7 @@ export async function loader({
     })
     if (result.kind === 'ok') {
       recordBotRead(db, context, 'artifact.read', { type: 'shareable', id })
+      recordFileAccess('artifact.view', id)
       return Response.json(ArtifactGetResponseSchema.parse(result.data))
     }
     if (result.kind === 'invalid-offset')

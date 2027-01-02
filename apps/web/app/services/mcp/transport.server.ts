@@ -4,6 +4,7 @@ import {
 } from '~/services/auth/oauth-verification.server'
 import { env } from 'cloudflare:workers'
 import { methodNotAllowed } from '~/lib/api-errors'
+import { runWithAuditSource } from '~/lib/audit-source.server'
 import { isProduction } from '~/lib/hosts'
 import { mcpResourceUrl } from '~/lib/mcp-metadata'
 import { getLocalJwks } from '~/services/auth/auth.server'
@@ -41,7 +42,7 @@ function runMcp(
         return serviceUnavailable()
       }
     }
-    return await serveMcpRequest(request, {
+    const requestContext = {
       identity,
       readOnly,
       ...(await mcpSkillsFlags(db, identity.userId)),
@@ -52,7 +53,18 @@ function runMcp(
         perUser: env.MCP_RATELIMIT_USER,
         perWorkspace: env.MCP_RATELIMIT_WORKSPACE,
       },
-    })
+    }
+    return await runWithAuditSource(
+      {
+        via: 'mcp',
+        actorUserId: identity.userId,
+        client: {
+          type: identity.mode === 'dev' ? 'development' : 'oauth_client',
+          id: identity.clientId,
+        },
+      },
+      () => serveMcpRequest(request, requestContext),
+    )
   })
 }
 
