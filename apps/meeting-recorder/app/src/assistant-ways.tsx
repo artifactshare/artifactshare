@@ -20,6 +20,7 @@ const TOOLS: Record<Assistant, string> = {
   claude: 'Claude Code',
   chatgpt: 'Codex',
   antigravity: 'Antigravity',
+  grok: 'Grok Build',
   opencode: 'OpenCode',
 }
 

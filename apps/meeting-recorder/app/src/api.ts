@@ -131,7 +131,12 @@ export type Detail = {
   minutes_shared: boolean
 }
 
-export type Assistant = 'claude' | 'chatgpt' | 'antigravity' | 'opencode'
+export type Assistant =
+  | 'claude'
+  | 'chatgpt'
+  | 'antigravity'
+  | 'grok'
+  | 'opencode'
 export type SharedText = 'transcript' | 'minutes'
 
 export type Todo = {
