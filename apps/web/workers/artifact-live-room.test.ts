@@ -1250,7 +1250,10 @@ describe('ArtifactLiveRoom bounded admission and delivery', () => {
     })
 
     function answerLater(db: D1Database) {
-      const { promise, resolve: answer } = Promise.withResolvers<void>()
+      let answer = () => {}
+      const promise = new Promise<void>((resolve) => {
+        answer = resolve
+      })
       const DB = {
         prepare: (query: string) => ({
           bind: (...values: unknown[]) => ({
@@ -1264,7 +1267,7 @@ describe('ArtifactLiveRoom bounded admission and delivery', () => {
           }),
         }),
       }
-      return { answer, env: { DB } }
+      return { answer: () => answer(), env: { DB } }
     }
 
     test('keeps presence and deadlines running while access is not answered', async () => {
