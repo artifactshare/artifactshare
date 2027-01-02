@@ -1,4 +1,4 @@
-//! Has Claude Code, Codex, or OpenCode write the minutes, if one of them is ready on this PC.
+//! Has Claude Code, Codex, Antigravity, or OpenCode write the minutes, if one of them is ready on this PC.
 //!
 //! They run as their makers publish them, with the user's own sign-in, which the app never sees. The
 //! transcript may contain anything, so they get no tools and an empty folder: all they can do is
@@ -16,8 +16,8 @@ use anyhow::{Context, Result, bail, ensure};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::opencode;
 use crate::tools::hide_console;
+use crate::{antigravity, opencode};
 use meeting_recorder::folder::write_whole;
 use meeting_recorder::library::{AskedTodo, Decision, MeetingId, Minutes, Question, Todo, TodoPart, Topic};
 
@@ -29,6 +29,7 @@ const PATIENCE: Duration = Duration::from_secs(15 * 60);
 pub enum Assistant {
     Claude,
     ChatGpt,
+    Antigravity,
     OpenCode,
 }
 
@@ -203,13 +204,14 @@ pub fn ready() -> Vec<Assistant> {
 }
 
 fn calls() -> impl Iterator<Item = (Assistant, Call)> {
-    [Assistant::Claude, Assistant::ChatGpt, Assistant::OpenCode].into_iter().filter_map(|assistant| {
+    let all = [Assistant::Claude, Assistant::ChatGpt, Assistant::Antigravity, Assistant::OpenCode];
+    all.into_iter().filter_map(|assistant| {
         let program = program(assistant)?;
         let is_ready = match assistant {
             Assistant::Claude => brief_answer(&program, &["auth", "status"]).is_some(),
             Assistant::ChatGpt => brief_answer(&program, &["login", "status"]).is_some(),
-            // It has no sign-in of its own, and `call` looks at what it needs.
-            Assistant::OpenCode => true,
+            // `call` looks at what they need.
+            Assistant::Antigravity | Assistant::OpenCode => true,
         };
         is_ready.then(|| call(assistant, &program).ok()).flatten().map(|call| (assistant, call))
     })
@@ -239,6 +241,8 @@ fn brief_answer(program: &Path, arguments: &[impl AsRef<OsStr>]) -> Option<Strin
 pub struct Call {
     pub arguments: Vec<String>,
     pub variable: Option<(&'static str, String)>,
+    /// Goes into the folder the program runs in.
+    pub file: Option<(&'static str, &'static str)>,
     pub model: Option<String>,
 }
 
@@ -282,6 +286,12 @@ fn call(assistant: Assistant, program: &Path) -> Result<Call> {
             "never",
             "-",
         ],
+        Assistant::Antigravity => {
+            let version = brief_answer(program, &["--version"]).context("Antigravity does not start")?;
+            let model = brief_answer(program, &antigravity::MODEL_QUESTION)
+                .context("Antigravity is not signed in")?;
+            return antigravity::call(&version, &model);
+        }
         Assistant::OpenCode => {
             let model = opencode::model().context("no model is set in OpenCode")?;
             let version = brief_answer(program, &["--version"]).context("OpenCode does not start")?;
@@ -298,13 +308,12 @@ struct Reply {
 }
 
 fn reply(assistant: Assistant, call: &Call, answer: String, log: &str) -> Result<Reply> {
+    let run = Run { model: call.model.clone(), effort: None };
     match assistant {
         Assistant::Claude => claude_reply(&answer),
         Assistant::ChatGpt => Ok(Reply { text: answer, run: codex_run(log) }),
-        Assistant::OpenCode => {
-            let run = Run { model: call.model.clone(), effort: None };
-            Ok(Reply { text: opencode::text(&answer)?, run })
-        }
+        Assistant::Antigravity => Ok(Reply { text: antigravity::text(&answer)?, run }),
+        Assistant::OpenCode => Ok(Reply { text: opencode::text(&answer)?, run }),
     }
 }
 
@@ -371,6 +380,11 @@ fn write(
     given_up: impl Fn() -> bool,
 ) -> Result<Reply> {
     let folder = Scratch::new()?;
+    if let Some((path, text)) = call.file {
+        let path = folder.0.join(path);
+        std::fs::create_dir_all(path.parent().unwrap())?;
+        std::fs::write(path, text)?;
+    }
     let mut command = command(program);
     command.args(&call.arguments).envs(call.variable.clone());
     command.current_dir(&folder.0);
@@ -379,7 +393,10 @@ fn write(
 
     // Each pipe has its own thread, since a full one would stop the assistant.
     let mut input = child.stdin.take().unwrap();
-    let request = request.to_owned();
+    let request = match assistant {
+        Assistant::Antigravity => antigravity::messages(request),
+        _ => request.to_owned(),
+    };
     std::thread::spawn(move || input.write_all(request.as_bytes()));
     let answer = read_all(child.stdout.take().unwrap());
     let complaint = read_all(child.stderr.take().unwrap());
@@ -397,16 +414,31 @@ fn write(
         std::thread::sleep(Duration::from_millis(100));
     };
     let (answer, complaint) = (answer.join().unwrap()?, complaint.join().unwrap()?);
-    if assistant == Assistant::OpenCode
-        && let Some(forgetting) = opencode::forgetting(call, &answer)
-        && brief_answer(program, &forgetting).is_none()
-    {
-        eprintln!("cannot delete the session of OpenCode");
+    if let Err(error) = forget(assistant, program, call, &answer) {
+        eprintln!("cannot delete what the assistant kept: {error:#}");
     }
     if !status.success() {
         bail!("the assistant failed with {status}: {} {}", complaint.trim(), answer.trim());
     }
     reply(assistant, call, answer, &complaint)
+}
+
+/// Deletes the transcript from the history of a program that cannot do without one.
+fn forget(assistant: Assistant, program: &Path, call: &Call, answer: &str) -> Result<()> {
+    let (command, folder) = match assistant {
+        Assistant::Claude | Assistant::ChatGpt => return Ok(()),
+        Assistant::Antigravity => {
+            antigravity::traces(answer).map(|(command, folder)| (command, Some(folder))).unzip()
+        }
+        Assistant::OpenCode => (opencode::forgetting(call, answer), None),
+    };
+    if let Some(command) = command {
+        brief_answer(program, &command).context("the program did not delete it")?;
+    }
+    if let Some(folder) = folder.flatten().filter(|folder| folder.exists()) {
+        std::fs::remove_dir_all(folder)?;
+    }
+    Ok(())
 }
 
 /// What the assistant answers to the words of the user. A part that is left out stays as it is.
@@ -557,6 +589,7 @@ fn name(assistant: Assistant) -> &'static str {
     match assistant {
         Assistant::Claude => "claude",
         Assistant::ChatGpt => "codex",
+        Assistant::Antigravity => "agy",
         Assistant::OpenCode => "opencode",
     }
 }
@@ -592,6 +625,9 @@ fn folders() -> Vec<PathBuf> {
     if let Some(roaming) = variable("APPDATA") {
         folders.push(roaming.join("npm"));
     }
+    if let Some(local) = variable("LOCALAPPDATA") {
+        folders.push(local.join("agy").join("bin"));
+    }
     folders
 }
 
@@ -619,7 +655,7 @@ fn inside_desktop_app(assistant: Assistant) -> Option<PathBuf> {
             }
             roots.extend(variable("LOCALAPPDATA").map(|folder| folder.join("OpenAI/Codex/bin")));
         }
-        Assistant::OpenCode => return None,
+        Assistant::Antigravity | Assistant::OpenCode => return None,
     }
     let name = format!("{}{}", name(assistant), std::env::consts::EXE_SUFFIX);
     roots.iter().find_map(|root| newest(root, &name))

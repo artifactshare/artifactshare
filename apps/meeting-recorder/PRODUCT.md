@@ -1,6 +1,6 @@
 # Artifact Share Meetings
 
-会議を録音し、PC の中だけで文字起こしして、議事録にするデスクトップアプリ。議事録は、本人がふだん使っている AI（Claude、ChatGPT、OpenCode につないだモデル）に作ってもらう。Windows 11 と、Apple Silicon の macOS 26 以降で動かす。
+会議を録音し、PC の中だけで文字起こしして、議事録にするデスクトップアプリ。議事録は、本人がふだん使っている AI（Claude、ChatGPT、Antigravity、OpenCode につないだモデル）に作ってもらう。Windows 11 と、Apple Silicon の macOS 26 以降で動かす。
 
 - **使う人:** 会議の内容をあとで確かめたい会社員。PC の設定や音声認識には詳しくない。
 - **使う場面:** Zoom、Google Meet、Teams などの会議中に、ほかの業務アプリと並べて使う。会議が終わったら、続けて次の仕事に移る。

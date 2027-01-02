@@ -36,6 +36,7 @@ pub fn call(model: String, version: &str) -> Result<Call> {
         arguments: common.iter().chain(own).map(|&argument| argument.into()).collect(),
         variable: Some(("OPENCODE_CONFIG_CONTENT", agent.to_string())),
         model: Some(model),
+        ..Call::default()
     })
 }
 
@@ -144,7 +145,7 @@ mod tests {
                 "--standalone",
             ),
         ] {
-            let Call { arguments, variable, model } = call("a/b".into(), version).unwrap();
+            let Call { arguments, variable, model, .. } = call("a/b".into(), version).unwrap();
             assert!(variable.unwrap().1.contains(rule));
             assert!(arguments.iter().any(|argument| argument == own));
             assert!(arguments.windows(2).any(|pair| pair == ["--model", "a/b"]));
