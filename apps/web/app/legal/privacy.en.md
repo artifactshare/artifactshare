@@ -1,13 +1,13 @@
 # Privacy Policy
 
-**Last updated:** 2026-12-31
+**Last updated:** 2027-01-02
 
 This page explains what information Artifact Share collects, how we use it, and how long we keep it. Artifact Share is a service for sharing files safely within your company. It is provided by TechTalk, Inc. ("we").
 
 ## Key points
 
 - [How we use it](#how-we-use-it): To confirm who you are, store and display files, bill for paid plans, improve the service, and more.
-- [What other users can see](#what-other-users-can-see): When you open a file while signed in, other users may see your name and profile image. They do not see your email address.
+- [What other users can see](#what-other-users-can-see): When you open a file while signed in, other users may see your name and profile image. In a workspace that uses the audit log, its owners and admins can see records of views and actions, including email addresses.
 - [Services we use](#services-we-use): We use services such as Cloudflare to store and process information. It may be processed outside Japan.
 - [How long we keep it](#how-long-we-keep-it): We keep file contents until the file is deleted. Records are kept for different periods, and some have no time limit.
 - [Automated checks of shared links](#automated-checks-of-shared-links): To find misuse, AI may automatically check the contents of files shared by link.
@@ -15,19 +15,20 @@ This page explains what information Artifact Share collects, how we use it, and 
 
 ## Information we collect
 
-| Type                                | What it includes                                                                                                                                                                                                                                                                                                        |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Account                             | Your email address, name, and the identifier used by your sign-in provider. If you sign in with Google, we also receive your profile image, whether your email address is verified, and your Google Workspace domain. If you sign in with Microsoft, we also receive your organization's identifier and verified domain |
-| Current sign-ins                    | IP address, browser type, and the name of the device you signed in from with the CLI or an app                                                                                                                                                                                                                          |
-| Sign-in history                     | When you signed in, failed to sign in, or signed out, the method, the reason for a failure, and the IP address. We do not record the email address typed in a failed attempt                                                                                                                                            |
-| Files                               | File contents, names, sizes, versions, access settings, the email addresses you share with, and comments. This includes the transcripts, notes, and minutes of meetings saved to Artifact Share                                                                                                                         |
-| Views                               | Which file was opened, when, and by whom if they were signed in. To avoid counting the same person twice, we briefly use values such as the IP address after turning them into a form that cannot be reversed                                                                                                           |
-| Views without sign-in               | For files shared by link, we also record the hostname of the referring site and the name of an advertising parameter. We never record the parameter's value                                                                                                                                                             |
-| Searches                            | The words and conditions you searched for, the number of results, the files you opened, where you searched (web, CLI, or an AI connection), how long it took, and figures such as how many files were searched                                                                                                          |
-| Actions                             | Changes to members and permissions, file deletions, and posts, updates, and reads by AI connections and bots. We record who did what and when. These records contain no file contents or credentials                                                                                                                    |
-| Reports and requests to check again | What a report about a shared link says, and the request to check again that a file owner sends after link sharing is paused                                                                                                                                                                                             |
-| Payment                             | The status of your paid plan and your customer identifier at Stripe, our payment provider. Stripe receives your card number and billing address. We do not store them in our database                                                                                                                                   |
-| Early access applications           | What you write in the application form                                                                                                                                                                                                                                                                                  |
+| Type                                | What it includes                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account                             | Your email address, name, and the identifier used by your sign-in provider. If you sign in with Google, we also receive your profile image, whether your email address is verified, and your Google Workspace domain. If you sign in with Microsoft, we also receive your organization's identifier and verified domain    |
+| Current sign-ins                    | IP address, browser type, and the name of the device you signed in from with the CLI or an app                                                                                                                                                                                                                             |
+| Sign-in history                     | When you signed in, failed to sign in, or signed out, the method, the reason for a failure, and the IP address. We do not record the email address typed in a failed attempt                                                                                                                                               |
+| Files                               | File contents, names, sizes, versions, access settings, the email addresses you share with, and comments. This includes the transcripts, notes, and minutes of meetings saved to Artifact Share                                                                                                                            |
+| Views                               | Which file was opened, when, and by whom if they were signed in. To avoid counting the same person twice, we briefly use values such as the IP address after turning them into a form that cannot be reversed                                                                                                              |
+| Views without sign-in               | For files shared by link, we also record the hostname of the referring site and the name of an advertising parameter. We never record the parameter's value                                                                                                                                                                |
+| Searches                            | The words and conditions you searched for, the number of results, the files you opened, where you searched (web, CLI, or an AI connection), how long it took, and figures such as how many files were searched                                                                                                             |
+| Actions                             | Sharing, changes to members and permissions, adding and deleting files, and posts, updates, and reads by AI connections and bots. We record who did what, to whom, when, and from where (browser, CLI, an AI connection, and so on), with names and email addresses. These records contain no file contents or credentials |
+| Audit log                           | Where a workspace on the Business plan uses the audit log, we also record file views and downloads, sign-ins, and use of the audit log itself, with names and email addresses. See "Audit log" under "What other users can see"                                                                                            |
+| Reports and requests to check again | What a report about a shared link says, and the request to check again that a file owner sends after link sharing is paused                                                                                                                                                                                                |
+| Payment                             | The status of your paid plan and your customer identifier at Stripe, our payment provider. Stripe receives your card number and billing address. We do not store them in our database                                                                                                                                      |
+| Early access applications           | What you write in the application form                                                                                                                                                                                                                                                                                     |
 
 ## How we use it
 
@@ -50,7 +51,18 @@ When you open a file while signed in, "Who viewed" shows your name, profile imag
 
 The people who can see this are those who can open the file and are either in the same workspace or were given the file or its project by email address. People outside the workspace who share the same file can see each other's names. The list also includes views from before this feature was available.
 
-Only you and our operators can see your search records. Only our operators can see sign-in history.
+Only you and our operators can see your search records. Only our operators can see the sign-in history that includes IP addresses.
+
+### Audit log
+
+The audit log is a record that lets a company check how its information is handled. It is available to workspaces on the Business plan. The owners and admins of the workspace can see the following records with names and email addresses, and can export them as a CSV file.
+
+- Who viewed or downloaded which file, and when
+- Actions such as sharing, member changes, and file deletions
+- Successful and failed sign-ins, and sign-outs
+- When the audit log was viewed or exported
+
+It includes people outside the workspace who open files from that workspace. Views by people who are not signed in are recorded without identifying them. The audit log does not include IP addresses.
 
 ## Services we use
 
@@ -69,15 +81,19 @@ We also use Slack to notify our own operators.
 
 ## How long we keep it
 
-| Information                                                                         | Period                                                                                      |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| File contents, comments, and "Who viewed"                                           | Until the file is deleted. "Who viewed" entries are also removed when the account is erased |
-| Referring sites and advertising parameter names from views without sign-in          | 30 days                                                                                     |
-| Individual view records, search records, reports, and requests to check again       | 90 days                                                                                     |
-| Free-text answers in early access applications                                      | 180 days after the application is approved, declined, or withdrawn                          |
-| Sign-in history                                                                     | 400 days. It is erased together with the account if the account is erased                   |
-| Records of actions by AI connections and bots, and of suspected unauthorized access | 400 days. They remain after a file or account is deleted                                    |
-| History of actions such as member and permission changes and file deletions         | Kept with no time limit                                                                     |
+| Information                                                                           | Period                                                                                                                                   |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| File contents, comments, and "Who viewed"                                             | Until the file is deleted. "Who viewed" entries are also removed when the account is erased                                              |
+| Referring sites and advertising parameter names from views without sign-in            | 30 days                                                                                                                                  |
+| Individual view records, search records, reports, and requests to check again         | 90 days                                                                                                                                  |
+| Free-text answers in early access applications                                        | 180 days after the application is approved, declined, or withdrawn                                                                       |
+| Sign-in history                                                                       | 400 days. It is erased together with the account if the account is erased                                                                |
+| Records of actions by AI connections and bots, and of suspected unauthorized access   | 400 days. They remain after a file or account is deleted                                                                                 |
+| Audit log records of file views and downloads                                         | 1 year. They are deleted a month at a time, so they can remain for up to about 13 months. They remain after a file or account is deleted |
+| Audit log records of sign-ins and use of the audit log                                | 400 days. They remain after a file or account is deleted                                                                                 |
+| Records of actions such as sharing, member and permission changes, and file deletions | Kept with no time limit. The names and email addresses at the time of the action remain after a file or account is deleted               |
+
+When a workspace leaves the Business plan, its audit log is hidden at once. Records of views, downloads, sign-ins, and use of the audit log are deleted 30 days later. If the workspace returns to the Business plan within 30 days, the log continues where it left off.
 
 A scheduled process deletes information after its period ends. Failures or a backlog can delay deletion.
 
