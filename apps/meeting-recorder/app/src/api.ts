@@ -248,8 +248,16 @@ export const loadMinutesThere = (id: number) =>
 export const takeMinutes = (
   id: number,
   minutes: Minutes,
+  carried: Todo[],
   { version, text }: Written,
-) => invoke<void>('take_minutes', { id, minutes, version, markdown: text })
+) =>
+  invoke<void>('take_minutes', {
+    id,
+    minutes,
+    carried,
+    version,
+    markdown: text,
+  })
 export const loadPageStamp = (id: number) =>
   invoke<string>('page_stamp', { id })
 export const savePage = (page: {
@@ -298,7 +306,9 @@ export const writeMinutes = (
   assistant: Assistant,
   request: string,
   carried: Todo[],
-) => invoke<void>('write_minutes', { id, assistant, request, carried })
+  isQueued: boolean,
+) =>
+  invoke<void>('write_minutes', { id, assistant, request, carried, isQueued })
 export const reviseMinutes = (
   id: number,
   assistant: Assistant,
@@ -308,8 +318,8 @@ export const openTodos = async (earlier: number, id: number) => {
   await kept
   return invoke<Todo[]>('open_todos', { earlier, id })
 }
-export const saveMinutes = (id: number, minutes: Minutes) => {
-  const saving = invoke<void>('save_minutes', { id, minutes })
+export const saveMinutes = (id: number, minutes: Minutes, seen: Todo[]) => {
+  const saving = invoke<void>('save_minutes', { id, minutes, seen })
   kept = saving.catch(() => {})
   return saving
 }

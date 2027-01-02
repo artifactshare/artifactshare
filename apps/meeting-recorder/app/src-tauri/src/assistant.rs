@@ -159,25 +159,33 @@ impl Desk {
     }
 
     /// Returns at once. Once the minutes are written, `save` keeps them in place of older ones.
-    /// They start with the `carried` to-dos of the meeting before.
+    /// They start with the `carried` to-dos of the meeting before. Nothing is sent unless `is_wanted`,
+    /// which is asked only once `stop` can end the work, so that no stop falls in between.
     pub fn start(
         self: &Arc<Self>,
         id: MeetingId,
         assistant: Assistant,
         request: String,
         carried: Vec<Todo>,
+        is_wanted: impl FnOnce() -> Result<bool> + Send + 'static,
         save: impl FnOnce(&Minutes) -> Result<()> + Send + 'static,
     ) {
         let turn = self.enter(id, Work::Writing { assistant });
         let desk = self.clone();
         std::thread::spawn(move || {
             let given_up = || !desk.is_current(id, turn);
-            let written = desk.ask(assistant, &request, given_up).and_then(|answer| parse(&answer, carried));
+            let written = is_wanted().and_then(|is_wanted| {
+                if !is_wanted {
+                    return Ok(None);
+                }
+                let answer = desk.ask(assistant, &request, given_up)?;
+                parse(&answer, carried).map(Some)
+            });
             let mut works = desk.works.lock().unwrap();
             if works.get(&id).is_none_or(|(current, _)| *current != turn) {
                 return;
             }
-            let saved = written.and_then(|minutes| save(&minutes));
+            let saved = written.and_then(|minutes| minutes.as_ref().map_or(Ok(()), save));
             let work = match saved {
                 Ok(()) => Work::Idle,
                 Err(error) => {
@@ -478,6 +486,7 @@ fn write(
     command.args(&call.arguments).envs(call.variables.clone());
     command.current_dir(&folder.0);
     command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    ensure!(!given_up(), "the assistant was stopped");
     let mut child = command.spawn().with_context(|| format!("cannot start {}", program.display()))?;
 
     // Each pipe has its own thread, since a full one would stop the assistant.
@@ -823,6 +832,31 @@ mod tests {
         let todos = parse(&answer, vec![todo("前の 1"), todo("前の 2")]).unwrap().todos;
         let facts: Vec<_> = todos.iter().map(|t| (t.what.as_str(), t.done, t.since)).collect();
         assert_eq!(facts, [("前の 1", false, Some(5)), ("前の 2", true, Some(5)), ("送る", false, None)]);
+    }
+
+    #[test]
+    fn minutes_that_are_no_longer_wanted_are_not_asked_for() {
+        let desk = Arc::new(Desk::new(std::env::temp_dir()));
+        let (done, is_done) = std::sync::mpsc::channel::<()>();
+        let (enterer, assistant) = (desk.clone(), Assistant::Claude);
+        let is_wanted = move || {
+            // A stop that comes now ends this work.
+            assert_eq!(enterer.work(1), Work::Writing { assistant });
+            drop(done);
+            Ok(false)
+        };
+        desk.start(1, assistant, String::new(), vec![], is_wanted, |_| panic!("nothing was asked"));
+        assert!(is_done.recv().is_err());
+        while desk.work(1).is_busy() {
+            std::thread::yield_now();
+        }
+        assert_eq!(desk.work(1), Work::Idle);
+    }
+
+    #[test]
+    fn a_stop_before_the_assistant_starts_sends_nothing() {
+        let error = write(Assistant::Claude, Path::new("no-such-program"), &Call::default(), "", || true);
+        assert_eq!(error.unwrap_err().to_string(), "the assistant was stopped");
     }
 
     #[test]
