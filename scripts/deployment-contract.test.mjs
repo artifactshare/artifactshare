@@ -212,6 +212,20 @@ test('the skill runner deploys in its own job after the app, so its failure cann
   assert.equal(app.env.SKILL_RUNNER.worker, skillRunner.name)
 })
 
+test('the storage rules apply after the app, in the protected environment, from the validated revision', () => {
+  const job = workflow.jobs['storage-rules']
+  assert.equal(job.needs, 'deploy')
+  assert.equal(job.if, workflow.jobs.deploy.if)
+  assert.equal(job.environment.name, 'production')
+  const withToken = job.steps.filter((step) => step.env?.CLOUDFLARE_API_TOKEN)
+  assert.deepEqual(
+    withToken.map(({ run }) => run),
+    ['node scripts/apply-storage-rules.mjs'],
+  )
+  assert.equal(job.steps.at(-1), withToken[0])
+  assert.match(job.steps.at(-2).run, /verify-validated-sha\.mjs/u)
+})
+
 test('production writes require the protected environment and never a pull request', () => {
   assert.equal(workflow.on.pull_request, undefined)
   assert.deepEqual(workflow.on.push.branches, ['main'])

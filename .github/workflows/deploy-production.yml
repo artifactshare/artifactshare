@@ -21,6 +21,7 @@ on:
       - 'scripts/deploy-content-cutover.mjs'
       - 'scripts/verify-content-cutover.mjs'
       - 'scripts/verify-production-origin.mjs'
+      - 'scripts/apply-storage-rules.mjs'
   workflow_dispatch:
     inputs:
       expected_sha:
@@ -199,3 +200,38 @@ jobs:
             echo "- Revision: \`$GITHUB_SHA\`"
             echo '- Worker: artifactshare-skill-runner'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # The bucket's deletion rules are a backstop to the app's own clean-up. They
+  # have their own job for the same reason as the skill runner: a token without
+  # R2 access fails this run without holding back the app.
+  storage-rules:
+    name: Apply the storage rules
+    needs: deploy
+    if: github.event_name == 'push' || inputs.mode == 'deploy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: production
+      url: https://artifactshare.com
+    steps:
+      - name: Check out validated source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+      - name: Bind a manual run to the explicitly approved SHA
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: test "$EXPECTED_SHA" = "$GITHUB_SHA"
+      - name: Verify the exact merge-queue validated SHA
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/verify-validated-sha.mjs "${{ github.sha }}"
+      - name: Apply the storage rules
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/apply-storage-rules.mjs

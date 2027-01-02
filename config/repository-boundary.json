@@ -125,6 +125,8 @@
     "scripts/verify-validated-sha.test.mjs",
     "scripts/verify-content-cutover.mjs",
     "scripts/deploy-content-cutover.mjs",
+    "scripts/apply-storage-rules.mjs",
+    "scripts/apply-storage-rules.test.mjs",
     "scripts/verify-production-origin.mjs",
     "scripts/verify-production-origin.test.mjs",
     "scripts/probe-observability-token.mjs",
