@@ -276,37 +276,48 @@ function audienceOf(
 }
 
 function madeVersions(db: Kysely<DB>, viewer: SkillCatalogViewer, now: string) {
-  return visibleTo(
-    db,
-    viewer,
-    { kind: 'everywhere', viewerUserId: viewer.user.id },
-    now,
-  )
-    .innerJoin('versions', 'versions.shareable_id', 'shareables.id')
-    .innerJoin('version_skills', 'version_skills.version_id', 'versions.id')
-    .where('versions.status', '=', 'published')
-    .where('shareables.artifact_kind', '!=', 'skill')
-    .where(({ not, exists, selectFrom }) =>
-      not(
-        exists(
-          selectFrom('versions as later')
-            .innerJoin(
-              'version_skills as later_skill',
-              'later_skill.version_id',
-              'later.id',
-            )
-            .select('later.id')
-            .whereRef('later.shareable_id', '=', 'shareables.id')
-            .where('later.status', '=', 'published')
-            .whereRef('later.number', '>', 'versions.number')
-            .whereRef(
-              'later_skill.skill_shareable_id',
-              '!=',
-              'version_skills.skill_shareable_id',
-            ),
-        ),
-      ),
+  return (
+    visibleTo(
+      db,
+      viewer,
+      { kind: 'everywhere', viewerUserId: viewer.user.id },
+      now,
     )
+      // invariant: the unary plus starts the read at version_skills
+      // (test: apps/web/app/d1-tests/hot-query-rows-read.test.ts)
+      .innerJoin('versions', (join) =>
+        join.on(sql<boolean>`+versions.shareable_id = shareables.id`),
+      )
+      .innerJoin('version_skills', 'version_skills.version_id', 'versions.id')
+      .where(
+        'version_skills.skill_shareable_id',
+        'in',
+        visibleSkills(db, viewer, now).select('shareables.id'),
+      )
+      .where('versions.status', '=', 'published')
+      .where('shareables.artifact_kind', '!=', 'skill')
+      .where(({ not, exists, selectFrom }) =>
+        not(
+          exists(
+            selectFrom('versions as later')
+              .innerJoin(
+                'version_skills as later_skill',
+                'later_skill.version_id',
+                'later.id',
+              )
+              .select('later.id')
+              .whereRef('later.shareable_id', '=', 'shareables.id')
+              .where('later.status', '=', 'published')
+              .whereRef('later.number', '>', 'versions.number')
+              .whereRef(
+                'later_skill.skill_shareable_id',
+                '!=',
+                'version_skills.skill_shareable_id',
+              ),
+          ),
+        ),
+      )
+  )
 }
 
 async function madeCounts(

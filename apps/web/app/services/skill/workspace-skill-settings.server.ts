@@ -8,7 +8,11 @@ import {
   type SkillStarterId,
 } from '~/lib/skill-starters'
 import type { SessionUser } from '~/lib/user'
-import { isHomeWorkspaceAdmin, visibleShareables } from '~/modules/access'
+import {
+  isHomeWorkspaceAdmin,
+  isSkillSql,
+  visibleShareables,
+} from '~/modules/access'
 import type { DB } from '~/types/db'
 import { skillDefaultAuditQuery } from './skill-defaults.server'
 
@@ -88,7 +92,7 @@ export async function workspaceSkillChoices(
       'skill_versions.description',
       'skill_versions.source_url',
     ])
-    .where('shareables.artifact_kind', '=', 'skill')
+    .where(isSkillSql)
     .where('shareables.visibility', '=', 'workspace')
     .orderBy('skill_versions.name')
     .orderBy('shareables.id')
@@ -182,7 +186,7 @@ async function workspaceSkill(
       displayTitleSql('shareables').as('title'),
       'skill_versions.description',
     ])
-    .where('shareables.artifact_kind', '=', 'skill')
+    .where(isSkillSql)
     .where('shareables.id', '=', skillId)
     .executeTakeFirst()
   if (!row) return { kind: 'skill-not-found' }

@@ -6,6 +6,7 @@ import {
   type SelectQueryBuilder,
 } from 'kysely'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
+import { lowerEmail } from '~/lib/grant-emails.server'
 import type { DB } from '~/types/db'
 import { agentReadableShareableSql } from './agent'
 import { anonymousLinkAllowedSql, canListSql, canOpenSql } from './facts'
@@ -26,6 +27,7 @@ export type ShareableScope =
       container: `${string}.id`
     }
   | { kind: 'workspace'; viewerUserId: string; workspaceId: string }
+  | { kind: 'outsideWorkspace'; viewerUserId: string; workspaceId: string }
   | { kind: 'everywhere'; viewerUserId: string }
   | { kind: 'viewed'; viewerUserId: string }
   | { kind: 'discoverable'; viewerUserId: string }
@@ -55,6 +57,12 @@ export function visibleShareableSql(
     case 'workspace':
       return sql<boolean>`(
         shareables.workspace_id = ${scope.workspaceId}
+        AND ${canListSql({ viewerUserId: scope.viewerUserId, now })}
+      )`
+    case 'outsideWorkspace':
+      return sql<boolean>`(
+        shareables.workspace_id <> ${scope.workspaceId}
+        AND ${heldOutsideWorkspaceSql(scope.viewerUserId)}
         AND ${canListSql({ viewerUserId: scope.viewerUserId, now })}
       )`
     case 'everywhere':
@@ -97,7 +105,32 @@ export function visibleShareableSql(
   }
 }
 
+function heldOutsideWorkspaceSql(viewerUserId: string) {
+  const viewerEmail = sql`(
+    SELECT ${lowerEmail('held_viewer.email')}
+    FROM users held_viewer
+    WHERE held_viewer.id = ${viewerUserId}
+  )`
+  return sql<boolean>`(
+    shareables.owner_user_id = ${viewerUserId}
+    OR shareables.id IN (
+      SELECT held_grant.shareable_id
+      FROM shareable_grants held_grant
+      WHERE ${lowerEmail('held_grant.granted_email')} = ${viewerEmail}
+    )
+    OR shareables.container_id IN (
+      SELECT held_project.project_container_id
+      FROM project_share_defaults held_project
+      WHERE ${lowerEmail('held_project.email')} = ${viewerEmail}
+    )
+  )`
+}
+
 const fileSql = sql<boolean>`shareables.artifact_kind <> 'skill'`
+
+// invariant: a literal, because a partial index never matches a bound value
+// (test: apps/web/app/d1-tests/hot-query-rows-read.test.ts)
+export const isSkillSql = sql<boolean>`shareables.artifact_kind = 'skill'`
 
 export function viewedShareables(
   db: Kysely<DB>,

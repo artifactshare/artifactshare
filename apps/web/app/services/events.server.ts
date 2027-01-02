@@ -101,6 +101,12 @@ function mineScopeSql(user: FeedUser) {
   return sql<boolean>`(shareables.workspace_id = ${user.workspaceId} OR EXISTS (SELECT 1 FROM project_members pm WHERE pm.container_id = shareables.container_id AND pm.user_id = ${user.id}))`
 }
 
+// invariant: the unary plus keeps the planner on the file's own index
+// (test: apps/web/app/d1-tests/hot-query-rows-read.test.ts)
+function fileActivityOfType(type: FeedActivityType) {
+  return sql<boolean>`+activities.type = ${type}`
+}
+
 type FeedSlice = 'all' | 'mine' | 'project'
 
 type FeedSliceRules = {
@@ -689,7 +695,7 @@ async function countViewsPerArtifact(
           'anonymous',
         ),
       ])
-      .where('activities.type', '=', 'artifact_viewed')
+      .where(fileActivityOfType('artifact_viewed'))
       .where(
         anyDayWindowSql(
           keyChunk,
@@ -729,7 +735,7 @@ async function readVersionRunCandidates(
         'activities.created_at as createdAt',
         'versions.number as versionNumber',
       ])
-      .where('activities.type', '=', 'version_published')
+      .where(fileActivityOfType('version_published'))
       .$narrowType<{ shareableId: string }>()
       .where('versions.created_by_publisher_client_id', 'is', null)
       .where(visibleVersionSql(user.id))
@@ -810,7 +816,7 @@ async function readCommentRunCandidates(
         'activities.id as id',
         'comment_messages.body as body',
       ])
-      .where('activities.type', '=', 'comment_posted')
+      .where(fileActivityOfType('comment_posted'))
       .$narrowType<{ shareableId: string }>()
       .where(
         anyDayWindowSql(
@@ -1022,7 +1028,7 @@ export async function listProjectViewRanking(
       'shareables.artifact_kind as artifactKind',
       sql<number>`count(*)`.as('viewCount'),
     ])
-    .where('activities.type', '=', 'artifact_viewed')
+    .where(fileActivityOfType('artifact_viewed'))
     .where(
       'activities.created_at',
       '>=',

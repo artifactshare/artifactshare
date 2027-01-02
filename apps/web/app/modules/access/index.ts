@@ -65,6 +65,7 @@ export {
 export { workspaceAccessRevokedSql } from './revocation'
 export { visibleVersionSql } from './version-access'
 export {
+  isSkillSql,
   viewedShareables,
   visibleFiles,
   visibleShareableSql,

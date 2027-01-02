@@ -16,6 +16,7 @@ import {
 } from '~/lib/skill-starters'
 import type { SessionUser } from '~/lib/user'
 import {
+  isSkillSql,
   visibleVersionSql,
   authorizeAgentArtifactRead,
   openShareable,
@@ -293,7 +294,7 @@ function visibleSkills(db: Kysely<DB>, reader: SkillReader) {
       displayTitleSql('shareables').as('title'),
       'skill_versions.description',
     ])
-    .where('shareables.artifact_kind', '=', 'skill')
+    .where(isSkillSql)
 }
 
 type FollowTarget =
