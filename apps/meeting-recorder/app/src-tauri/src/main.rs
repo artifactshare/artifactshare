@@ -7,6 +7,7 @@ mod browser;
 mod calendar;
 mod calls;
 mod finisher;
+mod grok;
 mod language;
 #[cfg(target_os = "macos")]
 mod menu;
@@ -892,7 +893,9 @@ fn ask_assistant(assistant: Assistant, prompt: String) -> Answer<()> {
     let page = match assistant {
         Assistant::Claude => "https://claude.ai/new",
         Assistant::ChatGpt => "https://chatgpt.com/",
-        Assistant::Antigravity | Assistant::OpenCode => return Err("it has no page for a new chat".into()),
+        Assistant::Antigravity | Assistant::Grok | Assistant::OpenCode => {
+            return Err("it has no page for a new chat".into());
+        }
     };
     open(Url::parse_with_params(page, [("q", prompt)]).map_err(|e| e.to_string())?.as_str())
 }

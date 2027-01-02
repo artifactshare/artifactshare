@@ -8,7 +8,7 @@ use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::assistant::{Call, Run};
+use crate::assistant::{Call, Run, is_at_least};
 
 const AGENT: &str = "artifact-share-minutes";
 
@@ -41,7 +41,7 @@ pub const LOG: &str = "antigravity.log";
 /// Does not find out whether the user is signed in. Every command that tells asks Google first, which
 /// takes more than ten seconds on a bad connection. Without a sign-in, the answer is an error.
 pub fn call(version: &str) -> Result<Call> {
-    ensure!(is_known(version), "Antigravity {} is too old", version.trim());
+    ensure!(is_at_least(version, OLDEST), "Antigravity {} is too old", version.trim());
     // The server in the background could have read the agents before this one was there.
     let arguments = ["--no-server", "--agent", AGENT, "--log-file", LOG];
     let formats = ["--input-format", "stream-json", "--output-format", "stream-json"];
@@ -62,11 +62,6 @@ pub fn run(log: &str) -> Run {
         Some((model, effort)) => Run { model: Some(model.into()), effort: Some(effort.to_lowercase()) },
         None => Run { model: Some(label.into()), effort: None },
     }
-}
-
-fn is_known(version: &str) -> bool {
-    let numbers: Option<Vec<u32>> = version.trim().split('.').map(|number| number.parse().ok()).collect();
-    numbers.is_some_and(|numbers| numbers.as_slice() >= OLDEST.as_slice())
 }
 
 /// The request as messages that are short enough. Antigravity answers each of them.

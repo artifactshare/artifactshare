@@ -153,7 +153,7 @@ export const en: Text = {
     only: 'This AI writes the minutes.',
     usual: 'AI to use',
     checking: 'Looking for AI on this PC',
-    none: 'No AI is ready on this PC. You can make minutes with Claude or ChatGPT in the browser. To make them in the app, sign in to Claude Code, Codex, or Antigravity CLI. OpenCode works once a model is set in its config file.',
+    none: 'No AI is ready on this PC. You can make minutes with Claude or ChatGPT in the browser. To make them in the app, sign in to Claude Code, Codex, Antigravity CLI, or Grok Build. OpenCode works once a model is set in its config file.',
     set: (model) => `Model set: ${model}`,
     unused: 'The model appears after the next use',
     untold: 'The model could not be read',
@@ -170,7 +170,7 @@ export const en: Text = {
       revising:
         'The prompt for changing minutes or asking about them. Dashed parts are filled in with the meeting and what you typed.',
       commands:
-        'The prompt is passed on standard input. The AI can’t work with files or run commands. Claude Code and Codex use their default model and effort, and Antigravity and OpenCode use the model you set in them. Antigravity also gets a file that defines an agent without tools.',
+        'The prompt is passed on standard input, or in a temporary file for Grok Build. No AI can work with files or run commands. Claude Code, Codex, and Grok Build use their default model and effort, and Antigravity and OpenCode use the model you set in them. Antigravity and Grok Build also get a settings file that takes their tools away.',
     },
     copyPrompt: 'Copy prompt',
     copyCommand: 'Copy command',

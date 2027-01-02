@@ -1,4 +1,4 @@
-//! Has Claude Code, Codex, Antigravity, or OpenCode write the minutes, if one of them is ready on this PC.
+//! Has Claude Code, Codex, Antigravity, Grok Build, or OpenCode write the minutes, if one of them is ready on this PC.
 //!
 //! They run as their makers publish them, with the user's own sign-in, which the app never sees. The
 //! transcript may contain anything, so they get no tools and an empty folder: all they can do is
@@ -17,7 +17,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::tools::hide_console;
-use crate::{antigravity, opencode};
+use crate::{antigravity, grok, opencode};
 use meeting_recorder::folder::write_whole;
 use meeting_recorder::library::{AskedTodo, Decision, MeetingId, Minutes, Question, Todo, TodoPart, Topic};
 
@@ -30,6 +30,7 @@ pub enum Assistant {
     Claude,
     ChatGpt,
     Antigravity,
+    Grok,
     OpenCode,
 }
 
@@ -205,14 +206,15 @@ pub fn ready() -> Vec<Assistant> {
 
 /// Asks all of them at once, and only what they answer without the internet.
 fn calls() -> Vec<(Assistant, Call)> {
-    let all = [Assistant::Claude, Assistant::ChatGpt, Assistant::Antigravity, Assistant::OpenCode];
+    let all =
+        [Assistant::Claude, Assistant::ChatGpt, Assistant::Antigravity, Assistant::Grok, Assistant::OpenCode];
     let ready = |assistant: Assistant| {
         let program = program(assistant)?;
         let is_ready = match assistant {
             Assistant::Claude => brief_answer(&program, &["auth", "status"]).is_some(),
             Assistant::ChatGpt => brief_answer(&program, &["login", "status"]).is_some(),
             // `call` looks at what they need.
-            Assistant::Antigravity | Assistant::OpenCode => true,
+            Assistant::Antigravity | Assistant::Grok | Assistant::OpenCode => true,
         };
         is_ready.then(|| call(assistant, &program).ok()).flatten().map(|call| (assistant, call))
     };
@@ -245,18 +247,20 @@ fn brief_answer(program: &Path, arguments: &[impl AsRef<OsStr>]) -> Option<Strin
 #[derive(Default)]
 pub struct Call {
     pub arguments: Vec<String>,
-    pub variable: Option<(&'static str, String)>,
+    pub variables: Vec<(&'static str, String)>,
     /// Goes into the folder the program runs in.
     pub file: Option<(&'static str, &'static str)>,
+    /// The file in that folder that gets the request, if the program does not read the standard input.
+    pub request: Option<&'static str>,
     pub model: Option<String>,
 }
 
 impl Call {
     fn shown(&self, name: &str) -> String {
-        let variable = self.variable.iter().map(|(name, value)| format!("{name}='{value}'"));
+        let variables = self.variables.iter().map(|(name, value)| format!("{name}='{value}'"));
         let arguments =
             self.arguments.iter().map(|argument| if argument.is_empty() { "\"\"" } else { argument });
-        variable.chain([name.into()]).chain(arguments.map(String::from)).collect::<Vec<_>>().join(" ")
+        variables.chain([name.into()]).chain(arguments.map(String::from)).collect::<Vec<_>>().join(" ")
     }
 }
 
@@ -295,6 +299,11 @@ fn call(assistant: Assistant, program: &Path) -> Result<Call> {
             let version = brief_answer(program, &["--version"]).context("Antigravity does not start")?;
             return antigravity::call(&version);
         }
+        Assistant::Grok => {
+            let sign_in = grok::sign_in().context("nobody is signed in to Grok")?;
+            let version = brief_answer(program, &["--version"]).context("Grok does not start")?;
+            return grok::call(&version, &sign_in);
+        }
         Assistant::OpenCode => {
             let model = opencode::model().context("no model is set in OpenCode")?;
             let version = brief_answer(program, &["--version"]).context("OpenCode does not start")?;
@@ -302,6 +311,12 @@ fn call(assistant: Assistant, program: &Path) -> Result<Call> {
         }
     };
     Ok(Call { arguments: arguments.iter().map(|&argument| argument.into()).collect(), ..Call::default() })
+}
+
+/// Whether `version`, as in "1.6.7", is not older.
+pub fn is_at_least(version: &str, oldest: [u32; 3]) -> bool {
+    let numbers: Option<Vec<u32>> = version.trim().split('.').map(|number| number.parse().ok()).collect();
+    numbers.is_some_and(|numbers| numbers.as_slice() >= oldest.as_slice())
 }
 
 #[derive(Debug)]
@@ -315,6 +330,11 @@ fn reply(assistant: Assistant, call: &Call, answer: String, log: &str) -> Result
         Assistant::Claude => claude_reply(&answer),
         Assistant::ChatGpt => Ok(Reply { text: answer, run: codex_run(log) }),
         Assistant::Antigravity => Ok(Reply { text: antigravity::text(&answer)?, run: antigravity::run(log) }),
+        // Grok tells what happens in the same form as Claude Code.
+        Assistant::Grok => {
+            grok::ensure_no_tools(&answer)?;
+            claude_reply(&answer)
+        }
         Assistant::OpenCode => {
             let run = Run { model: call.model.clone(), effort: None };
             Ok(Reply { text: opencode::text(&answer)?, run })
@@ -390,8 +410,11 @@ fn write(
         std::fs::create_dir_all(path.parent().unwrap())?;
         std::fs::write(path, text)?;
     }
+    if let Some(path) = call.request {
+        std::fs::write(folder.0.join(path), request)?;
+    }
     let mut command = command(program);
-    command.args(&call.arguments).envs(call.variable.clone());
+    command.args(&call.arguments).envs(call.variables.clone());
     command.current_dir(&folder.0);
     command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = command.spawn().with_context(|| format!("cannot start {}", program.display()))?;
@@ -400,6 +423,7 @@ fn write(
     let mut input = child.stdin.take().unwrap();
     let request = match assistant {
         Assistant::Antigravity => antigravity::messages(request),
+        _ if call.request.is_some() => String::new(),
         _ => request.to_owned(),
     };
     std::thread::spawn(move || input.write_all(request.as_bytes()));
@@ -437,7 +461,7 @@ fn write(
 /// Deletes the transcript from the history of a program that cannot do without one.
 fn forget(assistant: Assistant, program: &Path, call: &Call, answer: &str) -> Result<()> {
     let (command, folder) = match assistant {
-        Assistant::Claude | Assistant::ChatGpt => return Ok(()),
+        Assistant::Claude | Assistant::ChatGpt | Assistant::Grok => return Ok(()),
         Assistant::Antigravity => {
             antigravity::traces(answer).map(|(command, folder)| (command, Some(folder))).unzip()
         }
@@ -601,6 +625,7 @@ fn name(assistant: Assistant) -> &'static str {
         Assistant::Claude => "claude",
         Assistant::ChatGpt => "codex",
         Assistant::Antigravity => "agy",
+        Assistant::Grok => "grok",
         Assistant::OpenCode => "opencode",
     }
 }
@@ -626,8 +651,15 @@ fn folders() -> Vec<PathBuf> {
         std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect();
     if let Some(home) = std::env::home_dir() {
         folders.extend(
-            [".local/bin", ".claude/local", ".opencode/bin", ".npm-global/bin", ".local/share/mise/shims"]
-                .map(|folder| home.join(folder)),
+            [
+                ".local/bin",
+                ".claude/local",
+                ".grok/bin",
+                ".opencode/bin",
+                ".npm-global/bin",
+                ".local/share/mise/shims",
+            ]
+            .map(|folder| home.join(folder)),
         );
     }
     if cfg!(target_os = "macos") {
@@ -666,7 +698,7 @@ fn inside_desktop_app(assistant: Assistant) -> Option<PathBuf> {
             }
             roots.extend(variable("LOCALAPPDATA").map(|folder| folder.join("OpenAI/Codex/bin")));
         }
-        Assistant::Antigravity | Assistant::OpenCode => return None,
+        Assistant::Antigravity | Assistant::Grok | Assistant::OpenCode => return None,
     }
     let name = format!("{}{}", name(assistant), std::env::consts::EXE_SUFFIX);
     roots.iter().find_map(|root| newest(root, &name))
