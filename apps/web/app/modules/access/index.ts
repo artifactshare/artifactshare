@@ -54,10 +54,12 @@ export {
   projectAccessFactSelections,
   projectAccessFactsFromRow,
   isWorkspaceAccessRevoked,
+  shareableNamed,
   shareableVisibility,
-  shareableWorkspaceId,
   shareableWorkspaceInTierSql,
   userCanOpenShareableSql,
+  shareableTitleSql,
+  workspaceFilesNamedSql,
   viewerAccessAllowed,
 } from './facts'
 export { workspaceAccessRevokedSql } from './revocation'

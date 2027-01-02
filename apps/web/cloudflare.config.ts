@@ -83,6 +83,10 @@ const selfBindings = (worker: string) => ({
     worker,
     exportName: 'ArtifactLiveRoom',
   }),
+  WORKSPACE_ACCESS_LOG: bindings.durableObject({
+    worker,
+    exportName: 'WorkspaceAccessLog',
+  }),
   WORKSPACE_SEARCH_INDEX: bindings.durableObject({
     worker,
     exportName: 'WorkspaceSearchIndex',
@@ -164,6 +168,7 @@ const production = {
         state: 'renamed',
       }),
       ArtifactLiveRoom: exports.durableObject({ storage: 'sqlite' }),
+      WorkspaceAccessLog: exports.durableObject({ storage: 'sqlite' }),
       WorkspaceSearchIndex: exports.durableObject({ storage: 'sqlite' }),
       FileBackupWorkflow: exports.workflow({
         name: 'artifactshare-file-backup',
@@ -234,6 +239,7 @@ const publicPreview = {
     },
     exports: {
       ArtifactLiveRoom: exports.durableObject({ storage: 'sqlite' }),
+      WorkspaceAccessLog: exports.durableObject({ storage: 'sqlite' }),
       WorkspaceSearchIndex: exports.durableObject({ storage: 'sqlite' }),
       FileBackupWorkflow: exports.workflow({
         name: 'artifactshare-public-file-backup',

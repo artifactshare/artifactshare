@@ -8,6 +8,10 @@ const mocks = vi.hoisted(() => ({
   loadAuditEventsPage: vi.fn(),
 }))
 
+vi.mock('cloudflare:workers', () => ({
+  env: { APP_ENV: 'development' },
+  waitUntil: () => {},
+}))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/modules/membership', () => ({
   loadAuditEventsPage: mocks.loadAuditEventsPage,

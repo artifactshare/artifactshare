@@ -20,6 +20,7 @@ const SETTINGS = 'routes/_protected/settings'
 const SETTINGS_ADMIN_PAGES = [
   `${SETTINGS}/_content/bots`,
   `${SETTINGS}/_content/activity`,
+  `${SETTINGS}/_content/activity.export`,
   `${SETTINGS}/_content/inventory/_layout`,
 ]
 

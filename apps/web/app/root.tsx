@@ -63,15 +63,16 @@ import { countReceivedAccessRequests } from '~/modules/sharing'
 import { linkViewerHistoryUrl } from '~/lib/link-viewer-history'
 export { shouldRevalidate } from '~/lib/root-locale'
 
-const PROJECT_TIMEZONE_ROUTE_IDS = new Set([
+const TIMEZONE_ROUTE_IDS = new Set([
   'routes/_protected/projects.$id',
   'routes/_protected/projects.$id.activity',
+  'routes/_protected/settings/_content/activity',
 ])
 
-export function isProjectTimezoneRoute(
+export function isTimezoneRoute(
   matches: ReadonlyArray<{ id: string }>,
 ): boolean {
-  return matches.some((match) => PROJECT_TIMEZONE_ROUTE_IDS.has(match.id))
+  return matches.some((match) => TIMEZONE_ROUTE_IDS.has(match.id))
 }
 
 export const links: Route.LinksFunction = () => [
@@ -229,7 +230,7 @@ export default function App() {
   return (
     <PreviousPathProvider>
       <FramedOutlet />
-      {isProjectTimezoneRoute(matches) ? <ViewerTimezone /> : null}
+      {isTimezoneRoute(matches) ? <ViewerTimezone /> : null}
     </PreviousPathProvider>
   )
 }

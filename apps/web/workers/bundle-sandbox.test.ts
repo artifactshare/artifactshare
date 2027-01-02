@@ -9,6 +9,7 @@ import { createMigratedInMemoryDb } from '../app/test/sqlite-fixture'
 import { loadStaticSiteFixture } from '../app/test/static-site-fixtures'
 import type { DB } from '../app/types/db'
 
+const recordAccess = vi.hoisted(() => vi.fn(async () => {}))
 const envMock = vi.hoisted(() => ({
   APP_ENV: 'development',
   BETTER_AUTH_SECRET: 'test-secret',
@@ -16,6 +17,7 @@ const envMock = vi.hoisted(() => ({
   DB: undefined as D1Database | undefined,
   DEV_APP_PORT: undefined as string | undefined,
   DEV_FLAGS: 'business-audit-log',
+  WORKSPACE_ACCESS_LOG: { getByName: () => ({ record: recordAccess }) },
 }))
 const auditWrites = vi.hoisted(() => [] as Promise<unknown>[])
 
@@ -5266,13 +5268,15 @@ describe('PDF virtual bundle', () => {
       `attachment; filename="Quarterly Deck.pdf"; filename*=UTF-8''Quarterly%20Deck.pdf`,
     )
     await Promise.all(auditWrites.splice(0))
-    expect(
-      await db
-        .selectFrom('activities')
-        .select(['type', 'via', 'subject_id'])
-        .where('type', 'in', ['artifact.view', 'artifact.download'])
-        .execute(),
-    ).toEqual([{ type: 'artifact.download', via: 'web', subject_id: pdfId }])
+    expect(recordAccess).toHaveBeenCalledOnce()
+    expect(recordAccess).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        type: 'artifact.download',
+        via: 'web',
+        file: expect.objectContaining({ id: pdfId }),
+      }),
+    )
     expect(new Uint8Array(await download.arrayBuffer())).toEqual(pdfBytes)
   })
 
