@@ -331,9 +331,9 @@ type ActivitySecurityType =
 
 type ActivityWorkspaceLogType =
   | 'artifact.delete.personal'
-  | 'artifact.download'
   | 'artifact.move'
-  | 'artifact.view'
+  | 'audit_log.export'
+  | 'audit_log.view'
   | 'auth.sign_in'
   | 'auth.sign_in_failed'
   | 'auth.sign_out'

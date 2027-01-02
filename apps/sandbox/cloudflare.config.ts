@@ -37,6 +37,9 @@ export default defineConfig((ctx) =>
               id: '918da770-3045-43d2-ac95-6198407ab396',
             }),
             BUCKET: bindings.r2({ name: 'artifactshare-artifacts' }),
+            FLAGS: bindings.flagship({
+              id: 'b3bce395-ac9b-48d9-9f53-8a30e76dd505',
+            }),
             PDFJS_ASSETS: bindings.assets(),
           },
         },
@@ -57,6 +60,10 @@ export default defineConfig((ctx) =>
               id: '00000000-0000-4000-8000-000000000000',
             }),
             BUCKET: bindings.r2({ name: 'artifactshare-local-artifacts' }),
+            WORKSPACE_ACCESS_LOG: bindings.durableObject({
+              worker: 'artifactshare-public-preview',
+              exportName: 'WorkspaceAccessLog',
+            }),
             PDFJS_ASSETS: bindings.assets(),
           },
         },
