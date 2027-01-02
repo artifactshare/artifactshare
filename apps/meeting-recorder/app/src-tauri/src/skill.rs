@@ -112,9 +112,10 @@ impl Shelf {
     }
 
     fn refresh(&self, text: &str) -> Result<()> {
+        let has_old = has_mark(&self.folder.join(OLD_NAME).join("SKILL.md"), OLD_MARK);
         let is_outdated = match self.place().holds {
-            Holds::Nothing => has_mark(&self.folder.join(OLD_NAME).join("SKILL.md"), OLD_MARK),
-            Holds::Ours => std::fs::read_to_string(self.file())? != text,
+            Holds::Nothing => has_old,
+            Holds::Ours => has_old || std::fs::read_to_string(self.file())? != text,
             Holds::Other => false,
         };
         if is_outdated { self.put(text) } else { Ok(()) }
@@ -225,11 +226,14 @@ mod tests {
         shelf.refresh(&text).unwrap();
         assert!(old.exists() && !shelf.file().exists());
 
-        let written = "---\nname: meeting-recorder\n---\n\n<!-- Meeting Recorder が書いたファイル。アプリが";
-        std::fs::write(&old, written).unwrap();
-        shelf.refresh(&text).unwrap();
-        assert_eq!(std::fs::read_to_string(shelf.file()).unwrap(), text);
-        assert!(!old.parent().unwrap().exists());
+        // The second time, the new one is there already, as when the app stopped halfway.
+        for _ in 0..2 {
+            std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+            std::fs::write(&old, "<!-- Meeting Recorder が書いたファイル。アプリが").unwrap();
+            shelf.refresh(&text).unwrap();
+            assert_eq!(std::fs::read_to_string(shelf.file()).unwrap(), text);
+            assert!(!old.parent().unwrap().exists());
+        }
         std::fs::remove_dir_all(folder).unwrap();
     }
 
